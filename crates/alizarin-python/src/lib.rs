@@ -2173,15 +2173,27 @@ fn validate_concept_values(
 ///
 /// Args:
 ///     graph_json: Graph model as JSON string (can be direct object or {"graph": [...]})
+///     key: Optional registry key. Defaults to the graph's own graphid. Pass a
+///         distinct key to register a second copy of a graph that shares its
+///         graphid with one already registered — e.g. an original model kept
+///         only as an id source for load_graph's id_source.
 ///
 /// Returns:
-///     The graph_id that was registered
+///     The key the graph was registered under
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(signature = (graph_json,))]
-fn register_graph(graph_json: String) -> PyResult<String> {
-    alizarin_core::register_graph_from_json(&graph_json)
-        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+#[pyo3(signature = (graph_json, key=None))]
+fn register_graph(graph_json: String, key: Option<String>) -> PyResult<String> {
+    let Some(key) = key else {
+        return alizarin_core::register_graph_from_json(&graph_json)
+            .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>);
+    };
+    let graph = AlizarinCoreStaticGraph::from_json_string(&graph_json).map_err(|e| {
+        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to parse graph: {}", e))
+    })?;
+    alizarin_core::register_graph(&key, std::sync::Arc::new(graph))
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+    Ok(key)
 }
 
 /// Run a resource's Aggregate functions over a business-data file, streamed one
