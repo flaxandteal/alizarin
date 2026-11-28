@@ -98,6 +98,11 @@ export declare function exportGraphsToDir(graphIds: Array<string>, outDir: strin
 /** Write every registered graph to `outDir`, as Python's. */
 export declare function exportAllGraphsToDir(outDir: string): Array<string>
 /**
+ * Write the global RDM cache's collections to `outDir` as SKOS XML, as
+ * Python's. An error if no global RDM cache is set.
+ */
+export declare function exportCollectionsToDir(outDir: string, baseUri: string): Array<string>
+/**
  * Write a prebuild package (graphs, and the global RDM cache's collections)
  * to `outDir`, as Python's.
  */

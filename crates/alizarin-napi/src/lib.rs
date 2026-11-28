@@ -263,6 +263,21 @@ pub fn export_all_graphs_to_dir(out_dir: String) -> Result<Vec<String>> {
         .map_err(exporter_err)
 }
 
+/// Write the global RDM cache's collections to `outDir` as SKOS XML, as
+/// Python's. An error if no global RDM cache is set.
+#[napi]
+pub fn export_collections_to_dir(out_dir: String, base_uri: String) -> Result<Vec<String>> {
+    let cache = alizarin_core::get_global_rdm_cache_arc().ok_or_else(|| {
+        napi::Error::from_reason("Global RDM cache not set. Call setGlobalRdmCache() first.")
+    })?;
+    alizarin_core::export_collections_to_directory(
+        &cache,
+        &base_uri,
+        std::path::Path::new(&out_dir),
+    )
+    .map_err(exporter_err)
+}
+
 /// Write a prebuild package (graphs, and the global RDM cache's collections)
 /// to `outDir`, as Python's.
 #[napi]

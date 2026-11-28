@@ -166,7 +166,9 @@ pub use exporter::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use exporter::fs_writer::{export_prebuild_to_directory, write_to_directory};
+pub use exporter::fs_writer::{
+    export_collections_to_directory, export_prebuild_to_directory, write_to_directory,
+};
 
 // Interner types
 #[cfg(feature = "multi-threaded")]

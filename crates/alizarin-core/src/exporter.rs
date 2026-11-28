@@ -321,6 +321,21 @@ pub mod fs_writer {
         let data = super::build_prebuild_export(graph_ids, rdm_cache, base_uri)?;
         write_to_directory(&data, out_dir)
     }
+
+    /// Convenience: `rdm_cache`'s collections as SKOS XML
+    /// ([`export_collections`](super::export_collections)), written to
+    /// `out_dir` as a prebuild's reference data.
+    pub fn export_collections_to_directory(
+        rdm_cache: &RdmCache,
+        base_uri: &str,
+        out_dir: &Path,
+    ) -> Result<Vec<String>, ExportError> {
+        let data = PrebuildExportData {
+            reference_data_files: super::export_collections(rdm_cache, base_uri)?,
+            ..Default::default()
+        };
+        write_to_directory(&data, out_dir)
+    }
 }
 
 // ============================================================================

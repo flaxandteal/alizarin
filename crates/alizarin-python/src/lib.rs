@@ -2383,16 +2383,12 @@ fn export_collections_to_dir(out_dir: String, base_uri: String) -> PyResult<Vec<
             "Global RDM cache not set. Call set_global_rdm_cache() first.",
         )
     })?;
-
-    let files = alizarin_core::export_collections(&cache, &base_uri)
-        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
-
-    let export_data = alizarin_core::PrebuildExportData {
-        reference_data_files: files,
-        ..Default::default()
-    };
-    alizarin_core::write_to_directory(&export_data, std::path::Path::new(&out_dir))
-        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))
+    alizarin_core::export_collections_to_directory(
+        &cache,
+        &base_uri,
+        std::path::Path::new(&out_dir),
+    )
+    .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))
 }
 
 /// Export a complete prebuild package (graphs + collections) to a directory.

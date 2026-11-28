@@ -15,7 +15,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `nodes`, `nodes_by_alias`, `nodegroups` and `edges` getters, each core's.
 - The prebuild exports are one set of free functions over core: NAPI gains
   `buildPrebuildExport(baseUri, graphIds)` (as WASM's), `exportGraphsToDir`,
-  `exportAllGraphsToDir` and `exportPrebuild` (as Python's); Python gains
+  `exportAllGraphsToDir`, `exportCollectionsToDir` and `exportPrebuild` (as
+  Python's, the collections one over core's new
+  `export_collections_to_directory`); Python gains
   `build_prebuild_export(base_uri, graph_ids=None)`. NAPI's
   `NapiPrebuildExporter` stays, for its callers; `js/backend.ts`'s
   `buildPrebuildExport` now calls the same function on both backends.

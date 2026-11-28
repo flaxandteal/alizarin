@@ -37,3 +37,19 @@ def test_graphs_written_to_a_directory_are_the_in_memory_export(tmp_path):
     package = tmp_path / "package"
     alizarin.export_prebuild(str(package), BASE_URI, [graph["graphid"]])
     assert {k: v for k, v in written(str(package)).items() if k.startswith("graphs/")} == expected
+
+
+def test_collections_written_to_a_directory_are_the_prebuilds_reference_data(tmp_path):
+    with open(os.path.join(DATA_DIR, "collection.json"), encoding="utf-8") as f:
+        collection = json.load(f)
+    cache = alizarin.RustRdmCache()
+    cache.add_collection_from_json("parity-collection", json.dumps(collection["concepts"]))
+    alizarin.set_global_rdm_cache(cache)
+
+    collections = tmp_path / "collections"
+    alizarin._alizarin_rust.export_collections_to_dir(str(collections), BASE_URI)
+    package = tmp_path / "package"
+    alizarin.export_prebuild(str(package), BASE_URI, [])
+    reference_data = {k: v for k, v in written(str(package)).items() if not k.startswith("graphs/")}
+    assert reference_data
+    assert written(str(collections)) == reference_data

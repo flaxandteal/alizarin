@@ -83,4 +83,32 @@ describe(`prebuild export [${getBackend()} backend]`, () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  test("collections written to a directory are the prebuild's reference data", () => {
+    // NAPI writes the global RDM cache's collections; WASM, with no
+    // filesystem or collections export, writes none either way.
+    const napi: any = getBackend() === "napi" ? getNapiModule() : null;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alizarin-collections-"));
+    try {
+      const collections = path.join(tmp, "collections");
+      const pkg = path.join(tmp, "package");
+      fs.mkdirSync(collections);
+      fs.mkdirSync(pkg);
+      if (napi) {
+        const collection = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/output-parity/collection.json"), "utf8"));
+        const cache = new napi.NapiRdmCache();
+        cache.addCollectionFromJson("parity-collection", JSON.stringify(collection.concepts));
+        napi.setGlobalRdmCache(cache);
+        napi.exportCollectionsToDir(collections, BASE_URI);
+        napi.exportPrebuild(pkg, BASE_URI, []);
+      } else {
+        writeExport([], pkg);
+      }
+      const referenceData = Object.fromEntries(Object.entries(written(pkg)).filter(([k]) => !k.startsWith("graphs/")));
+      expect(Object.keys(referenceData).length > 0).toBe(napi !== null);
+      expect(written(collections)).toEqual(referenceData);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

@@ -136,7 +136,7 @@ REASONS = [
                                "napi": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)"}),
     ("op:rdmCache.length", {"python": "ecosystem: len(cache)"}),
     ("op:nodeConfigManager.length", {"python": "ecosystem: len(manager)"}),
-    ("fn:*_to_dir", {"wasm": ECO_FS, "napi": GAP_FS}),
+    ("fn:*_to_dir", {"wasm": ECO_FS}),
     ("fn:streamed_merge_from_files", {"wasm": ECO_FS, "napi": GAP_FS}),
     ("fn:export_prebuild", {"wasm": ECO_FS + " (build_prebuild_export returns it instead)"}),
     ("fn:import_prebuild", {"wasm": ECO_FS}),

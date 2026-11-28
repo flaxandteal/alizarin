@@ -3419,11 +3419,10 @@
     },
     "export_collections_to_dir": {
       "wasm": null,
-      "napi": null,
+      "napi": "exportCollectionsToDir",
       "python": "export_collections_to_dir",
       "why": {
-        "wasm": "ecosystem: reads or writes the filesystem, which WASM has not",
-        "napi": "gap: Node has a filesystem; NAPI lacks this file-based form"
+        "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
       }
     },
     "export_graphs": {
