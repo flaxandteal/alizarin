@@ -1,0 +1,53 @@
+"""
+RDM collection editing: core's errors, on a cache and the global cache, as on
+WASM and NAPI (tests/dual-backend/rdmEditing.test.ts). The outputs are golden
+routes rdm:editing and rdm:globalEditing.
+"""
+
+import pytest
+
+import alizarin
+
+COLOURS = "c0c0c0c0-0000-4000-8000-000000000001"
+
+
+@pytest.fixture(autouse=True)
+def no_global_cache():
+    yield
+    alizarin.clear_global_rdm_cache()
+
+
+def test_an_edit_fails_changing_nothing_without_its_collection_a_uuid_id_or_a_label():
+    cache = alizarin.RustRdmCache()
+    with pytest.raises(ValueError, match="Collection 'nope' not found in cache"):
+        cache.update_collection("nope", ["Red"])
+
+    cache.add_collection({"id": "not-a-uuid", "concepts": []})
+    with pytest.raises(ValueError, match="must be a valid UUID"):
+        cache.update_collection("not-a-uuid", ["Red"])
+    assert cache.get_collection("not-a-uuid").to_dict()["concepts"] == []
+
+    cache.add_collection({"id": COLOURS, "concepts": []})
+    with pytest.raises(TypeError, match="label must be a string or dict"):
+        cache.update_collection(COLOURS, [7])
+    assert cache.get_collection(COLOURS).to_dict()["concepts"] == []
+
+
+def test_the_global_caches_edits_need_it_to_hold_the_collection():
+    with pytest.raises(ValueError, match=f"Collection '{COLOURS}' not found in global cache"):
+        alizarin.update_collection_in_global_cache(COLOURS, ["Red"])
+    assert alizarin.get_global_rdm_cache() is None
+    assert alizarin.global_rdm_lookup_value(COLOURS, "nope") is None
+
+
+def test_a_collection_round_trips_through_its_dict():
+    cache = alizarin.RustRdmCache()
+    cache.add_collection({"id": COLOURS, "name": "Colours", "concepts": []})
+    cache.update_collection_nested(COLOURS, {"Zebra": {"Stripes": None, "Mane": None}})
+    as_dict = cache.get_collection(COLOURS).to_dict()
+
+    copy = alizarin.RustRdmCache()
+    copy.add_collection(as_dict)
+    assert copy.get_collection(COLOURS).to_dict() == as_dict
+    zebra = copy.lookup_by_label(COLOURS, "zebra")
+    assert [copy.lookup_concept(COLOURS, c).get_label("en") for c in zebra.narrower] == ["Stripes", "Mane"]

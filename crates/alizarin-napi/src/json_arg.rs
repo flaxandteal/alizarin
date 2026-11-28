@@ -27,21 +27,54 @@ impl TypeName for JsonArg {
 
 impl ValidateNapiValue for JsonArg {}
 
+/// What JSON.stringify gives `napi_val`: None for `undefined` (and anything
+/// else it won't stringify).
+unsafe fn stringify(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Option<String>> {
+    let env = Env::from_raw(env);
+    let json: JsObject = env.get_global()?.get_named_property("JSON")?;
+    let stringify: JsFunction = json.get_named_property("stringify")?;
+    let value = JsUnknown::from_raw_unchecked(env.raw(), napi_val);
+    // Throws (TypeError: circular structure) back to the caller on a cycle.
+    let text = stringify.call(Some(&json), &[value])?;
+    if text.get_type()? != ValueType::String {
+        return Ok(None);
+    }
+    Ok(Some(text.coerce_to_string()?.into_utf8()?.into_owned()?))
+}
+
 impl FromNapiValue for JsonArg {
     unsafe fn from_napi_value(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Self> {
-        let env = Env::from_raw(env);
-        let json: JsObject = env.get_global()?.get_named_property("JSON")?;
-        let stringify: JsFunction = json.get_named_property("stringify")?;
-        let value = JsUnknown::from_raw_unchecked(env.raw(), napi_val);
-        // Throws (TypeError: circular structure) back to the caller on a cycle.
-        let text = stringify.call(Some(&json), &[value])?;
-        if text.get_type()? != ValueType::String {
+        let Some(text) = stringify(env, napi_val)? else {
             return Ok(JsonArg(serde_json::Value::Null));
-        }
-        let text = text.coerce_to_string()?.into_utf8()?.into_owned()?;
+        };
         serde_json::from_str(&text)
             .map(JsonArg)
             .map_err(|e| napi::Error::from_reason(format!("Invalid JSON value: {e}")))
+    }
+}
+
+/// A JSON argument kept as JSON.stringify's text (`null` for `undefined`), for
+/// a reader that needs its object keys in order: [`JsonArg`]'s
+/// `serde_json::Value` sorts them.
+pub struct JsonText(pub String);
+
+impl TypeName for JsonText {
+    fn type_name() -> &'static str {
+        "any"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::Unknown
+    }
+}
+
+impl ValidateNapiValue for JsonText {}
+
+impl FromNapiValue for JsonText {
+    unsafe fn from_napi_value(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Self> {
+        Ok(JsonText(
+            stringify(env, napi_val)?.unwrap_or_else(|| "null".to_string()),
+        ))
     }
 }
 

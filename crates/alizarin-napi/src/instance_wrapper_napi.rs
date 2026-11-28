@@ -34,6 +34,26 @@ fn sc_err(e: SemanticChildError) -> napi::Error {
     napi::Error::from_reason(e.to_string())
 }
 
+fn to_json<T: serde::Serialize + ?Sized>(value: &T) -> Result<serde_json::Value> {
+    serde_json::to_value(value).map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
+fn to_json_opt<T: serde::Serialize>(value: Option<&T>) -> Result<Option<serde_json::Value>> {
+    value.map(to_json).transpose()
+}
+
+/// Labels (strings or `{language: label}` objects) as core's `RdmLabel`s.
+fn rdm_labels(labels: crate::JsonArg) -> Result<Vec<alizarin_core::RdmLabel>> {
+    serde_json::from_value(labels.0).map_err(|_| {
+        napi::Error::from_reason("labels must be strings or objects of {language: label}")
+    })
+}
+
+/// A nested label structure, from its JSON text so its key order holds.
+fn nested_labels(structure: crate::JsonText) -> Result<alizarin_core::NestedLabels> {
+    alizarin_core::NestedLabels::from_json(&structure.0).map_err(napi::Error::from_reason)
+}
+
 /// The resolvers and language a display-mode card serialization uses.
 struct CardDisplay<'a> {
     rdm: &'a RdmCache,
@@ -67,26 +87,110 @@ impl NapiRdmCache {
         }
     }
 
-    /// Load collections from a SKOS JSON string.
+    /// Add the SKOS collections in `jsonStr` (an array, or one): core's, as
+    /// WASM's and Python's.
     #[napi]
     pub fn load_from_skos_json(&mut self, json_str: String) -> Result<()> {
-        let collections: Vec<alizarin_core::skos::SkosCollection> = serde_json::from_str(&json_str)
-            .map_err(|e| napi::Error::from_reason(format!("Invalid SKOS JSON: {e}")))?;
-        for collection in collections {
-            let rdm_col = alizarin_core::skos_to_rdm_collection(&collection);
-            self.inner.add_collection(rdm_col);
-        }
+        self.load_collection_json(json_str)
+    }
+
+    /// Add the SKOS collection in `jsonStr` (one, or an array): core's, as
+    /// WASM's and Python's.
+    #[napi]
+    pub fn load_collection_json(&mut self, json_str: String) -> Result<()> {
+        self.inner
+            .add_from_skos_json(&json_str)
+            .map(|_| ())
+            .map_err(napi::Error::from_reason)
+    }
+
+    // Collections and editing: core's, as WASM's and Python's.
+
+    /// Add (merging into any of the same id) a collection as `getCollection`
+    /// gives it: `{id, name, concepts}`.
+    #[napi]
+    pub fn add_collection(
+        &mut self,
+        #[napi(ts_arg_type = "any")] collection: crate::JsonArg,
+    ) -> Result<()> {
+        let collection: alizarin_core::RdmCollection = serde_json::from_value(collection.0)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid collection: {e}")))?;
+        self.inner.add_collection(collection);
         Ok(())
     }
 
-    /// Load a single collection from JSON.
+    /// A collection as core serialises it, `{id, name, concepts}`, or null.
     #[napi]
-    pub fn load_collection_json(&mut self, json_str: String) -> Result<()> {
-        let collection: alizarin_core::skos::SkosCollection = serde_json::from_str(&json_str)
-            .map_err(|e| napi::Error::from_reason(format!("Invalid collection JSON: {e}")))?;
-        let rdm_col = alizarin_core::skos_to_rdm_collection(&collection);
-        self.inner.add_collection(rdm_col);
-        Ok(())
+    pub fn get_collection(&self, collection_id: String) -> Result<Option<serde_json::Value>> {
+        to_json_opt(self.inner.get_collection(&collection_id))
+    }
+
+    /// Remove a collection, as `removeCollection` without its result.
+    #[napi]
+    pub fn clear_collection(&mut self, collection_id: String) {
+        self.inner.remove_collection(&collection_id);
+    }
+
+    /// Whether a concept is in a collection.
+    #[napi]
+    pub fn validate_concept(&self, collection_id: String, concept_id: String) -> bool {
+        self.inner.validate_concept(&collection_id, &concept_id)
+    }
+
+    /// The one concept with label `label` in a collection, or null if none or
+    /// several.
+    #[napi]
+    pub fn lookup_by_label(
+        &self,
+        collection_id: String,
+        label: String,
+    ) -> Result<Option<serde_json::Value>> {
+        to_json_opt(self.inner.lookup_by_label(&collection_id, &label))
+    }
+
+    /// Every concept with label `label` in a collection.
+    #[napi]
+    pub fn lookup_all_by_label(
+        &self,
+        collection_id: String,
+        label: String,
+    ) -> Result<serde_json::Value> {
+        to_json(&self.inner.lookup_all_by_label(&collection_id, &label))
+    }
+
+    /// Every concept matching `query` in any collection, as `[collectionId,
+    /// concept]` pairs.
+    #[napi]
+    pub fn search_all(&self, query: String, language: Option<String>) -> Result<serde_json::Value> {
+        to_json(&self.inner.search_all_owned(&query, language.as_deref()))
+    }
+
+    /// Add `labels` (strings or `{language: label}` objects) to a collection as
+    /// top-level concepts, skipping those already there: how many were added.
+    #[napi]
+    pub fn update_collection(
+        &mut self,
+        collection_id: String,
+        #[napi(ts_arg_type = "Array<string | Record<string, string>>")] labels: crate::JsonArg,
+    ) -> Result<u32> {
+        self.inner
+            .update_collection(&collection_id, &rdm_labels(labels)?)
+            .map(|n| n as u32)
+            .map_err(napi::Error::from_reason)
+    }
+
+    /// Add a nested `{label: null | {child: …}}` structure to a collection, in
+    /// its key order, skipping labels already there: how many were added.
+    #[napi]
+    pub fn update_collection_nested(
+        &mut self,
+        collection_id: String,
+        #[napi(ts_arg_type = "Record<string, any>")] structure: crate::JsonText,
+    ) -> Result<u32> {
+        self.inner
+            .update_collection_nested(&collection_id, &nested_labels(structure)?)
+            .map(|n| n as u32)
+            .map_err(napi::Error::from_reason)
     }
 
     #[napi(getter)]
@@ -306,6 +410,91 @@ pub fn global_rdm_get_parent_id(collection_id: String, concept_id: String) -> Op
 #[napi]
 pub fn global_rdm_get_collection_ids() -> Vec<String> {
     alizarin_core::global_rdm_get_collection_ids()
+}
+
+// Global-cache reads and editing: core's, as WASM's and Python's.
+
+/// A copy of the global RDM cache, or null if none is set.
+#[napi]
+pub fn get_global_rdm_cache() -> Option<NapiRdmCache> {
+    alizarin_core::get_global_rdm_cache().map(|inner| NapiRdmCache { inner })
+}
+
+/// Value `valueId` of a collection in the global RDM cache, as
+/// `{id, value, conceptId, language}`, or null.
+#[napi]
+pub fn global_rdm_lookup_value(
+    collection_id: String,
+    value_id: String,
+) -> Result<Option<serde_json::Value>> {
+    to_json_opt(alizarin_core::global_rdm_lookup_value(&collection_id, &value_id).as_ref())
+}
+
+/// A concept's preferred label in `language` (else English, else its first)
+/// in the global RDM cache, as `{id, value, conceptId, language}`, or null.
+#[napi]
+pub fn global_rdm_concept_pref_label(
+    collection_id: String,
+    concept_id: String,
+    language: String,
+) -> Result<Option<serde_json::Value>> {
+    to_json_opt(
+        alizarin_core::global_rdm_concept_pref_label(&collection_id, &concept_id, &language)
+            .as_ref(),
+    )
+}
+
+/// Add the SKOS collections in `jsonContent` (one or an array) to the global
+/// RDM cache: their ids.
+#[napi]
+pub fn add_from_skos_json_to_global_cache(json_content: String) -> Result<Vec<String>> {
+    alizarin_core::add_to_global_rdm_cache_from_skos_json(&json_content)
+        .map_err(napi::Error::from_reason)
+}
+
+/// Fold `sourceIds` into collection `targetId` in the global RDM cache,
+/// removing the other sources: how many were removed.
+#[napi]
+pub fn compose_collections_in_global_cache(
+    target_id: String,
+    source_ids: Vec<String>,
+    target_name: Option<String>,
+) -> u32 {
+    alizarin_core::compose_collections_in_global_rdm_cache(&target_id, target_name, &source_ids)
+        as u32
+}
+
+/// The compositions in a CSV (`target`, `sources`, `name`) applied to the
+/// global RDM cache: each composed target's id.
+#[napi]
+pub fn compose_collections_from_csv_in_global_cache(csv_text: String) -> Result<Vec<String>> {
+    alizarin_core::compose_collections_from_csv_in_global_rdm_cache(&csv_text)
+        .map_err(napi::Error::from_reason)
+}
+
+/// `updateCollection` on the global RDM cache's collection.
+#[napi]
+pub fn update_collection_in_global_cache(
+    collection_id: String,
+    #[napi(ts_arg_type = "Array<string | Record<string, string>>")] labels: crate::JsonArg,
+) -> Result<u32> {
+    alizarin_core::update_collection_in_global_rdm_cache(&collection_id, &rdm_labels(labels)?)
+        .map(|n| n as u32)
+        .map_err(napi::Error::from_reason)
+}
+
+/// `updateCollectionNested` on the global RDM cache's collection.
+#[napi]
+pub fn update_collection_nested_in_global_cache(
+    collection_id: String,
+    #[napi(ts_arg_type = "Record<string, any>")] structure: crate::JsonText,
+) -> Result<u32> {
+    alizarin_core::update_collection_nested_in_global_rdm_cache(
+        &collection_id,
+        &nested_labels(structure)?,
+    )
+    .map(|n| n as u32)
+    .map_err(napi::Error::from_reason)
 }
 
 // =============================================================================

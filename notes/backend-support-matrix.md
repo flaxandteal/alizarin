@@ -12,7 +12,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Graph / prebuild export | ✓ | ✓ | ✓ |
 | SKOS / RDM parse | ✓ | ✓ | ✓ |
 | RDM cache lookups, global RDM cache | ✓ | ✓ | ✓ |
-| RDM collection editing / label search | — | — | ✓ |
+| RDM collection editing / label search, on a cache and the global cache (`updateCollection(Nested)`, `lookupByLabel`, `searchAll`, `addCollection`/`getCollection`, compositions) | ✓ | ✓ | ✓ |
 | Extension coerce / render / resolve | ✓ | ✓ | ✓ |
 | Extension derive providers (geo's `utm`), derived values coerced by the host | ✓ | ✓ | ✓ |
 | Extension graph mutations (`registerExtensionMutation`, `applyMutationsWithExtensions`; clm's `reference_change_collection`) | ✓ | ✓ | ✓ |

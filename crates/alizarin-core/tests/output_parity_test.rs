@@ -225,6 +225,87 @@ fn outputs() -> BTreeMap<String, String> {
     alizarin_core::clear_global_rdm_cache();
     put("rdm:global".into(), canonical(&global));
 
+    // Collection editing, on a cache and then the global cache: labels (plain,
+    // multilingual, repeated) and a nested structure whose children keep
+    // their order (Stripes before Mane), lookups by label, search, a SKOS
+    // JSON collection, compositions.
+    {
+        use alizarin_core::{NestedLabels, RdmCache, RdmLabel};
+        let colours = "c0c0c0c0-0000-4000-8000-000000000001";
+        let skos_id = "c1c1c1c1-0000-4000-8000-000000000001";
+        let labels =
+            |json: serde_json::Value| -> Vec<RdmLabel> { serde_json::from_value(json).unwrap() };
+        let mut cache = RdmCache::new();
+        cache.add_collection(
+            serde_json::from_value(
+                serde_json::json!({"id": colours, "name": "Colours", "concepts": []}),
+            )
+            .unwrap(),
+        );
+        let added = cache
+            .update_collection(
+                colours,
+                &labels(serde_json::json!(["Red", {"en": "Green", "ga": "Glas"}, " Red "])),
+            )
+            .unwrap();
+        let nested =
+            NestedLabels::from_json(r#"{"Zebra": {"Stripes": null, "Mane": null}, "Ant": null}"#)
+                .unwrap();
+        let added_nested = cache.update_collection_nested(colours, &nested).unwrap();
+        let red = cache.lookup_by_label(colours, "red").unwrap().clone();
+        cache
+            .add_from_skos_json(&read("skos-collection.json"))
+            .unwrap();
+        let editing = serde_json::json!({
+            "added": added,
+            "addedNested": added_nested,
+            "allByLabel": cache.lookup_all_by_label(colours, "Red"),
+            "byLabel": cache.lookup_by_label(colours, "glas"),
+            "collection": cache.get_collection(colours),
+            "collectionIds": cache.get_collection_ids(),
+            "search": cache.search_all_owned("an", None),
+            "skos": cache.get_collection(skos_id),
+            "validConcept": [
+                cache.validate_concept(colours, &red.id),
+                cache.validate_concept(colours, "nope"),
+            ],
+        });
+        put("rdm:editing".into(), canonical(&editing));
+
+        alizarin_core::set_global_rdm_cache(cache);
+        let red_value = red.pref_label["en"].id.clone();
+        let global = serde_json::json!({
+            "updated": alizarin_core::update_collection_in_global_rdm_cache(
+                colours,
+                &labels(serde_json::json!(["Blue", "Red"])),
+            )
+            .unwrap(),
+            "updatedNested": alizarin_core::update_collection_nested_in_global_rdm_cache(
+                colours,
+                &NestedLabels::from_json(r#"{"Zebra": {"Hooves": null}}"#).unwrap(),
+            )
+            .unwrap(),
+            "value": alizarin_core::global_rdm_lookup_value(colours, &red_value),
+            "prefLabel": alizarin_core::global_rdm_concept_pref_label(colours, &red.id, "ga"),
+            "skosAdded": alizarin_core::add_to_global_rdm_cache_from_skos_json(
+                &read("skos-collection.json"),
+            )
+            .unwrap(),
+            "composed": alizarin_core::compose_collections_in_global_rdm_cache(
+                "c2c2c2c2-0000-4000-8000-000000000001",
+                Some("Composed".into()),
+                &[colours.to_string(), skos_id.to_string()],
+            ),
+            "composedFromCsv": alizarin_core::compose_collections_from_csv_in_global_rdm_cache(
+                "target,sources,name\nc3c3c3c3-0000-4000-8000-000000000001,c2c2c2c2-0000-4000-8000-000000000001,Again\n",
+            )
+            .unwrap(),
+            "collectionIds": alizarin_core::get_global_rdm_cache().unwrap().get_collection_ids(),
+        });
+        alizarin_core::clear_global_rdm_cache();
+        put("rdm:globalEditing".into(), canonical(&global));
+    }
+
     // A graph and its business data built from CSVs (csv/): the graph with
     // its collections, then the resources, multi-valued tile ids fixed by
     // the tile namespace.

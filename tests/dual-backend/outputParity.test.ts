@@ -270,6 +270,67 @@ function routes(): [string, string, () => any][] {
       }
     },
   ]);
+  // Collection editing, on a cache and then the global cache, as core's. The
+  // nested structures are parsed from text, keeping their key order.
+  const [COLOURS, SKOS_ID] = ["c0c0c0c0-0000-4000-8000-000000000001", "c1c1c1c1-0000-4000-8000-000000000001"];
+  const editedCache = () => {
+    const cache = backend === "napi" ? new rdm.NapiRdmCache() : new rdm.WasmRdmCache();
+    cache.addCollection({ id: COLOURS, name: "Colours", concepts: [] });
+    const added = cache.updateCollection(COLOURS, ["Red", { en: "Green", ga: "Glas" }, " Red "]);
+    const addedNested = cache.updateCollectionNested(
+      COLOURS,
+      JSON.parse('{"Zebra": {"Stripes": null, "Mane": null}, "Ant": null}'),
+    );
+    const red = cache.lookupByLabel(COLOURS, "red");
+    cache.loadCollectionJson(read("skos-collection.json"));
+    return { cache, added, addedNested, red };
+  };
+  out.push([
+    "RdmCache editing",
+    "rdm:editing",
+    () => {
+      const { cache, added, addedNested, red } = editedCache();
+      return {
+        added,
+        addedNested,
+        allByLabel: cache.lookupAllByLabel(COLOURS, "Red"),
+        byLabel: cache.lookupByLabel(COLOURS, "glas"),
+        collection: cache.getCollection(COLOURS),
+        collectionIds: cache.getCollectionIds(),
+        search: cache.searchAll("an", null),
+        skos: cache.getCollection(SKOS_ID),
+        validConcept: [cache.validateConcept(COLOURS, red.id), cache.validateConcept(COLOURS, "nope")],
+      };
+    },
+  ]);
+  out.push([
+    "global RDM cache editing",
+    "rdm:globalEditing",
+    () => {
+      const { cache, red } = editedCache();
+      rdm.setGlobalRdmCache(cache);
+      try {
+        // In call order; the golden's keys are sorted.
+        const updated = rdm.updateCollectionInGlobalCache(COLOURS, ["Blue", "Red"]);
+        const updatedNested = rdm.updateCollectionNestedInGlobalCache(COLOURS, JSON.parse('{"Zebra": {"Hooves": null}}'));
+        const value = rdm.globalRdmLookupValue(COLOURS, red.pref_label.en.id);
+        const prefLabel = rdm.globalRdmConceptPrefLabel(COLOURS, red.id, "ga");
+        const skosAdded = rdm.addFromSkosJsonToGlobalCache(read("skos-collection.json"));
+        const composed = rdm.composeCollectionsInGlobalCache(
+          "c2c2c2c2-0000-4000-8000-000000000001",
+          [COLOURS, SKOS_ID],
+          "Composed",
+        );
+        const composedFromCsv = rdm.composeCollectionsFromCsvInGlobalCache(
+          "target,sources,name\nc3c3c3c3-0000-4000-8000-000000000001,c2c2c2c2-0000-4000-8000-000000000001,Again\n",
+        );
+        const collectionIds = rdm.getGlobalRdmCache().getCollectionIds();
+        return { collectionIds, composed, composedFromCsv, prefLabel, skosAdded, updated, updatedNested, value };
+      } finally {
+        rdm.clearGlobalRdmCache();
+      }
+    },
+  ]);
   // A graph and its business data built from CSVs.
   const csv = (name: string) => read(`csv/${name}`);
   const csvGraph = () =>

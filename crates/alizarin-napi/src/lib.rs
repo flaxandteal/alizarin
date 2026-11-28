@@ -3,7 +3,7 @@ mod json_arg;
 mod node_config_napi;
 
 use instance_wrapper_napi::NapiRdmCache;
-pub(crate) use json_arg::{JsonArg, JsonOut};
+pub(crate) use json_arg::{JsonArg, JsonOut, JsonText};
 
 use std::collections::HashMap;
 

@@ -210,6 +210,42 @@ pub struct RdmCollection {
     label_index: HashMap<String, Vec<String>>,
 }
 
+/// A collection as every binding gives and takes it: `{id, name, concepts}`,
+/// the concepts as [`RdmConcept`] serialises them, in id order. Read back,
+/// each concept is added as [`RdmCollection::add_concept`] adds it, so the
+/// indexes are rebuilt (top concepts then come in id order).
+#[derive(Serialize, Deserialize)]
+struct RdmCollectionJson<C> {
+    id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default = "Vec::new")]
+    concepts: Vec<C>,
+}
+
+impl Serialize for RdmCollection {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        RdmCollectionJson {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            concepts: self.concepts.values().collect(),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for RdmCollection {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let json = RdmCollectionJson::<RdmConcept>::deserialize(deserializer)?;
+        let mut collection = RdmCollection::new(json.id);
+        collection.name = json.name;
+        for concept in json.concepts {
+            collection.add_concept(concept);
+        }
+        Ok(collection)
+    }
+}
+
 impl RdmCollection {
     pub fn new(id: String) -> Self {
         Self {

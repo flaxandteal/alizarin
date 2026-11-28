@@ -33,6 +33,21 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `get_all_full_for_graph` now reads too. Python's `ResourceModelWrapper.all()`
   (`GraphManager.all_for_model`) uses it, loading each resource from the
   registry as `getResource` does rather than copying them all out first.
+- RDM collection editing and label search on WASM and NAPI, as Python had
+  them, all over core's new `rdm_editing` module (Python's binding now calls
+  it too): on `WasmRdmCache`/`NapiRdmCache`, `addCollection`, `getCollection`,
+  `clearCollection`, `updateCollection(collectionId, labels)`,
+  `updateCollectionNested(collectionId, structure)`, `lookupByLabel`,
+  `lookupAllByLabel`, `searchAll` and `validateConcept`; free functions
+  `getGlobalRdmCache`, `globalRdmLookupValue`, `globalRdmConceptPrefLabel`,
+  `addFromSkosJsonToGlobalCache`, `composeCollectionsInGlobalCache`,
+  `composeCollectionsFromCsvInGlobalCache`, `updateCollectionInGlobalCache`
+  and `updateCollectionNestedInGlobalCache`. A collection is core's
+  `{id, name, concepts}` JSON; labels are strings or `{language: label}`
+  objects; a nested structure's children keep their key order. WASM and
+  Python gain NAPI's `loadCollectionJson`/`loadFromSkosJson`; Python's
+  `add_collection` also takes the `{id, name, concepts}` dict, and
+  `RustRdmCollection.to_dict()` gives it.
 - Python re-exports `export_graphs_to_dir`, `export_all_graphs_to_dir` and
   `export_collections_to_dir` from the `alizarin` package, beside
   `export_prebuild`.
@@ -71,6 +86,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   default. Its `permittedNodegroups` property is gone.
 - Python's `set_permitted_nodegroups` leaves validation to core, as on WASM
   and NAPI; the errors are core's.
+- Python's `RustRdmCollection.from_nested_labels` adds a label repeated in
+  the structure once (it re-added the concept), as `update_from_nested_labels`
+  does. NAPI's `loadCollectionJson` and `loadFromSkosJson` each take one SKOS
+  collection or an array of them.
 - Loading a whole resource is core's `load_resource` on NAPI and Python, from
   JSON or a registry. Its tiles count only if they are loaded (its
   `tiles_loaded`, else whether it has any), as TypeScript's

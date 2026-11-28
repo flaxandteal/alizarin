@@ -1073,13 +1073,9 @@
       "why": null,
       "operations": [
         {
-          "wasm": null,
-          "napi": null,
-          "python": "add_collection",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "addCollection",
+          "napi": "addCollection",
+          "python": "add_collection"
         },
         {
           "wasm": "addCollectionFromJson",
@@ -1097,31 +1093,23 @@
           "python": "clear"
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "clear_collection",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "clearCollection",
+          "napi": "clearCollection",
+          "python": "clear_collection"
         },
         {
           "wasm": null,
           "napi": null,
           "python": "fetch_if_missing",
           "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
+            "wasm": "ecosystem: Python's async loader callback (an awaitable per missing collection); JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection",
+            "napi": "ecosystem: Python's async loader callback (an awaitable per missing collection); JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection"
           }
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "get_collection",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "getCollection",
+          "napi": "getCollection",
+          "python": "get_collection"
         },
         {
           "wasm": "getCollectionIds",
@@ -1152,49 +1140,33 @@
           }
         },
         {
-          "wasm": null,
+          "wasm": "loadCollectionJson",
           "napi": "loadCollectionJson",
-          "python": null,
-          "why": {
-            "wasm": "gap: NAPI's own collection loaders (collection JSON, SKOS JSON), not on WASM/Python (A-7)",
-            "python": "gap: NAPI's own collection loaders (collection JSON, SKOS JSON), not on WASM/Python (A-7)"
-          }
+          "python": "load_collection_json"
         },
         {
-          "wasm": null,
+          "wasm": "loadFromSkosJson",
           "napi": "loadFromSkosJson",
-          "python": null,
-          "why": {
-            "wasm": "gap: NAPI's own collection loaders (collection JSON, SKOS JSON), not on WASM/Python (A-7)",
-            "python": "gap: NAPI's own collection loaders (collection JSON, SKOS JSON), not on WASM/Python (A-7)"
-          }
+          "python": "load_from_skos_json"
         },
         {
           "wasm": null,
           "napi": null,
           "python": "loader",
           "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
+            "wasm": "ecosystem: Python's async loader callback (an awaitable per missing collection); JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection",
+            "napi": "ecosystem: Python's async loader callback (an awaitable per missing collection); JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection"
           }
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "lookup_all_by_label",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "lookupAllByLabel",
+          "napi": "lookupAllByLabel",
+          "python": "lookup_all_by_label"
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "lookup_by_label",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "lookupByLabel",
+          "napi": "lookupByLabel",
+          "python": "lookup_by_label"
         },
         {
           "wasm": "lookupConcept",
@@ -1222,40 +1194,24 @@
           "python": "resolve_labels"
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "search_all",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "searchAll",
+          "napi": "searchAll",
+          "python": "search_all"
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "update_collection",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "updateCollection",
+          "napi": "updateCollection",
+          "python": "update_collection"
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "update_collection_nested",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "updateCollectionNested",
+          "napi": "updateCollectionNested",
+          "python": "update_collection_nested"
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "validate_concept",
-          "why": {
-            "wasm": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)",
-            "napi": "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-          }
+          "wasm": "validateConcept",
+          "napi": "validateConcept",
+          "python": "validate_concept"
         },
         {
           "wasm": "validateValue",
@@ -1539,6 +1495,11 @@
           "wasm": null,
           "napi": null,
           "python": "search"
+        },
+        {
+          "wasm": null,
+          "napi": null,
+          "python": "to_dict"
         },
         {
           "wasm": null,
@@ -3075,13 +3036,9 @@
       "python": "add_collection_to_global_cache"
     },
     "add_from_skos_json_to_global_cache": {
-      "wasm": null,
-      "napi": null,
-      "python": "add_from_skos_json_to_global_cache",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "addFromSkosJsonToGlobalCache",
+      "napi": "addFromSkosJsonToGlobalCache",
+      "python": "add_from_skos_json_to_global_cache"
     },
     "add_to_global_rdm_cache_from_skos_xml": {
       "wasm": "addToGlobalRdmCacheFromSkosXml",
@@ -3365,22 +3322,14 @@
       }
     },
     "compose_collections_from_csv_in_global_cache": {
-      "wasm": null,
-      "napi": null,
-      "python": "compose_collections_from_csv_in_global_cache",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "composeCollectionsFromCsvInGlobalCache",
+      "napi": "composeCollectionsFromCsvInGlobalCache",
+      "python": "compose_collections_from_csv_in_global_cache"
     },
     "compose_collections_in_global_cache": {
-      "wasm": null,
-      "napi": null,
-      "python": "compose_collections_in_global_cache",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "composeCollectionsInGlobalCache",
+      "napi": "composeCollectionsInGlobalCache",
+      "python": "compose_collections_in_global_cache"
     },
     "compose_resource_layers": {
       "wasm": "composeResourceLayers",
@@ -3516,13 +3465,9 @@
       }
     },
     "get_global_rdm_cache": {
-      "wasm": null,
-      "napi": null,
-      "python": "get_global_rdm_cache",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "getGlobalRdmCache",
+      "napi": "getGlobalRdmCache",
+      "python": "get_global_rdm_cache"
     },
     "get_graph_json": {
       "wasm": null,
@@ -3594,13 +3539,9 @@
       }
     },
     "global_rdm_concept_pref_label": {
-      "wasm": null,
-      "napi": null,
-      "python": "global_rdm_concept_pref_label",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "globalRdmConceptPrefLabel",
+      "napi": "globalRdmConceptPrefLabel",
+      "python": "global_rdm_concept_pref_label"
     },
     "global_rdm_get_collection_ids": {
       "wasm": "globalRdmGetCollectionIds",
@@ -3623,13 +3564,9 @@
       "python": "global_rdm_lookup_label"
     },
     "global_rdm_lookup_value": {
-      "wasm": null,
-      "napi": null,
-      "python": "global_rdm_lookup_value",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "globalRdmLookupValue",
+      "napi": "globalRdmLookupValue",
+      "python": "global_rdm_lookup_value"
     },
     "has_derive_provider": {
       "wasm": "hasDeriveProvider",
@@ -3976,22 +3913,14 @@
       "python": "unregister_extension_mutation"
     },
     "update_collection_in_global_cache": {
-      "wasm": null,
-      "napi": null,
-      "python": "update_collection_in_global_cache",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "updateCollectionInGlobalCache",
+      "napi": "updateCollectionInGlobalCache",
+      "python": "update_collection_in_global_cache"
     },
     "update_collection_nested_in_global_cache": {
-      "wasm": null,
-      "napi": null,
-      "python": "update_collection_nested_in_global_cache",
-      "why": {
-        "wasm": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)",
-        "napi": "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-      }
+      "wasm": "updateCollectionNestedInGlobalCache",
+      "napi": "updateCollectionNestedInGlobalCache",
+      "python": "update_collection_nested_in_global_cache"
     },
     "validate_model_csvs": {
       "wasm": "validateModelCsvs",

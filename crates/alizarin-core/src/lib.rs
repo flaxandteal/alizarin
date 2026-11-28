@@ -39,6 +39,7 @@ pub mod pseudo_node_core;
 pub mod pseudo_value_core;
 pub mod quantize;
 pub mod rdm_cache;
+pub mod rdm_editing;
 pub mod rdm_namespace;
 pub mod registry;
 pub mod resource_edit;
@@ -311,6 +312,12 @@ pub use slice_source::{GraphSource, RegisteredGraphs, SliceMember, SliceSource};
 pub use rdm_cache::{
     rdm_to_skos_collection, rdm_to_skos_collection_excluding, skos_to_rdm_collection, RdmCache,
     RdmCollection, RdmConcept, RdmValueInfo,
+};
+pub use rdm_editing::{
+    add_to_global_rdm_cache_from_skos_json, compose_collections_from_csv_in_global_rdm_cache,
+    compose_collections_in_global_rdm_cache, global_rdm_concept_pref_label,
+    global_rdm_lookup_value, skos_collections_from_json, update_collection_in_global_rdm_cache,
+    update_collection_nested_in_global_rdm_cache, NestedLabels, RdmLabel,
 };
 
 // RDM namespace utilities (deterministic UUID generation)

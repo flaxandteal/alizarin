@@ -307,6 +307,61 @@ def routes():
 
     out.append(("RdmCache lookups", "rdm", rdm))
     out.append(("global RDM cache", "rdm:global", rdm_global))
+
+    # Collection editing, on a cache and then the global cache, as core's.
+    colours, skos_id = "c0c0c0c0-0000-4000-8000-000000000001", "c1c1c1c1-0000-4000-8000-000000000001"
+    with open(os.path.join(DATA_DIR, "skos-collection.json"), encoding="utf-8") as f:
+        skos_json = f.read()
+
+    def edited_cache():
+        cache = alizarin.RustRdmCache()
+        cache.add_collection({"id": colours, "name": "Colours", "concepts": []})
+        added = cache.update_collection(colours, ["Red", {"en": "Green", "ga": "Glas"}, " Red "])
+        added_nested = cache.update_collection_nested(colours, {"Zebra": {"Stripes": None, "Mane": None}, "Ant": None})
+        red = cache.lookup_by_label(colours, "red")
+        cache.load_collection_json(skos_json)
+        return cache, added, added_nested, red
+
+    def rdm_editing():
+        cache, added, added_nested, red = edited_cache()
+        # Python gives collection and concept objects; their dicts are core's
+        # serialisation, and search's pairs are tuples.
+        return {
+            "added": added,
+            "addedNested": added_nested,
+            "allByLabel": [c.to_dict() for c in cache.lookup_all_by_label(colours, "Red")],
+            "byLabel": cache.lookup_by_label(colours, "glas").to_dict(),
+            "collection": cache.get_collection(colours).to_dict(),
+            "collectionIds": cache.get_collection_ids(),
+            "search": [[cid, c.to_dict()] for cid, c in cache.search_all("an", None)],
+            "skos": cache.get_collection(skos_id).to_dict(),
+            "validConcept": [cache.validate_concept(colours, red.id), cache.validate_concept(colours, "nope")],
+        }
+
+    def rdm_global_editing():
+        cache, _, _, red = edited_cache()
+        alizarin.set_global_rdm_cache(cache)
+        try:
+            return {
+                "updated": alizarin.update_collection_in_global_cache(colours, ["Blue", "Red"]),
+                "updatedNested": alizarin.update_collection_nested_in_global_cache(colours, {"Zebra": {"Hooves": None}}),
+                "value": alizarin.global_rdm_lookup_value(colours, red.to_dict()["pref_label"]["en"]["id"]),
+                "prefLabel": alizarin.global_rdm_concept_pref_label(colours, red.id, "ga"),
+                "skosAdded": alizarin.add_from_skos_json_to_global_cache(skos_json),
+                "composed": alizarin.compose_collections_in_global_cache(
+                    "c2c2c2c2-0000-4000-8000-000000000001", [colours, skos_id], "Composed"
+                ),
+                "composedFromCsv": alizarin.compose_collections_from_csv_in_global_cache(
+                    "target,sources,name\n"
+                    "c3c3c3c3-0000-4000-8000-000000000001,c2c2c2c2-0000-4000-8000-000000000001,Again\n"
+                ),
+                "collectionIds": alizarin.get_global_rdm_cache().get_collection_ids(),
+            }
+        finally:
+            alizarin.clear_global_rdm_cache()
+
+    out.append(("RdmCache editing", "rdm:editing", rdm_editing))
+    out.append(("global RDM cache editing", "rdm:globalEditing", rdm_global_editing))
     # A graph and its business data built from CSVs.
     def csv(name):
         with open(os.path.join(DATA_DIR, "csv", name), encoding="utf-8") as f:

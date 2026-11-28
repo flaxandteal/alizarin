@@ -23,6 +23,37 @@ export declare function globalRdmHasCollection(collectionId: string): boolean
 export declare function globalRdmGetParentId(collectionId: string, conceptId: string): string | null
 /** The global RDM cache's collection ids. */
 export declare function globalRdmGetCollectionIds(): Array<string>
+/** A copy of the global RDM cache, or null if none is set. */
+export declare function getGlobalRdmCache(): NapiRdmCache | null
+/**
+ * Value `valueId` of a collection in the global RDM cache, as
+ * `{id, value, conceptId, language}`, or null.
+ */
+export declare function globalRdmLookupValue(collectionId: string, valueId: string): any | null
+/**
+ * A concept's preferred label in `language` (else English, else its first)
+ * in the global RDM cache, as `{id, value, conceptId, language}`, or null.
+ */
+export declare function globalRdmConceptPrefLabel(collectionId: string, conceptId: string, language: string): any | null
+/**
+ * Add the SKOS collections in `jsonContent` (one or an array) to the global
+ * RDM cache: their ids.
+ */
+export declare function addFromSkosJsonToGlobalCache(jsonContent: string): Array<string>
+/**
+ * Fold `sourceIds` into collection `targetId` in the global RDM cache,
+ * removing the other sources: how many were removed.
+ */
+export declare function composeCollectionsInGlobalCache(targetId: string, sourceIds: Array<string>, targetName?: string | undefined | null): number
+/**
+ * The compositions in a CSV (`target`, `sources`, `name`) applied to the
+ * global RDM cache: each composed target's id.
+ */
+export declare function composeCollectionsFromCsvInGlobalCache(csvText: string): Array<string>
+/** `updateCollection` on the global RDM cache's collection. */
+export declare function updateCollectionInGlobalCache(collectionId: string, labels: Array<string | Record<string, string>>): number
+/** `updateCollectionNested` on the global RDM cache's collection. */
+export declare function updateCollectionNestedInGlobalCache(collectionId: string, structure: Record<string, any>): number
 /**
  * Register an extension type handler from a raw `TypeHandlerInfo` pointer, passed
  * from the extension's native module through JS as a `BigInt`.
@@ -348,10 +379,49 @@ export declare function getDefaultConfigKeys(): Array<string>
 export declare function importPrebuild(prebuildDir: string, baseUri: string, extraReferenceDataDirs?: Array<string> | undefined | null, extraOntologyDirs?: Array<string> | undefined | null): any
 export declare class NapiRdmCache {
   constructor()
-  /** Load collections from a SKOS JSON string. */
+  /**
+   * Add the SKOS collections in `jsonStr` (an array, or one): core's, as
+   * WASM's and Python's.
+   */
   loadFromSkosJson(jsonStr: string): void
-  /** Load a single collection from JSON. */
+  /**
+   * Add the SKOS collection in `jsonStr` (one, or an array): core's, as
+   * WASM's and Python's.
+   */
   loadCollectionJson(jsonStr: string): void
+  /**
+   * Add (merging into any of the same id) a collection as `getCollection`
+   * gives it: `{id, name, concepts}`.
+   */
+  addCollection(collection: any): void
+  /** A collection as core serialises it, `{id, name, concepts}`, or null. */
+  getCollection(collectionId: string): any | null
+  /** Remove a collection, as `removeCollection` without its result. */
+  clearCollection(collectionId: string): void
+  /** Whether a concept is in a collection. */
+  validateConcept(collectionId: string, conceptId: string): boolean
+  /**
+   * The one concept with label `label` in a collection, or null if none or
+   * several.
+   */
+  lookupByLabel(collectionId: string, label: string): any | null
+  /** Every concept with label `label` in a collection. */
+  lookupAllByLabel(collectionId: string, label: string): any
+  /**
+   * Every concept matching `query` in any collection, as `[collectionId,
+   * concept]` pairs.
+   */
+  searchAll(query: string, language?: string | undefined | null): any
+  /**
+   * Add `labels` (strings or `{language: label}` objects) to a collection as
+   * top-level concepts, skipping those already there: how many were added.
+   */
+  updateCollection(collectionId: string, labels: Array<string | Record<string, string>>): number
+  /**
+   * Add a nested `{label: null | {child: …}}` structure to a collection, in
+   * its key order, skipping labels already there: how many were added.
+   */
+  updateCollectionNested(collectionId: string, structure: Record<string, any>): number
   get collectionCount(): number
   /** Check if a collection is already in the cache. */
   hasCollection(collectionId: string): boolean

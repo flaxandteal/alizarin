@@ -20,14 +20,11 @@ use alizarin_core::rdm_cache::{
     RdmCache as CoreRdmCache, RdmCollection as CoreRdmCollection, RdmConcept as CoreRdmConcept,
     RdmValue as CoreRdmValue,
 };
-use alizarin_core::rdm_namespace::{
-    generate_collection_uuid as core_generate_collection,
-    generate_concept_uuid as core_generate_concept,
-    labels_to_deterministic_string as core_labels_to_string,
-};
+use alizarin_core::rdm_editing::{NestedLabels, RdmLabel};
+use alizarin_core::rdm_namespace::generate_collection_uuid as core_generate_collection;
 
 // SKOS parser and serializer from core crate
-use alizarin_core::skos::{collection_to_skos_xml, parse_skos_to_collections, SkosCollection};
+use alizarin_core::skos::{collection_to_skos_xml, parse_skos_to_collections};
 
 // For get_current_language
 use alizarin_core::type_coercion::get_current_language;
@@ -80,7 +77,12 @@ pub fn has_global_rdm_cache() -> bool {
 /// A value as `{id, value, conceptId, language}`, as `RustRdmCache.lookup_value`.
 /// A value as core's `RdmValueInfo`, as WASM's and NAPI's lookups give it.
 fn value_dict(py: Python, value: &alizarin_core::rdm_cache::RdmValue) -> PyResult<PyObject> {
-    pythonize::pythonize(py, &alizarin_core::RdmValueInfo::from(value))
+    to_py(py, &alizarin_core::RdmValueInfo::from(value))
+}
+
+/// Core's serialisation of `value`, as a Python object.
+fn to_py<T: serde::Serialize + ?Sized>(py: Python, value: &T) -> PyResult<PyObject> {
+    pythonize::pythonize(py, value)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -121,12 +123,8 @@ pub fn global_rdm_lookup_value(
     collection_id: &str,
     value_id: &str,
 ) -> PyResult<Option<PyObject>> {
-    let Some(cache) = alizarin_core::get_global_rdm_cache_arc() else {
-        return Ok(None);
-    };
-    cache
-        .lookup_value(collection_id, value_id)
-        .map(|value| value_dict(py, value))
+    alizarin_core::global_rdm_lookup_value(collection_id, value_id)
+        .map(|info| to_py(py, &info))
         .transpose()
 }
 
@@ -146,13 +144,8 @@ pub fn global_rdm_concept_pref_label(
     concept_id: &str,
     language: &str,
 ) -> PyResult<Option<PyObject>> {
-    let Some(cache) = alizarin_core::get_global_rdm_cache_arc() else {
-        return Ok(None);
-    };
-    cache
-        .lookup_concept(collection_id, concept_id)
-        .and_then(|concept| concept.get_value(language))
-        .map(|value| value_dict(py, value))
+    alizarin_core::global_rdm_concept_pref_label(collection_id, concept_id, language)
+        .map(|info| to_py(py, &info))
         .transpose()
 }
 
@@ -193,10 +186,11 @@ pub fn compose_collections_in_global_cache(
     source_ids: Vec<String>,
     target_name: Option<String>,
 ) -> PyResult<usize> {
-    let removed = alizarin_core::ensure_global_rdm_cache(|cache| {
-        cache.compose_collections(&target_id, target_name.clone(), &source_ids)
-    });
-    Ok(removed)
+    Ok(alizarin_core::compose_collections_in_global_rdm_cache(
+        &target_id,
+        target_name,
+        &source_ids,
+    ))
 }
 
 /// Apply controlled-list compositions declared in a CSV to the global RDM cache.
@@ -210,8 +204,7 @@ pub fn compose_collections_in_global_cache(
 /// Returns the composed target id of each processed row.
 #[pyfunction]
 pub fn compose_collections_from_csv_in_global_cache(csv_text: &str) -> PyResult<Vec<String>> {
-    alizarin_core::ensure_global_rdm_cache(|cache| cache.apply_composition_csv(csv_text))
-        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+    alizarin_core::compose_collections_from_csv_in_global_rdm_cache(csv_text).map_err(value_error)
 }
 
 /// Add collections from SKOS XML directly to the global RDM cache.
@@ -248,20 +241,7 @@ pub fn add_from_skos_xml_to_global_cache(
 ///     List of collection IDs that were added
 #[pyfunction]
 pub fn add_from_skos_json_to_global_cache(json_content: &str) -> PyResult<Vec<String>> {
-    let skos_collections: Vec<SkosCollection> =
-        if let Ok(single) = serde_json::from_str::<SkosCollection>(json_content) {
-            vec![single]
-        } else if let Ok(multi) = serde_json::from_str::<Vec<SkosCollection>>(json_content) {
-            multi
-        } else {
-            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                "Failed to parse JSON as SkosCollection or Vec<SkosCollection>",
-            ));
-        };
-
-    Ok(alizarin_core::add_to_global_rdm_cache_from_skos(
-        &skos_collections,
-    ))
+    alizarin_core::add_to_global_rdm_cache_from_skos_json(json_content).map_err(value_error)
 }
 
 /// Merge additional flat labels into a collection in the global RDM cache.
@@ -284,23 +264,8 @@ pub fn update_collection_in_global_cache(
     collection_id: String,
     labels: Vec<PyObject>,
 ) -> PyResult<usize> {
-    let core_coll =
-        alizarin_core::with_global_rdm_cache(|cache| cache.get_collection(&collection_id).cloned())
-            .flatten()
-            .ok_or_else(|| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                    "Collection '{}' not found in global cache",
-                    collection_id
-                ))
-            })?;
-
-    let mut wrapper = RdmCollection::from_core(core_coll);
-    let added = wrapper.update_from_labels(py, labels)?;
-
-    alizarin_core::ensure_global_rdm_cache(|cache| {
-        cache.add_collection(wrapper.into_inner());
-    });
-    Ok(added)
+    alizarin_core::update_collection_in_global_rdm_cache(&collection_id, &rdm_labels(py, &labels)?)
+        .map_err(value_error)
 }
 
 /// Merge additional hierarchical entries into a collection in the global RDM cache.
@@ -319,27 +284,14 @@ pub fn update_collection_in_global_cache(
 ///     ValueError: If collection_id is not in the global cache
 #[pyfunction]
 pub fn update_collection_nested_in_global_cache(
-    py: Python,
     collection_id: String,
     structure: &Bound<'_, PyDict>,
 ) -> PyResult<usize> {
-    let core_coll =
-        alizarin_core::with_global_rdm_cache(|cache| cache.get_collection(&collection_id).cloned())
-            .flatten()
-            .ok_or_else(|| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                    "Collection '{}' not found in global cache",
-                    collection_id
-                ))
-            })?;
-
-    let mut wrapper = RdmCollection::from_core(core_coll);
-    let added = wrapper.update_from_nested_labels(py, structure)?;
-
-    alizarin_core::ensure_global_rdm_cache(|cache| {
-        cache.add_collection(wrapper.into_inner());
-    });
-    Ok(added)
+    alizarin_core::update_collection_nested_in_global_rdm_cache(
+        &collection_id,
+        &nested_labels(structure)?,
+    )
+    .map_err(value_error)
 }
 
 // =============================================================================
@@ -450,48 +402,28 @@ fn get_required_namespace() -> PyResult<Uuid> {
     })
 }
 
-/// Convert a label (string or multilingual dict) to a consistent string for UUID generation.
-///
-/// For strings: returns the string directly
-/// For dicts: sorts by language code, concatenates as "lang1:value1|lang2:value2"
-///
-/// This ensures deterministic UUID generation regardless of dict ordering.
-fn label_to_deterministic_string(py: Python, label: &PyObject) -> PyResult<String> {
-    if let Ok(s) = label.extract::<String>(py) {
-        return Ok(s);
-    }
-
-    if let Ok(dict) = label.bind(py).downcast::<PyDict>() {
-        let mut labels_map: HashMap<String, String> = HashMap::new();
-        for (key, value) in dict.iter() {
-            let lang: String = key.extract()?;
-            let label_str: String = value.extract()?;
-            labels_map.insert(lang, label_str);
-        }
-        // Use core function for deterministic string generation
-        return Ok(core_labels_to_string(&labels_map));
-    }
-
-    Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-        "label must be a string or dict of {language: label}",
-    ))
+/// A label (a string or `{language: label}` dict) as core's `RdmLabel`.
+fn rdm_label(py: Python, label: &PyObject) -> PyResult<RdmLabel> {
+    pythonize::depythonize_bound(label.bind(py).clone()).map_err(|_| {
+        PyErr::new::<pyo3::exceptions::PyTypeError, _>(
+            "label must be a string or dict of {language: label}",
+        )
+    })
 }
 
-/// Extract a trimmed deterministic label string from a PyObject label.
-///
-/// Mirrors the logic in `add_from_label` for computing the string used in
-/// concept ID generation: plain strings are trimmed, multilingual dicts
-/// go through `label_to_deterministic_string` then trimmed.
-fn extract_label_string(py: Python, label: &PyObject) -> PyResult<String> {
-    if let Ok(s) = label.extract::<String>(py) {
-        return Ok(s.trim().to_string());
-    }
-    if label.bind(py).downcast::<PyDict>().is_ok() {
-        return Ok(label_to_deterministic_string(py, label)?.trim().to_string());
-    }
-    Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-        "label must be a string or dict of {language: label}",
-    ))
+fn rdm_labels(py: Python, labels: &[PyObject]) -> PyResult<Vec<RdmLabel>> {
+    labels.iter().map(|label| rdm_label(py, label)).collect()
+}
+
+/// A nested `{label: None | {child: ...}}` dict as core's `NestedLabels`, in
+/// the dict's order.
+fn nested_labels(structure: &Bound<'_, PyDict>) -> PyResult<NestedLabels> {
+    pythonize::depythonize_bound(structure.clone().into_any())
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyTypeError, _>(e.to_string()))
+}
+
+fn value_error(message: String) -> PyErr {
+    PyErr::new::<pyo3::exceptions::PyValueError, _>(message)
 }
 
 /// Generate a deterministic UUID for a collection from its name.
@@ -500,19 +432,6 @@ fn extract_label_string(py: Python, label: &PyObject) -> PyResult<String> {
 fn generate_collection_id(name: &str) -> PyResult<String> {
     let namespace = get_required_namespace()?;
     Ok(core_generate_collection(&namespace, name).to_string())
-}
-
-/// Generate a deterministic UUID for a concept from its collection and label.
-///
-/// Uses: uuid5(collection_id_as_uuid, label_string)
-fn generate_concept_id(collection_id: &str, label_string: &str) -> PyResult<String> {
-    let namespace = Uuid::parse_str(collection_id).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Collection ID must be a valid UUID for auto-generation: {}",
-            e
-        ))
-    })?;
-    Ok(core_generate_concept(&namespace, label_string).to_string())
 }
 
 // =============================================================================
@@ -812,7 +731,10 @@ impl RdmCollection {
 
         // Add each label as a concept
         for label in labels {
-            collection.add_from_label(py, label, None)?;
+            collection
+                .inner
+                .add_from_label(&rdm_label(py, &label)?, None)
+                .map_err(value_error)?;
         }
 
         Ok(collection)
@@ -860,7 +782,6 @@ impl RdmCollection {
     #[staticmethod]
     #[pyo3(signature = (name, structure, id=None, node_type=None))]
     fn from_nested_labels(
-        py: Python,
         name: String,
         structure: &Bound<'_, PyDict>,
         id: Option<String>,
@@ -876,36 +797,11 @@ impl RdmCollection {
             inner: CoreRdmCollection::with_name(collection_id, name),
             node_type: node_type.unwrap_or_else(|| "ConceptScheme".to_string()),
         };
-
-        // Recursive helper to add concepts from nested structure
-        fn add_nested(
-            py: Python,
-            collection: &mut RdmCollection,
-            structure: &Bound<'_, PyDict>,
-            parent_id: Option<String>,
-        ) -> PyResult<()> {
-            for (key, value) in structure.iter() {
-                // Key is the label (string or multilingual dict)
-                let label: PyObject = key.into_py(py);
-
-                // Add concept (as child if parent_id is set)
-                let concept_id = if let Some(ref pid) = parent_id {
-                    collection.add_child_from_label(py, pid.clone(), label, None)?
-                } else {
-                    collection.add_from_label(py, label, None)?
-                };
-
-                // If value is a dict, recurse for children
-                if let Ok(children_dict) = value.downcast::<PyDict>() {
-                    add_nested(py, collection, children_dict, Some(concept_id))?;
-                }
-                // If value is None or anything else, it's a leaf node (already added)
-            }
-            Ok(())
-        }
-
-        add_nested(py, &mut collection, structure, None)?;
-
+        // Core's nested merge into the empty collection: each label once.
+        collection
+            .inner
+            .update_from_nested_labels(&nested_labels(structure)?)
+            .map_err(value_error)?;
         Ok(collection)
     }
 
@@ -956,58 +852,9 @@ impl RdmCollection {
         label: PyObject,
         id: Option<String>,
     ) -> PyResult<String> {
-        // Extract pref_label as HashMap and get deterministic string for ID generation
-        // Labels are trimmed to normalize whitespace
-        let (pref_label, label_string): (BTreeMap<String, CoreRdmValue>, String) =
-            if let Ok(s) = label.extract::<String>(py) {
-                let trimmed = s.trim().to_string();
-                let lang = get_current_language();
-                let mut map = BTreeMap::new();
-                map.insert(
-                    lang,
-                    CoreRdmValue::new("__pending__".to_string(), trimmed.clone()),
-                );
-                (map, trimmed)
-            } else if let Ok(dict) = label.bind(py).downcast::<PyDict>() {
-                let mut map = BTreeMap::new();
-                for (key, value) in dict.iter() {
-                    let lang: String = key.extract()?;
-                    let label_str: String = value.extract()?;
-                    map.insert(
-                        lang,
-                        CoreRdmValue::new("__pending__".to_string(), label_str.trim().to_string()),
-                    );
-                }
-                // Get deterministic string from multilingual dict (uses trimmed values)
-                let det_string = label_to_deterministic_string(py, &label)?
-                    .trim()
-                    .to_string();
-                (map, det_string)
-            } else {
-                return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                    "label must be a string or dict of {language: label}",
-                ));
-            };
-
-        // Determine the concept ID
-        let concept_id = match id {
-            Some(explicit_id) => explicit_id,
-            None => generate_concept_id(&self.inner.id, &label_string)?,
-        };
-
-        let concept = CoreRdmConcept {
-            id: concept_id.clone(),
-            uri: None,
-            pref_label,
-            alt_labels: HashMap::new(),
-            broader: vec![],
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
-        };
-
-        self.inner.add_concept(concept);
-        Ok(concept_id)
+        self.inner
+            .add_from_label(&rdm_label(py, &label)?, id)
+            .map_err(value_error)
     }
 
     /// Add a child concept under an existing parent concept.
@@ -1038,72 +885,9 @@ impl RdmCollection {
         label: PyObject,
         id: Option<String>,
     ) -> PyResult<String> {
-        // Verify parent exists
-        if !self.inner.has_concept(&parent_id) {
-            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Parent concept '{}' not found in collection",
-                parent_id
-            )));
-        }
-
-        // Extract pref_label as HashMap and get deterministic string for ID generation
-        // Labels are trimmed to normalize whitespace
-        let (pref_label, label_string): (BTreeMap<String, CoreRdmValue>, String) =
-            if let Ok(s) = label.extract::<String>(py) {
-                let trimmed = s.trim().to_string();
-                let lang = get_current_language();
-                let mut map = BTreeMap::new();
-                map.insert(
-                    lang,
-                    CoreRdmValue::new("__pending__".to_string(), trimmed.clone()),
-                );
-                (map, trimmed)
-            } else if let Ok(dict) = label.bind(py).downcast::<PyDict>() {
-                let mut map = BTreeMap::new();
-                for (key, value) in dict.iter() {
-                    let lang: String = key.extract()?;
-                    let label_str: String = value.extract()?;
-                    map.insert(
-                        lang,
-                        CoreRdmValue::new("__pending__".to_string(), label_str.trim().to_string()),
-                    );
-                }
-                // Get deterministic string from multilingual dict (uses trimmed values)
-                let det_string = label_to_deterministic_string(py, &label)?
-                    .trim()
-                    .to_string();
-                (map, det_string)
-            } else {
-                return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                    "label must be a string or dict of {language: label}",
-                ));
-            };
-
-        // Determine the concept ID
-        let concept_id = match id {
-            Some(explicit_id) => explicit_id,
-            None => generate_concept_id(&self.inner.id, &label_string)?,
-        };
-
-        // Create concept with broader set to parent
-        let concept = CoreRdmConcept {
-            id: concept_id.clone(),
-            uri: None,
-            pref_label,
-            alt_labels: HashMap::new(),
-            broader: vec![parent_id.clone()],
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
-        };
-
-        // Update parent's narrower list
-        if let Some(parent) = self.inner.get_concept_mut(&parent_id) {
-            parent.narrower.push(concept_id.clone());
-        }
-
-        self.inner.add_concept(concept);
-        Ok(concept_id)
+        self.inner
+            .add_child_from_label(&parent_id, &rdm_label(py, &label)?, id)
+            .map_err(value_error)
     }
 
     /// Merge additional flat labels into this collection, skipping duplicates.
@@ -1122,17 +906,9 @@ impl RdmCollection {
     ///     # added == 1 (Green skipped, Blue added)
     #[pyo3(signature = (labels,))]
     fn update_from_labels(&mut self, py: Python, labels: Vec<PyObject>) -> PyResult<usize> {
-        let mut added = 0;
-        for label in labels {
-            let label_string = extract_label_string(py, &label)?;
-            let concept_id = generate_concept_id(&self.inner.id, &label_string)?;
-            if self.inner.has_concept(&concept_id) {
-                continue;
-            }
-            self.add_from_label(py, label, None)?;
-            added += 1;
-        }
-        Ok(added)
+        self.inner
+            .update_from_labels(&rdm_labels(py, &labels)?)
+            .map_err(value_error)
     }
 
     /// Merge additional hierarchical entries into this collection, skipping duplicates.
@@ -1152,46 +928,10 @@ impl RdmCollection {
     ///     added = col.update_from_nested_labels({"Mammals": {"Cats": None}, "Birds": None})
     ///     # added == 2 (Mammals skipped, Cats and Birds added)
     #[pyo3(signature = (structure,))]
-    fn update_from_nested_labels(
-        &mut self,
-        py: Python,
-        structure: &Bound<'_, PyDict>,
-    ) -> PyResult<usize> {
-        fn merge_nested(
-            py: Python,
-            collection: &mut RdmCollection,
-            structure: &Bound<'_, PyDict>,
-            parent_id: Option<String>,
-        ) -> PyResult<usize> {
-            let mut added = 0;
-            for (key, value) in structure.iter() {
-                let label: PyObject = key.into_py(py);
-                let label_string = extract_label_string(py, &label)?;
-                let concept_id = generate_concept_id(&collection.inner.id, &label_string)?;
-
-                if collection.inner.has_concept(&concept_id) {
-                    // Already exists — recurse for potential new children
-                    if let Ok(children_dict) = value.downcast::<PyDict>() {
-                        added += merge_nested(py, collection, children_dict, Some(concept_id))?;
-                    }
-                } else {
-                    // New concept
-                    if let Some(ref pid) = parent_id {
-                        collection.add_child_from_label(py, pid.clone(), label, None)?;
-                    } else {
-                        collection.add_from_label(py, label, None)?;
-                    }
-                    added += 1;
-
-                    if let Ok(children_dict) = value.downcast::<PyDict>() {
-                        added += merge_nested(py, collection, children_dict, Some(concept_id))?;
-                    }
-                }
-            }
-            Ok(added)
-        }
-
-        merge_nested(py, self, structure, None)
+    fn update_from_nested_labels(&mut self, structure: &Bound<'_, PyDict>) -> PyResult<usize> {
+        self.inner
+            .update_from_nested_labels(&nested_labels(structure)?)
+            .map_err(value_error)
     }
 
     /// Look up a concept by ID
@@ -1337,6 +1077,12 @@ impl RdmCollection {
         Ok(collection_to_skos_xml(&skos_collection, base_uri))
     }
 
+    /// The collection as core serialises it, `{id, name, concepts}`: what
+    /// WASM's and NAPI's `getCollection` give (as `RustRdmConcept.to_dict`).
+    fn to_dict(&self, py: Python) -> PyResult<PyObject> {
+        to_py(py, &self.inner)
+    }
+
     /// Export collection to simplified JSON format (Arches prebuild compatible).
     ///
     /// This produces a JSON structure matching the format used by arches-orm's
@@ -1474,9 +1220,21 @@ impl RdmCache {
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
     }
 
-    /// Add a pre-built collection
-    fn add_collection(&mut self, collection: RdmCollection) {
-        self.inner.add_collection(collection.into_inner());
+    /// Add (merging into any of the same id) a collection: a RustRdmCollection,
+    /// or a dict as core serialises one, `{id, name, concepts}` (what
+    /// `RustRdmCollection.to_dict` gives, and WASM's and NAPI's `addCollection`
+    /// take).
+    fn add_collection(&mut self, py: Python, collection: PyObject) -> PyResult<()> {
+        let collection = match collection.extract::<RdmCollection>(py) {
+            Ok(collection) => collection.into_inner(),
+            Err(_) => pythonize::depythonize_bound(collection.bind(py).clone()).map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
+                    "collection must be a RustRdmCollection or a {{id, name, concepts}} dict: {e}"
+                ))
+            })?,
+        };
+        self.inner.add_collection(collection);
+        Ok(())
     }
 
     /// Merge additional flat labels into an existing collection in the cache.
@@ -1500,21 +1258,9 @@ impl RdmCache {
         collection_id: String,
         labels: Vec<PyObject>,
     ) -> PyResult<usize> {
-        // Clone out, mutate via the Python wrapper, put back
-        let core_coll = self
-            .inner
-            .get_collection(&collection_id)
-            .ok_or_else(|| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                    "Collection '{}' not found in cache",
-                    collection_id
-                ))
-            })?
-            .clone();
-        let mut wrapper = RdmCollection::from_core(core_coll);
-        let added = wrapper.update_from_labels(py, labels)?;
-        self.inner.add_collection(wrapper.into_inner());
-        Ok(added)
+        self.inner
+            .update_collection(&collection_id, &rdm_labels(py, &labels)?)
+            .map_err(value_error)
     }
 
     /// Merge additional hierarchical entries into an existing collection in the cache.
@@ -1534,24 +1280,27 @@ impl RdmCache {
     #[pyo3(signature = (collection_id, structure))]
     fn update_collection_nested(
         &mut self,
-        py: Python,
         collection_id: String,
         structure: &Bound<'_, PyDict>,
     ) -> PyResult<usize> {
-        let core_coll = self
-            .inner
-            .get_collection(&collection_id)
-            .ok_or_else(|| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                    "Collection '{}' not found in cache",
-                    collection_id
-                ))
-            })?
-            .clone();
-        let mut wrapper = RdmCollection::from_core(core_coll);
-        let added = wrapper.update_from_nested_labels(py, structure)?;
-        self.inner.add_collection(wrapper.into_inner());
-        Ok(added)
+        self.inner
+            .update_collection_nested(&collection_id, &nested_labels(structure)?)
+            .map_err(value_error)
+    }
+
+    /// Add the SKOS collection in `json_str` (one, or an array), as NAPI's
+    /// and WASM's `loadCollectionJson`.
+    fn load_collection_json(&mut self, json_str: &str) -> PyResult<()> {
+        self.inner
+            .add_from_skos_json(json_str)
+            .map(|_| ())
+            .map_err(value_error)
+    }
+
+    /// Add the SKOS collections in `json_str` (an array, or one), as NAPI's
+    /// and WASM's `loadFromSkosJson`.
+    fn load_from_skos_json(&mut self, json_str: &str) -> PyResult<()> {
+        self.load_collection_json(json_str)
     }
 
     /// Add collection(s) from SKOS RDF/XML

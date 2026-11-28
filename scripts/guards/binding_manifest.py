@@ -105,9 +105,8 @@ ECO_FS = "ecosystem: reads or writes the filesystem, which WASM has not"
 GAP_FS = "gap: Node has a filesystem; NAPI lacks this file-based form"
 ECO_PLAIN_JSON = "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)"
 ECO_DATACLASS = "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
-GAP_RDM_GLOBAL = "gap: Python-only global-cache reads and collection editing, not yet on WASM/NAPI (A-6)"
-GAP_RDM_EDITING = "gap: Python-only collection editing and label search, not yet on WASM/NAPI (A-7)"
-GAP_RDM_NAPI_LOADERS = "gap: NAPI's own collection loaders (collection JSON, SKOS JSON), not on WASM/Python (A-7)"
+ECO_RDM_LOADER = ("ecosystem: Python's async loader callback (an awaitable per missing collection); "
+                  "JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection")
 GAP_EXTENSIONS = "gap: the extension registry functions differ per binding (A-6, G)"
 
 # Why a binding lacks something (PARITY-RESEARCH.md A-6/A-7). Keys are
@@ -162,8 +161,6 @@ REASONS = [
     ("fn:coerce_with_extension", {"wasm": GAP_EXTENSIONS}),
     ("fn:coerce_*", {"napi": "gap: NAPI has no standalone coercion functions; its ORM coerces inside the instance wrapper (A-6)"}),
     ("class:coercionResult", {"napi": "gap: NAPI has no standalone coercion functions (A-6)"}),
-    ("fn:*global_rdm*", {"wasm": GAP_RDM_GLOBAL, "napi": GAP_RDM_GLOBAL, "python": GAP_RDM_GLOBAL}),
-    ("fn:*global_cache*", {"wasm": GAP_RDM_GLOBAL, "napi": GAP_RDM_GLOBAL, "python": GAP_RDM_GLOBAL}),
     ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
     ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
     ("fn:*widget*", {"wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
@@ -203,8 +200,8 @@ REASONS = [
     ("op:staticDomainValue.to_dict", {"wasm": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)",
                                       "napi": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)"}),
     ("op:pseudoNode.*", {"python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"}),
-    ("op:rdmCache.load_*", {"wasm": GAP_RDM_NAPI_LOADERS, "python": GAP_RDM_NAPI_LOADERS}),
-    ("op:rdmCache.*", {"wasm": GAP_RDM_EDITING, "napi": GAP_RDM_EDITING}),
+    ("op:rdmCache.loader", {"wasm": ECO_RDM_LOADER, "napi": ECO_RDM_LOADER}),
+    ("op:rdmCache.fetch_if_missing", {"wasm": ECO_RDM_LOADER, "napi": ECO_RDM_LOADER}),
     ("op:resourceRegistry.load_prebuild_business_data", {"wasm": "ecosystem: WASM has no filesystem"}),
     ("op:resourceRegistry.contains", {"python": "ecosystem: `resource_id in registry`"}),
     ("op:resourceRegistry.length", {"python": "ecosystem: len(registry)"}),

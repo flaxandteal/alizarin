@@ -10,8 +10,30 @@
 //! const label = cache.lookupLabel(collectionId, conceptId, "en");
 //! ```
 
-use alizarin_core::rdm_cache::RdmCache;
+use alizarin_core::rdm_cache::{RdmCache, RdmCollection};
+use alizarin_core::rdm_editing::{NestedLabels, RdmLabel};
 use wasm_bindgen::prelude::*;
+
+fn to_js<T: serde::Serialize + ?Sized>(value: &T) -> Result<JsValue, JsError> {
+    crate::js_json::to_value(value).map_err(|e| JsError::new(&format!("Serialization error: {e}")))
+}
+
+fn to_js_or_null<T: serde::Serialize>(value: Option<&T>) -> Result<JsValue, JsError> {
+    value.map_or(Ok(JsValue::NULL), to_js)
+}
+
+/// Labels (strings or `{language: label}` objects) as core's `RdmLabel`s.
+fn rdm_labels(labels: JsValue) -> Result<Vec<RdmLabel>, JsError> {
+    crate::js_json::from_value(labels)
+        .map_err(|_| JsError::new("labels must be strings or objects of {language: label}"))
+}
+
+/// A nested label structure, through its JSON text so its key order holds.
+fn nested_labels(structure: &JsValue) -> Result<NestedLabels, JsError> {
+    let json = js_sys::JSON::stringify(structure)
+        .map_err(|_| JsError::new("Invalid nested labels: not JSON"))?;
+    NestedLabels::from_json(&String::from(json)).map_err(|e| JsError::new(&e))
+}
 
 // =============================================================================
 // RDM Cache (WASM-exported); lookupValue returns core's RdmValueInfo
@@ -249,6 +271,103 @@ impl WasmRdmCache {
         Ok(self.inner.add_from_skos_collections(&collections))
     }
 
+    // =========================================================================
+    // Collections and editing: core's, as NAPI's and Python's
+    // =========================================================================
+
+    /// Add (merging into any of the same id) a collection as `getCollection`
+    /// gives it: `{id, name, concepts}`.
+    #[wasm_bindgen(js_name = addCollection)]
+    pub fn add_collection(&mut self, collection: JsValue) -> Result<(), JsError> {
+        let collection: RdmCollection = crate::js_json::from_value(collection)
+            .map_err(|e| JsError::new(&format!("Invalid collection: {e}")))?;
+        self.inner.add_collection(collection);
+        Ok(())
+    }
+
+    /// A collection as core serialises it, `{id, name, concepts}`, or null.
+    #[wasm_bindgen(js_name = getCollection)]
+    pub fn get_collection(&self, collection_id: &str) -> Result<JsValue, JsError> {
+        to_js_or_null(self.inner.get_collection(collection_id))
+    }
+
+    /// Remove a collection, as `removeCollection` without its result.
+    #[wasm_bindgen(js_name = clearCollection)]
+    pub fn clear_collection(&mut self, collection_id: &str) {
+        self.inner.remove_collection(collection_id);
+    }
+
+    /// Whether a concept is in a collection.
+    #[wasm_bindgen(js_name = validateConcept)]
+    pub fn validate_concept(&self, collection_id: &str, concept_id: &str) -> bool {
+        self.inner.validate_concept(collection_id, concept_id)
+    }
+
+    /// The one concept with label `label` in a collection, or null if none or
+    /// several.
+    #[wasm_bindgen(js_name = lookupByLabel)]
+    pub fn lookup_by_label(&self, collection_id: &str, label: &str) -> Result<JsValue, JsError> {
+        to_js_or_null(self.inner.lookup_by_label(collection_id, label))
+    }
+
+    /// Every concept with label `label` in a collection.
+    #[wasm_bindgen(js_name = lookupAllByLabel)]
+    pub fn lookup_all_by_label(
+        &self,
+        collection_id: &str,
+        label: &str,
+    ) -> Result<JsValue, JsError> {
+        to_js(&self.inner.lookup_all_by_label(collection_id, label))
+    }
+
+    /// Every concept matching `query` in any collection, as `[collectionId,
+    /// concept]` pairs.
+    #[wasm_bindgen(js_name = searchAll)]
+    pub fn search_all(&self, query: &str, language: Option<String>) -> Result<JsValue, JsError> {
+        to_js(&self.inner.search_all_owned(query, language.as_deref()))
+    }
+
+    /// Add `labels` (strings or `{language: label}` objects) to a collection as
+    /// top-level concepts, skipping those already there: how many were added.
+    #[wasm_bindgen(js_name = updateCollection)]
+    pub fn update_collection(
+        &mut self,
+        collection_id: &str,
+        labels: JsValue,
+    ) -> Result<usize, JsError> {
+        self.inner
+            .update_collection(collection_id, &rdm_labels(labels)?)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Add a nested `{label: null | {child: …}}` structure to a collection, in
+    /// its key order, skipping labels already there: how many were added.
+    #[wasm_bindgen(js_name = updateCollectionNested)]
+    pub fn update_collection_nested(
+        &mut self,
+        collection_id: &str,
+        structure: JsValue,
+    ) -> Result<usize, JsError> {
+        self.inner
+            .update_collection_nested(collection_id, &nested_labels(&structure)?)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Add the SKOS collection in `jsonStr` (one, or an array), as NAPI's.
+    #[wasm_bindgen(js_name = loadCollectionJson)]
+    pub fn load_collection_json(&mut self, json_str: &str) -> Result<(), JsError> {
+        self.inner
+            .add_from_skos_json(json_str)
+            .map(|_| ())
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Add the SKOS collections in `jsonStr` (an array, or one), as NAPI's.
+    #[wasm_bindgen(js_name = loadFromSkosJson)]
+    pub fn load_from_skos_json(&mut self, json_str: &str) -> Result<(), JsError> {
+        self.load_collection_json(json_str)
+    }
+
     /// Clear all cached collections
     #[wasm_bindgen]
     pub fn clear(&mut self) {
@@ -362,6 +481,87 @@ pub fn global_rdm_get_parent_id(collection_id: &str, concept_id: &str) -> JsValu
 #[wasm_bindgen(js_name = globalRdmGetCollectionIds)]
 pub fn global_rdm_get_collection_ids() -> Vec<String> {
     alizarin_core::global_rdm_get_collection_ids()
+}
+
+// Global-cache reads and editing: core's, as NAPI's and Python's.
+
+/// A copy of the global RDM cache, or null if none is set.
+#[wasm_bindgen(js_name = getGlobalRdmCache, unchecked_return_type = "WasmRdmCache | null")]
+pub fn get_global_rdm_cache() -> JsValue {
+    alizarin_core::get_global_rdm_cache()
+        .map_or(JsValue::NULL, |inner| WasmRdmCache { inner }.into())
+}
+
+/// Value `valueId` of a collection in the global RDM cache, as
+/// `{id, value, conceptId, language}`, or null.
+#[wasm_bindgen(js_name = globalRdmLookupValue)]
+pub fn global_rdm_lookup_value(collection_id: &str, value_id: &str) -> Result<JsValue, JsError> {
+    to_js_or_null(alizarin_core::global_rdm_lookup_value(collection_id, value_id).as_ref())
+}
+
+/// A concept's preferred label in `language` (else English, else its first)
+/// in the global RDM cache, as `{id, value, conceptId, language}`, or null.
+#[wasm_bindgen(js_name = globalRdmConceptPrefLabel)]
+pub fn global_rdm_concept_pref_label(
+    collection_id: &str,
+    concept_id: &str,
+    language: &str,
+) -> Result<JsValue, JsError> {
+    to_js_or_null(
+        alizarin_core::global_rdm_concept_pref_label(collection_id, concept_id, language).as_ref(),
+    )
+}
+
+/// Add the SKOS collections in `jsonContent` (one or an array) to the global
+/// RDM cache: their ids.
+#[wasm_bindgen(js_name = addFromSkosJsonToGlobalCache)]
+pub fn add_from_skos_json_to_global_cache(json_content: &str) -> Result<Vec<String>, JsError> {
+    alizarin_core::add_to_global_rdm_cache_from_skos_json(json_content)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// Fold `sourceIds` into collection `targetId` in the global RDM cache,
+/// removing the other sources: how many were removed.
+#[wasm_bindgen(js_name = composeCollectionsInGlobalCache)]
+pub fn compose_collections_in_global_cache(
+    target_id: &str,
+    source_ids: Vec<String>,
+    target_name: Option<String>,
+) -> usize {
+    alizarin_core::compose_collections_in_global_rdm_cache(target_id, target_name, &source_ids)
+}
+
+/// The compositions in a CSV (`target`, `sources`, `name`) applied to the
+/// global RDM cache: each composed target's id.
+#[wasm_bindgen(js_name = composeCollectionsFromCsvInGlobalCache)]
+pub fn compose_collections_from_csv_in_global_cache(
+    csv_text: &str,
+) -> Result<Vec<String>, JsError> {
+    alizarin_core::compose_collections_from_csv_in_global_rdm_cache(csv_text)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// `updateCollection` on the global RDM cache's collection.
+#[wasm_bindgen(js_name = updateCollectionInGlobalCache)]
+pub fn update_collection_in_global_cache(
+    collection_id: &str,
+    labels: JsValue,
+) -> Result<usize, JsError> {
+    alizarin_core::update_collection_in_global_rdm_cache(collection_id, &rdm_labels(labels)?)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// `updateCollectionNested` on the global RDM cache's collection.
+#[wasm_bindgen(js_name = updateCollectionNestedInGlobalCache)]
+pub fn update_collection_nested_in_global_cache(
+    collection_id: &str,
+    structure: JsValue,
+) -> Result<usize, JsError> {
+    alizarin_core::update_collection_nested_in_global_rdm_cache(
+        collection_id,
+        &nested_labels(&structure)?,
+    )
+    .map_err(|e| JsError::new(&e))
 }
 
 #[cfg(test)]

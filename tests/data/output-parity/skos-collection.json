@@ -1,0 +1,13 @@
+{
+  "id": "c1c1c1c1-0000-4000-8000-000000000001",
+  "prefLabels": {"en": {"id": "c1c1c1c1-0000-4000-8000-0000000000a1", "value": "Materials"}},
+  "concepts": {
+    "c1c1c1c1-0000-4000-8000-000000000002": {
+      "id": "c1c1c1c1-0000-4000-8000-000000000002",
+      "prefLabels": {"en": {"id": "c1c1c1c1-0000-4000-8000-0000000000a2", "value": "Stone"}},
+      "source": null,
+      "sortOrder": null,
+      "children": null
+    }
+  }
+}
