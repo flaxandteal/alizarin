@@ -265,18 +265,17 @@ pub fn update_model<R>(
     Ok(result)
 }
 
-/// Set the permission rules on the model `id` names. Keys may be node aliases
-/// or nodegroup ids: aliases resolve to nodegroup ids here, once, so every
-/// binding and every check (tile filtering, pruning) sees the same keys.
+/// Set the permission rules on the model `id` names. Keys are nodegroup ids,
+/// `""` (the root) or grouping nodes' aliases (see [`resolve_permission_keys`]):
+/// aliases resolve to nodegroup ids here, once, so every binding and every
+/// check (tile filtering, pruning) sees the same keys. Any other key is an
+/// error, and nothing changes.
 pub fn set_model_permissions(
     id: &str,
     rules: HashMap<String, PermissionRule>,
 ) -> Result<(), String> {
-    let graph_id = get_model(id)
-        .map(|model| model.get_graph_arc().graph_id().to_string())
-        .unwrap_or_else(|| id.to_string());
-    let resolved = resolve_permission_keys(&graph_id, rules);
     update_model(id, |model| {
+        let resolved = resolve_permission_keys(&model.get_graph_arc(), rules)?;
         model.set_permitted_nodegroups_rules(resolved);
         Ok(())
     })
@@ -321,40 +320,68 @@ pub fn clear_model_registry() {
 // Permission keys
 // ============================================================================
 
-/// Resolve permission keys from aliases to nodegroup IDs where possible.
-///
-/// Builds an alias→nodegroup_id map from the graph (O(N) on nodes, done once
-/// at set-time). Keys that are already nodegroup IDs pass through unchanged.
+/// Resolve permission keys to nodegroup ids. A key is `""` (the root), a
+/// nodegroup id, or the alias of a nodegroup's grouping node (its nodeid is
+/// the nodegroup id). Anything else is an error, every one reported at once:
+/// another node's alias, lifted to its nodegroup, would permit its siblings
+/// too, and an unknown key would quietly do nothing.
 fn resolve_permission_keys(
-    graph_id: &str,
+    graph: &StaticGraph,
     rules: HashMap<String, PermissionRule>,
-) -> HashMap<String, PermissionRule> {
-    let graph = match get_graph(graph_id) {
-        Some(g) => g,
-        None => return rules, // No graph registered, pass through as-is
-    };
-
-    // Build alias → nodegroup_id mapping from graph nodes
-    let alias_to_ng: HashMap<&str, &str> = graph
+) -> Result<HashMap<String, PermissionRule>, String> {
+    let nodegroup_ids: HashSet<&str> = graph
+        .nodegroups
+        .iter()
+        .map(|ng| ng.nodegroupid.as_str())
+        .chain(graph.nodes.iter().filter_map(|n| n.nodegroup_id.as_deref()))
+        .collect();
+    let nodes_by_alias: HashMap<&str, &crate::StaticNode> = graph
         .nodes
         .iter()
-        .filter_map(|n| match (n.alias.as_deref(), n.nodegroup_id.as_deref()) {
-            (Some(alias), Some(ng_id)) if !alias.is_empty() => Some((alias, ng_id)),
-            _ => None,
-        })
+        .filter_map(|n| Some((n.alias.as_deref().filter(|a| !a.is_empty())?, n)))
         .collect();
 
-    rules
-        .into_iter()
-        .map(|(key, rule)| {
-            if let Some(&ng_id) = alias_to_ng.get(key.as_str()) {
-                (ng_id.to_string(), rule)
-            } else {
-                // Already a nodegroup ID, or unknown alias — pass through
-                (key, rule)
+    let mut resolved = HashMap::with_capacity(rules.len());
+    let mut errors = Vec::new();
+    for (key, rule) in rules {
+        let nodegroup_id = if key.is_empty() || nodegroup_ids.contains(key.as_str()) {
+            key.clone()
+        } else if let Some(node) = nodes_by_alias.get(key.as_str()) {
+            match node.nodegroup_id.as_deref() {
+                Some(ng) if ng == node.nodeid => ng.to_string(),
+                Some(ng) => {
+                    errors.push(format!(
+                        "'{key}': not a grouping node; its nodegroup is {ng}, which a rule \
+                         would grant or deny with all its nodes"
+                    ));
+                    continue;
+                }
+                None => {
+                    errors.push(format!("'{key}': the root node; its key is \"\""));
+                    continue;
+                }
             }
-        })
-        .collect()
+        } else {
+            errors.push(format!(
+                "'{key}': not a nodegroup id or a grouping node's alias"
+            ));
+            continue;
+        };
+        if resolved.insert(nodegroup_id.clone(), rule).is_some() {
+            errors.push(format!(
+                "'{key}': nodegroup {nodegroup_id} has a rule already"
+            ));
+        }
+    }
+    if errors.is_empty() {
+        Ok(resolved)
+    } else {
+        errors.sort();
+        Err(format!(
+            "Permission key errors:\n  - {}",
+            errors.join("\n  - ")
+        ))
+    }
 }
 
 // ============================================================================
@@ -782,18 +809,24 @@ mod tests {
         assert!(!is_graph_registered("test-graph-3"));
     }
 
-    /// A graph with one aliased value node (`name`) in nodegroup `ng1`.
+    /// A graph with one nodegroup `ng1`: its grouping node `name` and another
+    /// node, `detail`.
     fn create_aliased_graph(graph_id: &str) -> StaticGraph {
         let json = serde_json::json!({
             "graphid": graph_id,
             "name": {"en": "Test Graph"},
             "root": {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": graph_id},
             "nodes": [
-                {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": graph_id},
+                {"nodeid": "root", "name": "Root", "alias": "root", "datatype": "semantic",
+                 "graph_id": graph_id},
                 {"nodeid": "ng1", "name": "Name", "alias": "name", "datatype": "string",
+                 "nodegroup_id": "ng1", "graph_id": graph_id},
+                {"nodeid": "detail", "name": "Detail", "alias": "detail", "datatype": "string",
                  "nodegroup_id": "ng1", "graph_id": graph_id}
             ],
             "edges": [{"edgeid": "e1", "domainnode_id": "root", "rangenode_id": "ng1",
+                       "graph_id": graph_id},
+                      {"edgeid": "e2", "domainnode_id": "ng1", "rangenode_id": "detail",
                        "graph_id": graph_id}],
             "nodegroups": [{"nodegroupid": "ng1", "cardinality": "1"}]
         });
@@ -826,6 +859,40 @@ mod tests {
 
         unregister_model(graph_id);
         assert!(get_model(graph_id).is_none());
+        unregister_graph(graph_id);
+    }
+
+    #[test]
+    fn a_permission_key_is_a_nodegroup_the_root_or_a_grouping_nodes_alias() {
+        let graph_id = "test-model-4";
+        register_model(Arc::new(create_aliased_graph(graph_id)), false).unwrap();
+        let set = |keys: &[&str]| {
+            let rules = keys
+                .iter()
+                .map(|k| (k.to_string(), PermissionRule::Boolean(true)))
+                .collect();
+            set_model_permissions(graph_id, rules)
+        };
+        set(&["", "ng1"]).unwrap();
+        set(&["name"]).unwrap();
+
+        // Not a grouping node: a rule on its nodegroup would cover `name` too.
+        // Unknown keys, the root's alias and two keys for one nodegroup fail,
+        // all in one error, and the rules already set stay.
+        let err = set(&["detail", "nope", "root", "ng1", "name"]).unwrap_err();
+        assert!(
+            err.contains("'detail': not a grouping node; its nodegroup is ng1"),
+            "{err}"
+        );
+        assert!(err.contains("'nope': not a nodegroup id"), "{err}");
+        assert!(
+            err.contains("'root': the root node; its key is \"\""),
+            "{err}"
+        );
+        assert!(err.contains("nodegroup ng1 has a rule already"), "{err}");
+        assert!(get_model(graph_id).unwrap().is_nodegroup_permitted("ng1"));
+
+        unregister_model(graph_id);
         unregister_graph(graph_id);
     }
 

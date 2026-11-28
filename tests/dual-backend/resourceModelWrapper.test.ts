@@ -17,7 +17,9 @@ import {
 } from '../../js/static-types';
 import { ResourceModelWrapper, GraphMutator, createWKRM } from '../../js/graphManager';
 import { IWKRM } from '../../js/interfaces';
-import { getBackend, createStaticGraphMeta, createStaticGraph as createStaticGraphRaw } from '../../js/backend';
+import { getBackend, createStaticGraphMeta, createStaticGraph as createStaticGraphRaw, parseStaticGraph } from '../../js/backend';
+import * as fs from "fs";
+import * as path from "path";
 import * as GroupJSON from "../data/models/Group.json";
 
 // Helper: create a WKRM for a graph (backend-agnostic)
@@ -310,6 +312,34 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     wrapper.setPermittedNodegroups(permissions);
 
     assert.isFalse(wrapper.isNodegroupPermitted(childNode.nodegroup_id!, null));
+  });
+
+  test("isNodegroupPermitted > a nodegroup without a rule takes the default, rules set or not", () => {
+    const { mutatedGraph } = createGraphWithChild("field");
+    const wrapper = wrapGraph(mutatedGraph, true);
+    const field = wrapper.getNodeObjectFromAlias("field");
+
+    wrapper.setPermittedNodegroups(new Map([[field.nodegroup_id!, false]]));
+
+    // The root has no rule here, so is permitted, as core says.
+    assert.isTrue(wrapper.isNodegroupPermitted("", null));
+    assert.isFalse(wrapper.isNodegroupPermitted(field.nodegroup_id!, null));
+    assert.deepEqual(wrapper.getPermittedNodegroups(), new Map([["", true], [field.nodegroup_id!, false]]));
+  });
+
+  test("setPermittedNodegroups > rejects keys other than a nodegroup, the root and a grouping node's alias", () => {
+    // part_label is in part's nodegroup without grouping it: a rule on it,
+    // lifted to the nodegroup, would grant or deny part too.
+    const graph = parseStaticGraph(fs.readFileSync(path.join(__dirname, "../data/output-parity/graph.json"), "utf8"));
+    const wrapper = wrapGraph(graph, false);
+    wrapper.setPermittedNodegroups(new Map([["part", true]]));
+
+    assert.throws(
+      () => wrapper.setPermittedNodegroups(new Map<string, boolean>([["part_label", false], ["nope", true]])),
+      /'nope': not a nodegroup id[\s\S]*'part_label': not a grouping node/,
+    );
+    // Nothing changed.
+    assert.isTrue(wrapper.isNodegroupPermitted(wrapper.getNodeObjectFromAlias("part").nodegroup_id!, null));
   });
 
   // =========================================================================

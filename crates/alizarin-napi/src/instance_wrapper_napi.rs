@@ -2171,12 +2171,14 @@ impl NapiResourceModelWrapper {
     // Permission management
     // =========================================================================
 
-    /// Get permitted nodegroups as boolean map.
+    /// Each nodegroup's effective rule (its own, else the default) and the
+    /// root's, as core's `PermissionRule::rules_to_json`, as on WASM and Python.
     #[napi(js_name = "getPermittedNodegroups")]
-    pub fn get_permitted_nodegroups(&self) -> HashMap<String, bool> {
-        self.model()
-            .map(|model| model.get_permitted_nodegroups_bool())
-            .unwrap_or_default()
+    pub fn get_permitted_nodegroups(&self) -> Result<serde_json::Value> {
+        let model = self.model()?;
+        Ok(PermissionRule::rules_to_json(
+            model.get_permitted_nodegroups_rules(),
+        ))
     }
 
     /// Check if a nodegroup is permitted.

@@ -61,7 +61,6 @@ class ResourceModelWrapper(Generic[RIVM]):
         "nodes",
         "edges",
         "nodegroups",
-        "_permitted_nodegroups",
         "_nodes_by_alias",
         "_rust_model",
         "_default_allow",
@@ -97,9 +96,6 @@ class ResourceModelWrapper(Generic[RIVM]):
         self.edges: Optional[Dict[str, List[StaticEdge]]] = None
         self.nodegroups: Optional[Dict[str, StaticNodegroup]] = None
         self._nodes_by_alias: Optional[Dict[str, StaticNode]] = None
-
-        # Permissions
-        self._permitted_nodegroups: Dict[str, PermissionValue] = {}
 
         # Rust-side model wrapper for delegation
         self._rust_model: Any = None
@@ -390,22 +386,13 @@ class ResourceModelWrapper(Generic[RIVM]):
 
     def get_permitted_nodegroups(self) -> Dict[str, PermissionValue]:
         """
-        Get the current permission map.
+        Core's effective rules, as TypeScript's: each nodegroup's own rule,
+        else the model's default_allow, and the root's ("").
 
         Returns:
             Dictionary mapping nodegroup ID to permission rule (bool or conditional)
         """
-        if not self._permitted_nodegroups:
-            # Default: all permitted
-            nodes = self.get_node_objects()
-            self._permitted_nodegroups = {"": True}  # Root always permitted
-
-            for node in nodes.values():
-                ng_id = node.nodegroup_id or ""
-                if ng_id not in self._permitted_nodegroups:
-                    self._permitted_nodegroups[ng_id] = True
-
-        return self._permitted_nodegroups
+        return self._rust_model.get_permitted_nodegroups()
 
     def set_permitted_nodegroups(
         self,
@@ -414,7 +401,9 @@ class ResourceModelWrapper(Generic[RIVM]):
         """
         Set nodegroup permissions with support for both boolean and conditional rules.
 
-        Keys can be nodegroup IDs or node aliases (for semantic nodes).
+        Keys are nodegroup IDs, "" (the root) or a grouping node's alias. Core
+        rejects any other key: another node's alias would, lifted to its
+        nodegroup, permit its siblings too.
 
         Values can be:
         - bool: True/False for simple allow/deny
@@ -425,49 +414,9 @@ class ResourceModelWrapper(Generic[RIVM]):
             permissions: Dictionary mapping nodegroup ID to permission rule
 
         Raises:
-            ValueError: If any permission rule is invalid
+            ValueError: If any rule or key is invalid (core's check, as on
+                WASM and NAPI); the rules already set then stay
         """
-        errors: List[str] = []
-
-        for key, value in permissions.items():
-            if not isinstance(key, str):
-                errors.append(f"Invalid key (not a string): {key!r}")
-                continue
-
-            if isinstance(value, bool):
-                continue  # Valid boolean permission
-
-            if isinstance(value, dict):
-                # Validate conditional permission
-                if "path" not in value:
-                    errors.append(f"Invalid conditional rule for '{key}': 'path' key is required")
-                elif not isinstance(value.get("path"), str):
-                    errors.append(f"Invalid conditional rule for '{key}': 'path' must be a string")
-                elif not value.get("path"):
-                    errors.append(f"Invalid conditional rule for '{key}': 'path' cannot be empty")
-
-                if "allowed" not in value:
-                    errors.append(f"Invalid conditional rule for '{key}': 'allowed' key is required")
-                elif not isinstance(value.get("allowed"), list):
-                    errors.append(f"Invalid conditional rule for '{key}': 'allowed' must be a list")
-                elif not value.get("allowed"):
-                    errors.append(f"Invalid conditional rule for '{key}': 'allowed' list cannot be empty")
-                else:
-                    for i, item in enumerate(value.get("allowed", [])):
-                        if not isinstance(item, str):
-                            errors.append(f"Invalid conditional rule for '{key}': 'allowed[{i}]' must be a string")
-                continue
-
-            errors.append(
-                f"Invalid permission value for '{key}': expected bool or {{path, allowed}} dict"
-            )
-
-        if errors:
-            raise ValueError(
-                "Permission validation errors:\n  - " + "\n  - ".join(errors)
-            )
-
-        self._permitted_nodegroups = permissions.copy()
         self._rust_model.set_permitted_nodegroups(permissions)
 
     def is_nodegroup_permitted(

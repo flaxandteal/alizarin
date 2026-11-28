@@ -131,7 +131,7 @@ interface IModelWrapperBackend {
 
   // Permissions
   setPermittedNodegroups(permissions: any): void;
-  getPermittedNodegroups(): Map<string, boolean> | Record<string, boolean>;
+  getPermittedNodegroups(): Record<string, PermissionValue>;
   isNodegroupPermitted(nodegroupId: string, tile?: StaticTile | null): boolean;
   setDefaultAllowAllNodegroups?(defaultAllow: boolean): void;
 

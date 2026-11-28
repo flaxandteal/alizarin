@@ -97,6 +97,27 @@ impl PermissionRule {
         }
     }
 
+    /// The rule as [`Self::from_json`] reads it, `allowed` sorted.
+    pub fn to_json(&self) -> serde_json::Value {
+        match self {
+            PermissionRule::Boolean(b) => serde_json::Value::Bool(*b),
+            PermissionRule::Conditional { path, allowed } => serde_json::json!({
+                "path": path,
+                "allowed": crate::sorted_serde::sorted_keys(allowed.iter()),
+            }),
+        }
+    }
+
+    /// Rules as [`Self::rules_from_json`] reads them: the one form every
+    /// binding's `get_permitted_nodegroups` returns.
+    pub fn rules_to_json(rules: &HashMap<String, Self>) -> serde_json::Value {
+        rules
+            .iter()
+            .map(|(key, rule)| (key.clone(), rule.to_json()))
+            .collect::<serde_json::Map<_, _>>()
+            .into()
+    }
+
     /// Check if this rule permits the nodegroup itself (not tile-level)
     /// Boolean rules return their value; Conditional rules return true
     /// (the nodegroup is permitted, individual tiles may be filtered)

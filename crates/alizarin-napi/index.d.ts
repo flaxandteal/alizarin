@@ -733,8 +733,11 @@ export declare class NapiResourceModelWrapper {
   get nodesByAlias(): Record<string, any>
   get edges(): Record<string, Array<string>>
   get nodegroups(): Record<string, any>
-  /** Get permitted nodegroups as boolean map. */
-  getPermittedNodegroups(): Record<string, boolean>
+  /**
+   * Each nodegroup's effective rule (its own, else the default) and the
+   * root's, as core's `PermissionRule::rules_to_json`, as on WASM and Python.
+   */
+  getPermittedNodegroups(): any
   /** Check if a nodegroup is permitted. */
   isNodegroupPermitted(nodegroupId: string): boolean
   /**

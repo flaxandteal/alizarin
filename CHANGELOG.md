@@ -37,6 +37,23 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `get_node_objects` and `get_node_objects_by_alias` give nodes as dicts
   (core's serialisation), not JSON strings; `get_child_nodes` is in alias
   order.
+- **Breaking** (all bindings): a permission key must be a nodegroup id, `""`
+  (the root) or the alias of a nodegroup's grouping node. Any other key is an
+  error from core, every one reported at once, and leaves the rules as they
+  were: another node's alias, lifted to its nodegroup, would grant or deny its
+  siblings too, and an unknown key quietly did nothing. TypeScript resolved an
+  alias to the node's id, core to its nodegroup; core now resolves every key.
+- `get_permitted_nodegroups` / `getPermittedNodegroups` give core's effective
+  rules on every binding: each nodegroup's own rule, else the model's default,
+  and the root's, a conditional rule as `{path, allowed}` (`allowed` sorted).
+  Natively they gave booleans; TypeScript's and Python's model wrappers gave
+  the rules last set, or, before any, every nodegroup permitted (Python, even
+  when the model denies by default).
+- TypeScript's `isNodegroupPermitted` asks core. It read the rules last set,
+  so a nodegroup without one counted as denied even when the model allows by
+  default. Its `permittedNodegroups` property is gone.
+- Python's `set_permitted_nodegroups` leaves validation to core, as on WASM
+  and NAPI; the errors are core's.
 
 ## 2.0.0-alpha.149
 

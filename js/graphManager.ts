@@ -858,8 +858,6 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   private _backend: IModelWrapperBackend;
   wkrm: IWKRM;
   viewModelClass?: ResourceInstanceViewModelConstructor<RIVM>;
-  // Supports both boolean and conditional permission rules
-  permittedNodegroups?: Map<string, PermissionValue>;
   pruneTiles: boolean = true;
   /** The resource store this model reads from. Injectable so independent layer
    *  stacks each get their own store; defaults to the shared `staticStore`. */
@@ -1189,73 +1187,24 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     }
   }
 
-  // Supports both boolean and conditional permission rules
+  // Boolean or conditional rules, keyed by nodegroup id, '' (the root) or a
+  // grouping node's alias. Core resolves and checks the keys, as on Python:
+  // any other key is an error.
   setPermittedNodegroups(permissions: Map<string, PermissionValue>) {
-    const nodegroups = this.getNodegroupObjects();
-    const nodes = this.getNodeObjectsByAlias();
-
-    this.permittedNodegroups = new Map([...permissions].map(([key, value]): [string, PermissionValue] => {
-      const k = key ?? '';  // Convert null/undefined to empty string
-
-      // Resolve key to nodegroup ID if it's an alias
-      let resolvedKey: string;
-      if (nodegroups.has(k) || k === '') {
-        resolvedKey = k;  // Use normalized key (not original)
-      } else {
-        const node = nodes.get(k);
-        if (node) {
-          // The nodeid is the nodegroup ID of the children, but may not be the nodegroup ID of
-          // the semantic node itself.
-          resolvedKey = node.nodeid ?? '';  // Ensure nodeid is not null
-        } else {
-          throw Error(`Could not find ${key} in nodegroups for permissions`);
-        }
-      }
-
-      return [resolvedKey, value];
-    }));
-
-    // Propagate to backend for pruneGraph to work correctly
+    const rules = new Map([...permissions].map(([key, value]): [string, PermissionValue] => [key ?? '', value]));
     // WASM backend accepts Map (js_sys::Map); NAPI backend accepts plain object (serde)
-    const permsForBackend = getBackend() === 'napi'
-      ? Object.fromEntries(this.permittedNodegroups)
-      : this.permittedNodegroups;
-    this._backend.setPermittedNodegroups(permsForBackend);
+    this._backend.setPermittedNodegroups(getBackend() === 'napi' ? Object.fromEntries(rules) : rules);
   }
 
-  // Unset, these are the backend's: core gives each nodegroup its rule, else the
-  // model's default (the manager's required defaultAllowAllNodegroups), and the
-  // root. Not all-true, which turned a deny-by-default model allow-all.
+  // Core's effective rules: each nodegroup's own, else the model's default (the
+  // manager's required defaultAllowAllNodegroups), and the root's.
   getPermittedNodegroups(): Map<string, PermissionValue> {
-    if (!this.permittedNodegroups) {
-      const fromBackend = this._backend.getPermittedNodegroups();
-      this.permittedNodegroups = new Map(
-        fromBackend instanceof Map ? fromBackend : Object.entries(fromBackend ?? {}),
-      );
-    }
-    const permittedNodegroups = this.permittedNodegroups;
-    if (permittedNodegroups === undefined) {
-      throw Error("Could not set permitted nodegroups");
-    }
-    // TODO allow reducing
-    return permittedNodegroups;
+    return new Map(Object.entries(this._backend.getPermittedNodegroups() ?? {}));
   }
 
-  // Check if a nodegroup is permitted (for JS-side checks)
-  // Note: Conditional rules mean the nodegroup is permitted, but individual tiles may be filtered in Rust
+  // A conditional rule permits the nodegroup; core filters its tiles as they load.
   isNodegroupPermitted(nodegroupId: string, _tile: StaticTile | null): boolean {
-    const permitted = this.getPermittedNodegroups().get(nodegroupId ?? '');
-    if (permitted === undefined || permitted === false) {
-      return false;
-    }
-    if (permitted === true) {
-      return true;
-    }
-    // Conditional permission - nodegroup is permitted, tiles are filtered in Rust
-    if (typeof permitted === 'object' && 'path' in permitted && 'allowed' in permitted) {
-      return true;  // Nodegroup permitted; tile filtering happens in Rust
-    }
-    throw Error(`Ambiguous permission state: ${JSON.stringify(permitted)} for nodegroup ${nodegroupId}`);
+    return this._backend.isNodegroupPermitted(nodegroupId ?? '');
   }
 
   makeInstance(id: string, resource: StaticResource | null, pruneTiles?: boolean, lazy: boolean = false): RIVM {

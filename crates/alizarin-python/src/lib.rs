@@ -1724,10 +1724,14 @@ impl PyResourceModelWrapper {
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
     }
 
-    /// The permitted nodegroups as a nodegroup ID -> bool dict (conditional
-    /// rules count as permitted). As NAPI's and WASM's `getPermittedNodegroups`.
-    fn get_permitted_nodegroups(&self) -> PyResult<HashMap<String, bool>> {
-        Ok(self.model()?.get_permitted_nodegroups_bool())
+    /// Each nodegroup's effective rule (its own, else the default) and the
+    /// root's: a bool, or a {path, allowed} dict. As core's
+    /// `PermissionRule::rules_to_json`, NAPI's and WASM's `getPermittedNodegroups`.
+    fn get_permitted_nodegroups(&self, py: Python) -> PyResult<PyObject> {
+        let rules = alizarin_core::PermissionRule::rules_to_json(
+            self.model()?.get_permitted_nodegroups_rules(),
+        );
+        Self::to_py(py, &rules)
     }
 
     /// Whether nodegroups without an explicit rule are permitted. As NAPI's

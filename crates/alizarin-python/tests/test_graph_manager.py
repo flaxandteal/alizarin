@@ -465,6 +465,52 @@ def test_set_permitted_nodegroups_should_set_permissions_by_nodegroup_id():
     assert wrapper.is_nodegroup_permitted("field-ng", None) == False
 
 
+def parity_graph() -> dict:
+    """The output-parity fixture graph, registered."""
+    import json
+    import os
+
+    import alizarin
+
+    path = os.path.join(os.path.dirname(__file__), "../../../tests/data/output-parity/graph.json")
+    with open(path, encoding="utf-8") as f:
+        graph = json.load(f)["graph"][0]
+    alizarin.register_graph(json.dumps(graph))
+    return graph
+
+
+def test_get_permitted_nodegroups_gives_core_s_rules_with_the_default():
+    # As TypeScript's: a deny-by-default model reports its nodegroups denied,
+    # not all permitted; a conditional rule comes back as given.
+    import alizarin
+
+    graph = parity_graph()
+    model = alizarin.load_model(graph["graphid"], False)
+    assert model.get_permitted_nodegroups() == {
+        "": True,
+        "0a0a0a0a-0000-4000-8000-000000000011": False,
+        "0a0a0a0a-0000-4000-8000-000000000021": False,
+    }
+    model.set_permitted_nodegroups({"part": {"path": ".data.x", "allowed": ["a"]}})
+    assert model.get_permitted_nodegroups()["0a0a0a0a-0000-4000-8000-000000000021"] == {
+        "path": ".data.x",
+        "allowed": ["a"],
+    }
+
+
+def test_set_permitted_nodegroups_rejects_keys_other_than_a_nodegroup_the_root_or_a_grouping_alias():
+    # part_label is in part's nodegroup without grouping it: a rule on it,
+    # lifted to the nodegroup, would grant or deny part too.
+    import alizarin
+
+    graph = parity_graph()
+    model = alizarin.load_model(graph["graphid"], False)
+    model.set_permitted_nodegroups({"part": True})
+    with pytest.raises(ValueError, match=r"(?s)'nope': not a nodegroup id.*'part_label': not a grouping node"):
+        model.set_permitted_nodegroups({"part_label": False, "nope": True})
+    assert model.is_nodegroup_permitted("0a0a0a0a-0000-4000-8000-000000000021")
+
+
 def test_a_model_built_directly_requires_default_allow():
     # As TypeScript's new ResourceModelWrapper(wkrm, graph, vmc, defaultAllow).
     import alizarin

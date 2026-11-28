@@ -169,6 +169,24 @@ def routes():
         }
 
     out.append(("ResourceModelWrapper lookups", "model:lookups", model_lookups))
+
+    def model_permissions():
+        # Deny by default, a grouping node's alias and the root, as core's;
+        # then back to allow-all for the routes after.
+        from alizarin.model_wrapper import ResourceModelWrapper
+
+        model = ResourceModelWrapper.from_graph_id(GRAPH["graphid"], True)
+        model.set_default_allow_all_nodegroups(False)
+        model.set_permitted_nodegroups(
+            {"": True, "part": {"path": ".data.0a0a0a0a-0000-4000-8000-000000000022", "allowed": ["b", "a"]}}
+        )
+        try:
+            return model.get_permitted_nodegroups()
+        finally:
+            model.set_permitted_nodegroups({})
+            model.set_default_allow_all_nodegroups(True)
+
+    out.append(("ResourceModelWrapper permissions", "model:permissions", model_permissions))
     out.append(
         (
             "build_prebuild_export",

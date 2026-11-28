@@ -363,6 +363,26 @@ fn outputs() -> BTreeMap<String, String> {
         put("model:lookups".into(), canonical(&lookups));
     }
 
+    // A deny-by-default model's effective permissions after rules keyed by a
+    // grouping node's alias (a conditional) and the root: the default fills
+    // the other nodegroup.
+    {
+        let (model_id, _) =
+            alizarin_core::register_model_with_id(std::sync::Arc::new(graph.clone()), false)
+                .unwrap();
+        let rules = alizarin_core::PermissionRule::rules_from_json(&serde_json::json!({
+            "": true,
+            "part": {"path": ".data.0a0a0a0a-0000-4000-8000-000000000022", "allowed": ["b", "a"]},
+        }))
+        .unwrap();
+        alizarin_core::set_model_permissions(&model_id, rules).unwrap();
+        let model = alizarin_core::get_model(&model_id).unwrap();
+        let permissions =
+            alizarin_core::PermissionRule::rules_to_json(model.get_permitted_nodegroups_rules());
+        put("model:permissions".into(), canonical(&permissions));
+        alizarin_core::unregister_model(&model_id);
+    }
+
     // Resources built from input, as the bindings' constructors build them.
     put(
         "resource:constructed".into(),

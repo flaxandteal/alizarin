@@ -331,6 +331,25 @@ function routes(): [string, string, () => any][] {
     },
   ]);
   out.push([
+    "ResourceModelWrapper permissions",
+    "model:permissions",
+    () => {
+      // Deny by default, a grouping node's alias and the root, as core's; then
+      // back to allow-all for the routes after.
+      model.setDefaultAllowAllNodegroups(false);
+      model.setPermittedNodegroups(new Map<string, any>([
+        ["", true],
+        ["part", { path: ".data.0a0a0a0a-0000-4000-8000-000000000022", allowed: ["b", "a"] }],
+      ]));
+      try {
+        return sortKeys(Object.fromEntries(model.getPermittedNodegroups()));
+      } finally {
+        model.setPermittedNodegroups(new Map());
+        model.setDefaultAllowAllNodegroups(true);
+      }
+    },
+  ]);
+  out.push([
     "registry.loadFromBusinessDataBytes",
     "business_data:refs",
     () => createResourceRegistry().loadFromBusinessDataBytes(fs.readFileSync(path.join(DIR, "business-data.json")), true, true),

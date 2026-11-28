@@ -133,8 +133,8 @@ impl ResourceModelWrapperCore {
     }
 
     // Permission methods
-    pub fn get_permitted_nodegroups(&self) -> HashMap<String, bool> {
-        self.model_access.get_permitted_nodegroups_bool()
+    pub fn get_permitted_nodegroups(&self) -> serde_json::Value {
+        PermissionRule::rules_to_json(self.model_access.get_permitted_nodegroups_rules())
     }
 
     pub fn is_nodegroup_permitted(&self, nodegroup_id: &str) -> bool {
@@ -505,16 +505,13 @@ impl WASMResourceModelWrapper {
         })
     }
 
+    /// Each nodegroup's effective rule (its own, else the default) and the
+    /// root's, as core's `PermissionRule::rules_to_json`, as on NAPI and Python.
     #[wasm_bindgen(js_name = getPermittedNodegroups)]
     pub fn get_permitted_nodegroups(&mut self) -> Result<JsValue, JsValue> {
         self.with_core(|core| {
-            let permissions = core.get_permitted_nodegroups();
-            // Convert to js_sys::Map
-            let map = js_sys::Map::new();
-            for (key, value) in permissions.iter() {
-                map.set(&JsValue::from_str(key), &JsValue::from_bool(*value));
-            }
-            Ok(map.into())
+            crate::js_json::to_value(&core.get_permitted_nodegroups())
+                .map_err(|e| JsValue::from_str(&e.to_string()))
         })
     }
 
