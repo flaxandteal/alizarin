@@ -31,7 +31,7 @@ def test_graphs_written_to_a_directory_are_the_in_memory_export(tmp_path):
     assert list(expected) == ["graphs/resource_models/Parity.json"]
 
     by_id = tmp_path / "by_id"
-    alizarin._alizarin_rust.export_graphs_to_dir([graph["graphid"]], str(by_id))
+    alizarin.export_graphs_to_dir([graph["graphid"]], str(by_id))
     assert written(str(by_id)) == expected
 
     package = tmp_path / "package"
@@ -47,7 +47,7 @@ def test_collections_written_to_a_directory_are_the_prebuilds_reference_data(tmp
     alizarin.set_global_rdm_cache(cache)
 
     collections = tmp_path / "collections"
-    alizarin._alizarin_rust.export_collections_to_dir(str(collections), BASE_URI)
+    alizarin.export_collections_to_dir(str(collections), BASE_URI)
     package = tmp_path / "package"
     alizarin.export_prebuild(str(package), BASE_URI, [])
     reference_data = {k: v for k, v in written(str(package)).items() if not k.startswith("graphs/")}

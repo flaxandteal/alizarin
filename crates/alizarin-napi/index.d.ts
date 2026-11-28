@@ -932,6 +932,12 @@ export declare class NapiStaticResourceRegistry {
    */
   getAllFullForGraph(graphId?: string | undefined | null): Array<any>
   /**
+   * The ids of a graph's full resources, in registration order, for a
+   * caller to load each with `loadFromRegistry` rather than copy them all
+   * out. Empty for a null or undefined graph id. As WASM's and Python's.
+   */
+  getFullIdsForGraph(graphId?: string | undefined | null): Array<string>
+  /**
    * Every full resource as JSON objects (summary-only entries skipped), as
    * WASM's and Python's getAllFull.
    */

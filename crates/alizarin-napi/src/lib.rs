@@ -787,13 +787,27 @@ impl NapiStaticResourceRegistry {
             return Ok(Vec::new());
         };
         self.inner
-            .iter_full()
-            .filter(|(_, r)| r.resourceinstance.graph_id == graph_id)
+            .iter_full_for_graph(&graph_id)
             .map(|(_, r)| {
                 serde_json::to_value(r)
                     .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
             })
             .collect()
+    }
+
+    /// The ids of a graph's full resources, in registration order, for a
+    /// caller to load each with `loadFromRegistry` rather than copy them all
+    /// out. Empty for a null or undefined graph id. As WASM's and Python's.
+    #[napi]
+    pub fn get_full_ids_for_graph(&self, graph_id: Option<String>) -> Vec<String> {
+        graph_id
+            .map(|gid| {
+                self.inner
+                    .iter_full_for_graph(&gid)
+                    .map(|(id, _)| id.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Every full resource as JSON objects (summary-only entries skipped), as

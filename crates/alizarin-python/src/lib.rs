@@ -891,8 +891,7 @@ impl ResourceRegistry {
     fn get_all_full_for_graph(&self, py: Python, graph_id: &str) -> PyResult<PyObject> {
         let resources: Vec<&AlizarinStaticResource> = self
             .inner
-            .iter_full()
-            .filter(|(_, r)| r.resourceinstance.graph_id == graph_id)
+            .iter_full_for_graph(graph_id)
             .map(|(_, r)| r)
             .collect();
         let json = serde_json::to_value(&resources).map_err(|e| {
@@ -902,6 +901,16 @@ impl ResourceRegistry {
             ))
         })?;
         pythonize::pythonize(py, &json).map_err(|e| e.into())
+    }
+
+    /// The ids of a graph's full resources, in registration order, for a
+    /// caller to load each with `load_from_registry` rather than copy them all
+    /// out. As WASM's and NAPI's `getFullIdsForGraph`.
+    fn get_full_ids_for_graph(&self, graph_id: &str) -> Vec<String> {
+        self.inner
+            .iter_full_for_graph(graph_id)
+            .map(|(id, _)| id.clone())
+            .collect()
     }
 
     /// Add a single resource summary to the registry

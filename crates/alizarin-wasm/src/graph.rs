@@ -2485,12 +2485,27 @@ impl StaticResourceRegistry {
         match graph_id {
             Some(gid) => self
                 .0
-                .iter_full()
-                .filter(|(_, r)| r.resourceinstance.graph_id == gid)
+                .iter_full_for_graph(&gid)
                 .map(|(_, r)| StaticResource(r.clone()))
                 .collect(),
             None => Vec::new(),
         }
+    }
+
+    /// The ids of a graph's full resources, in registration order, for a
+    /// caller to load each from the registry (`loadFromRegistry`) rather than
+    /// copy them all out. Empty if graph_id is null/undefined. As NAPI's and
+    /// Python's.
+    #[wasm_bindgen(js_name = getFullIdsForGraph)]
+    pub fn get_full_ids_for_graph(&self, graph_id: Option<String>) -> Vec<String> {
+        graph_id
+            .map(|gid| {
+                self.0
+                    .iter_full_for_graph(&gid)
+                    .map(|(id, _)| id.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Add a single resource summary to the registry

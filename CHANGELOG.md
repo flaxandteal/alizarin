@@ -27,6 +27,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   resource out to a Python dataclass and its tiles back into core as JSON:
   for one resource of 6,000 tiles, 51 ms to 6 ms lazily, 63 ms to 17 ms
   eagerly. The wrapper's `resource` is copied out only when read.
+- Every binding's resource registry has `get_full_ids_for_graph(graph_id)`
+  (`getFullIdsForGraph`): the ids of a graph's full resources, in registration
+  order, over core's new `iter_full_for_graph`, which each binding's
+  `get_all_full_for_graph` now reads too. Python's `ResourceModelWrapper.all()`
+  (`GraphManager.all_for_model`) uses it, loading each resource from the
+  registry as `getResource` does rather than copying them all out first.
+- Python re-exports `export_graphs_to_dir`, `export_all_graphs_to_dir` and
+  `export_collections_to_dir` from the `alizarin` package, beside
+  `export_prebuild`.
 
 ### Removed
 - **Breaking** (Python): the free function `nodegroup_name(graph_id,

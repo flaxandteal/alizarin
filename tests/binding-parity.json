@@ -1309,6 +1309,11 @@
           "python": "get_full"
         },
         {
+          "wasm": "getFullIdsForGraph",
+          "napi": "getFullIdsForGraph",
+          "python": "get_full_ids_for_graph"
+        },
+        {
           "wasm": "getGraphId",
           "napi": "getGraphId",
           "python": "get_graph_id"

@@ -368,6 +368,7 @@ function routes(): [string, string, () => any][] {
         contains: [registry.contains(PUBLIC), registry.contains("nope")],
         filtered: registry.getFilteredTileValues(graph, "name", ["Fort"], "name", true, null),
         filteredPublic: registry.getFilteredTileValues(graph, "name", ["Fort"], "name", true, "public"),
+        fullIdsForGraph: registry.getFullIdsForGraph(graph.graphid),
         graphId: registry.getGraphId(PUBLIC),
         isEmpty: registry.isEmpty,
         length: registry.length,

@@ -295,6 +295,11 @@ fn outputs() -> BTreeMap<String, String> {
         "contains": [registry.contains(public), registry.contains("nope")],
         "filtered": filtered(None),
         "filteredPublic": filtered(Some("public")),
+        // In registration order, not sorted: the order is part of the read.
+        "fullIdsForGraph": registry
+            .iter_full_for_graph(&graph.graphid)
+            .map(|(id, _)| id.clone())
+            .collect::<Vec<_>>(),
         "graphId": registry.get_graph_id(public),
         "isEmpty": registry.is_empty(),
         "length": registry.len(),

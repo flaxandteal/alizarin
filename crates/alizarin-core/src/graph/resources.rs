@@ -843,6 +843,17 @@ impl StaticResourceRegistry {
             .filter_map(|(id, entry)| entry.as_full().map(|r| (id, r)))
     }
 
+    /// The full resources of graph `graph_id`, in registration order: what
+    /// every binding's `get_all_full_for_graph` and `get_full_ids_for_graph`
+    /// read.
+    pub fn iter_full_for_graph<'a>(
+        &'a self,
+        graph_id: &'a str,
+    ) -> impl Iterator<Item = (&'a String, &'a StaticResource)> {
+        self.iter_full()
+            .filter(move |(_, r)| r.resourceinstance.graph_id == graph_id)
+    }
+
     /// Get all resource IDs
     pub fn ids(&self) -> impl Iterator<Item = &String> {
         self.resources.keys()

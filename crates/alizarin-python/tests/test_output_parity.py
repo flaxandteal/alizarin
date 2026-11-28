@@ -128,6 +128,7 @@ def routes():
             "contains": [public in registry, "nope" in registry],
             "filtered": registry.get_filtered_tile_values(gid, "name", ["Fort"], "name"),
             "filteredPublic": registry.get_filtered_tile_values(gid, "name", ["Fort"], "name", required_scope="public"),
+            "fullIdsForGraph": registry.get_full_ids_for_graph(gid),
             "graphId": registry.get_graph_id(public),
             "isEmpty": registry.is_empty,
             "length": len(registry),

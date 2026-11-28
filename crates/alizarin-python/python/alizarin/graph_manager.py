@@ -492,25 +492,16 @@ class GraphManager:
         ResourceInstanceViewModels of model (the store behind
         ResourceModelWrapper.all, as staticStore.loadAll is in TypeScript).
         """
-        from .static_types import StaticResource, from_core
-
-        resources = [
-            from_core(StaticResource, found)
-            for found in self.registry.get_all_full_for_graph(model.graph.graphid)
-        ]
+        # Ids only: each wrapper loads its resource from the registry itself.
+        resource_ids = self.registry.get_full_ids_for_graph(model.graph.graphid)
         if limit:
-            resources = resources[:limit]
-        return [
-            await self._wrap_resource(resource.resourceinstance.resourceinstanceid, model, lazy, resource)
-            for resource in resources
-        ]
+            resource_ids = resource_ids[:limit]
+        return [await self._wrap_resource(resource_id, model, lazy) for resource_id in resource_ids]
 
-    async def _wrap_resource(
-        self, resource_id: str, model: Any, lazy: bool, resource: Any = None
-    ) -> IRIVM:
+    async def _wrap_resource(self, resource_id: str, model: Any, lazy: bool) -> IRIVM:
         """
-        The resource as a ResourceInstanceViewModel of model, populated: from
-        `resource` if given, else straight from the registry.
+        The registry's resource as a ResourceInstanceViewModel of model,
+        populated straight from the registry (as NAPI's loadFromRegistry).
         """
         from .view_models import ResourceInstanceViewModel
 
@@ -530,17 +521,10 @@ class GraphManager:
         )
 
         instance_wrapper.graph_id = model.graph.graphid
-        if resource is None:
-            instance_wrapper.use_registry(self.registry, resource_id)
-            tiles = None
-        else:
-            instance_wrapper.resource = resource
-            instance_wrapper.resource_id = resource_id
-            tiles = resource.tiles if resource.tiles else []
-
+        instance_wrapper.use_registry(self.registry, resource_id)
         rivm._i = instance_wrapper
 
-        await instance_wrapper.populate(tiles=tiles, lazy=lazy)
+        await instance_wrapper.populate(lazy=lazy)
 
         return rivm
 
