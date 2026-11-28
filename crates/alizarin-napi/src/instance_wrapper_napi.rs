@@ -948,16 +948,12 @@ impl NapiResourceInstanceWrapper {
     ) -> Result<()> {
         let resource: StaticResource = serde_json::from_str(&resource_json)
             .map_err(|e| napi::Error::from_reason(format!("Invalid resource JSON: {e}")))?;
-
         let model = self.model()?;
-        self.inner.resource_instance = Some(resource.resourceinstance.clone());
-
-        if let Some(tiles_vec) = resource.tiles {
-            self.inner.load_permitted_tiles(tiles_vec, &model);
-            if assume_tiles_comprehensive_for_nodegroup.unwrap_or(true) {
-                self.inner.mark_loaded_comprehensively(&model);
-            }
-        }
+        self.inner.load_resource(
+            resource,
+            &model,
+            assume_tiles_comprehensive_for_nodegroup.unwrap_or(true),
+        );
         Ok(())
     }
 
@@ -971,20 +967,15 @@ impl NapiResourceInstanceWrapper {
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
     ) -> Result<bool> {
         let resource = match registry.inner.get_full(&resource_id) {
-            Some(r) => r,
+            Some(r) => r.clone(),
             None => return Ok(false),
         };
-
         let model = self.model()?;
-        self.inner.resource_instance = Some(resource.resourceinstance.clone());
-
-        if let Some(tiles_vec) = &resource.tiles {
-            self.inner
-                .load_permitted_tiles(tiles_vec.iter().cloned(), &model);
-            if assume_tiles_comprehensive_for_nodegroup.unwrap_or(true) {
-                self.inner.mark_loaded_comprehensively(&model);
-            }
-        }
+        self.inner.load_resource(
+            resource,
+            &model,
+            assume_tiles_comprehensive_for_nodegroup.unwrap_or(true),
+        );
         Ok(true)
     }
 

@@ -17,14 +17,13 @@
     "mypy": {
       "arg-type": 13,
       "assignment": 9,
-      "attr-defined": 16,
+      "attr-defined": 2,
       "index": 2,
       "misc": 2,
       "name-defined": 5,
       "override": 3,
       "return-value": 11,
       "union-attr": 2,
-      "valid-type": 1,
       "var-annotated": 1
     },
     "tsc": {

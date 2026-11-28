@@ -577,14 +577,32 @@ impl PyResourceInstanceWrapperCore {
                 ))
             })?;
         let model = self.model()?;
-        self.inner.resource_instance = Some(resource.resourceinstance.clone());
-        if let Some(tiles) = resource.tiles {
-            self.inner.load_permitted_tiles(tiles, &model);
-            if assume_tiles_comprehensive_for_nodegroup {
-                self.inner.mark_loaded_comprehensively(&model);
-            }
-        }
+        self.inner
+            .load_resource(resource, &model, assume_tiles_comprehensive_for_nodegroup);
         Ok(())
+    }
+
+    /// Load a resource straight from `registry` by id, as
+    /// `load_tiles_from_resource` loads one from JSON, without copying it out
+    /// to Python and back. False, loading nothing, if the registry hasn't it.
+    /// As NAPI's `loadFromRegistry`.
+    #[pyo3(signature = (resource_id, registry, assume_tiles_comprehensive_for_nodegroup=true))]
+    fn load_from_registry(
+        &mut self,
+        resource_id: &str,
+        registry: &crate::ResourceRegistry,
+        assume_tiles_comprehensive_for_nodegroup: bool,
+    ) -> PyResult<bool> {
+        let Some(resource) = registry.inner.get_full(resource_id) else {
+            return Ok(false);
+        };
+        let model = self.model()?;
+        self.inner.load_resource(
+            resource.clone(),
+            &model,
+            assume_tiles_comprehensive_for_nodegroup,
+        );
+        Ok(true)
     }
 
     /// The stored tiles as they now stand (committed edits included, on-load

@@ -155,10 +155,9 @@
         {
           "wasm": null,
           "napi": "loadFromRegistry",
-          "python": null,
+          "python": "load_from_registry",
           "why": {
-            "wasm": "ecosystem: takes the WASM StaticResource directly, so there is no JSON round trip to avoid",
-            "python": "gap: Python's getResource reads the Rust registry, copies the resource into its dataclass and loads the tiles back into core: the round trip this avoids"
+            "wasm": "ecosystem: takes the WASM StaticResource directly, so there is no JSON round trip to avoid"
           }
         },
         {

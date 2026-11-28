@@ -19,6 +19,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `build_prebuild_export(base_uri, graph_ids=None)`. NAPI's
   `NapiPrebuildExporter` stays, for its callers; `js/backend.ts`'s
   `buildPrebuildExport` now calls the same function on both backends.
+- Python's `RustResourceInstanceWrapperCore.load_from_registry(resource_id,
+  registry)`, as NAPI's `loadFromRegistry`: loads a resource straight from
+  core's registry. `GraphManager.getResource` uses it, instead of copying the
+  resource out to a Python dataclass and its tiles back into core as JSON:
+  for one resource of 6,000 tiles, 51 ms to 6 ms lazily, 63 ms to 17 ms
+  eagerly. The wrapper's `resource` is copied out only when read.
 
 ### Removed
 - **Breaking** (Python): the free function `nodegroup_name(graph_id,
@@ -54,6 +60,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   default. Its `permittedNodegroups` property is gone.
 - Python's `set_permitted_nodegroups` leaves validation to core, as on WASM
   and NAPI; the errors are core's.
+- Loading a whole resource is core's `load_resource` on NAPI and Python, from
+  JSON or a registry. Its tiles count only if they are loaded (its
+  `tiles_loaded`, else whether it has any), as TypeScript's
+  `resourceTilesLoaded`: NAPI's `loadFromRegistry` counted a resource with
+  `tiles: []` as fully loaded, so a lazy lookup fetched nothing.
 
 ## 2.0.0-alpha.149
 

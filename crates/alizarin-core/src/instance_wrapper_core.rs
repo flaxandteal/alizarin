@@ -1186,6 +1186,33 @@ impl ResourceInstanceWrapperCore {
         }
     }
 
+    /// Load a whole resource: its metadata, and the tiles `model` permits as
+    /// [`load_permitted_tiles`](Self::load_permitted_tiles); with
+    /// `comprehensive`, those are its complete set
+    /// ([`mark_loaded_comprehensively`](Self::mark_loaded_comprehensively)).
+    /// Tiles count only if the resource's are loaded: as its `tiles_loaded`
+    /// says, else if it has any (TypeScript's `resourceTilesLoaded`). Otherwise
+    /// just the metadata loads and nothing is marked, so a lazy lookup fetches
+    /// what it needs. How every binding loads a resource, from JSON or from a
+    /// registry.
+    pub fn load_resource(
+        &mut self,
+        resource: crate::StaticResource,
+        model: &crate::graph_model_access::GraphModelAccess,
+        comprehensive: bool,
+    ) {
+        let tiles_loaded = resource
+            .tiles_loaded
+            .unwrap_or_else(|| resource.tiles.as_ref().is_some_and(|t| !t.is_empty()));
+        self.resource_instance = Some(resource.resourceinstance);
+        if let (true, Some(tiles)) = (tiles_loaded, resource.tiles) {
+            self.load_permitted_tiles(tiles, model);
+            if comprehensive {
+                self.mark_loaded_comprehensively(model);
+            }
+        }
+    }
+
     /// Fetch `nodegroup_ids` from the [`tile_source`](Self::tile_source), if
     /// there is one, merging each as [`merge_fetched_tiles`](Self::merge_fetched_tiles)
     /// does. Returns the nodegroups still to fetch, for the host's loader: all

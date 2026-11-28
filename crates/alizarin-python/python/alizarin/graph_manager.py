@@ -470,21 +470,16 @@ class GraphManager:
         Raises:
             ValueError: If resource or graph not found
         """
-        from .static_types import StaticResource, from_core
-
-        found = self.registry.get_full(resource_id)
-        if found is None:
+        if not self.registry.has_full(resource_id):
             raise ValueError(
                 f"Resource not found: {resource_id}. Register it (register_resource) "
                 f"or load its business data (load_prebuild, registry.load_from_business_data_bytes)."
             )
-        resource = from_core(StaticResource, found)
-
-        # Get graph ID
-        graph_id = resource.resourceinstance.graph_id
+        graph_id = self.registry.get_graph_id(resource_id)
 
         # The model as load_graph gives it, so it follows the manager's default.
-        return await self._wrap_resource(resource, self.load_graph(graph_id), lazy)
+        # The resource stays in core: the wrapper loads it from the registry.
+        return await self._wrap_resource(resource_id, self.load_graph(graph_id), lazy)
 
     async def all_for_model(
         self,
@@ -505,14 +500,19 @@ class GraphManager:
         ]
         if limit:
             resources = resources[:limit]
-        return [await self._wrap_resource(resource, model, lazy) for resource in resources]
+        return [
+            await self._wrap_resource(resource.resourceinstance.resourceinstanceid, model, lazy, resource)
+            for resource in resources
+        ]
 
-    async def _wrap_resource(self, resource: Any, model: Any, lazy: bool) -> IRIVM:
-        """resource as a ResourceInstanceViewModel of model, populated."""
+    async def _wrap_resource(
+        self, resource_id: str, model: Any, lazy: bool, resource: Any = None
+    ) -> IRIVM:
+        """
+        The resource as a ResourceInstanceViewModel of model, populated: from
+        `resource` if given, else straight from the registry.
+        """
         from .view_models import ResourceInstanceViewModel
-
-        resource_id = resource.resourceinstance.resourceinstanceid
-        graph_id = resource.resourceinstance.graph_id
 
         # Create ResourceInstanceViewModel
         rivm = ResourceInstanceViewModel(
@@ -529,15 +529,17 @@ class GraphManager:
             model=model,
         )
 
-        # Set resource data directly
-        instance_wrapper.resource = resource
-        instance_wrapper.resource_id = resource_id
-        instance_wrapper.graph_id = graph_id
+        instance_wrapper.graph_id = model.graph.graphid
+        if resource is None:
+            instance_wrapper.use_registry(self.registry, resource_id)
+            tiles = None
+        else:
+            instance_wrapper.resource = resource
+            instance_wrapper.resource_id = resource_id
+            tiles = resource.tiles if resource.tiles else []
 
         rivm._i = instance_wrapper
 
-        # Populate the instance with tiles
-        tiles = resource.tiles if resource.tiles else []
         await instance_wrapper.populate(tiles=tiles, lazy=lazy)
 
         return rivm

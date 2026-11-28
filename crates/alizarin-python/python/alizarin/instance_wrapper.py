@@ -65,7 +65,8 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         "value_cache",
         "resource_id",
         "graph_id",
-        "resource",
+        "_resource",
+        "_registry",
         "_tile_loader",
         "_traversal_mode",
         "_pending_edits",
@@ -88,10 +89,9 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         self.model: ResourceModelWrapper = model
 
         # Create Rust core wrapper, through this model's own core model (its
-        # permissions), not the graph's latest.
-        self._rust_core: RustResourceInstanceWrapperCore = (
-            RustResourceInstanceWrapperCore(model.model_id)
-        )
+        # permissions), not the graph's latest. Any, as the model wrapper's
+        # _rust_model: the native class has no stub for mypy to check against.
+        self._rust_core: Any = RustResourceInstanceWrapperCore(model.model_id)
 
         # Layer 2: Python pseudo cache (wrapped objects)
         self._pseudo_cache: Dict[str, PseudoList[Any]] = {}
@@ -102,7 +102,11 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         # Resource data
         self.resource_id: Optional[str] = None
         self.graph_id: Optional[str] = model.wkrm.graph_id
-        self.resource: Optional[StaticResource] = None
+        self._resource: Optional[StaticResource] = None
+        # Core's resource registry holding this resource, when it came from
+        # one: populate loads from it directly, and `resource` copies it only
+        # if asked.
+        self._registry: Any = None
 
         # Tile loader callback
         self._tile_loader: Optional[Callable[[str], Awaitable[List[StaticTile]]]] = None
@@ -114,6 +118,34 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         # apply_edits takes them, and what reads see until then.
         self._pending_edits: List[Dict[str, Any]] = []
         self._pending_values: Dict[str, Any] = {}
+
+    @property
+    def resource(self) -> Optional[StaticResource]:
+        """
+        The resource as a StaticResource. From a registry, a copy made the
+        first time it is asked for: loading reads the registry directly.
+        """
+        if self._resource is None and self._registry is not None and self.resource_id:
+            from .static_types import StaticResource as _StaticResource, from_core
+
+            found = self._registry.get_full(self.resource_id)
+            if found is not None:
+                self._resource = from_core(_StaticResource, found)
+        return self._resource
+
+    @resource.setter
+    def resource(self, resource: Optional[StaticResource]) -> None:
+        self._resource = resource
+
+    def use_registry(self, registry: Any, resource_id: str) -> None:
+        """
+        Take the resource from core's `registry` (it must hold it in full):
+        populate then loads it there, in Rust, as NAPI's loadFromRegistry,
+        rather than copying it out to Python and back.
+        """
+        self._registry = registry
+        self.resource_id = resource_id
+        self._resource = None
 
     @property
     def traversal_mode(self) -> str:
@@ -445,7 +477,12 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         self._rust_core.set_lazy(lazy)
 
         tiles_data = [self._tile_to_dict(t) for t in tiles] if tiles else None
-        if self.resource is not None:
+        if tiles is None and self._resource is None and self._registry is not None:
+            # In Rust, from core's registry: metadata, permitted tiles,
+            # comprehensive, as from a resource below and NAPI's loadFromRegistry.
+            if not self._rust_core.load_from_registry(self.resource_id, self._registry):
+                raise ValueError(f"Resource not in the registry: {self.resource_id}")
+        elif self.resource is not None:
             # The resource's own metadata (its id, to edit or derive) with its
             # tiles, as NAPI and WASM wrappers built from a resource have them.
             self._rust_core.load_tiles_from_resource(

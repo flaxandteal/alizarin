@@ -21,6 +21,7 @@ import { ResourceModelWrapper, createWKRM } from '../../js/graphManager';
 import {
   getBackend,
   createInstanceWrapperForModel,
+  createInstanceWrapperForResource,
   createResourceRegistry,
   createStaticGraphMeta,
   parseStaticGraph,
@@ -236,6 +237,22 @@ describe(`Backend consistency [${getBackend()}]`, () => {
       lazy.appendFetchedTiles([], nodegroupOf("statement"));
       expect(child("statement")).toBeNull();
       expect(child("basic_info")).toMatch(/^TILES_NOT_LOADED:/);
+    });
+
+    test("a resource from a registry with no tiles loaded leaves its nodegroups to fetch", () => {
+      // As TypeScript's resourceTilesLoaded: an empty list isn't the resource's
+      // tiles, so nothing counts as loaded (NAPI's loadFromRegistry marked all).
+      const empty = structuredClone((GroupResourceJSON as any).business_data.resources[0]);
+      empty.resourceinstance.resourceinstanceid = "0e0e0e0e-0000-4000-8000-000000000001";
+      empty.tiles = [];
+      const registry = createResourceRegistry();
+      (registry.mergeFromResourcesJson ?? registry.loadFromResourcesJson).call(registry, JSON.stringify([empty]), true);
+
+      // The registry's own copy, as staticStore hands it on (a WASM class on WASM).
+      const instance = createInstanceWrapperForResource(registry.getFull(empty.resourceinstance.resourceinstanceid), registry);
+      instance.setLazy(true);
+      const basicInfo = modelWrapper.getNodeObjectsByAlias().get("basic_info")!.nodegroup_id!;
+      expect(instance.isNodegroupLoaded(basicInfo)).toBe(false);
     });
 
     test("a cyclic argument throws, leaving the process and wrapper usable", () => {

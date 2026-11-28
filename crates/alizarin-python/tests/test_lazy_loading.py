@@ -124,6 +124,20 @@ async def test_a_multi_valued_child_is_a_list_lazily_and_eagerly(setup):
 
 
 @pytest.mark.asyncio
+async def test_get_resource_loads_from_the_registry_without_copying_it_out(setup):
+    # As NAPI's loadFromRegistry: core loads the registry's resource itself;
+    # the Python copy is made only if asked for.
+    gm, resource_id = setup(group_tiles)
+    group = await gm.getResource(resource_id, lazy=False)
+    assert group._i._resource is None
+    assert group._i._rust_core.is_nodegroup_loaded(BASIC_INFO)
+    assert await plain(await group.guideline_approval) is True
+
+    assert group._i.resource.resourceinstance.resourceinstanceid == resource_id
+    assert len(group._i.resource.tiles) == len(group_tiles(resource_id))
+
+
+@pytest.mark.asyncio
 async def test_without_a_loader_the_resources_own_tiles_are_fetched(setup):
     gm, resource_id = setup(group_tiles)
     group = await gm.getResource(resource_id, lazy=True)
