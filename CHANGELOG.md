@@ -38,6 +38,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `registerListDatatype`, `isListDatatype`, `listDatatypes`, `registerWidget`,
   `registeredWidgets`, `registerWidgetForDatatype`, `getWidgetForDatatype`,
   `widgetMappings`. Core's listings are now sorted on every binding.
+- The extension functions on every binding, over core's extension registry:
+  `extensionCoerce`, `extensionRenderDisplay`, `extensionResolveMarkers` and
+  `hasDisplayRenderer` on WASM; `hasDisplayRenderer` and
+  `unregisterExtensionHandler` on NAPI; `extension_resolve_markers` and
+  `unregister_extension_handler` on Python. Core has `unregister_handler` for
+  a C-ABI handler, as WASM had for its JS ones, and
+  `ExtensionTypeRegistry::has_display_renderer`. Unregistering says whether
+  there was a handler to remove (WASM's returned nothing); what the handler's
+  declarations registered stays.
 - `buildTreeFromTiles(tilesJson, resourceId, graphId)` and
   `resolveLabelsInTree(treeJson, graphId, strict)` on WASM and NAPI, as
   Python's, over core (`resolve_labels_in_tree`, now core's, the binding's
@@ -158,6 +167,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
   on every binding, its result sorted by alias (it was a hash map's order,
   differing by binding and by run). `find_needed_collections` is sorted too
   (core returns a `BTreeSet`).
+- **Breaking** (Python): `extension_render_display` returns `None` when no
+  handler renders the datatype, as on WASM and NAPI; it raised `KeyError` for
+  an unregistered datatype and returned `""` for one with no display.
 - **Breaking** (Python): `find_needed_collections(tree_json, alias_to_collection)`
   takes the alias map, as on WASM and NAPI (it took the graph's JSON and built
   the map itself; `build_alias_to_collection_map` does that now). Its old name

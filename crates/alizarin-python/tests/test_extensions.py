@@ -96,6 +96,33 @@ def test_both_handlers_are_registered():
     assert alizarin.has_extension_handler("file-list")
 
 
+def test_a_handler_is_reached_directly_through_the_extension_functions_on_every_binding():
+    # As tests/dual-backend/extensions.test.ts's, on WASM and NAPI.
+    reference = json.dumps(REFERENCE)
+    assert alizarin.has_display_renderer("reference") is True
+    assert alizarin.has_display_renderer("no-such-datatype") is False
+    assert alizarin.extension_render_display("reference", reference, "en") == "Item 1>1"
+    assert alizarin.extension_render_display("no-such-datatype", reference, "en") is None
+    assert alizarin.extension_coerce("no-such-datatype", '"x"', None) is None
+    with pytest.raises(ValueError, match="Pre-formed reference objects are not valid input"):
+        alizarin.extension_coerce("reference", json.dumps(REFERENCE[0]), None)
+    # Nothing to resolve: the tile data comes back as it went in.
+    assert alizarin.extension_resolve_markers("reference", reference, "en") == REFERENCE
+    assert alizarin.unregister_extension_handler("no-such-datatype") is False
+
+
+def test_unregistering_a_handler_removes_it_until_registered_again():
+    from alizarin_clm import _register_rust_handler
+
+    assert alizarin.unregister_extension_handler("reference") is True
+    try:
+        assert not alizarin.has_extension_handler("reference")
+        assert alizarin.extension_render_display("reference", json.dumps(REFERENCE), "en") is None
+    finally:
+        assert _register_rust_handler()
+    assert alizarin.extension_render_display("reference", json.dumps(REFERENCE), "en") == "Item 1>1"
+
+
 REGISTRATIONS = os.path.join(
     os.path.dirname(__file__), "../../../tests/data/extension-registrations.json"
 )

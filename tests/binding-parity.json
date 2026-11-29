@@ -3216,29 +3216,19 @@
       }
     },
     "extension_coerce": {
-      "wasm": null,
+      "wasm": "extensionCoerce",
       "napi": "extensionCoerce",
-      "python": "extension_coerce",
-      "why": {
-        "wasm": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
+      "python": "extension_coerce"
     },
     "extension_render_display": {
-      "wasm": null,
+      "wasm": "extensionRenderDisplay",
       "napi": "extensionRenderDisplay",
-      "python": "extension_render_display",
-      "why": {
-        "wasm": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
+      "python": "extension_render_display"
     },
     "extension_resolve_markers": {
-      "wasm": null,
+      "wasm": "extensionResolveMarkers",
       "napi": "extensionResolveMarkers",
-      "python": null,
-      "why": {
-        "wasm": "gap: the extension registry functions differ per binding (A-6, G)",
-        "python": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
+      "python": "extension_resolve_markers"
     },
     "find_needed_collections": {
       "wasm": "findNeededCollections",
@@ -3380,13 +3370,9 @@
       "python": "has_derive_provider"
     },
     "has_display_renderer": {
-      "wasm": null,
-      "napi": null,
-      "python": "has_display_renderer",
-      "why": {
-        "wasm": "gap: the extension registry functions differ per binding (A-6, G)",
-        "napi": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
+      "wasm": "hasDisplayRenderer",
+      "napi": "hasDisplayRenderer",
+      "python": "has_display_renderer"
     },
     "has_extension_handler": {
       "wasm": "hasExtensionHandler",
@@ -3635,12 +3621,8 @@
     },
     "unregister_extension_handler": {
       "wasm": "unregisterExtensionHandler",
-      "napi": null,
-      "python": null,
-      "why": {
-        "napi": "gap: the extension registry functions differ per binding (A-6, G)",
-        "python": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
+      "napi": "unregisterExtensionHandler",
+      "python": "unregister_extension_handler"
     },
     "unregister_extension_mutation": {
       "wasm": "unregisterExtensionMutation",

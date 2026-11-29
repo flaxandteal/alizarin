@@ -471,6 +471,14 @@ impl ExtensionTypeRegistry {
         self.handlers.contains_key(datatype)
     }
 
+    /// Whether `datatype`'s handler renders display strings: what
+    /// [`Self::render_display`] needs to give anything but `None`.
+    pub fn has_display_renderer(&self, datatype: &str) -> bool {
+        self.handlers
+            .get(datatype)
+            .is_some_and(|h| h.capabilities().can_render_display)
+    }
+
     /// List all registered datatype names.
     pub fn list(&self) -> Vec<&str> {
         self.handlers.keys().map(|s| s.as_str()).collect()

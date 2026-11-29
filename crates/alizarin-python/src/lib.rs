@@ -120,43 +120,54 @@ fn coerce_with_extension(
 /// Check if a type handler has display rendering support
 #[pyfunction]
 fn has_display_renderer(type_name: &str) -> bool {
-    alizarin_core::build_extension_registry_from_registered()
-        .get(type_name)
-        .map(|h| h.capabilities().can_render_display)
-        .unwrap_or(false)
+    build_extension_registry().has_display_renderer(type_name)
 }
 
-/// Render a resolved value to a display string using a registered extension handler
+/// Unregister the extension handler for `type_name`, as on WASM and NAPI.
+/// Whether there was one to remove.
+#[pyfunction]
+fn unregister_extension_handler(type_name: &str) -> bool {
+    alizarin_core::unregister_handler(type_name)
+}
+
+/// Render tile data to a display string using a registered extension handler
 ///
-/// Returns the display string or raises an error.
-/// Raises KeyError if no handler is registered or handler doesn't support display rendering.
+/// Returns the display string, or None if no handler renders it (as WASM's
+/// and NAPI's extensionRenderDisplay); raises if the handler fails.
 #[pyfunction]
 #[pyo3(name = "extension_render_display")]
 fn render_display_with_extension(
     type_name: &str,
     resolved_json: &str,
     lang: &str,
-) -> PyResult<String> {
-    let registry = build_extension_registry();
-
-    if !registry.has(type_name) {
-        return Err(PyErr::new::<pyo3::exceptions::PyKeyError, _>(format!(
-            "No handler registered for type: {}",
-            type_name
-        )));
-    }
-
+) -> PyResult<Option<String>> {
     let tile_data: serde_json::Value = serde_json::from_str(resolved_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
     })?;
+    build_extension_registry()
+        .render_display(type_name, &tile_data, lang, None)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
 
-    match registry.render_display(type_name, &tile_data, lang, None) {
-        Ok(Some(display)) => Ok(display),
-        Ok(None) => Ok(String::new()),
-        Err(e) => Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-            e.to_string(),
-        )),
-    }
+/// Resolve the RDM markers in tile data using a registered extension handler
+///
+/// Returns the tile data with its markers resolved, or unchanged if no
+/// handler resolves them (as WASM's and NAPI's extensionResolveMarkers).
+#[pyfunction]
+fn extension_resolve_markers(
+    py: Python,
+    type_name: &str,
+    tile_data_json: &str,
+    lang: &str,
+) -> PyResult<PyObject> {
+    let tile_data: serde_json::Value = serde_json::from_str(tile_data_json).map_err(|e| {
+        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
+    })?;
+    let resolved = build_extension_registry()
+        .resolve_markers(type_name, &tile_data, lang)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
+    pythonize::pythonize(py, &resolved)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 // Import core types and functions directly (no WASM dependency needed)
@@ -2538,7 +2549,9 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(has_extension_handler, m)?)?;
     m.add_function(wrap_pyfunction!(coerce_with_extension, m)?)?;
     m.add_function(wrap_pyfunction!(has_display_renderer, m)?)?;
+    m.add_function(wrap_pyfunction!(unregister_extension_handler, m)?)?;
     m.add_function(wrap_pyfunction!(render_display_with_extension, m)?)?;
+    m.add_function(wrap_pyfunction!(extension_resolve_markers, m)?)?;
     m.add_function(wrap_pyfunction!(get_registered_extension_handlers, m)?)?;
 
     // Node configuration management (Phase 0 of type coercion)

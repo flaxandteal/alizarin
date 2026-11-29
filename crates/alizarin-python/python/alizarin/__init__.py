@@ -296,6 +296,8 @@ register_derive_provider = _alizarin_rust.register_derive_provider
 has_derive_provider = _alizarin_rust.has_derive_provider
 extension_coerce = _alizarin_rust.extension_coerce
 has_display_renderer = _alizarin_rust.has_display_renderer
+unregister_extension_handler = _alizarin_rust.unregister_extension_handler
+extension_resolve_markers = _alizarin_rust.extension_resolve_markers
 extension_render_display = _alizarin_rust.extension_render_display
 get_registered_extension_handlers = _alizarin_rust.get_registered_extension_handlers
 
@@ -562,6 +564,8 @@ __all__ = [
     "has_derive_provider",
     "extension_coerce",
     "has_display_renderer",
+    "unregister_extension_handler",
+    "extension_resolve_markers",
     "extension_render_display",
     "get_registered_extension_handlers",
     # List Datatype Registry

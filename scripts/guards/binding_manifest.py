@@ -102,7 +102,6 @@ ECO_PLAIN_JSON = "ecosystem: core's JSON as plain objects, built by js/backend.t
 ECO_DATACLASS = "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
 ECO_RDM_LOADER = ("ecosystem: Python's async loader callback (an awaitable per missing collection); "
                   "JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection")
-GAP_EXTENSIONS = "gap: the extension registry functions differ per binding (A-6, G)"
 
 # Why a binding lacks something (PARITY-RESEARCH.md A-6/A-7). Keys are
 # "fn:<canonical>", "class:<key>" or "op:<class key>.<canonical>", with fnmatch
@@ -152,9 +151,6 @@ REASONS = [
     ("fn:static_resource_from_summary", {"wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromSummary"}),
     ("class:rustRdmCollection", {"wasm": "ecosystem: JS gets RDM collections as plain JSON", "napi": "ecosystem: JS gets RDM collections as plain JSON"}),
     ("class:rustRdmConcept", {"wasm": "ecosystem: JS gets RDM concepts as plain JSON", "napi": "ecosystem: JS gets RDM concepts as plain JSON"}),
-    # Function families bound unevenly.
-    ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
-    ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
     ("class:rustSemanticChildResult", {"wasm": "gap: core's semantic-child match is bound only in Python",
                                        "napi": "gap: core's semantic-child match is bound only in Python"}),
     ("class:napiPrebuildExporter", {

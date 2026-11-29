@@ -779,6 +779,19 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
     Ok(type_name)
 }
 
+/// Unregister the C-ABI handler for `type_name`, then rebuild + install the
+/// global extension registry, as WASM's `unregisterExtensionHandler` does for
+/// its JS handlers. What its declarations registered (a list datatype, its
+/// widgets) stays. Whether there was one to remove.
+pub fn unregister_handler(type_name: &str) -> bool {
+    let removed = TYPE_HANDLERS.write().unwrap().remove(type_name).is_some();
+    if removed {
+        crate::set_global_extension_registry(build_extension_registry_from_registered());
+        crate::extension_type_registry::bump_handlers_generation();
+    }
+    removed
+}
+
 // ---- RDM lookup callbacks passed to an extension's resolve_markers ----
 
 unsafe extern "C" fn rdm_lookup_by_id(

@@ -254,14 +254,72 @@ pub fn has_extension_handler(datatype: &str) -> bool {
     JS_TYPE_HANDLERS.with(|handlers| handlers.borrow().contains_key(datatype))
 }
 
-/// Unregister an extension handler.
+/// Unregister an extension handler. Whether there was one to remove.
 #[wasm_bindgen(js_name = unregisterExtensionHandler)]
-pub fn unregister_extension_handler(datatype: &str) {
-    JS_TYPE_HANDLERS.with(|handlers| {
-        handlers.borrow_mut().remove(datatype);
-    });
-    alizarin_core::set_global_extension_registry(build_extension_registry());
-    alizarin_core::extension_type_registry::bump_handlers_generation();
+pub fn unregister_extension_handler(datatype: &str) -> bool {
+    let removed =
+        JS_TYPE_HANDLERS.with(|handlers| handlers.borrow_mut().remove(datatype).is_some());
+    if removed {
+        alizarin_core::set_global_extension_registry(build_extension_registry());
+        alizarin_core::extension_type_registry::bump_handlers_generation();
+    }
+    removed
+}
+
+/// Whether the extension handler for `datatype` renders display strings.
+#[wasm_bindgen(js_name = hasDisplayRenderer)]
+pub fn has_display_renderer(datatype: &str) -> bool {
+    build_extension_registry().has_display_renderer(datatype)
+}
+
+/// Coerce a value with the extension handler for `datatype`:
+/// `{ tileData, displayValue, warnings }` (core's `ExtensionCoercion`, as
+/// NAPI's and Python's), or null if no handler coerces it.
+#[wasm_bindgen(js_name = extensionCoerce)]
+pub fn extension_coerce(
+    datatype: &str,
+    value: JsValue,
+    config: JsValue,
+) -> Result<JsValue, JsError> {
+    let value: Value =
+        crate::js_json::from_value(value).map_err(|e| JsError::new(&e.to_string()))?;
+    let config = js_to_json(&config);
+    let result = build_extension_registry()
+        .coerce_output(datatype, &value, config.as_ref())
+        .map_err(|e| JsError::new(&e.message))?;
+    crate::js_json::to_value(&result).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// Render tile data to a display string with the extension handler for
+/// `datatype`, or null if none renders it.
+#[wasm_bindgen(js_name = extensionRenderDisplay, unchecked_return_type = "string | null")]
+pub fn extension_render_display(
+    datatype: &str,
+    tile_data: JsValue,
+    language: &str,
+) -> Result<JsValue, JsError> {
+    let tile_data: Value =
+        crate::js_json::from_value(tile_data).map_err(|e| JsError::new(&e.to_string()))?;
+    let display = build_extension_registry()
+        .render_display(datatype, &tile_data, language, None)
+        .map_err(|e| JsError::new(&e.message))?;
+    Ok(crate::js_json::or_null(display))
+}
+
+/// Resolve the RDM markers in tile data with the extension handler for
+/// `datatype`; unchanged if none resolves them.
+#[wasm_bindgen(js_name = extensionResolveMarkers)]
+pub fn extension_resolve_markers(
+    datatype: &str,
+    tile_data: JsValue,
+    language: &str,
+) -> Result<JsValue, JsError> {
+    let tile_data: Value =
+        crate::js_json::from_value(tile_data).map_err(|e| JsError::new(&e.to_string()))?;
+    let resolved = build_extension_registry()
+        .resolve_markers(datatype, &tile_data, language)
+        .map_err(|e| JsError::new(&e.message))?;
+    crate::js_json::to_value(&resolved).map_err(|e| JsError::new(&e.to_string()))
 }
 
 // Core's datatype and widget registries, as NAPI's and Python's. An extension

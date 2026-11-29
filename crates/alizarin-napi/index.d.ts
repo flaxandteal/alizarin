@@ -265,6 +265,13 @@ export declare function extensionRenderDisplay(datatype: string, tileData: any, 
 export declare function extensionResolveMarkers(datatype: string, tileData: any, language: string): any
 /** Check if an extension handler is registered for the given datatype. */
 export declare function hasExtensionHandler(datatype: string): boolean
+/** Whether the extension handler for the given datatype renders display strings. */
+export declare function hasDisplayRenderer(datatype: string): boolean
+/**
+ * Unregister the extension handler for the given datatype, as WASM's and
+ * Python's. Whether there was one to remove.
+ */
+export declare function unregisterExtensionHandler(datatype: string): boolean
 /** Mark `datatype`'s tile value as a list: an array is its one value. */
 export declare function registerListDatatype(datatype: string): void
 /** Whether `datatype`'s tile value is a list. */

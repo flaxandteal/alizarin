@@ -195,6 +195,21 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     );
   });
 
+  test("a handler is reached directly through the extension functions on every binding", () => {
+    const native: any = getBackend() === 'napi' ? getNapiModule() : wasm;
+    expect(native.hasDisplayRenderer("reference")).toBe(true);
+    expect(native.hasDisplayRenderer("no-such-datatype")).toBe(false);
+    expect(native.extensionRenderDisplay("reference", REFERENCE, "en")).toBe("Item 1>1");
+    expect(native.extensionRenderDisplay("no-such-datatype", REFERENCE, "en")).toBeNull();
+    expect(native.extensionCoerce("no-such-datatype", "x", null)).toBeNull();
+    expect(() => native.extensionCoerce("reference", REFERENCE[0], null)).toThrow(
+      /Pre-formed reference objects are not valid input/,
+    );
+    // Nothing to resolve: the tile data comes back as it went in.
+    expect(native.extensionResolveMarkers("reference", REFERENCE, "en")).toEqual(REFERENCE);
+    expect(native.unregisterExtensionHandler("no-such-datatype")).toBe(false);
+  });
+
   test("the extensions' declarations are core's registries on every binding", () => {
     const native: any = getBackend() === 'napi' ? getNapiModule() : wasm;
     for (const [extension, expected] of Object.entries(REGISTRATIONS)) {

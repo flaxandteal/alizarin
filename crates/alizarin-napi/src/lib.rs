@@ -1284,6 +1284,19 @@ pub fn has_extension_handler(datatype: String) -> bool {
     extension_registry().has(&datatype)
 }
 
+/// Whether the extension handler for the given datatype renders display strings.
+#[napi(js_name = "hasDisplayRenderer")]
+pub fn has_display_renderer(datatype: String) -> bool {
+    extension_registry().has_display_renderer(&datatype)
+}
+
+/// Unregister the extension handler for the given datatype, as WASM's and
+/// Python's. Whether there was one to remove.
+#[napi(js_name = "unregisterExtensionHandler")]
+pub fn unregister_extension_handler(datatype: String) -> bool {
+    alizarin_core::unregister_handler(&datatype)
+}
+
 // Core's datatype and widget registries, as WASM's and Python's. An extension
 // handler's declarations fill them as it registers; these read them, and set
 // them directly.
