@@ -38,6 +38,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `registerListDatatype`, `isListDatatype`, `listDatatypes`, `registerWidget`,
   `registeredWidgets`, `registerWidgetForDatatype`, `getWidgetForDatatype`,
   `widgetMappings`. Core's listings are now sorted on every binding.
+- `streamedMergeFromFiles(filePaths, chunkSize, recomputeDescriptors, strict,
+  outputPath)` on NAPI, as Python's (same defaults), over core's new
+  `streamed_merge_from_files`: the file loop and the direct-to-file writing
+  moved there from the Python binding. Golden-tested for the first time on any
+  binding (it gives what `batchMergeResources` does for the same inputs).
 - The extension functions on every binding, over core's extension registry:
   `extensionCoerce`, `extensionRenderDisplay`, `extensionResolveMarkers` and
   `hasDisplayRenderer` on WASM; `hasDisplayRenderer` and

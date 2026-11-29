@@ -357,6 +357,14 @@ export declare function mergeResources(resourcesJson: string): JsonOut
  */
 export declare function batchMergeResources(batchesJson: string, recomputeDescriptors?: boolean | undefined | null, strict?: boolean | undefined | null): JsonOut
 /**
+ * The resources in JSON files merged per resourceinstanceid, reading one
+ * file at a time: `{resources, warnings}`, or, with `outputPath`, the result
+ * written there as `{business_data: {resources}}` and `{warnings,
+ * output_path}` returned. Core's `streamed_merge_from_files`, as Python's
+ * (same arguments and defaults).
+ */
+export declare function streamedMergeFromFiles(filePaths: Array<string>, chunkSize?: number | undefined | null, recomputeDescriptors?: boolean | undefined | null, strict?: boolean | undefined | null, outputPath?: string | undefined | null): JsonOut
+/**
  * A graph element's deterministic id (`groupType`, optional `groupId`,
  * `key`): core's, as WASM's `generateUuidV5` and Python's `generate_uuid_v5`.
  */

@@ -97,7 +97,6 @@ DEPRECATED_ALIASES = {
 }
 
 ECO_FS = "ecosystem: reads or writes the filesystem, which WASM has not"
-GAP_FS = "gap: Node has a filesystem; NAPI lacks this file-based form"
 ECO_PLAIN_JSON = "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)"
 ECO_DATACLASS = "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
 ECO_RDM_LOADER = ("ecosystem: Python's async loader callback (an awaitable per missing collection); "
@@ -130,7 +129,7 @@ REASONS = [
     ("op:rdmCache.length", {"python": "ecosystem: len(cache)"}),
     ("op:nodeConfigManager.length", {"python": "ecosystem: len(manager)"}),
     ("fn:*_to_dir", {"wasm": ECO_FS}),
-    ("fn:streamed_merge_from_files", {"wasm": ECO_FS, "napi": GAP_FS}),
+    ("fn:streamed_merge_from_files", {"wasm": ECO_FS}),
     ("fn:export_prebuild", {"wasm": ECO_FS + " (build_prebuild_export returns it instead)"}),
     ("fn:import_prebuild", {"wasm": ECO_FS}),
     ("fn:apply_aggregate_functions_from_file", {"wasm": ECO_FS}),

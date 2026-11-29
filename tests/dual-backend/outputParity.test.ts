@@ -418,6 +418,20 @@ function routes(): [string, string, () => any][] {
     "merged:batch",
     () => batchMergeResources(JSON.stringify([resourceText, layerText]), false, false),
   ]);
+  // Read from files: NAPI's (WASM has no filesystem).
+  if (backend === "napi") {
+    out.push([
+      "streamedMergeFromFiles",
+      "merged:streamed",
+      () =>
+        getNapiModule().streamedMergeFromFiles(
+          ["resource.json", "resource-layer.json"].map((name) => path.join(DIR, name)),
+          1,
+          false,
+          false,
+        ),
+    ]);
+  }
   // The factories: core builds each, on either backend.
   graphFixture.nodes.forEach((n: any) => out.push([`createStaticNode(${n.alias})`, `node:${n.alias}`, () => createStaticNode(n)]));
   graphFixture.nodegroups.forEach((g: any) =>

@@ -441,6 +441,34 @@ fn outputs() -> BTreeMap<String, String> {
     let batches = [resource_json.clone(), layer_json];
     let merged = alizarin_core::batch_merge_resources_from_json(&batches, false, false);
     put("merged:batch".into(), canonical(&merged.unwrap()));
+    // The same two read from their files one at a time; and written to a file,
+    // which then holds them as business data.
+    let files = ["resource.json", "resource-layer.json"]
+        .map(|name| dir().join(name).to_string_lossy().into_owned());
+    let streamed = alizarin_core::streamed_merge_from_files(&files, 1, false, false, None).unwrap();
+    put("merged:streamed".into(), canonical(&streamed));
+    let written_to = std::env::temp_dir().join("alizarin-streamed-merge-golden.json");
+    let out_path = written_to.to_string_lossy().into_owned();
+    match alizarin_core::streamed_merge_from_files(&files, 1, false, false, Some(&out_path)) {
+        Ok(alizarin_core::StreamedMerge::Written {
+            warnings,
+            output_path,
+        }) => {
+            assert_eq!(output_path, out_path);
+            let alizarin_core::StreamedMerge::Merged(merged) = &streamed else {
+                panic!("no output path, so merged in memory");
+            };
+            assert_eq!(warnings, merged.warnings);
+            let written: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&written_to).unwrap()).unwrap();
+            assert_eq!(
+                written["business_data"]["resources"],
+                serde_json::to_value(&merged.resources).unwrap()
+            );
+        }
+        other => panic!("expected the written form, got {other:?}"),
+    }
+    std::fs::remove_file(written_to).unwrap();
 
     // A business data file loaded into a registry: one ref per resource, and
     // whether its `__scopes` make it public.

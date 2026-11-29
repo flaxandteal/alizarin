@@ -176,7 +176,6 @@ use alizarin_core::{
     matches_semantic_child as core_matches_semantic_child,
     // Graph model access
     GraphModelAccess,
-    MergeAccumulator,
     StaticGraph as AlizarinCoreStaticGraph,
     StaticNode,
     StaticNode as AlizarinStaticNode,
@@ -2207,78 +2206,22 @@ fn streamed_merge_from_files(
     strict: bool,
     output_path: Option<String>,
 ) -> PyResult<PyObject> {
-    let mut accumulator = MergeAccumulator::new(chunk_size, strict);
-
-    for (i, path) in file_paths.iter().enumerate() {
-        let content = std::fs::read_to_string(path).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyIOError, _>(format!(
-                "Failed to read file '{}' (index {}): {}",
-                path, i, e
-            ))
-        })?;
-
-        accumulator.add_json(&content).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to parse file '{}' (index {}): {}",
-                path, i, e
-            ))
-        })?;
-        // `content` dropped here — raw JSON string freed before next file
-    }
-
-    let result = accumulator.finish(recompute_descriptors);
-
-    if let Some(ref error) = result.error {
-        return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-            error.clone(),
-        ));
-    }
-
-    if let Some(ref out_path) = output_path {
-        // Write directly to file from Rust — serializes straight from the structs
-        // to disk, avoiding any intermediate serde_json::Value or Python dict.
-        let file = std::fs::File::create(out_path).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyIOError, _>(format!(
-                "Failed to create output file '{}': {}",
-                out_path, e
-            ))
-        })?;
-        let writer = std::io::BufWriter::new(file);
-
-        #[derive(serde::Serialize)]
-        struct BusinessDataWrapper<'a> {
-            business_data: ResourcesWrapper<'a>,
+    let merged = alizarin_core::streamed_merge_from_files(
+        &file_paths,
+        chunk_size,
+        recompute_descriptors,
+        strict,
+        output_path.as_deref(),
+    )
+    .map_err(|e| {
+        if e.io {
+            PyErr::new::<pyo3::exceptions::PyIOError, _>(e.message)
+        } else {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(e.message)
         }
-        #[derive(serde::Serialize)]
-        struct ResourcesWrapper<'a> {
-            resources: &'a [AlizarinStaticResource],
-        }
-
-        let wrapper = BusinessDataWrapper {
-            business_data: ResourcesWrapper {
-                resources: &result.resources,
-            },
-        };
-        serde_json::to_writer_pretty(writer, &wrapper).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyIOError, _>(format!(
-                "Failed to write output file '{}': {}",
-                out_path, e
-            ))
-        })?;
-
-        let warnings_output = serde_json::json!({
-            "warnings": result.warnings,
-            "output_path": out_path,
-        });
-        pythonize::pythonize(py, &warnings_output).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert warnings to Python: {}",
-                e
-            ))
-        })
-    } else {
-        batch_merge_result_to_py(py, result)
-    }
+    })?;
+    pythonize::pythonize(py, &merged)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 /// Convert a BatchMergeResult to a Python dict.

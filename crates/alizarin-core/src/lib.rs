@@ -88,6 +88,7 @@ pub use graph::{
     prune_graph,
     resolve_derive_nodes,
     stored_derive_functions,
+    streamed_merge_from_files,
     tile_namespace,
     // Aggregate functions
     AggregateConfig,
@@ -138,6 +139,8 @@ pub use graph::{
     StaticTile,
     StaticTranslatableString,
     StoredDeriveChanges,
+    StreamedMerge,
+    StreamedMergeError,
     UnknownReference,
     AGGREGATE_FUNCTION_ID,
     COMPUTE_TILES_FUNCTION_ID,

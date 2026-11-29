@@ -469,6 +469,18 @@ def routes():
             lambda: alizarin.batch_merge_resources([resource_text, layer_text], False, False),
         )
     )
+    out.append(
+        (
+            "streamed_merge_from_files",
+            "merged:streamed",
+            lambda: alizarin.streamed_merge_from_files(
+                [os.path.join(DATA_DIR, name) for name in ("resource.json", "resource-layer.json")],
+                1,
+                False,
+                False,
+            ),
+        )
+    )
     out.append(("summary_to_metadata", "resource.summary.metadata", lambda: alizarin.summary_to_metadata(summary())))
     out.append(
         ("static_resource_from_summary", "resource.from_summary", lambda: alizarin.static_resource_from_summary(summary()))
@@ -542,6 +554,16 @@ def routes():
 @pytest.mark.parametrize("route,label,get", routes(), ids=[r[0] for r in routes()])
 def test_route_gives_cores_json(route, label, get):
     assert dumped(get()) == GOLDEN[label]
+
+
+def test_a_streamed_merge_written_to_a_file_holds_the_merged_resources(tmp_path):
+    files = [os.path.join(DATA_DIR, name) for name in ("resource.json", "resource-layer.json")]
+    out = str(tmp_path / "merged.json")
+    written = alizarin.streamed_merge_from_files(files, 1, False, False, out)
+    merged = json.loads(GOLDEN["merged:streamed"])
+    assert written == {"warnings": merged["warnings"], "output_path": out}
+    with open(out, encoding="utf-8") as f:
+        assert dumped(json.load(f)["business_data"]["resources"]) == dumped(merged["resources"])
 
 
 def test_lifecycle_transition_is_strict_unless_asked_otherwise():

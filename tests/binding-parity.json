@@ -3589,11 +3589,10 @@
     },
     "streamed_merge_from_files": {
       "wasm": null,
-      "napi": null,
+      "napi": "streamedMergeFromFiles",
       "python": "streamed_merge_from_files",
       "why": {
-        "wasm": "ecosystem: reads or writes the filesystem, which WASM has not",
-        "napi": "gap: Node has a filesystem; NAPI lacks this file-based form"
+        "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
       }
     },
     "summary_to_metadata": {

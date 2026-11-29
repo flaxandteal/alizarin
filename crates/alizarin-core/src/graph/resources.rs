@@ -1898,6 +1898,95 @@ impl MergeAccumulator {
     }
 }
 
+/// What [`streamed_merge_from_files`] gives: the merged resources, or, when
+/// they were written to a file, only the warnings and where.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum StreamedMerge {
+    Merged(BatchMergeResult),
+    Written {
+        warnings: Vec<String>,
+        output_path: String,
+    },
+}
+
+/// Why [`streamed_merge_from_files`] stopped: reading or writing a file
+/// (`io`), or merging what one held.
+#[derive(Debug)]
+pub struct StreamedMergeError {
+    pub io: bool,
+    pub message: String,
+}
+
+/// Merge the resources in JSON files, reading one at a time: each file's
+/// text is freed before the next is read, and only the merged resources
+/// persist between them. With `output_path`, the result goes straight to that
+/// file as `{business_data: {resources}}`, and only the warnings come back.
+/// Every binding's `streamed_merge_from_files`.
+pub fn streamed_merge_from_files(
+    file_paths: &[String],
+    chunk_size: usize,
+    recompute_descriptors: bool,
+    strict: bool,
+    output_path: Option<&str>,
+) -> Result<StreamedMerge, StreamedMergeError> {
+    let mut accumulator = MergeAccumulator::new(chunk_size, strict);
+    for (i, path) in file_paths.iter().enumerate() {
+        let content = std::fs::read_to_string(path).map_err(|e| StreamedMergeError {
+            io: true,
+            message: format!("Failed to read file '{path}' (index {i}): {e}"),
+        })?;
+        accumulator
+            .add_json(&content)
+            .map_err(|e| StreamedMergeError {
+                io: false,
+                message: format!("Failed to parse file '{path}' (index {i}): {e}"),
+            })?;
+    }
+
+    let result = accumulator.finish(recompute_descriptors);
+    if let Some(error) = result.error {
+        return Err(StreamedMergeError {
+            io: false,
+            message: error,
+        });
+    }
+    let Some(out_path) = output_path else {
+        return Ok(StreamedMerge::Merged(result));
+    };
+
+    // Serialised straight from the structs to disk, with no intermediate
+    // `Value` (or binding-side object) of the whole result.
+    #[derive(Serialize)]
+    struct BusinessData<'a> {
+        business_data: Resources<'a>,
+    }
+    #[derive(Serialize)]
+    struct Resources<'a> {
+        resources: &'a [StaticResource],
+    }
+    let file = std::fs::File::create(out_path).map_err(|e| StreamedMergeError {
+        io: true,
+        message: format!("Failed to create output file '{out_path}': {e}"),
+    })?;
+    serde_json::to_writer_pretty(
+        std::io::BufWriter::new(file),
+        &BusinessData {
+            business_data: Resources {
+                resources: &result.resources,
+            },
+        },
+    )
+    .map_err(|e| StreamedMergeError {
+        io: true,
+        message: format!("Failed to write output file '{out_path}': {e}"),
+    })?;
+    Ok(StreamedMerge::Written {
+        warnings: result.warnings,
+        output_path: out_path.to_string(),
+    })
+}
+
 /// Batch merge resources from multiple sources, grouping by resourceinstanceid
 ///
 /// Takes multiple collections of resources (e.g., from different JSON files or API responses),

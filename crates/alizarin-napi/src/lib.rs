@@ -1641,6 +1641,32 @@ pub fn batch_merge_resources(
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
+/// The resources in JSON files merged per resourceinstanceid, reading one
+/// file at a time: `{resources, warnings}`, or, with `outputPath`, the result
+/// written there as `{business_data: {resources}}` and `{warnings,
+/// output_path}` returned. Core's `streamed_merge_from_files`, as Python's
+/// (same arguments and defaults).
+#[napi]
+pub fn streamed_merge_from_files(
+    file_paths: Vec<String>,
+    chunk_size: Option<u32>,
+    recompute_descriptors: Option<bool>,
+    strict: Option<bool>,
+    output_path: Option<String>,
+) -> Result<JsonOut> {
+    let merged = alizarin_core::streamed_merge_from_files(
+        &file_paths,
+        chunk_size.unwrap_or(1) as usize,
+        recompute_descriptors.unwrap_or(true),
+        strict.unwrap_or(true),
+        output_path.as_deref(),
+    )
+    .map_err(|e| napi::Error::from_reason(e.message))?;
+    serde_json::to_value(merged)
+        .map(JsonOut)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
 /// A graph element's deterministic id (`groupType`, optional `groupId`,
 /// `key`): core's, as WASM's `generateUuidV5` and Python's `generate_uuid_v5`.
 #[napi(js_name = "generateUuidV5")]
