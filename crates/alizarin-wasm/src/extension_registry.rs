@@ -198,6 +198,19 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
         ));
     }
 
+    // What the datatype brings with it (`{list, widgets, widget_for_datatype}`),
+    // as a native handler's TypeHandlerInfo declares it: core applies it.
+    let declarations =
+        js_sys::Reflect::get(&options, &JsValue::from_str("declarations")).map_err(|_| {
+            JsValue::from_str("options must be an object (failed to read 'declarations')")
+        })?;
+    if !declarations.is_undefined() && !declarations.is_null() {
+        let declarations: serde_json::Value = crate::js_json::from_value(declarations)
+            .map_err(|e| JsValue::from_str(&format!("invalid declarations: {e}")))?;
+        alizarin_core::apply_handler_declarations(datatype, &declarations)
+            .map_err(|e| JsValue::from_str(&e))?;
+    }
+
     JS_TYPE_HANDLERS.with(|handlers| {
         handlers.borrow_mut().insert(
             datatype.to_string(),
@@ -238,6 +251,69 @@ pub fn unregister_extension_handler(datatype: &str) {
     });
     alizarin_core::set_global_extension_registry(build_extension_registry());
     alizarin_core::extension_type_registry::bump_handlers_generation();
+}
+
+// Core's datatype and widget registries, as NAPI's and Python's. An extension
+// handler's `declarations` fill them as it registers; these read them, and set
+// them directly.
+
+/// Mark `datatype`'s tile value as a list: an array is its one value.
+#[wasm_bindgen(js_name = registerListDatatype)]
+pub fn register_list_datatype(datatype: &str) {
+    alizarin_core::register_list_datatype(datatype);
+}
+
+/// Whether `datatype`'s tile value is a list.
+#[wasm_bindgen(js_name = isListDatatype)]
+pub fn is_list_datatype(datatype: &str) -> bool {
+    alizarin_core::is_list_datatype(datatype)
+}
+
+/// Every list datatype, sorted.
+#[wasm_bindgen(js_name = listDatatypes)]
+pub fn list_datatypes() -> Vec<String> {
+    alizarin_core::list_datatypes()
+}
+
+/// Register a widget (`defaultConfigJson`, its default config as JSON).
+#[wasm_bindgen(js_name = registerWidget)]
+pub fn register_widget(
+    widget_id: &str,
+    widget_name: &str,
+    datatype: &str,
+    default_config_json: &str,
+) {
+    alizarin_core::register_widget(alizarin_core::RegisteredWidget::new(
+        widget_id,
+        widget_name,
+        datatype,
+        default_config_json,
+    ));
+}
+
+/// Every registered widget's name, sorted.
+#[wasm_bindgen(js_name = registeredWidgets)]
+pub fn registered_widgets() -> Vec<String> {
+    alizarin_core::registered_widgets()
+}
+
+/// Map `datatype` to the widget `widgetName` for new nodes' cards.
+#[wasm_bindgen(js_name = registerWidgetForDatatype)]
+pub fn register_widget_for_datatype(datatype: &str, widget_name: &str) {
+    alizarin_core::register_widget_for_datatype(datatype, widget_name);
+}
+
+/// The widget mapped to `datatype`, or null.
+#[wasm_bindgen(js_name = getWidgetForDatatype, unchecked_return_type = "string | null")]
+pub fn get_widget_for_datatype(datatype: &str) -> JsValue {
+    crate::js_json::or_null(alizarin_core::get_widget_for_datatype(datatype))
+}
+
+/// Every `[datatype, widgetName]` mapping, by datatype.
+#[wasm_bindgen(js_name = widgetMappings)]
+pub fn widget_mappings() -> Result<JsValue, JsValue> {
+    crate::js_json::to_value(&alizarin_core::widget_mappings())
+        .map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 /// Whether any value folded into `summary` (a `datatype` fold summary, e.g. an

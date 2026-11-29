@@ -44,7 +44,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 7;
+pub const ABI_VERSION: u32 = 8;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -922,6 +922,16 @@ pub struct TypeHandlerInfo {
     /// Free function for every fold function's result (null iff all are null)
     pub free_fold_fn: Option<FreeFoldFn>,
 
+    /// What the datatype brings with it, as static JSON the host applies to its
+    /// registries when it registers the handler (ABI 8; null for nothing):
+    /// `{"list": bool, "widgets": [{"widget_id", "widget_name", "datatype",
+    /// "default_config"}], "widget_for_datatype": {datatype: widget_name}}`,
+    /// each key optional. `list` marks the datatype's tile value as a list (an
+    /// array is the one value, not several), as core's own `concept-list`.
+    /// The same JSON is what a WASM handler passes as `declarations`.
+    pub declarations_ptr: *const u8,
+    pub declarations_len: usize,
+
     /// ABI fingerprint of the crate the extension was built against. The host
     /// checks this at load and refuses a mismatch before any pointer crosses.
     pub abi: AbiFingerprint,
@@ -932,6 +942,14 @@ pub struct TypeHandlerInfo {
 
 /// Helper to create a TypeHandlerInfo
 impl TypeHandlerInfo {
+    /// The handler with `declarations` (static JSON; see the field) for the
+    /// host to apply when it registers it.
+    pub fn with_declarations(mut self, declarations: &'static str) -> Self {
+        self.declarations_ptr = declarations.as_ptr();
+        self.declarations_len = declarations.len();
+        self
+    }
+
     /// Create a handler without display rendering or marker resolution support
     pub fn new(type_name: &'static str, coerce_fn: CoerceFn, free_fn: FreeFn) -> Self {
         TypeHandlerInfo {
@@ -958,6 +976,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            declarations_ptr: std::ptr::null(),
+            declarations_len: 0,
             abi: abi_fingerprint(),
             user_data: std::ptr::null_mut(),
         }
@@ -994,6 +1014,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            declarations_ptr: std::ptr::null(),
+            declarations_len: 0,
             abi: abi_fingerprint(),
             user_data: std::ptr::null_mut(),
         }
@@ -1031,6 +1053,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            declarations_ptr: std::ptr::null(),
+            declarations_len: 0,
             abi: abi_fingerprint(),
             user_data: std::ptr::null_mut(),
         }
@@ -1070,6 +1094,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            declarations_ptr: std::ptr::null(),
+            declarations_len: 0,
             abi: abi_fingerprint(),
             user_data: std::ptr::null_mut(),
         }

@@ -114,6 +114,38 @@ def test_importing_an_extension_registers_what_it_does_on_every_binding(extensio
     assert [h for h in expected["handlers"] if h not in handlers] == []
     assert [m for m in expected["mutations"] if m not in mutations] == []
     assert [d for d in expected["derive"] if not alizarin.has_derive_provider(d)] == []
+    # What its handlers declare, which core applies as each registers.
+    assert [d for d in expected["lists"] if not alizarin.is_list_datatype(d)] == []
+    assert {d: alizarin.get_widget_for_datatype(d) for d in expected["widgets"]} == expected["widgets"]
+
+
+def test_a_list_datatypes_value_converts_tiles_to_tree_and_back_as_one_value():
+    # As tests/dual-backend/extensions.test.ts: several references, or files,
+    # are one tile value (as arches-controlled-lists and Arches store them).
+    import copy
+
+    second = copy.deepcopy(REFERENCE[0])
+    second["labels"][0]["list_item_id"] = "7772d187-dfc3-4424-8c63-7a3b377b4159"
+    second["labels"][0]["value"] = "Item 1>2"
+    gm, graph = _record([REFERENCE[0], second])
+    try:
+        resource = gm.registry.get_full(RESOURCE_ID)
+        tree = alizarin.tiles_to_tree(json.dumps(resource))
+        # References go in as clm takes them (list item ids; its handler
+        # refuses pre-formed reference objects as input).
+        tree["kind"] = [r["labels"][0]["list_item_id"] for r in (REFERENCE[0], second)]
+        result = alizarin.tree_to_tiles(json.dumps(tree), RESOURCE_ID, graph["graphid"])
+        tiles = result["business_data"]["resources"][0]["tiles"]
+        nodes = {n["alias"]: n for n in graph["nodes"] if n.get("alias")}
+
+        def values_of(alias):
+            node_id = nodes[alias]["nodeid"]
+            return [t["data"][node_id] for t in tiles if node_id in t["data"]]
+
+        assert [len(v) for v in values_of("kind")] == [2]
+        assert [len(v) for v in values_of("attachments")] == [2]
+    finally:
+        viewContext.graphManager = None
 
 
 @pytest.mark.asyncio

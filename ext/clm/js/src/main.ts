@@ -5,6 +5,7 @@ import {
   renderReferenceDisplay,
   referenceNodeConfig,
   referenceDisplayAsList,
+  referenceDeclarations,
   buildItemUri,
   referenceChangeCollection,
   setClmBaseUri as setWasmClmBaseUri,
@@ -146,6 +147,9 @@ wasmReady.then(() => {
     // its own datatypes). Same Rust as the napi/python handlers.
     nodeConfig: (config: unknown) => referenceNodeConfig(config),
     displayAsList: (config: unknown) => referenceDisplayAsList(config),
+    // A reference value is a list; its widget. The native handlers' own
+    // declarations (alizarin_clm_core::DECLARATIONS).
+    declarations: referenceDeclarations(),
   });
   // Pointing a reference node at another list: the same Rust as the native
   // mutation, which @alizarin/clm-napi registers on the NAPI backend.

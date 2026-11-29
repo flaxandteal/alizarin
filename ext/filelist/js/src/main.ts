@@ -1,6 +1,6 @@
 import { utils, viewModels, registerExtensionHandler, wasmReady } from "alizarin";
 import type { interfaces, staticTypes } from "alizarin";
-import { initSync, coerceFileList, renderFileListDisplay } from "../../wasm/pkg/alizarin_filelist_wasm";
+import { initSync, coerceFileList, renderFileListDisplay, fileListDeclarations } from "../../wasm/pkg/alizarin_filelist_wasm";
 import wasmBytes from "../../wasm/pkg/alizarin_filelist_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
@@ -177,6 +177,9 @@ wasmReady.then(() => {
     coerce: (value: unknown) => coerceFileList(value),
     renderDisplay: (tileData: unknown, language: string) =>
       tileData ? renderFileListDisplay(tileData, language) : null,
+    // A file-list value is a list. The native handlers' own declarations
+    // (alizarin_filelist_core::DECLARATIONS).
+    declarations: fileListDeclarations(),
   });
 });
 

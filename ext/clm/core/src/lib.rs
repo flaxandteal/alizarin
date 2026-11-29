@@ -786,6 +786,25 @@ pub fn create_reference_handler() -> Arc<dyn ExtensionTypeHandler> {
 /// The datatype name this handler registers for.
 pub const DATATYPE_NAME: &str = "reference";
 
+/// What the `reference` datatype brings with it, which the host applies when
+/// it registers the handler (the C ABI's `declarations`, and the WASM
+/// handler's): its value is a list of references in one tile value, as
+/// arches-controlled-lists stores it (`ReferenceDataType.transform_value_for_tile`),
+/// and arches-controlled-lists' select widget edits it (and `reference-list`).
+pub const DECLARATIONS: &str = r#"{
+    "list": true,
+    "widgets": [{
+        "widget_id": "19e56148-82b8-47eb-b66e-f6243639a1a8",
+        "widget_name": "reference-select-widget",
+        "datatype": "reference",
+        "default_config": {"placeholder": "Select an option", "i18n_properties": ["placeholder"]}
+    }],
+    "widget_for_datatype": {
+        "reference": "reference-select-widget",
+        "reference-list": "reference-select-widget"
+    }
+}"#;
+
 /// Register the CLM reference handler for [`DATATYPE_NAME`] into `registry`.
 ///
 /// One-call convenience for Rust consumers wiring the `"reference"` datatype:

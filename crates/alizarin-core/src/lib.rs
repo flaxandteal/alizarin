@@ -411,7 +411,8 @@ pub use registry::{
 
 // Widget registry (for extension widget definitions)
 pub use registry::{
-    get_registered_widget, register_widget, registered_widgets, unregister_widget, RegisteredWidget,
+    apply_handler_declarations, get_registered_widget, register_widget, registered_widgets,
+    unregister_widget, HandlerDeclarations, RegisteredWidget,
 };
 
 // Global RDM cache (for concept lookups across FFI targets)

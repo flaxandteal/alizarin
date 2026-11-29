@@ -388,6 +388,12 @@ pub fn create_filelist_handler() -> Arc<dyn ExtensionTypeHandler> {
 /// The datatype name this handler registers for.
 pub const DATATYPE_NAME: &str = "file-list";
 
+/// What the `file-list` datatype brings with it, which the host applies when
+/// it registers the handler (the C ABI's `declarations`, and the WASM
+/// handler's): its value is a list of files in one tile value, as Arches
+/// stores it (`FileListDataType.transform_value_for_tile`).
+pub const DECLARATIONS: &str = r#"{"list": true}"#;
+
 /// Register the file-list handler for [`DATATYPE_NAME`] into `registry`.
 ///
 /// One-call convenience for Rust consumers wiring the `"file-list"` datatype.

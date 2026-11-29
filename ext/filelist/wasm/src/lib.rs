@@ -5,6 +5,17 @@
 
 use wasm_bindgen::prelude::*;
 
+/// What the `file-list` datatype brings with it (its value is a list), for
+/// the handler's `declarations`: the same as the native handlers'.
+#[wasm_bindgen(js_name = fileListDeclarations)]
+pub fn file_list_declarations() -> Result<JsValue, JsError> {
+    let declarations: serde_json::Value =
+        serde_json::from_str(alizarin_filelist_core::DECLARATIONS)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+    alizarin_extension_api::js_json::to_value(&declarations)
+        .map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// Coerce a file-list value, sanitizing metadata fields.
 ///
 /// Handles: null metadata → omitted, bare strings → i18n dicts,

@@ -471,7 +471,7 @@ pub fn list_datatypes() -> Vec<String> {
     LIST_DATATYPE_REGISTRY
         .read()
         .ok()
-        .map(|registry| registry.iter().cloned().collect())
+        .map(|registry| crate::sorted_serde::sorted_keys(registry.iter()))
         .unwrap_or_default()
 }
 
@@ -516,9 +516,9 @@ pub fn unregister_widget_for_datatype(datatype: &str) -> Option<String> {
         .and_then(|mut registry| registry.remove(datatype))
 }
 
-/// Get all registered widget mappings.
+/// Get all registered widget mappings, `(datatype, widget_name)`, by datatype.
 pub fn widget_mappings() -> Vec<(String, String)> {
-    WIDGET_MAPPING_REGISTRY
+    let mut mappings: Vec<(String, String)> = WIDGET_MAPPING_REGISTRY
         .read()
         .ok()
         .map(|registry| {
@@ -527,7 +527,9 @@ pub fn widget_mappings() -> Vec<(String, String)> {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    mappings.sort();
+    mappings
 }
 
 // ============================================================================
@@ -573,13 +575,75 @@ pub fn unregister_widget(name: &str) -> Option<RegisteredWidget> {
         .and_then(|mut registry| registry.remove(name))
 }
 
-/// Get all registered widget names.
+/// Get all registered widget names, sorted.
 pub fn registered_widgets() -> Vec<String> {
     WIDGET_REGISTRY
         .read()
         .ok()
-        .map(|registry| registry.keys().cloned().collect())
+        .map(|registry| crate::sorted_serde::sorted_keys(registry.keys()))
         .unwrap_or_default()
+}
+
+// ============================================================================
+// Extension handler declarations
+// ============================================================================
+
+/// What an extension's datatype brings with it, declared with its handler (the
+/// C ABI's `TypeHandlerInfo::declarations`, or a WASM handler's
+/// `declarations`): applied to the registries above when the handler is
+/// registered, on every binding, so no extension package registers them apart.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandlerDeclarations {
+    /// The datatype's tile value is a list: an array is its one value.
+    #[serde(default)]
+    pub list: bool,
+    #[serde(default)]
+    pub widgets: Vec<DeclaredWidget>,
+    /// Datatype -> widget name.
+    #[serde(default)]
+    pub widget_for_datatype: std::collections::BTreeMap<String, String>,
+}
+
+/// A widget, as a [`HandlerDeclarations`] gives it.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeclaredWidget {
+    pub widget_id: String,
+    pub widget_name: String,
+    pub datatype: String,
+    #[serde(default)]
+    pub default_config: serde_json::Value,
+}
+
+/// Apply `declarations` (JSON, as [`HandlerDeclarations`]) for the handler of
+/// `datatype`: its list-ness, widgets and widget mappings. An error, applying
+/// nothing, if the JSON doesn't fit.
+pub fn apply_handler_declarations(
+    datatype: &str,
+    declarations: &serde_json::Value,
+) -> Result<(), String> {
+    let declarations: HandlerDeclarations = serde_json::from_value(declarations.clone())
+        .map_err(|e| format!("invalid declarations for '{datatype}': {e}"))?;
+    if declarations.list {
+        register_list_datatype(datatype);
+    }
+    for widget in declarations.widgets {
+        let default_config = match widget.default_config {
+            serde_json::Value::Null => serde_json::Value::Object(Default::default()),
+            config => config,
+        };
+        register_widget(RegisteredWidget {
+            id: widget.widget_id,
+            name: widget.widget_name,
+            datatype: widget.datatype,
+            default_config,
+        });
+    }
+    for (datatype, widget_name) in &declarations.widget_for_datatype {
+        register_widget_for_datatype(datatype, widget_name);
+    }
+    Ok(())
 }
 
 // ============================================================================

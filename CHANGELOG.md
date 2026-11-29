@@ -7,7 +7,31 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Fixed
+- A `reference` (clm) or `file-list` (filelist) value of several items
+  converted from a tree to tiles as one value holding them all, as
+  arches-controlled-lists and Arches store it, only on Python: WASM and NAPI
+  split it into a value per item (file-list on every binding, giving two tiles
+  the same id). Core's tree-to-tiles keeps an array whole only for list
+  datatypes, and only clm's Python package registered `reference` as one; no
+  extension registered `file-list`. Each extension's handler now declares
+  this itself (below), so every binding has it. A regression test round-trips
+  both through tiles-to-tree and back on all three.
+
 ### Added
+- Extension handlers declare what their datatype brings with it, which core
+  applies to its registries as it registers the handler, on every binding:
+  whether its value is a list, its widgets, and datatype → widget mappings
+  (`TypeHandlerInfo::declarations`, static JSON, and
+  `TypeHandlerInfo::with_declarations`; a WASM handler's `declarations`
+  option, the same JSON). **Extension ABI 8**: extensions must be rebuilt.
+  clm declares `reference` a list with its select widget (also for
+  `reference-list`); filelist declares `file-list` a list. clm's Python
+  package no longer registers them itself.
+- Core's datatype and widget registries on WASM and NAPI, as Python had them:
+  `registerListDatatype`, `isListDatatype`, `listDatatypes`, `registerWidget`,
+  `registeredWidgets`, `registerWidgetForDatatype`, `getWidgetForDatatype`,
+  `widgetMappings`. Core's listings are now sorted on every binding.
 - Python's `PyResourceModelWrapper` has the model lookups WASM's and NAPI's
   model wrappers have: `get_child_node_aliases`, `get_node_id_from_alias`,
   `get_node_object_from_alias`, `get_node_object_from_id`, `get_nodegroup_ids`,

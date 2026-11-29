@@ -21,6 +21,8 @@ import {
   getBackend,
   getNapiModule,
   hasDeriveProvider,
+  tilesToTree,
+  treeToTiles,
 } from '../../js/backend';
 import { wasmReady } from '../../js/_wasm';
 import * as wasm from '../../pkg/alizarin';
@@ -84,8 +86,8 @@ function recordGraphJson(): any {
 async function record(kind: unknown = REFERENCE): Promise<any> {
   const mutator = new GraphMutator(createStaticGraph({ name: "Record", author: "Test" }));
   const add = (mutator as any)._addGenericNode.bind(mutator);
-  // Added as strings, then given their datatypes: JS has no widget registry
-  // binding, so GraphMutator cannot add extension datatypes (A-6).
+  // Added as strings, then given their datatypes, as the Python test does
+  // (file-list declares no widget, so GraphMutator couldn't add it directly).
   add(null, "attachments", "Attachments", "1", "string", `${CRM}E31_Document`, `${CRM}P70i_is_documented_in`);
   add(null, "kind", "Kind", "1", "string", `${CRM}E55_Type`, `${CRM}P2_has_type`);
   const raw = JSON.parse(JSON.stringify(mutator.apply()));
@@ -154,6 +156,43 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     // Item by item: how a list view model stringifies differs per binding
     // (PARITY-RESEARCH.md, G-6).
     expect([...(await asset.kind)].map(String)).toEqual(["Item 1>1"]);
+  });
+
+  test("a list datatype's value converts tiles to tree and back as one value", async () => {
+    // As arches-controlled-lists and Arches store them: several references, or
+    // several files, are one tile value (an array), not one value each. The
+    // extension's declarations make each a list datatype (core's tree-to-tiles
+    // reads that); before they did, WASM and NAPI split the array.
+    const second = structuredClone(REFERENCE[0]);
+    second.labels[0].list_item_id = "7772d187-dfc3-4424-8c63-7a3b377b4159";
+    second.labels[0].value = "Item 1>2";
+    const asset = await record([REFERENCE[0], second]);
+    const graph = asset.__.graph;
+    const resource = {
+      resourceinstance: { graph_id: graph.graphid, resourceinstanceid: RESOURCE_ID, name: "Record" },
+      tiles: asset.$.resource.tiles.map((t: any) => (t.toJSON ? t.toJSON() : t)),
+    };
+    const tree = tilesToTree(JSON.stringify(resource), graph);
+    // References go in as clm takes them (list item ids; the native handlers
+    // refuse pre-formed reference objects as input).
+    tree.kind = [REFERENCE[0].labels[0].list_item_id, second.labels[0].list_item_id];
+    const tiles = treeToTiles(JSON.stringify(tree), graph, false, true).business_data.resources[0].tiles;    const kind = asset.__.getNodeObjectsByAlias().get("kind");
+    const files = asset.__.getNodeObjectsByAlias().get("attachments");
+    const valuesOf = (node: any) => tiles.filter((t: any) => node.nodeid in t.data).map((t: any) => t.data[node.nodeid]);
+    expect(valuesOf(kind).map((v: any) => v.length)).toEqual([2]);
+    expect(valuesOf(files).map((v: any) => v.length)).toEqual([2]);
+  });
+
+  test("the extensions' declarations are core's registries on every binding", () => {
+    const native: any = getBackend() === 'napi' ? getNapiModule() : wasm;
+    for (const [extension, expected] of Object.entries(REGISTRATIONS)) {
+      if (extension.startsWith("_")) continue;
+      const declared: any = expected;
+      expect(declared.lists.filter((d: string) => !native.isListDatatype(d))).toEqual([]);
+      for (const [datatype, widget] of Object.entries(declared.widgets)) {
+        expect(native.getWidgetForDatatype(datatype)).toBe(widget);
+      }
+    }
   });
 
   test("core renders both for display through their handlers", async () => {

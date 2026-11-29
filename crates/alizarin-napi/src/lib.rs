@@ -1284,6 +1284,71 @@ pub fn has_extension_handler(datatype: String) -> bool {
     extension_registry().has(&datatype)
 }
 
+// Core's datatype and widget registries, as WASM's and Python's. An extension
+// handler's declarations fill them as it registers; these read them, and set
+// them directly.
+
+/// Mark `datatype`'s tile value as a list: an array is its one value.
+#[napi]
+pub fn register_list_datatype(datatype: String) {
+    alizarin_core::register_list_datatype(&datatype);
+}
+
+/// Whether `datatype`'s tile value is a list.
+#[napi]
+pub fn is_list_datatype(datatype: String) -> bool {
+    alizarin_core::is_list_datatype(&datatype)
+}
+
+/// Every list datatype, sorted.
+#[napi]
+pub fn list_datatypes() -> Vec<String> {
+    alizarin_core::list_datatypes()
+}
+
+/// Register a widget (`defaultConfigJson`, its default config as JSON).
+#[napi]
+pub fn register_widget(
+    widget_id: String,
+    widget_name: String,
+    datatype: String,
+    default_config_json: String,
+) {
+    alizarin_core::register_widget(alizarin_core::RegisteredWidget::new(
+        &widget_id,
+        &widget_name,
+        &datatype,
+        &default_config_json,
+    ));
+}
+
+/// Every registered widget's name, sorted.
+#[napi]
+pub fn registered_widgets() -> Vec<String> {
+    alizarin_core::registered_widgets()
+}
+
+/// Map `datatype` to the widget `widgetName` for new nodes' cards.
+#[napi]
+pub fn register_widget_for_datatype(datatype: String, widget_name: String) {
+    alizarin_core::register_widget_for_datatype(&datatype, &widget_name);
+}
+
+/// The widget mapped to `datatype`, or null.
+#[napi]
+pub fn get_widget_for_datatype(datatype: String) -> Option<String> {
+    alizarin_core::get_widget_for_datatype(&datatype)
+}
+
+/// Every `[datatype, widgetName]` mapping, by datatype.
+#[napi]
+pub fn widget_mappings() -> Vec<Vec<String>> {
+    alizarin_core::widget_mappings()
+        .into_iter()
+        .map(|(datatype, widget)| vec![datatype, widget])
+        .collect()
+}
+
 /// List all registered extension handler datatypes.
 #[napi(js_name = "getRegisteredExtensionHandlers")]
 pub fn get_registered_extension_handlers() -> Vec<String> {

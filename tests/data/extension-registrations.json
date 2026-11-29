@@ -1,18 +1,24 @@
 {
-  "_comment": "What importing each extension registers with the host, on every binding: its datatype handlers, graph mutations and derive providers. Read by tests/dual-backend/extensions.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_extensions.py.",
+  "_comment": "What importing each extension registers with the host, on every binding: its datatype handlers, graph mutations and derive providers, and what its handlers declare (list datatypes; datatype -> widget). Read by tests/dual-backend/extensions.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_extensions.py.",
   "clm": {
     "handlers": ["reference"],
     "mutations": ["clm.reference_change_collection"],
-    "derive": []
+    "derive": [],
+    "lists": ["reference"],
+    "widgets": {"reference": "reference-select-widget", "reference-list": "reference-select-widget"}
   },
   "filelist": {
     "handlers": ["file-list"],
     "mutations": [],
-    "derive": []
+    "derive": [],
+    "lists": ["file-list"],
+    "widgets": {}
   },
   "geo": {
     "handlers": ["geojson-feature-collection"],
     "mutations": [],
-    "derive": ["utm"]
+    "derive": ["utm"],
+    "lists": [],
+    "widgets": {}
   }
 }

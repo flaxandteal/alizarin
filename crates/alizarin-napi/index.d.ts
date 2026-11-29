@@ -265,6 +265,22 @@ export declare function extensionRenderDisplay(datatype: string, tileData: any, 
 export declare function extensionResolveMarkers(datatype: string, tileData: any, language: string): any
 /** Check if an extension handler is registered for the given datatype. */
 export declare function hasExtensionHandler(datatype: string): boolean
+/** Mark `datatype`'s tile value as a list: an array is its one value. */
+export declare function registerListDatatype(datatype: string): void
+/** Whether `datatype`'s tile value is a list. */
+export declare function isListDatatype(datatype: string): boolean
+/** Every list datatype, sorted. */
+export declare function listDatatypes(): Array<string>
+/** Register a widget (`defaultConfigJson`, its default config as JSON). */
+export declare function registerWidget(widgetId: string, widgetName: string, datatype: string, defaultConfigJson: string): void
+/** Every registered widget's name, sorted. */
+export declare function registeredWidgets(): Array<string>
+/** Map `datatype` to the widget `widgetName` for new nodes' cards. */
+export declare function registerWidgetForDatatype(datatype: string, widgetName: string): void
+/** The widget mapped to `datatype`, or null. */
+export declare function getWidgetForDatatype(datatype: string): string | null
+/** Every `[datatype, widgetName]` mapping, by datatype. */
+export declare function widgetMappings(): Array<Array<string>>
 /** List all registered extension handler datatypes. */
 export declare function getRegisteredExtensionHandlers(): Array<string>
 /** Parse SKOS RDF/XML and return all collections as a JSON array. */

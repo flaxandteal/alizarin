@@ -736,6 +736,17 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
     .map_err(|e| format!("handler type_name is not valid UTF-8: {e}"))?
     .to_string();
 
+    // What the datatype brings with it (list-ness, widgets), before the
+    // handler is stored: a bad declaration refuses the registration.
+    if !info.declarations_ptr.is_null() {
+        let declarations: serde_json::Value = serde_json::from_slice(std::slice::from_raw_parts(
+            info.declarations_ptr,
+            info.declarations_len,
+        ))
+        .map_err(|e| format!("handler '{type_name}' declarations are not JSON: {e}"))?;
+        crate::registry::apply_handler_declarations(&type_name, &declarations)?;
+    }
+
     TYPE_HANDLERS.write().unwrap().insert(
         type_name.clone(),
         RegisteredHandler {

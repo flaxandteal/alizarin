@@ -84,6 +84,16 @@ pub fn reference_change_collection(graph: JsValue, params: JsValue) -> Result<Js
         .map_err(|e| JsError::new(&format!("Failed to serialize graph: {}", e)))
 }
 
+/// What the `reference` datatype brings with it (its value is a list; its
+/// widget), for the handler's `declarations`: the same as the native handlers'.
+#[wasm_bindgen(js_name = referenceDeclarations)]
+pub fn reference_declarations() -> Result<JsValue, JsError> {
+    let declarations: serde_json::Value = serde_json::from_str(alizarin_clm_core::DECLARATIONS)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    alizarin_extension_api::js_json::to_value(&declarations)
+        .map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// Whether a reference node displays as a list (it is multi-valued).
 #[wasm_bindgen(js_name = referenceDisplayAsList)]
 pub fn reference_display_as_list(config: JsValue) -> bool {

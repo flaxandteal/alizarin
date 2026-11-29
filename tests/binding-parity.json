@@ -3348,13 +3348,9 @@
       }
     },
     "get_widget_for_datatype": {
-      "wasm": null,
-      "napi": null,
-      "python": "get_widget_for_datatype",
-      "why": {
-        "wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's widget registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "getWidgetForDatatype",
+      "napi": "getWidgetForDatatype",
+      "python": "get_widget_for_datatype"
     },
     "global_rdm_concept_pref_label": {
       "wasm": "globalRdmConceptPrefLabel",
@@ -3438,13 +3434,9 @@
       }
     },
     "is_list_datatype": {
-      "wasm": null,
-      "napi": null,
-      "python": "is_list_datatype",
-      "why": {
-        "wasm": "gap: core's datatype registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's datatype registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "isListDatatype",
+      "napi": "isListDatatype",
+      "python": "is_list_datatype"
     },
     "is_valid_uuid": {
       "wasm": "isValidUuid",
@@ -3457,13 +3449,9 @@
       "python": "labels_to_deterministic_string"
     },
     "list_datatypes": {
-      "wasm": null,
-      "napi": null,
-      "python": "list_datatypes",
-      "why": {
-        "wasm": "gap: core's datatype registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's datatype registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "listDatatypes",
+      "napi": "listDatatypes",
+      "python": "list_datatypes"
     },
     "main": {
       "wasm": "main",
@@ -3560,40 +3548,24 @@
       "python": "register_graph"
     },
     "register_list_datatype": {
-      "wasm": null,
-      "napi": null,
-      "python": "register_list_datatype",
-      "why": {
-        "wasm": "gap: core's datatype registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's datatype registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "registerListDatatype",
+      "napi": "registerListDatatype",
+      "python": "register_list_datatype"
     },
     "register_widget": {
-      "wasm": null,
-      "napi": null,
-      "python": "register_widget",
-      "why": {
-        "wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's widget registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "registerWidget",
+      "napi": "registerWidget",
+      "python": "register_widget"
     },
     "register_widget_for_datatype": {
-      "wasm": null,
-      "napi": null,
-      "python": "register_widget_for_datatype",
-      "why": {
-        "wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's widget registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "registerWidgetForDatatype",
+      "napi": "registerWidgetForDatatype",
+      "python": "register_widget_for_datatype"
     },
     "registered_widgets": {
-      "wasm": null,
-      "napi": null,
-      "python": "registered_widgets",
-      "why": {
-        "wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's widget registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "registeredWidgets",
+      "napi": "registeredWidgets",
+      "python": "registered_widgets"
     },
     "remove_from_global_rdm_cache": {
       "wasm": "removeFromGlobalRdmCache",
@@ -3730,13 +3702,9 @@
       "python": "validate_model_csvs"
     },
     "widget_mappings": {
-      "wasm": null,
-      "napi": null,
-      "python": "widget_mappings",
-      "why": {
-        "wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
-        "napi": "gap: core's widget registry (registry.rs) is bound only in Python"
-      }
+      "wasm": "widgetMappings",
+      "napi": "widgetMappings",
+      "python": "widget_mappings"
     }
   },
   "deprecated": {

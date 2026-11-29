@@ -330,6 +330,8 @@ pub fn reference_handler_type_info() -> *const TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            declarations_ptr: crate::DECLARATIONS.as_ptr(),
+            declarations_len: crate::DECLARATIONS.len(),
             abi: abi_fingerprint(),
             user_data: std::ptr::null_mut(),
         });

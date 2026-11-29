@@ -151,11 +151,7 @@ REASONS = [
     # Function families bound unevenly.
     ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
     ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
-    ("fn:*widget*", {"wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
-                     "napi": "gap: core's widget registry (registry.rs) is bound only in Python"}),
-    ("fn:*datatype*", {"wasm": "gap: core's datatype registry (registry.rs) is bound only in Python",
-                       "napi": "gap: core's datatype registry (registry.rs) is bound only in Python",
-                       "python": "gap: label-resolution defaults not bound in Python (A-6)"}),
+    ("fn:get_default_resolvable_datatypes", {"python": "gap: label-resolution defaults not bound in Python (A-6)"}),
     ("fn:build_tree_from_tiles", {"wasm": "gap: bare tiles to a tree (core's, against its graph registry) is bound only in Python",
                                   "napi": "gap: bare tiles to a tree (core's, against its graph registry) is bound only in Python"}),
     ("fn:resolve_labels_in_tree", {"wasm": "gap: resolving a tree's labels before conversion (core's) is bound only in Python",
