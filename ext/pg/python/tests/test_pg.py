@@ -35,7 +35,7 @@ def graph_id():
             add("basic_info", "name", "1", "string"),
         ],
         "options": {"autocreate_card": True, "autocreate_widget": False},
-    }), graph_json=None))
+    }), graph=None))
     alizarin.register_graph(json.dumps(graph))
     return graph["graphid"]
 

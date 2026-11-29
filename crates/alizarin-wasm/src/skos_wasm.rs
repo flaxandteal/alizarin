@@ -38,10 +38,10 @@ pub fn parse_skos_xml_to_collection(xml_content: &str, base_uri: &str) -> Result
 /// Serialize a SkosCollection to SKOS RDF/XML (WASM binding)
 #[wasm_bindgen(js_name = collectionToSkosXml)]
 pub fn collection_to_skos_xml_wasm(
-    collection_js: JsValue,
+    collection_json: JsValue,
     base_uri: &str,
 ) -> Result<String, JsValue> {
-    let collection: SkosCollection = crate::js_json::from_value(collection_js)
+    let collection: SkosCollection = crate::js_json::from_value(collection_json)
         .map_err(|e| JsValue::from_str(&format!("Failed to deserialize collection: {}", e)))?;
 
     Ok(collection_to_skos_xml(&collection, base_uri))
@@ -50,10 +50,10 @@ pub fn collection_to_skos_xml_wasm(
 /// Serialize multiple SkosCollections to SKOS RDF/XML (WASM binding)
 #[wasm_bindgen(js_name = collectionsToSkosXml)]
 pub fn collections_to_skos_xml_wasm(
-    collections_js: JsValue,
+    collections_json: JsValue,
     base_uri: &str,
 ) -> Result<String, JsValue> {
-    let collections: Vec<SkosCollection> = crate::js_json::from_value(collections_js)
+    let collections: Vec<SkosCollection> = crate::js_json::from_value(collections_json)
         .map_err(|e| JsValue::from_str(&format!("Failed to deserialize collections: {}", e)))?;
 
     Ok(collections_to_skos_xml(&collections, base_uri))

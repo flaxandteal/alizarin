@@ -28,7 +28,7 @@ class TestCreateGraphMutation:
             ]
         })
 
-        result_json = alizarin.apply_mutations_create(mutations_json, graph_json=None)
+        result_json = alizarin.apply_mutations_create(mutations_json, graph=None)
         result = json.loads(result_json)
 
         assert result["name"]["en"] == "Test Branch"
@@ -54,7 +54,7 @@ class TestCreateGraphMutation:
             ]
         })
 
-        result_json = alizarin.apply_mutations_create(mutations_json, graph_json=None)
+        result_json = alizarin.apply_mutations_create(mutations_json, graph=None)
         result = json.loads(result_json)
 
         assert result["name"]["en"] == "Person"
@@ -106,7 +106,7 @@ class TestCreateGraphMutation:
             }
         })
 
-        result_json = alizarin.apply_mutations_create(mutations_json, graph_json=None)
+        result_json = alizarin.apply_mutations_create(mutations_json, graph=None)
         result = json.loads(result_json)
 
         assert result["name"]["en"] == "Group"
@@ -135,7 +135,7 @@ class TestCreateGraphMutation:
             ]
         })
 
-        result_json = alizarin.apply_mutations_create(mutations_json, graph_json=None)
+        result_json = alizarin.apply_mutations_create(mutations_json, graph=None)
         result = json.loads(result_json)
 
         assert result["graphid"] == custom_id
@@ -160,7 +160,7 @@ class TestCreateGraphMutation:
         })
 
         with pytest.raises(ValueError, match="No graph provided"):
-            alizarin.apply_mutations_create(mutations_json, graph_json=None)
+            alizarin.apply_mutations_create(mutations_json, graph=None)
 
     def test_error_create_graph_with_existing_graph(self):
         """Test that an error is raised when CreateGraph is used with an existing graph."""
@@ -177,7 +177,7 @@ class TestCreateGraphMutation:
                 }
             ]
         })
-        graph_json = alizarin.apply_mutations_create(create_json, graph_json=None)
+        graph_json = alizarin.apply_mutations_create(create_json, graph=None)
 
         # Now try to apply CreateGraph to it
         mutations_json = json.dumps({
@@ -194,7 +194,7 @@ class TestCreateGraphMutation:
         })
 
         with pytest.raises(ValueError, match="CreateGraph cannot be used when a graph already exists"):
-            alizarin.apply_mutations_create(mutations_json, graph_json=graph_json)
+            alizarin.apply_mutations_create(mutations_json, graph=graph_json)
 
     def test_apply_mutations_create_with_existing_graph(self):
         """Test that apply_mutations_create works normally when graph is provided and no CreateGraph."""
@@ -211,7 +211,7 @@ class TestCreateGraphMutation:
                 }
             ]
         })
-        graph_json = alizarin.apply_mutations_create(create_json, graph_json=None)
+        graph_json = alizarin.apply_mutations_create(create_json, graph=None)
 
         # Now add a node to it
         mutations_json = json.dumps({
@@ -231,7 +231,7 @@ class TestCreateGraphMutation:
             ]
         })
 
-        result_json = alizarin.apply_mutations_create(mutations_json, graph_json=graph_json)
+        result_json = alizarin.apply_mutations_create(mutations_json, graph=graph_json)
         result = json.loads(result_json)
 
         assert len(result["nodes"]) == 2  # root + child

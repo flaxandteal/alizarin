@@ -80,29 +80,30 @@ fn has_derive_provider(provider_id: &str) -> bool {
 
 /// Check if a type handler is registered
 #[pyfunction]
-fn has_extension_handler(type_name: &str) -> bool {
-    alizarin_core::has_registered_handler(type_name)
+fn has_extension_handler(datatype: &str) -> bool {
+    alizarin_core::has_registered_handler(datatype)
 }
 
-/// Coerce a value using a registered extension handler
+/// Coerce a value (JSON) using a registered extension handler, `config` its
+/// node's config (JSON) or None
 ///
 /// Returns {"tileData", "displayValue", "warnings"} (core's, as NAPI's
 /// extensionCoerce), or None if no handler can coerce; raises if it fails.
 #[pyfunction]
-#[pyo3(name = "extension_coerce")]
+#[pyo3(name = "extension_coerce", signature = (datatype, value, config=None))]
 fn coerce_with_extension(
     py: Python,
-    type_name: &str,
-    value_json: &str,
-    config_json: Option<&str>,
+    datatype: &str,
+    value: &str,
+    config: Option<&str>,
 ) -> PyResult<PyObject> {
     let registry = build_extension_registry();
 
-    let value: serde_json::Value = serde_json::from_str(value_json).map_err(|e| {
+    let value: serde_json::Value = serde_json::from_str(value).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
     })?;
 
-    let config: Option<serde_json::Value> = config_json
+    let config: Option<serde_json::Value> = config
         .filter(|s| *s != "null")
         .map(serde_json::from_str)
         .transpose()
@@ -111,7 +112,7 @@ fn coerce_with_extension(
         })?;
 
     let result = registry
-        .coerce_output(type_name, &value, config.as_ref())
+        .coerce_output(datatype, &value, config.as_ref())
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
     pythonize::pythonize(py, &result)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
@@ -119,53 +120,55 @@ fn coerce_with_extension(
 
 /// Check if a type handler has display rendering support
 #[pyfunction]
-fn has_display_renderer(type_name: &str) -> bool {
-    build_extension_registry().has_display_renderer(type_name)
+fn has_display_renderer(datatype: &str) -> bool {
+    build_extension_registry().has_display_renderer(datatype)
 }
 
-/// Unregister the extension handler for `type_name`, as on WASM and NAPI.
+/// Unregister the extension handler for `datatype`, as on WASM and NAPI.
 /// Whether there was one to remove.
 #[pyfunction]
-fn unregister_extension_handler(type_name: &str) -> bool {
-    alizarin_core::unregister_handler(type_name)
+fn unregister_extension_handler(datatype: &str) -> bool {
+    alizarin_core::unregister_handler(datatype)
 }
 
-/// Render tile data to a display string using a registered extension handler
+/// Render tile data (JSON) to a display string using a registered extension
+/// handler
 ///
 /// Returns the display string, or None if no handler renders it (as WASM's
 /// and NAPI's extensionRenderDisplay); raises if the handler fails.
 #[pyfunction]
 #[pyo3(name = "extension_render_display")]
 fn render_display_with_extension(
-    type_name: &str,
-    resolved_json: &str,
-    lang: &str,
+    datatype: &str,
+    tile_data: &str,
+    language: &str,
 ) -> PyResult<Option<String>> {
-    let tile_data: serde_json::Value = serde_json::from_str(resolved_json).map_err(|e| {
+    let tile_data: serde_json::Value = serde_json::from_str(tile_data).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
     })?;
     build_extension_registry()
-        .render_display(type_name, &tile_data, lang, None)
+        .render_display(datatype, &tile_data, language, None)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
-/// Resolve the RDM markers in tile data using a registered extension handler
+/// Resolve the RDM markers in tile data (JSON) using a registered extension
+/// handler
 ///
 /// Returns the tile data with its markers resolved, or unchanged if no
 /// handler resolves them (as WASM's and NAPI's extensionResolveMarkers).
 #[pyfunction]
 fn extension_resolve_markers(
     py: Python,
-    type_name: &str,
-    tile_data_json: &str,
-    lang: &str,
+    datatype: &str,
+    tile_data: &str,
+    language: &str,
 ) -> PyResult<PyObject> {
-    let tile_data: serde_json::Value = serde_json::from_str(tile_data_json).map_err(|e| {
+    let tile_data: serde_json::Value = serde_json::from_str(tile_data).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
     })?;
     let concepts = alizarin_core::ConceptSources::new(None, None);
     let resolved = build_extension_registry()
-        .resolve_markers(type_name, &tile_data, lang, &concepts)
+        .resolve_markers(datatype, &tile_data, language, &concepts)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
     pythonize::pythonize(py, &resolved)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
@@ -1973,27 +1976,27 @@ fn apply_aggregate_functions_from_file(
 ///
 /// Args:
 ///     datatype: The datatype the summary folds (e.g. "number")
-///     summary_json: The fold summary as JSON
-///     predicate_json: The predicate as JSON
-///     config_json: The node's config as JSON, if any
+///     summary: The fold summary as JSON
+///     predicate: The predicate as JSON
+///     config: The node's config as JSON, if any
 #[pyfunction]
-#[pyo3(signature = (datatype, summary_json, predicate_json, config_json=None))]
+#[pyo3(signature = (datatype, summary, predicate, config=None))]
 fn fold_may_match(
     datatype: &str,
-    summary_json: &str,
-    predicate_json: &str,
-    config_json: Option<&str>,
+    summary: &str,
+    predicate: &str,
+    config: Option<&str>,
 ) -> PyResult<bool> {
     let parse = |what: &str, json: &str| -> PyResult<serde_json::Value> {
         serde_json::from_str(json).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("invalid {what}: {e}"))
         })
     };
-    let config = config_json.map(|c| parse("config", c)).transpose()?;
+    let config = config.map(|c| parse("config", c)).transpose()?;
     Ok(alizarin_core::datatype_fold::fold_may_match(
         datatype,
-        &parse("summary", summary_json)?,
-        &parse("predicate", predicate_json)?,
+        &parse("summary", summary)?,
+        &parse("predicate", predicate)?,
         config.as_ref(),
         Some(&build_extension_registry()),
     ))

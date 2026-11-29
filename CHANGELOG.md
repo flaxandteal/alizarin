@@ -227,6 +227,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   on every binding, its result sorted by alias (it was a hash map's order,
   differing by binding and by run). `find_needed_collections` is sorted too
   (core returns a `BTreeSet`).
+- **Breaking** (keyword callers): one parameter name per argument on every
+  binding. Python takes JS's: `datatype` (was `type_name`) for the extension
+  functions, `value`/`config` (were `value_json`/`config_json`) for
+  `extension_coerce`, `tile_data`/`language` (were `resolved_json` or
+  `tile_data_json`, and `lang`) for `extension_render_display` and
+  `extension_resolve_markers`, `summary`/`predicate`/`config` (were
+  `*_json`) for `fold_may_match`, and `graph` (was `graph_json`) for the
+  `apply_mutations*` functions; WASM's `collection(s)ToSkosXml` takes
+  `collection(s)_json`, as NAPI's and Python's.
 - **Breaking**: tree ↔ tiles conversion takes one set of arguments, in one
   order, with one set of defaults (core's `conversion_defaults`), on every
   binding and in the TS wrappers (`js/backend.ts`), against registered graphs:

@@ -110,9 +110,9 @@ unsafe impl Sync for PyExtensionHandler {}
 /// }
 /// ```
 #[pyfunction]
-fn apply_mutations_from_json(graph_json: &str, mutations_json: &str) -> PyResult<String> {
+fn apply_mutations_from_json(graph: &str, mutations_json: &str) -> PyResult<String> {
     // Parse graph from JSON
-    let graph = CoreStaticGraph::from_json_string(graph_json)
+    let graph = CoreStaticGraph::from_json_string(graph)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
     // Apply mutations
@@ -171,15 +171,15 @@ fn get_mutation_schema(py: Python) -> PyResult<PyObject> {
 /// Extension mutations. Register handlers with `register_extension_mutation`.
 ///
 /// Args:
-///     graph_json: The source graph as JSON string
+///     graph: The source graph as JSON string
 ///     mutations_json: JSON string containing a MutationRequest
 ///
 /// Returns:
 ///     The mutated graph as JSON string
 #[pyfunction]
-fn apply_mutations_with_extensions(graph_json: &str, mutations_json: &str) -> PyResult<String> {
+fn apply_mutations_with_extensions(graph: &str, mutations_json: &str) -> PyResult<String> {
     // Parse graph from JSON
-    let graph = CoreStaticGraph::from_json_string(graph_json)
+    let graph = CoreStaticGraph::from_json_string(graph)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
     // Apply mutations with the registered extensions (core's registry, as NAPI's)
@@ -305,23 +305,23 @@ fn get_registered_extension_mutations() -> PyResult<Vec<String>> {
 
 /// Apply mutations that may create a new graph.
 ///
-/// If graph_json is None, the first mutation must be CreateGraph which creates
+/// If graph is None, the first mutation must be CreateGraph which creates
 /// a new graph from scratch. Remaining mutations are applied to the new graph.
 ///
-/// If graph_json is provided, the first mutation must NOT be CreateGraph,
+/// If graph is provided, the first mutation must NOT be CreateGraph,
 /// and all mutations are applied to the existing graph.
 ///
 /// Args:
 ///     mutations_json: JSON string containing a MutationRequest
-///     graph_json: Optional existing graph as JSON string
+///     graph: Optional existing graph as JSON string
 ///
 /// Returns:
 ///     The resulting graph as JSON string
 #[pyfunction]
-#[pyo3(signature = (mutations_json, graph_json=None))]
-fn apply_mutations_create(mutations_json: &str, graph_json: Option<&str>) -> PyResult<String> {
+#[pyo3(signature = (mutations_json, graph=None))]
+fn apply_mutations_create(mutations_json: &str, graph: Option<&str>) -> PyResult<String> {
     // Parse existing graph if provided
-    let existing_graph = match graph_json {
+    let existing_graph = match graph {
         Some(json) => {
             let graph = CoreStaticGraph::from_json_string(json)
                 .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
