@@ -146,16 +146,29 @@ pub fn global_rdm_concept_pref_label(
         .transpose()
 }
 
-/// Add a collection directly to the global RDM cache.
+/// A collection argument: a `RustRdmCollection`, or a dict as core serialises
+/// one, `{id, name, concepts}` (what WASM's and NAPI's take).
+fn collection_arg(py: Python, collection: PyObject) -> PyResult<CoreRdmCollection> {
+    match collection.extract::<RdmCollection>(py) {
+        Ok(collection) => Ok(collection.into_inner()),
+        Err(_) => pythonize::depythonize_bound(collection.bind(py).clone()).map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
+                "collection must be a RustRdmCollection or a {{id, name, concepts}} dict: {e}"
+            ))
+        }),
+    }
+}
+
+/// Add a collection directly to the global RDM cache, as a cache's
+/// `add_collection` takes it (a `RustRdmCollection` or its dict).
 ///
 /// This modifies the global cache in-place. If no global cache exists,
 /// creates one first.
 #[pyfunction]
 #[pyo3(name = "add_collection_to_global_rdm_cache")]
-pub fn add_collection_to_global_cache(collection: RdmCollection) {
-    alizarin_core::ensure_global_rdm_cache(|cache| {
-        cache.add_collection(collection.into_inner());
-    });
+pub fn add_collection_to_global_cache(py: Python, collection: PyObject) -> PyResult<()> {
+    alizarin_core::add_collection_to_global_rdm_cache(collection_arg(py, collection)?);
+    Ok(())
 }
 
 /// Compose one or more source collections into a target collection in the
@@ -1231,15 +1244,7 @@ impl RdmCache {
     /// `RustRdmCollection.to_dict` gives, and WASM's and NAPI's `addCollection`
     /// take).
     fn add_collection(&mut self, py: Python, collection: PyObject) -> PyResult<()> {
-        let collection = match collection.extract::<RdmCollection>(py) {
-            Ok(collection) => collection.into_inner(),
-            Err(_) => pythonize::depythonize_bound(collection.bind(py).clone()).map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
-                    "collection must be a RustRdmCollection or a {{id, name, concepts}} dict: {e}"
-                ))
-            })?,
-        };
-        self.inner.add_collection(collection);
+        self.inner.add_collection(collection_arg(py, collection)?);
         Ok(())
     }
 

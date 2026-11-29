@@ -956,21 +956,28 @@ pub fn get_mutation_schema() -> serde_json::Value {
 /// Build a StaticGraph from model CSVs (graph.csv, nodes.csv, optional collections.csv).
 ///
 /// Returns the graph as a JSON string. The `rdm_namespace` is used for
-/// deterministic ID generation (typically a UUID or URL). As WASM's and
-/// Python's `buildGraphFromModelCsvs`.
+/// deterministic ID generation (typically a UUID or URL); `autocreateCard`
+/// and `autocreateWidget` default to true. As WASM's and Python's
+/// `buildGraphFromModelCsvs`.
 #[napi(js_name = "buildGraphFromModelCsvs")]
 pub fn build_graph_from_csvs(
     graph_csv: String,
     nodes_csv: String,
     collections_csv: Option<String>,
     rdm_namespace: String,
+    autocreate_card: Option<bool>,
+    autocreate_widget: Option<bool>,
 ) -> Result<serde_json::Value> {
     let built = build_graph_from_model_csvs(
         &graph_csv,
         &nodes_csv,
         collections_csv.as_deref(),
         &rdm_namespace,
-        MutatorOptions::default(),
+        MutatorOptions {
+            autocreate_card: autocreate_card.unwrap_or(true),
+            autocreate_widget: autocreate_widget.unwrap_or(true),
+            ..MutatorOptions::default()
+        },
     )
     .map_err(csv_err)?;
     serde_json::to_value(alizarin_core::GraphFromCsvs::from(built))
@@ -985,7 +992,14 @@ pub fn build_graph_from_csvs_deprecated(
     collections_csv: Option<String>,
     rdm_namespace: String,
 ) -> Result<serde_json::Value> {
-    build_graph_from_csvs(graph_csv, nodes_csv, collections_csv, rdm_namespace)
+    build_graph_from_csvs(
+        graph_csv,
+        nodes_csv,
+        collections_csv,
+        rdm_namespace,
+        None,
+        None,
+    )
 }
 
 /// The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
@@ -1908,7 +1922,7 @@ pub fn get_default_config_keys() -> Vec<String> {
 #[napi(js_name = "importPrebuild")]
 pub fn import_prebuild(
     prebuild_dir: String,
-    base_uri: String,
+    base_uri: Option<String>,
     extra_reference_data_dirs: Option<Vec<String>>,
     extra_ontology_dirs: Option<Vec<String>>,
 ) -> Result<serde_json::Value> {
@@ -1919,7 +1933,9 @@ pub fn import_prebuild(
     let (reference, ontology) = (strs(&extra_reference_data_dirs), strs(&extra_ontology_dirs));
     let result = alizarin_core::import_prebuild(
         &prebuild_dir,
-        &base_uri,
+        base_uri
+            .as_deref()
+            .unwrap_or(alizarin_core::DEFAULT_PREBUILD_BASE_URI),
         reference.as_deref(),
         ontology.as_deref(),
     )

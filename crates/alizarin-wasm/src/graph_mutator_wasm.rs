@@ -386,6 +386,8 @@ pub fn build_graph_from_instructions(instructions_json: &str) -> Result<StaticGr
 /// * `nodes_csv` - Contents of nodes.csv
 /// * `collections_csv` - Contents of collections.csv (optional, pass null/undefined if none)
 /// * `rdm_namespace` - RDM namespace string (UUID or URL) for deterministic ID generation
+/// * `autocreate_card` / `autocreate_widget` - Whether to create cards for
+///   nodegroups and widgets for nodes (default true each), as Python's
 ///
 /// # Returns
 /// JSON string containing `{ "graph": <graph>, "collections": [<collection>, ...], "diagnostics": [...] }`
@@ -395,6 +397,8 @@ pub fn build_graph_from_model_csvs(
     nodes_csv: &str,
     collections_csv: Option<String>,
     rdm_namespace: &str,
+    autocreate_card: Option<bool>,
+    autocreate_widget: Option<bool>,
 ) -> Result<JsValue, JsError> {
     use alizarin_core::csv_model_loader;
 
@@ -403,7 +407,11 @@ pub fn build_graph_from_model_csvs(
         nodes_csv,
         collections_csv.as_deref(),
         rdm_namespace,
-        MutatorOptions::default(),
+        MutatorOptions {
+            autocreate_card: autocreate_card.unwrap_or(true),
+            autocreate_widget: autocreate_widget.unwrap_or(true),
+            ..MutatorOptions::default()
+        },
     );
 
     match result {

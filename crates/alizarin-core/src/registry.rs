@@ -749,13 +749,12 @@ pub fn add_to_global_rdm_cache_from_skos_xml(
     Ok(add_to_global_rdm_cache_from_skos(&collections))
 }
 
-/// Add a collection, given as its concepts' JSON, to the global RDM cache
-/// (auto-creates it if needed). Every binding's `addCollectionToGlobalRdmCache`.
-pub fn add_collection_to_global_rdm_cache(
-    collection_id: &str,
-    concepts_json: &str,
-) -> Result<(), String> {
-    ensure_global_rdm_cache(|cache| cache.add_collection_from_json(collection_id, concepts_json))
+/// Add a collection to the global RDM cache (auto-creates it if needed), as a
+/// cache's own `add_collection`. Every binding's
+/// `add_collection_to_global_rdm_cache`: JS passes the collection as its
+/// serde form (`{id, name, concepts}`), Python its collection object.
+pub fn add_collection_to_global_rdm_cache(collection: crate::rdm_cache::RdmCollection) {
+    ensure_global_rdm_cache(|cache| cache.add_collection(collection));
 }
 
 /// Remove a collection from the global RDM cache: whether it was there.

@@ -131,10 +131,11 @@ true) until granted with `Model.setPermittedNodegroups(new Map([[alias, true]]))
 ```typescript
 import { buildGraphFromModelCsvs } from 'alizarin';
 
-// Signature is (graphCsv, nodesCsv, rdmNamespace, collectionsCsv?) — rdmNamespace
-// comes BEFORE the optional collectionsCsv. Returns { graph, collections }.
+// Signature is (graphCsv, nodesCsv, collectionsCsv, rdmNamespace,
+// autocreateCard?, autocreateWidget?), the same on every binding; pass null for
+// collectionsCsv when there is none. Returns { graph, collections }.
 const { graph, collections } = buildGraphFromModelCsvs(
-  graphCsv, nodesCsv, rdmNamespace, collectionsCsv,
+  graphCsv, nodesCsv, collectionsCsv, rdmNamespace,
 );
 ```
 

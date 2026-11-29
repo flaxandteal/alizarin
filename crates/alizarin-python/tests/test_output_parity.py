@@ -251,7 +251,7 @@ def routes():
                 "concept": concept,
                 "labels": alizarin.labels_to_deterministic_string({"en": "Fort", "ga": "Ráth"}),
                 "namespace": alizarin.parse_rdm_namespace("https://example.org/parity"),
-                "uuidV5": alizarin.generate_uuid_v5("node", "name", "g1"),
+                "uuidV5": alizarin.generate_uuid_v5("node", "g1", "name"),
                 "value": alizarin.generate_value_uuid(concept, "Preferred Name", "en"),
             }
         finally:
@@ -370,7 +370,7 @@ def routes():
     def csv_graph():
         return json.loads(
             alizarin.build_graph_from_model_csvs(
-                csv("graph.csv"), csv("nodes.csv"), "https://example.org/parity", csv("collections.csv")
+                csv("graph.csv"), csv("nodes.csv"), csv("collections.csv"), "https://example.org/parity"
             )
         )
 

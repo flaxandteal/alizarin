@@ -27,7 +27,7 @@ def test_a_new_node_gets_cores_id_with_its_nodegroup_card_and_widget():
     graph = mutator.apply()
 
     note = next(n for n in graph.nodes if n.alias == "note")
-    assert note.nodeid == generate_uuid_v5("graph", "node-note", base.graphid)
+    assert note.nodeid == generate_uuid_v5("graph", base.graphid, "node-note")
     assert note.nodeid == NOTE_NODE_ID
     assert note.nodegroup_id == note.nodeid, "cardinality n: its own nodegroup"
     assert any(ng.nodegroupid == note.nodeid for ng in graph.nodegroups)

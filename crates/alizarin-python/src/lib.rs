@@ -2364,7 +2364,7 @@ fn export_prebuild(
 ///     and, Python's alone:
 ///         ontologyValidator (OntologyValidator | None): validator if ontologies were found
 #[pyfunction]
-#[pyo3(signature = (prebuild_dir, base_uri="http://localhost:8000/", extra_reference_data_dirs=None, extra_ontology_dirs=None))]
+#[pyo3(signature = (prebuild_dir, base_uri=alizarin_core::DEFAULT_PREBUILD_BASE_URI, extra_reference_data_dirs=None, extra_ontology_dirs=None))]
 fn import_prebuild(
     py: Python,
     prebuild_dir: String,

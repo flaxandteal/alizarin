@@ -1400,6 +1400,10 @@ pub fn load_ontology_xml_from_dir(dir: &str) -> Result<Vec<String>, LoaderError>
     Ok(contents)
 }
 
+/// The base URI [`import_prebuild`] takes when a binding's caller gives none:
+/// a local Arches' default.
+pub const DEFAULT_PREBUILD_BASE_URI: &str = "http://localhost:8000/";
+
 /// Import a prebuild/pkg directory: register graphs in the global graph registry,
 /// load SKOS collections into the global RDM cache, and load ontology validators.
 ///

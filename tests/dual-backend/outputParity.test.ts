@@ -334,7 +334,7 @@ function routes(): [string, string, () => any][] {
   // A graph and its business data built from CSVs.
   const csv = (name: string) => read(`csv/${name}`);
   const csvGraph = () =>
-    buildGraphFromModelCsvs(csv("graph.csv"), csv("nodes.csv"), CSV_NAMESPACE, csv("collections.csv"));
+    buildGraphFromModelCsvs(csv("graph.csv"), csv("nodes.csv"), csv("collections.csv"), CSV_NAMESPACE);
   out.push(["buildGraphFromModelCsvs", "csv:graph", csvGraph]);
   out.push([
     "validateModelCsvs",

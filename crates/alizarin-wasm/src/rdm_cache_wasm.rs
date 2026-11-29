@@ -451,14 +451,14 @@ pub fn add_to_global_rdm_cache_from_skos_xml(
         .map_err(|e| JsError::new(&e))
 }
 
-/// Add a JSON collection to the global RDM cache (auto-creates if needed).
+/// Add a collection (`{id, name, concepts}`, as a cache's `addCollection`
+/// takes it) to the global RDM cache (auto-creates if needed).
 #[wasm_bindgen(js_name = addCollectionToGlobalRdmCache)]
-pub fn add_collection_to_global_rdm_cache(
-    collection_id: &str,
-    concepts_json: &str,
-) -> Result<(), JsError> {
-    alizarin_core::add_collection_to_global_rdm_cache(collection_id, concepts_json)
-        .map_err(|e| JsError::new(&e))
+pub fn add_collection_to_global_rdm_cache(collection: JsValue) -> Result<(), JsError> {
+    let collection: RdmCollection = crate::js_json::from_value(collection)
+        .map_err(|e| JsError::new(&format!("Invalid collection: {e}")))?;
+    alizarin_core::add_collection_to_global_rdm_cache(collection);
+    Ok(())
 }
 
 /// Remove a collection from the global RDM cache.

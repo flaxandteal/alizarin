@@ -381,14 +381,16 @@ pub fn add_to_global_rdm_cache_from_skos_xml(
         .map_err(napi::Error::from_reason)
 }
 
-/// Add a collection (its concepts' JSON) to the global RDM cache.
+/// Add a collection (`{id, name, concepts}`, as a cache's `addCollection`
+/// takes it) to the global RDM cache.
 #[napi]
 pub fn add_collection_to_global_rdm_cache(
-    collection_id: String,
-    concepts_json: String,
+    #[napi(ts_arg_type = "any")] collection: crate::JsonArg,
 ) -> Result<()> {
-    alizarin_core::add_collection_to_global_rdm_cache(&collection_id, &concepts_json)
-        .map_err(napi::Error::from_reason)
+    let collection: alizarin_core::RdmCollection = serde_json::from_value(collection.0)
+        .map_err(|e| napi::Error::from_reason(format!("Invalid collection: {e}")))?;
+    alizarin_core::add_collection_to_global_rdm_cache(collection);
+    Ok(())
 }
 
 /// Remove a collection from the global RDM cache: whether it was there.

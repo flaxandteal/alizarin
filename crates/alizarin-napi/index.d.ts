@@ -11,8 +11,11 @@ export declare function hasGlobalRdmCache(): boolean
 export declare function clearGlobalRdmCache(): void
 /** Add SKOS XML collections to the global RDM cache: their ids. */
 export declare function addToGlobalRdmCacheFromSkosXml(xmlContent: string, baseUri: string): Array<string>
-/** Add a collection (its concepts' JSON) to the global RDM cache. */
-export declare function addCollectionToGlobalRdmCache(collectionId: string, conceptsJson: string): void
+/**
+ * Add a collection (`{id, name, concepts}`, as a cache's `addCollection`
+ * takes it) to the global RDM cache.
+ */
+export declare function addCollectionToGlobalRdmCache(collection: any): void
 /** Remove a collection from the global RDM cache: whether it was there. */
 export declare function removeFromGlobalRdmCache(collectionId: string): boolean
 /** A concept's label in the global RDM cache, if any. */
@@ -155,10 +158,11 @@ export declare function getMutationSchema(): any
  * Build a StaticGraph from model CSVs (graph.csv, nodes.csv, optional collections.csv).
  *
  * Returns the graph as a JSON string. The `rdm_namespace` is used for
- * deterministic ID generation (typically a UUID or URL). As WASM's and
- * Python's `buildGraphFromModelCsvs`.
+ * deterministic ID generation (typically a UUID or URL); `autocreateCard`
+ * and `autocreateWidget` default to true. As WASM's and Python's
+ * `buildGraphFromModelCsvs`.
  */
-export declare function buildGraphFromModelCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string): any
+export declare function buildGraphFromModelCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string, autocreateCard?: boolean | undefined | null, autocreateWidget?: boolean | undefined | null): any
 /** Deprecated: `buildGraphFromModelCsvs`'s old name, kept for one release. */
 export declare function buildGraphFromCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string): any
 /**
@@ -467,7 +471,7 @@ export declare function getDefaultConfigKeys(): Array<string>
  * `ImportPrebuildSummary`, as Python's `import_prebuild`). Resources are not
  * loaded: use a registry's `loadPrebuildBusinessData`.
  */
-export declare function importPrebuild(prebuildDir: string, baseUri: string, extraReferenceDataDirs?: Array<string> | undefined | null, extraOntologyDirs?: Array<string> | undefined | null): any
+export declare function importPrebuild(prebuildDir: string, baseUri?: string | undefined | null, extraReferenceDataDirs?: Array<string> | undefined | null, extraOntologyDirs?: Array<string> | undefined | null): any
 export declare class NapiRdmCache {
   constructor()
   /**

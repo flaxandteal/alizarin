@@ -33,6 +33,12 @@ describe(`RDM collection editing [${getBackend()} backend]`, () => {
     expect(cache.getCollection(COLOURS).concepts).toEqual([]);
   });
 
+  test("a collection is added to the global cache as to a cache", () => {
+    module.addCollectionToGlobalRdmCache({ id: COLOURS, name: "Colours", concepts: [] });
+    expect(module.globalRdmHasCollection(COLOURS)).toBe(true);
+    expect(module.getGlobalRdmCache().getCollection(COLOURS).name).toBe("Colours");
+  });
+
   test("the global cache's edits need it to hold the collection", () => {
     expect(() => module.updateCollectionInGlobalRdmCache(COLOURS, ["Red"])).toThrow(
       `Collection '${COLOURS}' not found in global cache`,

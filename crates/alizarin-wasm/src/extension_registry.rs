@@ -279,11 +279,11 @@ pub fn has_display_renderer(datatype: &str) -> bool {
 pub fn extension_coerce(
     datatype: &str,
     value: JsValue,
-    config: JsValue,
+    config: Option<js_sys::Object>,
 ) -> Result<JsValue, JsError> {
     let value: Value =
         crate::js_json::from_value(value).map_err(|e| JsError::new(&e.to_string()))?;
-    let config = js_to_json(&config);
+    let config = config.and_then(|c| js_to_json(&c));
     let result = build_extension_registry()
         .coerce_output(datatype, &value, config.as_ref())
         .map_err(|e| JsError::new(&e.message))?;
@@ -396,8 +396,9 @@ pub fn fold_may_match_js(
     datatype: &str,
     summary: JsValue,
     predicate: JsValue,
-    config: JsValue,
+    config: Option<js_sys::Object>,
 ) -> bool {
+    let config = config.map(JsValue::from).unwrap_or(JsValue::NULL);
     let summary = js_to_json(&summary).unwrap_or(Value::Null);
     let Some(predicate) = js_to_json(&predicate) else {
         return true;

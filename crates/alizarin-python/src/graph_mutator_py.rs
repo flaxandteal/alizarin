@@ -135,14 +135,14 @@ fn apply_mutations_from_json(graph_json: &str, mutations_json: &str) -> PyResult
 ///
 /// Args:
 ///     group_type: The type of group (e.g., "graph", "node")
-///     group_id: Optional ID for the group
+///     group_id: ID for the group, or None
 ///     key: The key to generate a UUID for
 ///
 /// Returns:
 ///     A UUID string
 #[pyfunction]
-#[pyo3(signature = (group_type, key, group_id=None))]
-fn generate_uuid_v5(group_type: &str, key: &str, group_id: Option<&str>) -> String {
+#[pyo3(signature = (group_type, group_id, key))]
+fn generate_uuid_v5(group_type: &str, group_id: Option<&str>, key: &str) -> String {
     core_generate_uuid((group_type, group_id), key)
 }
 
@@ -500,20 +500,20 @@ impl PyOntologyValidator {
 /// Args:
 ///     graph_csv: Contents of graph.csv
 ///     nodes_csv: Contents of nodes.csv
+///     collections_csv: Contents of collections.csv, or None
 ///     rdm_namespace: RDM namespace string (UUID or URL) for deterministic ID generation
-///     collections_csv: Contents of collections.csv (optional)
 ///     autocreate_card: Whether to auto-create cards for nodegroups (default True)
 ///     autocreate_widget: Whether to auto-create widgets for nodes (default True)
 ///
 /// Returns:
 ///     JSON string containing { "graph": <graph>, "collections": [<collection>, ...] }
 #[pyfunction]
-#[pyo3(signature = (graph_csv, nodes_csv, rdm_namespace, collections_csv=None, autocreate_card=true, autocreate_widget=true))]
+#[pyo3(signature = (graph_csv, nodes_csv, collections_csv, rdm_namespace, autocreate_card=true, autocreate_widget=true))]
 fn build_graph_from_model_csvs(
     graph_csv: &str,
     nodes_csv: &str,
-    rdm_namespace: &str,
     collections_csv: Option<&str>,
+    rdm_namespace: &str,
     autocreate_card: bool,
     autocreate_widget: bool,
 ) -> PyResult<String> {

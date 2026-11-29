@@ -161,6 +161,7 @@ pub use loader::{
     import_prebuild, load_collections_from_dir, load_ontology_xml_from_dir,
     parse_business_data_bytes, parse_business_data_resource_bytes, stream_business_data_resources,
     BusinessDataRef, ImportPrebuildResult, LoaderError, PrebuildInfo, PrebuildLoader,
+    DEFAULT_PREBUILD_BASE_URI,
 };
 
 // Exporter

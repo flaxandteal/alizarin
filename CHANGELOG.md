@@ -172,6 +172,21 @@ entries is tracked in `PARITY-RESEARCH.md`.
   on every binding, its result sorted by alias (it was a hash map's order,
   differing by binding and by run). `find_needed_collections` is sorted too
   (core returns a `BTreeSet`).
+- **Breaking**: one argument order per function on every binding.
+  - Python's `generate_uuid_v5(group_type, group_id, key)` (was `group_type,
+    key, group_id=None`): a positional call gave a different id.
+  - `build_graph_from_model_csvs(graph_csv, nodes_csv, collections_csv,
+    rdm_namespace, autocreate_card=True, autocreate_widget=True)`: Python's
+    took `rdm_namespace` before `collections_csv`, as did the public TS
+    wrapper (`js/csvModelLoader.ts`); WASM and NAPI gain the two
+    `autocreate_*` options.
+  - `add_collection_to_global_rdm_cache(collection)` on WASM and NAPI takes
+    the collection as a cache's `addCollection` does (`{id, name, concepts}`),
+    not `(collectionId, conceptsJson)`; Python's also takes that dict, as its
+    cache's `add_collection` does. Core's takes an `RdmCollection`.
+  - NAPI's `importPrebuild` `baseUri` is optional, with Python's default
+    (core's `DEFAULT_PREBUILD_BASE_URI`); WASM's `extensionCoerce` and
+    `foldMayMatch` `config` is optional, as on the others.
 - **Breaking** (Python): `extension_render_display` returns `None` when no
   handler renders the datatype, as on WASM and NAPI; it raised `KeyError` for
   an unregistered datatype and returned `""` for one with no display.

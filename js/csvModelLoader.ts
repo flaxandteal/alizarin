@@ -34,24 +34,30 @@ export interface CsvModelBuildResult {
  *
  * @param graphCsv - Contents of graph.csv
  * @param nodesCsv - Contents of nodes.csv
+ * @param collectionsCsv - Contents of collections.csv, or null
  * @param rdmNamespace - RDM namespace string (UUID or URL) for deterministic ID generation
- * @param collectionsCsv - Contents of collections.csv (optional)
+ * @param autocreateCard - Whether to create cards for nodegroups (default true)
+ * @param autocreateWidget - Whether to create widgets for nodes (default true)
  * @returns The built graph and collections
  * @throws Error with diagnostics if validation or build fails
  */
 export function buildGraphFromModelCsvs(
   graphCsv: string,
   nodesCsv: string,
+  collectionsCsv: string | null | undefined,
   rdmNamespace: string,
-  collectionsCsv?: string,
+  autocreateCard?: boolean,
+  autocreateWidget?: boolean,
 ): CsvModelBuildResult {
   if (getBackend() === 'napi') {
     const napi = getNapiModule();
     if (napi?.buildGraphFromModelCsvs) {
-      return napi.buildGraphFromModelCsvs(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
+      return napi.buildGraphFromModelCsvs(
+        graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace, autocreateCard, autocreateWidget,
+      );
     }
   }
-  return wasmBuild(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
+  return wasmBuild(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace, autocreateCard, autocreateWidget);
 }
 
 /**

@@ -33,6 +33,13 @@ def test_an_edit_fails_changing_nothing_without_its_collection_a_uuid_id_or_a_la
     assert cache.get_collection(COLOURS).to_dict()["concepts"] == []
 
 
+def test_a_collection_is_added_to_the_global_cache_as_to_a_cache():
+    # As tests/dual-backend/rdmEditing.test.ts's, on WASM and NAPI.
+    alizarin.add_collection_to_global_rdm_cache({"id": COLOURS, "name": "Colours", "concepts": []})
+    assert alizarin.global_rdm_has_collection(COLOURS)
+    assert alizarin.get_global_rdm_cache().get_collection(COLOURS).to_dict()["name"] == "Colours"
+
+
 def test_the_global_caches_edits_need_it_to_hold_the_collection():
     with pytest.raises(ValueError, match=f"Collection '{COLOURS}' not found in global cache"):
         alizarin.update_collection_in_global_rdm_cache(COLOURS, ["Red"])
