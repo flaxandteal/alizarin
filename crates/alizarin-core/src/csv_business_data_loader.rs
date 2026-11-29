@@ -38,10 +38,11 @@ use crate::graph::{
     StaticTile,
 };
 use crate::graph_mutator::{generate_uuid_v5, generate_uuid_v5_with_ns};
-use crate::label_resolution::ConceptLookup;
+use crate::label_resolution::{
+    node_collection_id, resolve_concept_value, ConceptIdKind, ConceptSources,
+};
 use crate::skos::SkosCollection;
 use crate::type_coercion::{coerce_geojson, normalize_date_string};
-use crate::type_serialization::SerializationContext;
 use serde_json::Value;
 
 /// Options for business data CSV loading
@@ -114,24 +115,7 @@ fn build_concept_lookup(
     lookup
 }
 
-/// Find the prefLabel **value id** for a concept id, searching the collections.
-/// Prefers the English prefLabel (the canonical one Arches/alizarin mint value ids
-/// under), falling back to any available prefLabel. Used to convert a concept id
-/// (as the shared RdmCache lookup returns) into the value id a tile should store.
-fn value_id_for_concept(concept_id: &str, collections: &[SkosCollection]) -> Option<String> {
-    for coll in collections {
-        if let Some(concept) = coll.all_concepts.values().find(|c| c.id == concept_id) {
-            return concept
-                .pref_labels
-                .get("en")
-                .or_else(|| crate::sorted_serde::lowest_key_value(&concept.pref_labels))
-                .map(|v| v.id.clone());
-        }
-    }
-    None
-}
-
-/// Find which collection a concept node references
+/// Find which collection a `domain-value` node's labels are looked up in
 fn find_node_collection_id(node: &StaticNode, collections: &[SkosCollection]) -> Option<String> {
     // Check node config for rdmCollection
     if let Some(rdm_coll) = node.config.get("rdmCollection") {
@@ -199,11 +183,12 @@ fn merge_string_language(
 /// Context for coercing CSV cell values
 struct CoerceContext<'a> {
     collections: &'a [SkosCollection],
+    /// `domain-value` labels' lookup (lowercase label -> value id, per collection).
     concept_lookup: &'a HashMap<String, HashMap<String, String>>,
-    /// Shared SKOS RdmCache (label -> id). When present it is authoritative,
-    /// the same concept identity the read side resolves back, so it wins over
-    /// the collections-derived fallback.
-    external_lookup: Option<&'a dyn ConceptLookup>,
+    /// Where `concept`/`concept-list` values, and extension handlers' RDM
+    /// markers, resolve: the supplied cache, the collections passed to the
+    /// build, then the global RDM cache, per collection.
+    concepts: &'a ConceptSources<'a>,
     diagnostics: &'a mut Vec<CsvModelDiagnostic>,
     line: usize,
     strict_concepts: bool,
@@ -327,15 +312,19 @@ fn coerce_value(
                 None
             }
         },
-        "concept" | "domain-value" => {
-            resolve_concept_label(raw, node, ctx).map(serde_json::Value::String)
-        }
+        "concept" => resolve_concept_cell(raw, node, ctx).map(serde_json::Value::String),
+        "domain-value" => resolve_concept_label(raw, node, ctx).map(serde_json::Value::String),
         "concept-list" | "domain-value-list" => {
+            let resolve_one = if datatype == "concept-list" {
+                resolve_concept_cell
+            } else {
+                resolve_concept_label
+            };
             let ids: Vec<serde_json::Value> = raw
                 .split(',')
                 .map(|s| s.trim())
                 .filter(|s| !s.is_empty())
-                .filter_map(|label| resolve_concept_label(label, node, ctx))
+                .filter_map(|label| resolve_one(label, node, ctx))
                 .map(serde_json::Value::String)
                 .collect();
             if ids.is_empty() {
@@ -416,8 +405,10 @@ fn coerce_value(
         "semantic" => None,
         _ => {
             // Extension datatypes core doesn't own (e.g. CLM `reference`):
-            // delegate to the registered handler's coerce, then resolve any
-            // RDM lookup markers it emits so we get bare concept UUIDs.
+            // delegate to the registered handler's coerce, then its
+            // resolve_markers, against the build's concept sources, as tree
+            // conversion does: the tile value is the handler's (for CLM,
+            // Arches' references).
             if let Some(reg) = ctx.registry {
                 let cfg = serde_json::Value::Object(node.config.clone().into_iter().collect());
                 if let Ok(Some(result)) = reg.coerce(
@@ -425,7 +416,20 @@ fn coerce_value(
                     &serde_json::Value::String(raw.to_string()),
                     Some(&cfg),
                 ) {
-                    return Some(resolve_rdm_markers(result.tile_data, node, ctx));
+                    let resolved = match reg.resolve_markers(
+                        datatype,
+                        &result.tile_data,
+                        language,
+                        ctx.concepts,
+                    ) {
+                        Ok(resolved) => resolved,
+                        Err(e) => {
+                            concept_diagnostic(ctx, node, e.message);
+                            result.tile_data
+                        }
+                    };
+                    report_unresolved_markers(&resolved, node, ctx);
+                    return Some(resolved);
                 }
             }
             ctx.diagnostics.push(CsvModelDiagnostic {
@@ -442,52 +446,91 @@ fn coerce_value(
     }
 }
 
-/// Resolve the RDM lookup markers an extension handler's `coerce` emits for
-/// unresolved labels (`{"__needs_rdm_label_lookup": true, "label": ...}`) into
-/// the bare concept UUID that indexing expects. A `{"__needs_rdm_lookup": true,
-/// "uuid": ...}` marker is already an id. Anything else passes through,
-/// recursing into arrays.
-fn resolve_rdm_markers(value: Value, node: &StaticNode, ctx: &mut CoerceContext<'_>) -> Value {
-    match value {
-        Value::Array(arr) => Value::Array(
-            arr.into_iter()
-                .map(|v| resolve_rdm_markers(v, node, ctx))
-                .collect(),
-        ),
-        Value::Object(ref obj)
-            if obj
-                .get("__needs_rdm_label_lookup")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false) =>
-        {
-            match obj.get("label").and_then(|v| v.as_str()) {
-                Some(label) => resolve_concept_label(label, node, ctx)
-                    .map(Value::String)
-                    .unwrap_or(value),
-                None => value,
+/// A diagnostic for each RDM lookup marker the node's handler left
+/// unresolved (`{"__needs_rdm_label_lookup": true, "label": ...}` or
+/// `{"__needs_rdm_lookup": true, "uuid": ...}`): a label or id its collection,
+/// in the build's concept sources, doesn't hold.
+fn report_unresolved_markers(value: &Value, node: &StaticNode, ctx: &mut CoerceContext<'_>) {
+    let is_marker = |key: &str| value.get(key).and_then(|v| v.as_bool()).unwrap_or(false);
+    let raw = if is_marker("__needs_rdm_label_lookup") {
+        value.get("label")
+    } else if is_marker("__needs_rdm_lookup") {
+        value.get("uuid")
+    } else {
+        None
+    };
+    match (value, raw.and_then(|v| v.as_str())) {
+        (Value::Array(items), _) => {
+            for item in items {
+                report_unresolved_markers(item, node, ctx);
             }
         }
-        Value::Object(ref obj)
-            if obj
-                .get("__needs_rdm_lookup")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false) =>
-        {
-            obj.get("uuid")
-                .and_then(|v| v.as_str())
-                .map(|s| Value::String(s.to_string()))
-                .unwrap_or(value)
+        (_, Some(raw)) => {
+            let config = Value::Object(node.config.clone().into_iter().collect());
+            let collection = ctx
+                .registry
+                .and_then(|registry| registry.get(&node.datatype))
+                .and_then(|handler| handler.collection_id(&config))
+                .unwrap_or_else(|| "(none named)".to_string());
+            concept_diagnostic(
+                ctx,
+                node,
+                format!("cannot resolve '{raw}' in collection '{collection}'"),
+            );
         }
-        other => other,
+        _ => {}
     }
 }
 
-/// Resolve a concept label to the **value id** a concept tile should store.
-///
-/// Arches stores the matched value's id (not the concept id) in a concept tile,
-/// and the ORM read side looks concepts up by value id, so this returns a value id
-/// (C1). A value already supplied as a UUID is assumed to be a value id and passes
-/// through unchanged, mirroring Arches' `transform_value_for_tile`.
+/// A `concept`/`concept-list` cell as the value id its tile stores, resolved
+/// in the node's `rdmCollection` ([`resolve_concept_value`]); a diagnostic if
+/// it isn't the collection's.
+fn resolve_concept_cell(
+    raw: &str,
+    node: &StaticNode,
+    ctx: &mut CoerceContext<'_>,
+) -> Option<String> {
+    let Some(collection_id) = node_collection_id(node) else {
+        concept_diagnostic(
+            ctx,
+            node,
+            format!("cannot resolve '{raw}': the node has no rdmCollection"),
+        );
+        return None;
+    };
+    match resolve_concept_value(ctx.concepts, collection_id, raw, ConceptIdKind::Value) {
+        Ok(Some(id)) => Some(id),
+        Ok(None) => Some(raw.to_string()),
+        Err(message) => {
+            concept_diagnostic(ctx, node, message);
+            None
+        }
+    }
+}
+
+/// A concept value's diagnostic: an error with `strict_concepts`, else a
+/// warning.
+fn concept_diagnostic(ctx: &mut CoerceContext<'_>, node: &StaticNode, message: String) {
+    let level = if ctx.strict_concepts {
+        DiagnosticLevel::Error
+    } else {
+        DiagnosticLevel::Warning
+    };
+    ctx.diagnostics.push(CsvModelDiagnostic {
+        level,
+        file: "business_data.csv".to_string(),
+        line: Some(ctx.line),
+        message: format!(
+            "{} for node '{}'",
+            message,
+            node.alias.as_deref().unwrap_or(&node.nodeid)
+        ),
+    });
+}
+
+/// Resolve a `domain-value` label to the id its tile stores, from the
+/// collections passed to the build. A value already supplied as a UUID passes
+/// through unchanged.
 fn resolve_concept_label(
     label: &str,
     node: &StaticNode,
@@ -502,48 +545,21 @@ fn resolve_concept_label(
 
     let coll_id = find_node_collection_id(node, ctx.collections);
 
-    if let Some(ext) = ctx.external_lookup {
-        // Authoritative path: resolve through the shared SKOS RdmCache, scoped to
-        // the node's own collection. The cache resolves a label to a concept id, so
-        // convert it to the concept's prefLabel value id for tile storage; if the
-        // concept isn't in our local collections, fall back to the id as returned.
-        if let Some(cid) = &coll_id {
-            if let Some(id) = ext.lookup_by_label(cid, label) {
-                return Some(value_id_for_concept(&id, ctx.collections).unwrap_or(id));
-            }
-        }
-    } else {
-        // Fallback (no shared cache): collections-derived lookup, node's
-        // collection first, then any collection.
-        if let Some(cid) = &coll_id {
-            if let Some(labels) = ctx.concept_lookup.get(cid) {
-                if let Some(concept_id) = labels.get(&lower) {
-                    return Some(concept_id.clone());
-                }
-            }
-        }
-        for labels in ctx.concept_lookup.values() {
+    // Collections-derived lookup, node's collection first, then any collection.
+    if let Some(cid) = &coll_id {
+        if let Some(labels) = ctx.concept_lookup.get(cid) {
             if let Some(concept_id) = labels.get(&lower) {
                 return Some(concept_id.clone());
             }
         }
     }
+    for labels in ctx.concept_lookup.values() {
+        if let Some(concept_id) = labels.get(&lower) {
+            return Some(concept_id.clone());
+        }
+    }
 
-    let level = if ctx.strict_concepts {
-        DiagnosticLevel::Error
-    } else {
-        DiagnosticLevel::Warning
-    };
-    ctx.diagnostics.push(CsvModelDiagnostic {
-        level,
-        file: "business_data.csv".to_string(),
-        line: Some(ctx.line),
-        message: format!(
-            "Cannot resolve concept label '{}' for node '{}'",
-            label,
-            node.alias.as_deref().unwrap_or(&node.nodeid)
-        ),
-    });
+    concept_diagnostic(ctx, node, format!("Cannot resolve concept label '{label}'"));
     None
 }
 
@@ -576,12 +592,13 @@ pub fn build_resources_from_business_csv(
     )
 }
 
-/// Build resources, resolving concept/reference labels to concept ids.
+/// Build resources, resolving concept/reference labels to ids.
 ///
-/// When `context` carries a `concept_lookup` (the shared SKOS-backed RdmCache),
-/// labels resolve through it, the same concept identity the read side later
-/// resolves back. When absent, resolution falls back to a lookup derived from
-/// `collections`.
+/// Each `concept`/`concept-list` value (label or id) resolves in its node's
+/// `rdmCollection` only, as the JSON load's validation checks it
+/// ([`resolve_concept_value`]): against `supplied`, else `collections`, else
+/// the global RDM cache, per collection. An extension handler's RDM markers
+/// resolve the same way, in the collection the handler names.
 ///
 /// When `registry` is provided, unknown datatypes are coerced via their
 /// extension handler instead of stored as bare strings.
@@ -591,7 +608,7 @@ pub fn build_resources_from_business_csv_with_context(
     collections: &[SkosCollection],
     registry: Option<&ExtensionTypeRegistry>,
     options: BusinessDataCsvOptions,
-    context: Option<&SerializationContext>,
+    supplied: Option<&crate::RdmCache>,
 ) -> Result<Vec<StaticResource>, CsvModelError> {
     let mut diagnostics: Vec<CsvModelDiagnostic> = Vec::new();
 
@@ -602,7 +619,7 @@ pub fn build_resources_from_business_csv_with_context(
         .filter_map(|n| n.alias.as_ref().map(|a| (a.clone(), n)))
         .collect();
 
-    let external_lookup = context.and_then(|c| c.concept_lookup);
+    let concepts = ConceptSources::new(supplied, Some(collections));
     let concept_lookup = build_concept_lookup(collections);
 
     // Parse CSV
@@ -830,7 +847,7 @@ pub fn build_resources_from_business_csv_with_context(
                 let mut ctx = CoerceContext {
                     collections,
                     concept_lookup: &concept_lookup,
-                    external_lookup,
+                    concepts: &concepts,
                     diagnostics: &mut diagnostics,
                     line: *line,
                     strict_concepts: options.strict_concepts,
@@ -1075,37 +1092,31 @@ fn merge_objects(
     result
 }
 
-/// Wrap resources in the Arches business_data format
 /// Every binding's business-data-from-CSV entry point: the graph and
-/// collections as JSON, extension types coerced through `registry`, and
-/// concept labels resolved against `concepts` when given, else against the
-/// collections. Not the global RDM cache: a lookup replaces the collections,
-/// so a cache set for something else would break the load. The resources as a
-/// business data file.
+/// collections as JSON, extension types coerced through `registry`, and each
+/// concept value resolved in its node's collection as
+/// [`build_resources_from_business_csv_with_context`] does: against the
+/// collections, else the global RDM cache, per collection (so a global cache
+/// holding another version of one of these can't override it). The resources
+/// as a business data file.
 pub fn business_data_from_csv_json(
     csv_data: &str,
     graph_json: &str,
     collections_json: &str,
     options: BusinessDataCsvOptions,
     registry: Option<&ExtensionTypeRegistry>,
-    concepts: Option<std::sync::Arc<crate::RdmCache>>,
 ) -> Result<crate::BusinessDataWrapper, String> {
     let graph: StaticGraph =
         serde_json::from_str(graph_json).map_err(|e| format!("Invalid graph JSON: {e}"))?;
     let collections: Vec<SkosCollection> = serde_json::from_str(collections_json)
         .map_err(|e| format!("Invalid collections JSON: {e}"))?;
-    let context = SerializationContext {
-        concept_lookup: concepts.as_deref().map(|c| c as &dyn ConceptLookup),
-        extension_registry: registry,
-        ..SerializationContext::empty()
-    };
     let resources = build_resources_from_business_csv_with_context(
         csv_data,
         &graph,
         &collections,
         registry,
         options,
-        Some(&context),
+        None,
     )
     .map_err(|e| e.to_string())?;
     Ok(crate::BusinessDataWrapper {

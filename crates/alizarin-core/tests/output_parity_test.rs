@@ -331,7 +331,6 @@ fn outputs() -> BTreeMap<String, String> {
         &serde_json::to_string(&built.collections).unwrap(),
         options,
         None,
-        None,
     );
     put("csv:business_data".into(), canonical(&business.unwrap()));
     put(
@@ -346,8 +345,8 @@ fn outputs() -> BTreeMap<String, String> {
     );
 
     // Bare tiles as a tree, against the registered graph; a tree's concept
-    // labels resolved against the CSV graph's own collections (a cache's
-    // resolve_labels_in_tree).
+    // labels to tiles against the CSV graph's own collections, as each
+    // datatype resolves them (value ids, in the node's own collection).
     put(
         "tree:fromTiles".into(),
         canonical(
@@ -363,17 +362,74 @@ fn outputs() -> BTreeMap<String, String> {
         let graph_id =
             alizarin_core::register_graph_from_json(&serde_json::to_string(&built.graph).unwrap())
                 .unwrap();
-        let mut cache = alizarin_core::RdmCache::new();
-        cache
-            .add_from_skos_json(&serde_json::to_string(&built.collections).unwrap())
-            .unwrap();
+        // In the global RDM cache, as every binding can put them there.
+        alizarin_core::clear_global_rdm_cache();
+        alizarin_core::add_to_global_rdm_cache_from_skos_json(
+            &serde_json::to_string(&built.collections).unwrap(),
+        )
+        .unwrap();
         let tree = serde_json::json!({
+            "resourceinstanceid": "0c0c0c0c-0000-4000-8000-000000000001",
             "person_type": "Historical Figure",
             "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}],
         });
-        let resolved =
-            alizarin_core::resolve_labels_in_tree(tree, &graph_id, Some(&cache), true).unwrap();
-        put("tree:labelsResolved".into(), canonical(&resolved));
+        let opts = alizarin_core::json_conversion::TreeToTilesOptions {
+            strict: true,
+            tile_namespace: Some(TILE_NAMESPACE),
+            ..Default::default()
+        };
+        let registered = alizarin_core::registry::get_graph(&graph_id).unwrap();
+        let tiles = alizarin_core::json_conversion::tree_to_tiles_from_json(
+            &tree.to_string(),
+            &registered,
+            &opts,
+            None,
+            None,
+        )
+        .unwrap();
+        put("tree:conceptTiles".into(), canonical(&tiles));
+        // The same resource loaded as JSON, checked: clean as built, then with
+        // person_type holding name_type's value (another collection's).
+        let node_id = |alias: &str| {
+            registered
+                .nodes
+                .iter()
+                .find(|n| n.alias.as_deref() == Some(alias))
+                .unwrap()
+                .nodeid
+                .clone()
+        };
+        let mut business = serde_json::to_value(&tiles).unwrap();
+        let clean = alizarin_core::validate_concept_values_from_json(
+            &business.to_string(),
+            &graph_id,
+            None,
+        )
+        .unwrap();
+        let (person_type, name_type) = (node_id("person_type"), node_id("name_type"));
+        let resource_tiles = business["business_data"]["resources"][0]["tiles"]
+            .as_array_mut()
+            .unwrap();
+        let name_value = resource_tiles
+            .iter()
+            .find_map(|t| t["data"].get(&name_type).cloned())
+            .unwrap();
+        for tile in resource_tiles.iter_mut() {
+            if let Some(v) = tile["data"].get_mut(&person_type) {
+                *v = name_value.clone();
+            }
+        }
+        let wrong = alizarin_core::validate_concept_values_from_json(
+            &business.to_string(),
+            &graph_id,
+            None,
+        )
+        .unwrap();
+        alizarin_core::clear_global_rdm_cache();
+        put(
+            "concepts:validation".into(),
+            canonical(&serde_json::json!({"clean": clean, "wrong": wrong})),
+        );
         // The concept nodes' aliases and collections, sorted by alias.
         let alias_map = alizarin_core::alias_to_collection_map_from_json(
             &serde_json::to_string(&built.graph).unwrap(),

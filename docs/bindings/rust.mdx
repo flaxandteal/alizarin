@@ -65,7 +65,8 @@ let (business_data, diagnostics) = tree_to_tiles_with_options(
 | `merge_resources()` | `graph` | Merge resources sharing an id into one (with warnings) |
 | `build_graph_from_model_csvs()` | `csv_model_loader` | Build graph from CSV definitions |
 | `build_resources_from_business_csv()` | `csv_business_data_loader` | Build resources from CSV |
-| `resolve_labels()` | `label_resolution` | Resolve label strings to concept UUIDs |
+| `resolve_concept_value()` | `label_resolution` | Resolve a concept label or id to the id its tile stores, in the node's own collection |
+| `validate_concept_values()` | `label_resolution` | Check loaded business data's concept values against their collections |
 | `prune_graph()` | `graph` | Remove unused nodes from a graph |
 | `StaticGraph::lifecycle()` | `graph` | The graph's compiled, cached [lifecycle](/docs/lifecycles) (`LifecycleIndex`) |
 | `transition()` | `graph` | Move a resource to another lifecycle state; returns a transition record and event |

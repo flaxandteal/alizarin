@@ -1,6 +1,6 @@
 import * as client from "./client";
 import * as interfaces from "./interfaces";
-import { RDM, ResolveLabelsOptions, registerResolvableDatatype, unregisterResolvableDatatype } from "./rdm";
+import { RDM } from "./rdm";
 import { ResourceModelWrapper, createWKRM, getWKRMClass, graphManager, staticStore, StaticStore, GraphManager, GraphMutator, getWasmTimings } from "./graphManager";
 import * as staticTypes from "./static-types";
 import { CollectionMutator } from "./collectionMutator";
@@ -60,7 +60,6 @@ const getCurrentLanguage = utils.getCurrentLanguage;
 const slugify = utils.slugify;
 export type {
   IStringKeyedObject,
-  ResolveLabelsOptions,
   CsvModelDiagnostic,
   CsvModelBuildResult,
   BusinessDataResult,
@@ -81,8 +80,6 @@ export {
   staticStore,
   StaticStore,
   RDM,
-  registerResolvableDatatype,
-  unregisterResolvableDatatype,
   renderers,
   interfaces,
   // WKRM factory (replaces direct WASM WKRM import)

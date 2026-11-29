@@ -483,7 +483,6 @@ pub fn build_resources_from_business_csv(
         collections_json,
         options,
         Some(&registry),
-        None,
     )
     .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&wrapped).map_err(|e| JsError::new(&e.to_string()))

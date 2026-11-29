@@ -46,7 +46,7 @@ batch_merge_resources = _alizarin_rust.batch_merge_resources
 streamed_merge_from_files = _alizarin_rust.streamed_merge_from_files
 TreeToTilesIterator = _alizarin_rust.TreeToTilesIterator
 ResourceRegistry = _alizarin_rust.ResourceRegistry
-resolve_labels_in_tree = _alizarin_rust.resolve_labels_in_tree
+validate_concept_values = _alizarin_rust.validate_concept_values
 set_descriptor_template = _alizarin_rust.set_descriptor_template
 PyResourceModelWrapper = _alizarin_rust.PyResourceModelWrapper
 import_prebuild = _alizarin_rust.import_prebuild
@@ -476,7 +476,7 @@ __all__ = [
     "chunked_merge_resources",
     "TreeToTilesIterator",
     "ResourceRegistry",
-    "resolve_labels_in_tree",
+    "validate_concept_values",
     "set_descriptor_template",
     # Static Types
     "StaticTranslatableString",

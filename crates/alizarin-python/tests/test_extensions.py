@@ -91,6 +91,42 @@ def _record(kind):
     return gm, graph
 
 
+def test_a_reference_label_becomes_arches_reference_from_a_csv_and_from_a_tree(record):
+    # As tests/dual-backend/extensions.test.ts's, on WASM and NAPI: the list in
+    # the global RDM cache, which clm's handler resolves its markers against.
+    _, graph = record
+    item = REFERENCE[0]["labels"][0]
+    alizarin.clear_global_rdm_cache()
+    alizarin.add_collection_to_global_rdm_cache({
+        "id": LIST_ID, "name": "List",
+        "concepts": [{"id": item["list_item_id"], "prefLabels": {"en": {"id": item["id"], "value": item["value"]}}}],
+    })
+    try:
+        kind = next(n for n in graph["nodes"] if n.get("alias") == "kind")["nodeid"]
+
+        def references(resource):
+            return next(t["data"][kind] for t in resource["tiles"] if kind in t["data"])
+
+        def as_expected(value):
+            assert len(value) == 1 and value[0]["list_id"] == LIST_ID
+            assert [(lab["list_item_id"], lab["value"]) for lab in value[0]["labels"]] == [
+                (item["list_item_id"], item["value"])
+            ]
+
+        from_csv = json.loads(alizarin.build_resources_from_business_csv(
+            f"ResourceID,kind\nr1,{item['value']}\n", json.dumps(graph), "[]", "en", True,
+        ))
+        as_expected(references(from_csv["business_data"]["resources"][0]))
+
+        graph_id = alizarin.register_graph(json.dumps(graph))
+        from_tree = alizarin.tree_to_tiles(
+            json.dumps({"kind": [item["value"]]}), RESOURCE_ID, graph_id, strict=True,
+        )
+        as_expected(references(from_tree["business_data"]["resources"][0]))
+    finally:
+        alizarin.clear_global_rdm_cache()
+
+
 def test_both_handlers_are_registered():
     assert alizarin.has_extension_handler("reference")
     assert alizarin.has_extension_handler("file-list")

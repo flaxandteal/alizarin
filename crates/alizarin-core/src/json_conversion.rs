@@ -24,7 +24,7 @@ use crate::pseudo_value_core::{
 };
 use crate::registry::is_list_datatype;
 use crate::string_utils::snake_to_camel;
-use crate::type_coercion::coerce_value_with_registry;
+use crate::type_coercion::coerce_value_with_concepts;
 use crate::{StaticNode, StaticTile};
 
 /// Wrapper for business data import/export format
@@ -796,10 +796,13 @@ pub fn tree_to_tiles_with_options(
         extension_registry,
         validation,
         None,
+        None,
     )
 }
 
-/// [`tree_to_tiles_with_options`], plus a tile namespace for multi-valued tiles.
+/// [`tree_to_tiles_with_options`], plus a tile namespace for multi-valued tiles,
+/// and the sources `concept`/`concept-list` values resolve in (see
+/// [`coerce_concept_value`](crate::type_coercion::coerce_concept_value)).
 ///
 /// * `tile_namespace` - `None` keeps today's behaviour: cardinality-n tiles get
 ///   random ids, so independently built layers can only ADD to a multi-valued
@@ -822,6 +825,7 @@ pub fn tree_to_tiles_with_namespace(
     extension_registry: Option<&ExtensionTypeRegistry>,
     validation: ValidationMode,
     tile_namespace: Option<&str>,
+    concepts: Option<&crate::label_resolution::ConceptSources>,
 ) -> Result<(BusinessDataWrapper, Vec<ValidationDiagnostic>), String> {
     let trees = extract_tree_resources(json)?;
 
@@ -842,6 +846,7 @@ pub fn tree_to_tiles_with_namespace(
             has_extension_handlers,
             extension_registry,
             tile_namespace,
+            concepts,
         )?;
 
         // Filter tiles by the model's permissions, if a model is registered:
@@ -900,6 +905,7 @@ fn single_tree_to_resource(
     has_extension_handlers: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
     tile_namespace: Option<&str>,
+    concepts: Option<&crate::label_resolution::ConceptSources>,
 ) -> Result<StaticResource, String> {
     let obj = json
         .as_object()
@@ -979,6 +985,7 @@ fn single_tree_to_resource(
         from_camel,
         has_extension_handlers,
         extension_registry,
+        concepts,
     )?;
 
     // Track visited aliases to prevent O(n²) duplicate traversal
@@ -1213,6 +1220,7 @@ fn build_pseudo_values_from_json(
     from_camel: bool,
     has_extension_handlers: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
+    concepts: Option<&crate::label_resolution::ConceptSources>,
 ) -> Result<(), String> {
     let child_ids = edges.get(&current_node.nodeid).cloned().unwrap_or_default();
 
@@ -1350,6 +1358,7 @@ fn build_pseudo_values_from_json(
                             parent_tile_id,
                             sortorder,
                             extension_registry,
+                            concepts,
                         );
 
                         values.push(pv);
@@ -1367,6 +1376,7 @@ fn build_pseudo_values_from_json(
                             from_camel,
                             has_extension_handlers,
                             extension_registry,
+                            concepts,
                         )?;
                     }
                 } else {
@@ -1387,6 +1397,7 @@ fn build_pseudo_values_from_json(
                         strict,
                         has_extension_handlers,
                         extension_registry,
+                        concepts,
                     )?;
                     values.push(pv);
                 }
@@ -1426,6 +1437,7 @@ fn build_pseudo_values_from_json(
                 parent_tile_id,
                 Some(0),
                 extension_registry,
+                concepts,
             );
 
             values.push(pv);
@@ -1443,6 +1455,7 @@ fn build_pseudo_values_from_json(
                 from_camel,
                 has_extension_handlers,
                 extension_registry,
+                concepts,
             )?;
         } else {
             // Single leaf value gets sortorder 0 (primary)
@@ -1463,6 +1476,7 @@ fn build_pseudo_values_from_json(
                 strict,
                 has_extension_handlers,
                 extension_registry,
+                concepts,
             )?;
             values.push(pv);
         }
@@ -1497,6 +1511,7 @@ fn create_pseudo_value_from_json(
     parent_tile_id: Option<&String>,
     sortorder: Option<i32>,
     extension_registry: Option<&ExtensionTypeRegistry>,
+    concepts: Option<&crate::label_resolution::ConceptSources>,
 ) -> (PseudoValueCore, Arc<StaticTile>) {
     let tile = shared_tile.unwrap_or_else(|| {
         let tile_id = uuid::Uuid::new_v4().to_string();
@@ -1513,11 +1528,12 @@ fn create_pseudo_value_from_json(
     let tile_data = json_obj
         .get("_")
         .map(|value| {
-            let coerced = coerce_value_with_registry(
+            let coerced = coerce_value_with_concepts(
                 &node.datatype,
                 value,
                 config.as_ref(),
                 extension_registry,
+                concepts,
             );
             if !coerced.is_null() && coerced.error.is_none() {
                 coerced.tile_data
@@ -1552,6 +1568,7 @@ fn create_pseudo_value_from_leaf(
     strict: bool,
     has_extension_handlers: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
+    concepts: Option<&crate::label_resolution::ConceptSources>,
 ) -> Result<(PseudoValueCore, Arc<StaticTile>), String> {
     let tile = shared_tile.unwrap_or_else(|| {
         let tile_id = uuid::Uuid::new_v4().to_string();
@@ -1570,11 +1587,12 @@ fn create_pseudo_value_from_leaf(
         .and_then(|obj| obj.get("_").or_else(|| obj.get("_value")))
         .unwrap_or(json_value);
 
-    let coerced = coerce_value_with_registry(
+    let coerced = coerce_value_with_concepts(
         &node.datatype,
         value_to_coerce,
         config.as_ref(),
         extension_registry,
+        concepts,
     );
 
     // In strict mode, report coercion errors
@@ -1623,6 +1641,7 @@ pub fn resolve_extension_markers(
     graph: &impl GraphLookup,
     registry: &ExtensionTypeRegistry,
     language: &str,
+    concepts: &crate::label_resolution::ConceptSources,
 ) -> Result<(), String> {
     let node_map: HashMap<&str, &str> = graph
         .nodes_slice()
@@ -1640,7 +1659,7 @@ pub fn resolve_extension_markers(
                     if !registry.has(datatype) {
                         return None;
                     }
-                    match registry.resolve_markers(datatype, value, language) {
+                    match registry.resolve_markers(datatype, value, language, concepts) {
                         Ok(resolved) if resolved != *value => Some((node_id.clone(), resolved)),
                         _ => None,
                     }
@@ -1655,18 +1674,20 @@ pub fn resolve_extension_markers(
     Ok(())
 }
 
-/// Convert a single JSON tree to a `StaticResource`, with label resolution and
-/// marker resolution handled inline.
+/// Convert a single JSON tree to a `StaticResource`, each value coerced by its
+/// datatype and extension markers resolved inline.
 ///
 /// This is the common pipeline shared by Python and WASM batch conversion:
-/// 1. Resolve concept labels to UUIDs (if alias_map + lookup provided)
-/// 2. Ensure graph_id is present in the tree
-/// 3. Call `tree_to_tiles_with_options` (with optional extension registry for inline coercion)
-/// 4. Resolve extension markers (if registry + resolve_markers flag)
+/// 1. Ensure graph_id is present in the tree
+/// 2. Call `tree_to_tiles_with_namespace`: each datatype coerces its own values,
+///    `concept`/`concept-list` labels and ids resolving in the node's collection
+///    against `concepts`, extension datatypes through their handlers
+/// 3. Resolve extension markers (if registry + resolve_markers flag), against
+///    `concepts` too
 ///
 /// `tile_namespace` is as for [`tree_to_tiles_with_namespace`].
 #[allow(clippy::too_many_arguments)]
-pub fn convert_single_tree<L: crate::label_resolution::ConceptLookup>(
+pub fn convert_single_tree(
     tree: &Value,
     graph: &StaticGraph,
     graph_id: &str,
@@ -1675,7 +1696,7 @@ pub fn convert_single_tree<L: crate::label_resolution::ConceptLookup>(
     strict: bool,
     random_ids: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
-    label_lookup: Option<(&HashMap<String, String>, &L)>,
+    concepts: &crate::label_resolution::ConceptSources,
     resolve_markers: bool,
     tile_namespace: Option<&str>,
 ) -> Result<StaticResource, String> {
@@ -1688,7 +1709,7 @@ pub fn convert_single_tree<L: crate::label_resolution::ConceptLookup>(
         strict,
         random_ids,
         extension_registry,
-        label_lookup,
+        concepts,
         resolve_markers,
         tile_namespace,
     )
@@ -1701,7 +1722,7 @@ pub fn convert_single_tree<L: crate::label_resolution::ConceptLookup>(
 /// warnings are non-fatal and surfaced to the caller so bindings can report them
 /// alongside other batch diagnostics.
 #[allow(clippy::too_many_arguments)]
-pub fn convert_single_tree_with_diagnostics<L: crate::label_resolution::ConceptLookup>(
+pub fn convert_single_tree_with_diagnostics(
     tree: &Value,
     graph: &StaticGraph,
     graph_id: &str,
@@ -1710,15 +1731,11 @@ pub fn convert_single_tree_with_diagnostics<L: crate::label_resolution::ConceptL
     strict: bool,
     random_ids: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
-    label_lookup: Option<(&HashMap<String, String>, &L)>,
+    concepts: &crate::label_resolution::ConceptSources,
     resolve_markers: bool,
     tile_namespace: Option<&str>,
 ) -> Result<(StaticResource, Vec<String>), String> {
     let mut tree = tree.clone();
-
-    if let Some((alias_map, lookup)) = label_lookup {
-        tree = crate::resolve_labels(tree, alias_map, lookup, strict).map_err(|e| e.message)?;
-    }
 
     if let Value::Object(ref mut map) = tree {
         if !map.contains_key("graph_id") {
@@ -1749,6 +1766,7 @@ pub fn convert_single_tree_with_diagnostics<L: crate::label_resolution::ConceptL
         extension_registry,
         validation,
         tile_namespace,
+        Some(concepts),
     )?;
 
     // Split diagnostics: errors fail the conversion (in strict), warnings pass
@@ -1778,7 +1796,7 @@ pub fn convert_single_tree_with_diagnostics<L: crate::label_resolution::ConceptL
     if resolve_markers {
         if let Some(registry) = extension_registry {
             let language = crate::get_current_language();
-            resolve_extension_markers(&mut resource, graph, registry, &language)?;
+            resolve_extension_markers(&mut resource, graph, registry, &language, concepts)?;
         }
     }
 
@@ -1823,15 +1841,15 @@ pub struct BatchOutcome {
 /// (parallel with the `parallel` feature, sequential otherwise), scope
 /// application, error partitioning, strict-mode failure, and slug-uniqueness.
 ///
-/// Bindings stay thin: they resolve `graph`, `ext_registry`, and `label_lookup`
+/// Bindings stay thin: they resolve `graph`, `ext_registry`, and `concepts`
 /// from their own registries/globals and convert `BatchOutcome` to their result
 /// type. Marker resolution (when `opts.resolve_markers`) dispatches to the
 /// registered extension handler — for `reference`, that is `alizarin-clm-core`.
-pub fn batch_convert_trees<L: crate::label_resolution::ConceptLookup + Sync>(
+pub fn batch_convert_trees(
     trees: &[Value],
     graph: &StaticGraph,
     ext_registry: Option<&ExtensionTypeRegistry>,
-    label_lookup: Option<(&HashMap<String, String>, &L)>,
+    concepts: &crate::label_resolution::ConceptSources,
     opts: &BatchOptions,
 ) -> Result<BatchOutcome, String> {
     if let Some(keys) = opts.id_keys {
@@ -1860,7 +1878,7 @@ pub fn batch_convert_trees<L: crate::label_resolution::ConceptLookup + Sync>(
             opts.strict,
             opts.random_ids,
             ext_registry,
-            label_lookup,
+            concepts,
             opts.resolve_markers,
             opts.tile_namespace,
         )
@@ -1933,30 +1951,6 @@ pub fn batch_convert_trees<L: crate::label_resolution::ConceptLookup + Sync>(
     })
 }
 
-/// What lets tree conversion resolve concept labels to ids: the graph's
-/// resolvable aliases (with their camelCase forms when `from_camel`), and
-/// `cache`, else the global RDM cache. `None` if either is missing.
-pub(crate) fn label_resolution(
-    graph: &StaticGraph,
-    ext_registry: Option<&ExtensionTypeRegistry>,
-    from_camel: bool,
-    cache: Option<Arc<crate::RdmCache>>,
-) -> Option<(HashMap<String, String>, Arc<crate::RdmCache>)> {
-    let mut aliases = crate::label_resolution::alias_to_collection_for_graph(graph, ext_registry);
-    if aliases.is_empty() {
-        return None;
-    }
-    let cache = cache.or_else(crate::registry::get_global_rdm_cache_arc)?;
-    if from_camel {
-        let camel: Vec<_> = aliases
-            .iter()
-            .map(|(k, v)| (snake_to_camel(k), v.clone()))
-            .collect();
-        aliases.extend(camel);
-    }
-    Some((aliases, cache))
-}
-
 /// Options for [`tree_to_tiles_from_json`]: [`convert_single_tree`]'s, plus
 /// the resource's id (when the tree lacks one) and scopes.
 #[derive(Debug, Default)]
@@ -1971,9 +1965,10 @@ pub struct TreeToTilesOptions<'a> {
 }
 
 /// One alias-keyed tree to a resource, as a business data file: every
-/// binding's `treeToTiles` / `json_tree_to_tiles`. Concept labels resolve
-/// against `cache` (else the global RDM cache), and extension markers through
-/// `ext_registry`.
+/// binding's `treeToTiles` / `json_tree_to_tiles`. Concept values resolve in
+/// their node's collection against `cache`, else the global RDM cache (see
+/// [`ConceptSources`](crate::label_resolution::ConceptSources)), and extension
+/// markers through `ext_registry`.
 pub fn tree_to_tiles_from_json(
     tree_json: &str,
     graph: &StaticGraph,
@@ -1986,8 +1981,7 @@ pub fn tree_to_tiles_from_json(
     if let (Some(id), Value::Object(map)) = (opts.resource_id, &mut tree) {
         map.insert("resourceinstanceid".into(), Value::String(id.into()));
     }
-    let labels = label_resolution(graph, ext_registry, opts.from_camel, cache);
-    let lookup = labels.as_ref().map(|(a, c)| (a, c.as_ref()));
+    let concepts = crate::label_resolution::ConceptSources::new(cache.as_deref(), None);
     let mut resource = convert_single_tree(
         &tree,
         graph,
@@ -1997,7 +1991,7 @@ pub fn tree_to_tiles_from_json(
         opts.strict,
         opts.random_ids,
         ext_registry,
-        lookup,
+        &concepts,
         true,
         opts.tile_namespace,
     )?;
@@ -2023,8 +2017,8 @@ pub struct BatchTreesToTiles {
     pub warning_count: usize,
 }
 
-/// [`batch_convert_trees`] over a JSON array of trees, with labels resolved
-/// as in [`tree_to_tiles_from_json`]: every binding's batch entry point.
+/// [`batch_convert_trees`] over a JSON array of trees, with concept values
+/// resolved as in [`tree_to_tiles_from_json`]: every binding's batch entry point.
 pub fn batch_trees_to_tiles_from_json(
     trees_json: &str,
     graph: &StaticGraph,
@@ -2034,9 +2028,8 @@ pub fn batch_trees_to_tiles_from_json(
 ) -> Result<BatchTreesToTiles, String> {
     let trees: Vec<Value> =
         serde_json::from_str(trees_json).map_err(|e| format!("Failed to parse trees: {e}"))?;
-    let labels = label_resolution(graph, ext_registry, opts.from_camel, cache);
-    let lookup = labels.as_ref().map(|(a, c)| (a, c.as_ref()));
-    let outcome = batch_convert_trees(&trees, graph, ext_registry, lookup, opts)?;
+    let concepts = crate::label_resolution::ConceptSources::new(cache.as_deref(), None);
+    let outcome = batch_convert_trees(&trees, graph, ext_registry, &concepts, opts)?;
     Ok(BatchTreesToTiles {
         error_count: outcome.errors.len(),
         warning_count: outcome.warnings.len(),
@@ -3155,8 +3148,8 @@ mod tests {
             scopes: Some(&scopes),
             tile_namespace: None,
         };
-        let outcome =
-            batch_convert_trees::<crate::RdmCache>(&trees, &graph, None, None, &opts).unwrap();
+        let concepts = crate::label_resolution::ConceptSources::new(None, None);
+        let outcome = batch_convert_trees(&trees, &graph, None, &concepts, &opts).unwrap();
 
         // Both convert; scopes applied to every resource.
         assert_eq!(outcome.resources.len(), 2);
@@ -3181,8 +3174,7 @@ mod tests {
             scopes: None,
             tile_namespace: None,
         };
-        let err = batch_convert_trees::<crate::RdmCache>(&trees, &graph, None, None, &strict_opts)
-            .unwrap_err();
+        let err = batch_convert_trees(&trees, &graph, None, &concepts, &strict_opts).unwrap_err();
         assert!(err.contains("Duplicate slug"), "{}", err);
     }
 
@@ -3612,6 +3604,7 @@ mod tests {
             None,
             ValidationMode::Off,
             Some(namespace),
+            None,
         )
         .expect("canonical tree conversion");
         result.business_data.resources[0]

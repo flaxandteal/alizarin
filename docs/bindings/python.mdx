@@ -84,10 +84,9 @@ state = alizarin.resource_lifecycle_state(json.dumps(resource), json.dumps(graph
 | `tiles_to_json_tree(resource_json)` | Tiles to nested JSON tree. The resource is a StaticResource, or flat `{resourceinstanceid, graph_id, tiles}`; its graph must be registered. Without a `resourceinstanceid`, its tiles' `resourceinstance_id` is used; with neither, it raises |
 | `build_tree_from_tiles(tiles_json, resource_id, graph_id)` | Pre-extracted tiles to tree |
 | `batch_tiles_to_trees(resources_json, strict=True)` | Parallel batch tiles-to-tree conversion: `{success, results, count, errors, error_count}` |
-| `cards_to_json_tree(resource_json)` | Tiles to card-structured tree, as for `tiles_to_json_tree` |
-| `json_tree_to_tiles(tree_json, resource_id, graph_id, from_camel, strict, rdm_cache, id_key, scopes, tile_namespace)` | Tree back to tiles format |
+| `cards_to_tree(resource_json)` | Tiles to card-structured tree, as for `tiles_to_tree` |
+| `tree_to_tiles(tree_json, resource_id, graph_id, from_camel, strict, rdm_cache, id_key, scopes, tile_namespace)` | Tree back to tiles format; concept labels and ids resolve in their node's own collection (to value ids), extension values through their handlers |
 | `batch_trees_to_tiles(trees, graph_id, from_camel, strict, ...)` | Parallel batch conversion |
-| `resolve_labels_in_tree(...)` | Resolve human labels to concept UUIDs in a tree |
 
 ### Graph & Resource Registry
 
@@ -136,8 +135,7 @@ All mutations are applied via JSON requests — see [Graph Mutations](/docs/muta
 | `add_collection_to_global_rdm_cache(...)` | Add a collection to the cache |
 | `add_to_global_rdm_cache_from_skos_xml(...)` | Parse SKOS XML and add to cache |
 | `add_to_global_rdm_cache_from_skos_json(...)` | Parse SKOS JSON and add to cache |
-| `resolve_labels_in_tree(tree_json, graph_id, rdm_cache=None, strict=False)` | Resolve a tree's concept labels to UUIDs against a registered graph |
-| `RustRdmCache.resolve_labels(tree_json, alias_to_collection, strict=False)` | Resolve labels against this cache, by an alias map |
+| `validate_concept_values(resources_json, graph_id)` | Check loaded business data's concept values against their collections, in the global cache (`RustRdmCache.validate_concept_values` uses that cache first) |
 | `build_alias_to_collection_map(graph_json, ...)` | Each concept node's alias and its collection |
 | `find_needed_collections(...)` | Get collection IDs needed by a tree |
 | `set_rdm_namespace(...)` / `get_rdm_namespace()` / `get_rdm_namespace_raw()` | Configure RDM namespace for UUID generation; the raw string is the base URI for SKOS XML |

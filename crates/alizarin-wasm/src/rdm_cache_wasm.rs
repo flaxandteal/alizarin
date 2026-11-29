@@ -215,39 +215,6 @@ impl WasmRdmCache {
         }
     }
 
-    // =========================================================================
-    // Label Resolution (using cache as lookup)
-    // =========================================================================
-
-    /// Resolve labels to UUIDs using this cache for lookups.
-    ///
-    /// @param treeJson - JSON string of the tree to resolve
-    /// @param aliasToCollection - Map<string, string> mapping node aliases to collection IDs
-    /// @param strict - If true, return error for unresolved labels
-    /// @returns Resolved tree object with labels replaced by UUIDs
-    #[wasm_bindgen(js_name = resolveLabels)]
-    pub fn resolve_labels(
-        &self,
-        tree_json: &str,
-        alias_to_collection: JsValue,
-        strict: bool,
-    ) -> Result<JsValue, JsError> {
-        use alizarin_core::label_resolution;
-        use std::collections::HashMap;
-
-        let tree: serde_json::Value = serde_json::from_str(tree_json)
-            .map_err(|e| JsError::new(&format!("Invalid tree JSON: {}", e)))?;
-
-        let alias_map: HashMap<String, String> = crate::js_json::from_value(alias_to_collection)
-            .map_err(|e| JsError::new(&format!("Invalid alias map: {}", e)))?;
-
-        let resolved = label_resolution::resolve_labels(tree, &alias_map, &self.inner, strict)
-            .map_err(|e| JsError::new(&e.message))?;
-
-        crate::js_json::to_value(&resolved)
-            .map_err(|e| JsError::new(&format!("Failed to convert result: {}", e)))
-    }
-
     /// Add collection(s) from SKOS RDF/XML.
     ///
     /// Parses the XML, converts each ConceptScheme/Collection to an
@@ -350,21 +317,19 @@ impl WasmRdmCache {
             .map_err(|e| JsError::new(&e))
     }
 
-    /// The concept labels in a tree resolved to ids (as JSON) against this
-    /// cache, each alias's collection from registered graph `graphId`: the
-    /// free `resolveLabelsInTree`, with this cache instead of the global one.
-    #[wasm_bindgen(js_name = resolveLabelsInTree)]
-    pub fn resolve_labels_in_tree(
+    /// Business data's concept values (JSON) checked against this cache, else
+    /// the global one, each in its node's collection on registered graph
+    /// `graphId`: the free `validateConceptValues`, with this cache first.
+    #[wasm_bindgen(js_name = validateConceptValues)]
+    pub fn validate_concept_values(
         &self,
-        tree_json: &str,
+        resources_json: &str,
         graph_id: &str,
-        strict: bool,
-    ) -> Result<String, JsError> {
-        crate::batch_conversion::resolve_labels_in_tree_against(
-            tree_json,
+    ) -> Result<JsValue, JsError> {
+        crate::batch_conversion::validate_concept_values_against(
+            resources_json,
             graph_id,
             Some(&self.inner),
-            strict,
         )
     }
 

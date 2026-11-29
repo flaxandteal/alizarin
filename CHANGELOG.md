@@ -8,6 +8,32 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Fixed
+- **Breaking**: concept values resolve as Arches' `transform_value_for_tile`
+  does, each datatype its own, the same way for a CSV build, a tree's
+  conversion and a JSON load's validation (core's `label_resolution`):
+  - A `concept`/`concept-list` value (label, value id or concept id) is
+    looked up in its node's `rdmCollection` only. A CSV build fell through to
+    any other collection holding the label, silently taking its concept.
+  - A tree's labels become **value ids**, as Arches and the CSV build store
+    them; tree-to-tiles stored concept ids, which the read side doesn't
+    resolve. A concept id given becomes its value id.
+  - A UUID not of the node's collection is refused (a CSV diagnostic, an
+    error in strict conversion): Arches checks only that the value exists
+    somewhere. One whose collection no cache holds passes unchecked, as
+    Arches takes it.
+  - Sources, per collection: a cache the caller supplies, then a CSV build's
+    collections, then the global RDM cache (which the CSV build ignored).
+  - A CSV build's `reference` cells go through clm's `resolve_markers`, as a
+    tree's conversion does, so the tile holds Arches' references
+    (`{uri, labels, list_id}`), not a bare id; the markers resolve against the
+    same sources. Every binding: on WASM, a JS handler's `resolveMarkers`
+    gets `lookups.byId`/`byLabel` over them (the C ABI's RDM callbacks take
+    them too), and `@alizarin/clm`'s WASM build resolves through them
+    (`resolveReferenceMarkers`), so a tree's references resolve on WASM too,
+    where they stayed markers.
+- clm's `coerce` takes an object with a `list_item_id` as that list item (as
+  arches-controlled-lists' `transform_value_for_tile` takes `to_json`'s
+  output), still refusing a tile-shaped one without it.
 - `@alizarin/clm`'s WASM handler coerces, through `alizarin_clm_core` as the
   native handlers do (`coerceReference`): before, WASM took a pre-formed
   reference object as tree input unchecked, where NAPI and Python refuse it.
@@ -25,6 +51,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
   both through tiles-to-tree and back on all three.
 
 ### Added
+- `validate_concept_values(resourcesJson, graphId)` on every binding (and a
+  cache's own, using it first): loaded business data's `concept`/
+  `concept-list` values checked as a CSV build checks them, `{diagnostics:
+  [{resourceinstanceid, tileid, node, value, message}],
+  unchecked_collections}`, for a load (e.g. starches-builder's) to report a
+  value not of its collection.
 - Extension handlers declare what their datatype brings with it, which core
   applies to its registries as it registers the handler, on every binding:
   whether its value is a list, its widgets, and datatype → widget mappings
@@ -145,6 +177,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
   tests (`semantic_children_test.rs`), which covered every case Python's did.
 
 ### Removed
+- **Breaking**: the tree pre-pass resolving labels, now each datatype's own
+  coercion's: `resolve_labels_in_tree` (and an RDM cache's) and an RDM
+  cache's `resolve_labels(tree, aliasMap, strict)` on every binding; JS's
+  `RDM.resolveLabels`, `registerResolvableDatatype`,
+  `unregisterResolvableDatatype` and `ResolveLabelsOptions`; core's
+  `resolve_labels`, `resolve_labels_in_tree` and `LabelResolutionError`. Pass
+  labels to tree-to-tiles; `build_alias_to_collection_map` and
+  `find_needed_collections` stay, to load the collections a tree needs.
+- **Breaking** (NAPI): `buildResourcesFromBusinessCsv`'s `rdmCache` argument,
+  bound only there and passed by nothing (the TS wrapper dropped it): the
+  collections passed resolve the values; core's `business_data_from_csv_json`
+  loses its cache argument too.
+- Core's `SkosLabel`, unused, an arches-controlled-lists label's shape.
 - **Breaking** (Python): the free `resolve_labels(tree_json, graph_json, cache,
   …)` and its `(resolved_json, needed_collection_ids)` tuple, bound nowhere
   else and called by nothing. Use `resolve_labels_in_tree`, or
@@ -168,6 +213,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
   as on WASM and NAPI.
 
 ### Changed
+- **Breaking** (Rust): `ExtensionTypeHandler::resolve_markers` (and the
+  registry's) takes the call's `&ConceptSources`, whose `cache_for(collection)`
+  gives the cache to look a concept up in; clm's in-process
+  `resolve_reference_markers` takes them too. `coerce_value_with_concepts`
+  is `coerce_value_with_registry` with them (`coerce_concept_value`/`_list`
+  take an `Option<&ConceptSources>`); `convert_single_tree`,
+  `batch_convert_trees` and `tree_to_tiles_with_namespace` take them in place
+  of a label lookup; `build_resources_from_business_csv_with_context` takes a
+  supplied cache in place of a serialisation context. A handler implemented
+  outside this repository (e.g. Rós Madair's) needs the new parameter.
 - `build_alias_to_collection_map` is core's `alias_to_collection_map_from_json`
   on every binding, its result sorted by alias (it was a hash map's order,
   differing by binding and by run). `find_needed_collections` is sorted too

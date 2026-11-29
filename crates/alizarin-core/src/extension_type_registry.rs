@@ -404,10 +404,18 @@ pub trait ExtensionTypeHandler: Send + Sync {
     /// # Arguments
     /// * `tile_data` - The tile data potentially containing markers
     /// * `language` - The language code for localization
+    /// * `concepts` - Where a collection's concepts are looked up
+    ///   ([`ConceptSources::cache_for`](crate::label_resolution::ConceptSources::cache_for)):
+    ///   the caller's cache, the global RDM cache, or a CSV build's collections
     ///
     /// # Returns
     /// The resolved tile data (may be unchanged if no markers)
-    fn resolve_markers(&self, tile_data: &Value, _language: &str) -> Result<Value, ExtensionError> {
+    fn resolve_markers(
+        &self,
+        tile_data: &Value,
+        _language: &str,
+        _concepts: &crate::label_resolution::ConceptSources,
+    ) -> Result<Value, ExtensionError> {
         // Default: return unchanged
         Ok(tile_data.clone())
     }
@@ -627,10 +635,11 @@ impl ExtensionTypeRegistry {
         datatype: &str,
         tile_data: &Value,
         language: &str,
+        concepts: &crate::label_resolution::ConceptSources,
     ) -> Result<Value, ExtensionError> {
         match self.handlers.get(datatype) {
             Some(handler) if handler.capabilities().can_resolve_markers => {
-                handler.resolve_markers(tile_data, language)
+                handler.resolve_markers(tile_data, language, concepts)
             }
             _ => Ok(tile_data.clone()),
         }

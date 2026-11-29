@@ -109,6 +109,43 @@ pub fn coerce_reference(value: JsValue, config: JsValue) -> Result<JsValue, JsEr
     .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
 }
 
+/// Resolve a `reference` tile's RDM markers (from `coerceReference`) to
+/// references, as the native handlers' `resolve_markers` does: the same Rust,
+/// looking concepts up through the host's `lookups` (`byId(collectionId,
+/// conceptId)`, `byLabel(collectionId, label)`), which the host's
+/// `resolveMarkers` call hands the handler. A marker nothing matches stays.
+#[wasm_bindgen(js_name = resolveReferenceMarkers)]
+pub fn resolve_reference_markers(
+    tile_data: JsValue,
+    language: &str,
+    lookups: JsValue,
+) -> Result<JsValue, JsError> {
+    let tile_data: serde_json::Value = alizarin_extension_api::js_json::from_value(tile_data)
+        .map_err(|e| JsError::new(&format!("Failed to parse tile data: {e}")))?;
+    let lookup = |name: &str| -> Result<js_sys::Function, JsError> {
+        js_sys::Reflect::get(&lookups, &JsValue::from_str(name))
+            .ok()
+            .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+            .ok_or_else(|| JsError::new(&format!("lookups.{name} must be a function")))
+    };
+    let (by_id, by_label) = (lookup("byId")?, lookup("byLabel")?);
+    let call = |f: &js_sys::Function, collection_id: &str, key: &str| {
+        f.call2(&JsValue::NULL, &collection_id.into(), &key.into())
+            .ok()
+            .filter(|v| !v.is_null() && !v.is_undefined())
+            .and_then(|v| alizarin_extension_api::js_json::from_value(v).ok())
+    };
+    let resolved = alizarin_clm_core::resolve_reference_markers_with_lookups(
+        &tile_data,
+        language,
+        |collection_id, concept_id| call(&by_id, collection_id, concept_id),
+        |collection_id, label| call(&by_label, collection_id, label),
+    )
+    .map_err(|e| JsError::new(&e))?;
+    alizarin_extension_api::js_json::to_value(&resolved)
+        .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
+}
+
 /// What the `reference` datatype brings with it (its value is a list; its
 /// widget), for the handler's `declarations`: the same as the native handlers'.
 #[wasm_bindgen(js_name = referenceDeclarations)]

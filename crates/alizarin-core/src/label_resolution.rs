@@ -5,8 +5,8 @@
 //! This module handles:
 //! - Scanning JSON trees to identify which collections are needed
 //! - Building alias -> collection ID mappings from graph definitions
-//! - Resolving label strings to UUIDs using collection lookups
-//! - UUID validation and passthrough
+//! - Resolving a concept value (label or UUID) in its node's own collection,
+//!   as `concept` coercion, a CSV build and a JSON load's validation do
 
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -26,21 +26,6 @@ pub const DEFAULT_RESOLVABLE_DATATYPES: &[&str] = &[
 /// preference). An extension datatype's collection comes from its handler
 /// ([`collection_id`](crate::extension_type_registry::ExtensionTypeHandler::collection_id)).
 pub const DEFAULT_CONFIG_KEYS: &[&str] = &["rdmCollection"];
-
-/// Error type for label resolution
-#[derive(Debug, Clone)]
-pub struct LabelResolutionError {
-    pub message: String,
-    pub errors: Vec<String>,
-}
-
-impl std::fmt::Display for LabelResolutionError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.message)
-    }
-}
-
-impl std::error::Error for LabelResolutionError {}
 
 /// Trait for looking up concepts by label in a collection.
 ///
@@ -293,134 +278,301 @@ pub fn find_needed_collections(
     needed
 }
 
-/// Resolve labels to UUIDs in a JSON tree.
-///
-/// This is the core resolution function. It takes:
-/// - The tree to resolve
-/// - The alias -> collection mapping
-/// - A lookup implementation for finding concepts
-/// - Configuration options
-///
-/// Returns the resolved tree and any errors encountered.
-pub fn resolve_labels<L: ConceptLookup>(
-    tree: Value,
-    alias_to_collection: &HashMap<String, String>,
-    lookup: &L,
-    strict: bool,
-) -> Result<Value, LabelResolutionError> {
-    let mut errors: Vec<String> = Vec::new();
+// Concept values, as each datatype resolves its own (as Arches'
+// `transform_value_for_tile` does): a value is looked up in its node's own
+// collection only, never another, in the first of these that holds that
+// collection: a cache the caller supplies, then (for a CSV build) the
+// collections passed to it, then core's global RDM cache. A build's own
+// collections come before the global cache, so a different version of one
+// there can't override them.
 
-    fn resolve(
-        value: Value,
-        alias: Option<&str>,
-        alias_map: &HashMap<String, String>,
-        lookup: &impl ConceptLookup,
-        errors: &mut Vec<String>,
-        strict: bool,
-    ) -> Value {
-        match value {
-            Value::Object(mut obj) => {
-                // Check for _value wrapper
-                if obj.contains_key("_value") {
-                    if let Some(inner) = obj.remove("_value") {
-                        let resolved = resolve(inner, alias, alias_map, lookup, errors, strict);
-                        obj.insert("_value".to_string(), resolved);
-                    }
-                    return Value::Object(obj);
-                }
-                // Process each field
-                let resolved_obj: serde_json::Map<String, Value> = obj
-                    .into_iter()
-                    .map(|(key, v)| {
-                        let resolved =
-                            resolve(v, Some(key.as_str()), alias_map, lookup, errors, strict);
-                        (key, resolved)
-                    })
-                    .collect();
-                Value::Object(resolved_obj)
-            }
-            Value::Array(arr) => {
-                let resolved_arr: Vec<Value> = arr
-                    .into_iter()
-                    .map(|item| resolve(item, alias, alias_map, lookup, errors, strict))
-                    .collect();
-                Value::Array(resolved_arr)
-            }
-            Value::String(s) => {
-                if let Some(a) = alias {
-                    if let Some(collection_id) = alias_map.get(a) {
-                        // Skip if already a UUID
-                        if is_valid_uuid(&s) {
-                            return Value::String(s);
-                        }
+/// Where a collection's concepts are looked up: see the section above. The
+/// supplied cache is borrowed, not copied, for the call.
+pub struct ConceptSources<'a> {
+    supplied: Option<&'a crate::rdm_cache::RdmCache>,
+    passed: Option<crate::rdm_cache::RdmCache>,
+    global: Option<std::sync::Arc<crate::rdm_cache::RdmCache>>,
+}
 
-                        // Try to resolve the label
-                        if let Some(concept_id) = lookup.lookup_by_label(collection_id, &s) {
-                            return Value::String(concept_id);
-                        } else if strict {
-                            errors.push(format!(
-                                "Label '{}' not found in collection '{}' for field '{}'",
-                                s, collection_id, a
-                            ));
-                        }
-                    }
-                }
-                Value::String(s)
-            }
-            other => other,
+impl<'a> ConceptSources<'a> {
+    /// The sources for a build or a load: `supplied`, then `passed` (a CSV
+    /// build's collections), then the global RDM cache.
+    pub fn new(
+        supplied: Option<&'a crate::rdm_cache::RdmCache>,
+        passed: Option<&[crate::skos::SkosCollection]>,
+    ) -> Self {
+        let passed = passed.filter(|c| !c.is_empty()).map(|collections| {
+            let mut cache = crate::rdm_cache::RdmCache::new();
+            cache.add_from_skos_collections(collections);
+            cache
+        });
+        ConceptSources {
+            supplied,
+            passed,
+            global: crate::registry::get_global_rdm_cache_arc(),
         }
     }
 
-    let resolved = resolve(tree, None, alias_to_collection, lookup, &mut errors, strict);
-
-    if !errors.is_empty() {
-        return Err(LabelResolutionError {
-            message: format!("Failed to resolve labels:\n  {}", errors.join("\n  ")),
-            errors,
-        });
+    /// The first source holding `collection_id`, if any does.
+    pub fn cache_for(&self, collection_id: &str) -> Option<&crate::rdm_cache::RdmCache> {
+        [self.supplied, self.passed.as_ref(), self.global.as_deref()]
+            .into_iter()
+            .flatten()
+            .find(|cache| cache.has_collection(collection_id))
     }
-
-    Ok(resolved)
 }
 
-/// The concept labels in `tree` resolved to ids, each alias's collection taken
-/// from registered graph `graph_id` (extension datatypes as the registered
-/// handlers resolve them), against `cache`, else the global RDM cache; the tree
-/// as it was without either. Every binding's `resolve_labels_in_tree`.
-pub fn resolve_labels_in_tree(
-    tree: Value,
+/// Which id a datatype's tile stores for a concept: Arches' `concept` and
+/// `concept-list` store a prefLabel's value id; a list datatype's reference
+/// (clm's, through its handler) the concept's own id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConceptIdKind {
+    Value,
+    Concept,
+}
+
+/// The id `concept` stores as `kind`; for a value id, the prefLabel matching
+/// `label`, else the English one, else any.
+fn concept_id_as(
+    concept: &crate::rdm_cache::RdmConcept,
+    kind: ConceptIdKind,
+    label: Option<&str>,
+) -> Option<String> {
+    if kind == ConceptIdKind::Concept {
+        return Some(concept.id.clone());
+    }
+    let wanted = label.map(|l| l.trim().to_lowercase());
+    concept
+        .pref_label
+        .values()
+        .find(|v| wanted.as_deref() == Some(v.value.to_lowercase().as_str()))
+        .or_else(|| concept.get_value("en"))
+        .map(|v| v.id.clone())
+}
+
+/// One concept value of `collection_id` (a label, a value id or a concept id)
+/// as the id `kind` stores. `Ok(None)` when no source holds the collection
+/// and the value is already a UUID, so it cannot be checked (Arches takes
+/// one unchecked too); an error when it is not one of the collection's, or is
+/// a label with no source to resolve it in.
+pub fn resolve_concept_value(
+    sources: &ConceptSources,
+    collection_id: &str,
+    raw: &str,
+    kind: ConceptIdKind,
+) -> Result<Option<String>, String> {
+    let is_uuid = is_valid_uuid(raw);
+    let Some(cache) = sources.cache_for(collection_id) else {
+        if is_uuid {
+            return Ok(None);
+        }
+        return Err(format!(
+            "cannot resolve concept label '{raw}': collection '{collection_id}' is not loaded"
+        ));
+    };
+    if is_uuid {
+        let concept = match cache.get_concept_id_for_value(collection_id, raw) {
+            Some(_) if kind == ConceptIdKind::Value => return Ok(Some(raw.to_string())),
+            Some(concept_id) => cache.lookup_concept(collection_id, concept_id),
+            None => cache.lookup_concept(collection_id, raw),
+        };
+        return concept
+            .and_then(|concept| concept_id_as(concept, kind, None))
+            .map(Some)
+            .ok_or_else(|| {
+                format!("'{raw}' is not a concept or value of collection '{collection_id}'")
+            });
+    }
+    cache
+        .lookup_by_label(collection_id, raw)
+        .and_then(|concept| concept_id_as(concept, kind, Some(raw)))
+        .map(Some)
+        .ok_or_else(|| {
+            format!("cannot resolve concept label '{raw}' in collection '{collection_id}'")
+        })
+}
+
+/// A concept node's collection: its `config.rdmCollection`, if set.
+pub fn node_collection_id(node: &crate::graph::StaticNode) -> Option<&str> {
+    node.config
+        .get("rdmCollection")
+        .and_then(|v| v.as_str())
+        .filter(|id| !id.is_empty())
+}
+
+/// A concept value in loaded business data that isn't its node's
+/// collection's value id.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ConceptDiagnostic {
+    pub resourceinstanceid: String,
+    pub tileid: Option<String>,
+    /// The node's alias (its id, if it has none).
+    pub node: String,
+    pub value: String,
+    pub message: String,
+}
+
+/// What [`validate_concept_values`] found: a diagnostic per value that is
+/// unknown, or is a label or concept id rather than the value id a tile
+/// stores; and the collections no source held, whose values went unchecked.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct ConceptValidation {
+    pub diagnostics: Vec<ConceptDiagnostic>,
+    pub unchecked_collections: Vec<String>,
+}
+
+/// Every `concept`/`concept-list` value in `resources` checked as a CSV build
+/// checks it ([`resolve_concept_value`]), against the supplied cache, else the
+/// global RDM cache. Nodes without an `rdmCollection` are not checked.
+pub fn validate_concept_values(
+    resources: &[crate::graph::StaticResource],
+    graph: &crate::graph::StaticGraph,
+    supplied: Option<&crate::rdm_cache::RdmCache>,
+) -> ConceptValidation {
+    let sources = ConceptSources::new(supplied, None);
+    let mut diagnostics = Vec::new();
+    let mut unchecked = BTreeSet::new();
+    for resource in resources {
+        for tile in resource.tiles.iter().flatten() {
+            for (node_id, value) in &tile.data {
+                let Some(node) = graph.get_node_by_id(node_id) else {
+                    continue;
+                };
+                if !matches!(node.datatype.as_str(), "concept" | "concept-list") {
+                    continue;
+                }
+                let Some(collection_id) = node_collection_id(node) else {
+                    continue;
+                };
+                let values: Vec<&Value> = match value {
+                    Value::Array(items) => items.iter().collect(),
+                    Value::Null => Vec::new(),
+                    single => vec![single],
+                };
+                for item in values {
+                    let raw = match item {
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    };
+                    let message = match resolve_concept_value(
+                        &sources,
+                        collection_id,
+                        &raw,
+                        ConceptIdKind::Value,
+                    ) {
+                        Ok(Some(id)) if id == raw => continue,
+                        Ok(Some(id)) => {
+                            format!("'{raw}' is not a value id; its value id is '{id}'")
+                        }
+                        Ok(None) => {
+                            unchecked.insert(collection_id.to_string());
+                            continue;
+                        }
+                        Err(message) => message,
+                    };
+                    diagnostics.push(ConceptDiagnostic {
+                        resourceinstanceid: resource.resourceinstance.resourceinstanceid.clone(),
+                        tileid: tile.tileid.clone(),
+                        node: node.alias.clone().unwrap_or_else(|| node.nodeid.clone()),
+                        value: raw,
+                        message,
+                    });
+                }
+            }
+        }
+    }
+    ConceptValidation {
+        diagnostics,
+        unchecked_collections: unchecked.into_iter().collect(),
+    }
+}
+
+/// [`validate_concept_values`] for business data JSON (an array of resources,
+/// or `{business_data: {resources}}`) against registered graph `graph_id`:
+/// every binding's `validate_concept_values`.
+pub fn validate_concept_values_from_json(
+    resources_json: &str,
     graph_id: &str,
-    cache: Option<&crate::rdm_cache::RdmCache>,
-    strict: bool,
-) -> Result<Value, String> {
+    supplied: Option<&crate::rdm_cache::RdmCache>,
+) -> Result<ConceptValidation, String> {
     let graph = crate::registry::get_graph(graph_id).ok_or_else(|| {
         format!("Graph '{graph_id}' not registered. Call register_graph() first.")
     })?;
-    let global = crate::registry::get_global_rdm_cache_arc();
-    let Some(cache) = cache.or(global.as_deref()) else {
-        return Ok(tree);
-    };
-    let registry = crate::registry::get_global_extension_registry();
-    let alias_map =
-        alias_to_collection_for_graph(&graph, registry.as_ref().filter(|r| !r.is_empty()));
-    resolve_labels(tree, &alias_map, cache, strict).map_err(|e| e.message)
+    let resources = crate::graph::parse_resources_from_json_str(resources_json)?;
+    Ok(validate_concept_values(&resources, &graph, supplied))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    struct MockLookup {
-        collections: HashMap<String, HashMap<String, String>>,
+    const COLOURS: &str = "c0c0c0c0-0000-4000-8000-0000000000aa";
+    const RED: &str = "c0c0c0c0-0000-4000-8000-0000000000a1";
+    const RED_EN: &str = "c0c0c0c0-0000-4000-8000-0000000000e1";
+    const RED_GA: &str = "c0c0c0c0-0000-4000-8000-0000000000e2";
+    const SHAPES: &str = "c0c0c0c0-0000-4000-8000-0000000000bb";
+
+    /// A cache holding COLOURS (Red / Dearg) and SHAPES (Square).
+    fn cache() -> crate::rdm_cache::RdmCache {
+        let mut cache = crate::rdm_cache::RdmCache::new();
+        let red = serde_json::json!([{"id": RED, "prefLabels": {
+            "en": {"id": RED_EN, "value": "Red"}, "ga": {"id": RED_GA, "value": "Dearg"}}}]);
+        cache
+            .add_collection_from_json(COLOURS, &red.to_string())
+            .unwrap();
+        let square = serde_json::json!([{"id": "c0c0c0c0-0000-4000-8000-0000000000b1",
+            "prefLabels": {"en": {"id": "c0c0c0c0-0000-4000-8000-0000000000f1", "value": "Square"}}}]);
+        cache
+            .add_collection_from_json(SHAPES, &square.to_string())
+            .unwrap();
+        cache
     }
 
-    impl ConceptLookup for MockLookup {
-        fn lookup_by_label(&self, collection_id: &str, label: &str) -> Option<String> {
-            self.collections
-                .get(collection_id)?
-                .get(&label.to_lowercase())
-                .cloned()
-        }
+    #[test]
+    fn a_label_resolves_to_the_value_id_of_the_label_it_matched() {
+        let c = cache();
+        let s = ConceptSources::new(Some(&c), None);
+        let value = |raw| resolve_concept_value(&s, COLOURS, raw, ConceptIdKind::Value);
+        assert_eq!(value("Red"), Ok(Some(RED_EN.to_string())));
+        assert_eq!(value("dearg"), Ok(Some(RED_GA.to_string())));
+        let concept = resolve_concept_value(&s, COLOURS, "Red", ConceptIdKind::Concept);
+        assert_eq!(concept, Ok(Some(RED.to_string())));
+    }
+
+    #[test]
+    fn a_value_is_looked_up_in_its_own_collection_only() {
+        let c = cache();
+        let s = ConceptSources::new(Some(&c), None);
+        // Square is SHAPES', so not a colour, by label or by id.
+        let square = resolve_concept_value(&s, COLOURS, "Square", ConceptIdKind::Value);
+        assert!(square.unwrap_err().contains("in collection"));
+        let shape_value = "c0c0c0c0-0000-4000-8000-0000000000f1";
+        let by_id = resolve_concept_value(&s, COLOURS, shape_value, ConceptIdKind::Value);
+        assert!(by_id.unwrap_err().contains("is not a concept or value"));
+    }
+
+    #[test]
+    fn a_uuid_is_the_id_its_datatype_stores() {
+        let c = cache();
+        let s = ConceptSources::new(Some(&c), None);
+        let value = |raw| resolve_concept_value(&s, COLOURS, raw, ConceptIdKind::Value);
+        assert_eq!(value(RED_GA), Ok(Some(RED_GA.to_string())));
+        // A concept id becomes its (English) value id.
+        assert_eq!(value(RED), Ok(Some(RED_EN.to_string())));
+        let concept = |raw| resolve_concept_value(&s, COLOURS, raw, ConceptIdKind::Concept);
+        assert_eq!(concept(RED_GA), Ok(Some(RED.to_string())));
+        assert_eq!(concept(RED), Ok(Some(RED.to_string())));
+    }
+
+    #[test]
+    fn without_its_collection_a_uuid_goes_unchecked_and_a_label_fails() {
+        let c = cache();
+        let s = ConceptSources::new(Some(&c), None);
+        let elsewhere = "c0c0c0c0-0000-4000-8000-0000000000cc";
+        let uuid = resolve_concept_value(&s, elsewhere, RED_EN, ConceptIdKind::Value);
+        assert_eq!(uuid, Ok(None));
+        let label = resolve_concept_value(&s, elsewhere, "Red", ConceptIdKind::Value);
+        assert!(label.unwrap_err().contains("is not loaded"));
     }
 
     #[test]
@@ -569,92 +721,5 @@ mod tests {
         assert!(needed.contains("coll-1"));
         assert!(needed.contains("coll-2"));
         assert_eq!(needed.len(), 2);
-    }
-
-    #[test]
-    fn test_resolve_labels() {
-        let tree = serde_json::json!({
-            "category": ["Category A", "Category B"],
-            "name": ["John"]
-        });
-
-        let mut alias_map = HashMap::new();
-        alias_map.insert("category".to_string(), "test-collection".to_string());
-
-        let mut concepts = HashMap::new();
-        concepts.insert("category a".to_string(), "uuid-a".to_string());
-        concepts.insert("category b".to_string(), "uuid-b".to_string());
-
-        let mut collections = HashMap::new();
-        collections.insert("test-collection".to_string(), concepts);
-
-        let lookup = MockLookup { collections };
-
-        let resolved = resolve_labels(tree, &alias_map, &lookup, false).unwrap();
-
-        assert_eq!(resolved["category"][0], "uuid-a");
-        assert_eq!(resolved["category"][1], "uuid-b");
-        assert_eq!(resolved["name"][0], "John");
-    }
-
-    #[test]
-    fn test_resolve_labels_uuid_passthrough() {
-        let tree = serde_json::json!({
-            "category": ["f8dbf847-aa2b-5a56-bf9e-b4648e8bda8b"]
-        });
-
-        let mut alias_map = HashMap::new();
-        alias_map.insert("category".to_string(), "test-collection".to_string());
-
-        let lookup = MockLookup {
-            collections: HashMap::new(),
-        };
-
-        let resolved = resolve_labels(tree, &alias_map, &lookup, false).unwrap();
-
-        assert_eq!(
-            resolved["category"][0],
-            "f8dbf847-aa2b-5a56-bf9e-b4648e8bda8b"
-        );
-    }
-
-    #[test]
-    fn test_resolve_labels_strict_mode() {
-        let tree = serde_json::json!({
-            "category": ["Unknown Label"]
-        });
-
-        let mut alias_map = HashMap::new();
-        alias_map.insert("category".to_string(), "test-collection".to_string());
-
-        let lookup = MockLookup {
-            collections: HashMap::new(),
-        };
-
-        let result = resolve_labels(tree, &alias_map, &lookup, true);
-        assert!(result.is_err());
-        assert!(result.unwrap_err().message.contains("Unknown Label"));
-    }
-
-    #[test]
-    fn test_resolve_labels_value_wrapper() {
-        let tree = serde_json::json!({
-            "category": [{"_value": "Category A"}]
-        });
-
-        let mut alias_map = HashMap::new();
-        alias_map.insert("category".to_string(), "test-collection".to_string());
-
-        let mut concepts = HashMap::new();
-        concepts.insert("category a".to_string(), "uuid-a".to_string());
-
-        let mut collections = HashMap::new();
-        collections.insert("test-collection".to_string(), concepts);
-
-        let lookup = MockLookup { collections };
-
-        let resolved = resolve_labels(tree, &alias_map, &lookup, false).unwrap();
-
-        assert_eq!(resolved["category"][0]["_value"], "uuid-a");
     }
 }

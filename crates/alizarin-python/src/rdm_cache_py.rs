@@ -1299,22 +1299,24 @@ impl RdmCache {
             .map_err(value_error)
     }
 
-    /// The concept labels in a tree resolved to ids (as JSON) against this
-    /// cache, each alias's collection from registered graph `graph_id`: the
-    /// free `resolve_labels_in_tree` with this cache, as WASM's and NAPI's.
-    #[pyo3(signature = (tree_json, graph_id, strict=false))]
-    fn resolve_labels_in_tree(
+    /// Business data's concept values (JSON: resources, or a business data
+    /// file) checked against this cache, else the global one, each in its
+    /// node's collection on registered graph `graph_id`:
+    /// `{diagnostics, unchecked_collections}`. The free
+    /// `validate_concept_values` with this cache, as WASM's and NAPI's.
+    fn validate_concept_values(
         &self,
-        tree_json: &str,
+        py: Python,
+        resources_json: &str,
         graph_id: &str,
-        strict: bool,
-    ) -> PyResult<String> {
-        let tree: serde_json::Value = serde_json::from_str(tree_json)
-            .map_err(|e| value_error(format!("Failed to parse tree: {e}")))?;
-        let resolved =
-            alizarin_core::resolve_labels_in_tree(tree, graph_id, Some(&self.inner), strict)
-                .map_err(value_error)?;
-        serde_json::to_string(&resolved).map_err(|e| value_error(e.to_string()))
+    ) -> PyResult<PyObject> {
+        let validation = alizarin_core::validate_concept_values_from_json(
+            resources_json,
+            graph_id,
+            Some(&self.inner),
+        )
+        .map_err(value_error)?;
+        pythonize::pythonize(py, &validation).map_err(|e| value_error(e.to_string()))
     }
 
     /// Add the SKOS collection in `json_str` (one, or an array), as NAPI's
@@ -1474,26 +1476,6 @@ impl RdmCache {
         language: &str,
     ) -> Option<String> {
         self.inner.lookup_label(collection_id, concept_id, language)
-    }
-
-    /// Resolve the labels in a tree to concept ids, each alias's collection
-    /// given by `alias_to_collection` (WASM's and NAPI's resolveLabels).
-    #[pyo3(signature = (tree_json, alias_to_collection, strict=false))]
-    fn resolve_labels(
-        &self,
-        py: Python,
-        tree_json: &str,
-        alias_to_collection: HashMap<String, String>,
-        strict: bool,
-    ) -> PyResult<PyObject> {
-        let tree: serde_json::Value = serde_json::from_str(tree_json).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid tree JSON: {e}"))
-        })?;
-        let resolved =
-            label_resolution::resolve_labels(tree, &alias_to_collection, &self.inner, strict)
-                .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.message))?;
-        pythonize::pythonize(py, &resolved)
-            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
     /// Get number of cached collections

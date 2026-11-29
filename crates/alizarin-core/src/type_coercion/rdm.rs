@@ -2,6 +2,7 @@
 
 use super::helpers::{is_valid_uuid, value_type_name};
 use super::result::CoercionResult;
+use crate::label_resolution::{resolve_concept_value, ConceptIdKind, ConceptSources};
 use serde_json::Value;
 
 /// Coerce a value to a concept value.
@@ -9,25 +10,39 @@ use serde_json::Value;
 /// Tile data format: UUID string (value ID in the RDM collection)
 ///
 /// Input: UUID string, StaticValue object, or StaticConcept object
-/// Config: `{"rdmCollection": "uuid-of-collection"}` (used for validation only)
+/// Config: `{"rdmCollection": "uuid-of-collection"}`
 ///
-/// Note: Full concept resolution requires async RDM lookup, which happens
-/// in the ViewModel layer. This coercion just validates and extracts the UUID.
-pub fn coerce_concept_value(value: &Value, _config: Option<&Value>) -> CoercionResult {
+/// Without `concepts`, only a UUID's form is checked. With them, a value is
+/// resolved in the node's `rdmCollection` as Arches'
+/// `transform_value_for_tile` does: a label to its value id, a concept id to
+/// its value id, and a UUID that isn't the collection's refused; a UUID passes
+/// unchecked when no source holds the collection.
+pub fn coerce_concept_value(
+    value: &Value,
+    config: Option<&Value>,
+    concepts: Option<&ConceptSources>,
+) -> CoercionResult {
+    let collection_id = config
+        .and_then(|c| c.get("rdmCollection"))
+        .and_then(|v| v.as_str())
+        .filter(|id| !id.is_empty());
     match value {
         Value::Null => CoercionResult::success_same(Value::Null),
         Value::String(s) if s.is_empty() => CoercionResult::success_same(Value::Null),
-        Value::String(uuid) => {
-            // Validate UUID format
-            if !is_valid_uuid(uuid) {
-                return CoercionResult::error(format!(
-                    "Concept value must be a UUID, got '{}'",
-                    uuid
-                ));
+        Value::String(raw) => match (concepts, collection_id) {
+            (Some(concepts), Some(collection_id)) => {
+                match resolve_concept_value(concepts, collection_id, raw, ConceptIdKind::Value) {
+                    Ok(Some(id)) => CoercionResult::success_same(Value::String(id)),
+                    Ok(None) => CoercionResult::success_same(Value::String(raw.clone())),
+                    Err(message) => CoercionResult::error(message),
+                }
+            }
+            _ if !is_valid_uuid(raw) => {
+                CoercionResult::error(format!("Concept value must be a UUID, got '{}'", raw))
             }
             // UUID is the value ID in the collection - tile stores this
-            CoercionResult::success_same(Value::String(uuid.clone()))
-        }
+            _ => CoercionResult::success_same(Value::String(raw.clone())),
+        },
         Value::Object(obj) => {
             // Could be StaticValue or StaticConcept
             // StaticValue has: id, value, __concept, __conceptId
@@ -53,8 +68,14 @@ pub fn coerce_concept_value(value: &Value, _config: Option<&Value>) -> CoercionR
                     ));
                 }
 
-                // tile_data is just the UUID, display_value is the whole object
-                CoercionResult::success(Value::String(id.to_string()), value.clone())
+                // tile_data is just the UUID (checked as a bare one is), display_value
+                // is the whole object
+                let checked =
+                    coerce_concept_value(&Value::String(id.to_string()), config, concepts);
+                if checked.is_error() {
+                    return checked;
+                }
+                CoercionResult::success(checked.tile_data, value.clone())
             } else {
                 CoercionResult::error("Concept value object must have 'id' field")
             }
@@ -71,8 +92,13 @@ pub fn coerce_concept_value(value: &Value, _config: Option<&Value>) -> CoercionR
 /// Tile data format: Array of UUID strings (value IDs in the RDM collection)
 ///
 /// Input: Array of UUIDs or StaticValue objects
-/// Config: `{"rdmCollection": "uuid-of-collection"}` (used for validation only)
-pub fn coerce_concept_list(value: &Value, config: Option<&Value>) -> CoercionResult {
+/// Config: `{"rdmCollection": "uuid-of-collection"}`; each item is coerced as
+/// [`coerce_concept_value`] coerces one, against `concepts`.
+pub fn coerce_concept_list(
+    value: &Value,
+    config: Option<&Value>,
+    concepts: Option<&ConceptSources>,
+) -> CoercionResult {
     match value {
         Value::Null => CoercionResult::success_same(Value::Null),
         Value::Array(arr) if arr.is_empty() => CoercionResult::success_same(Value::Array(vec![])),
@@ -82,7 +108,7 @@ pub fn coerce_concept_list(value: &Value, config: Option<&Value>) -> CoercionRes
             let mut errors = Vec::new();
 
             for (i, item) in arr.iter().enumerate() {
-                let result = coerce_concept_value(item, config);
+                let result = coerce_concept_value(item, config, concepts);
                 if result.is_error() {
                     errors.push(format!("[{}]: {}", i, result.error.unwrap_or_default()));
                 } else if !result.tile_data.is_null() {
@@ -115,7 +141,8 @@ mod tests {
     // ConceptValue tests
     #[test]
     fn test_coerce_concept_value_uuid() {
-        let result = coerce_concept_value(&json!("550e8400-e29b-41d4-a716-446655440000"), None);
+        let result =
+            coerce_concept_value(&json!("550e8400-e29b-41d4-a716-446655440000"), None, None);
         assert!(!result.is_error());
         assert_eq!(
             result.tile_data,
@@ -132,6 +159,7 @@ mod tests {
                 "__conceptId": "660e8400-e29b-41d4-a716-446655440000"
             }),
             None,
+            None,
         );
         assert!(!result.is_error());
         assert_eq!(
@@ -143,21 +171,21 @@ mod tests {
 
     #[test]
     fn test_coerce_concept_value_null() {
-        let result = coerce_concept_value(&json!(null), None);
+        let result = coerce_concept_value(&json!(null), None, None);
         assert!(!result.is_error());
         assert!(result.tile_data.is_null());
     }
 
     #[test]
     fn test_coerce_concept_value_empty_string() {
-        let result = coerce_concept_value(&json!(""), None);
+        let result = coerce_concept_value(&json!(""), None, None);
         assert!(!result.is_error());
         assert!(result.tile_data.is_null());
     }
 
     #[test]
     fn test_coerce_concept_value_invalid_uuid() {
-        let result = coerce_concept_value(&json!("not-a-uuid"), None);
+        let result = coerce_concept_value(&json!("not-a-uuid"), None, None);
         assert!(result.is_error());
     }
 
@@ -169,6 +197,7 @@ mod tests {
                 "prefLabels": {"en": {"id": "...", "value": "Label"}}
             }),
             None,
+            None,
         );
         assert!(result.is_error());
     }
@@ -176,7 +205,7 @@ mod tests {
     // ConceptList tests
     #[test]
     fn test_coerce_concept_list_empty() {
-        let result = coerce_concept_list(&json!([]), None);
+        let result = coerce_concept_list(&json!([]), None, None);
         assert!(!result.is_error());
         assert_eq!(result.tile_data, json!([]));
     }
@@ -189,6 +218,7 @@ mod tests {
                 "550e8400-e29b-41d4-a716-446655440001"
             ]),
             None,
+            None,
         );
         assert!(!result.is_error());
         let arr = result.tile_data.as_array().unwrap();
@@ -197,7 +227,7 @@ mod tests {
 
     #[test]
     fn test_coerce_concept_list_null() {
-        let result = coerce_concept_list(&json!(null), None);
+        let result = coerce_concept_list(&json!(null), None, None);
         assert!(!result.is_error());
         assert!(result.tile_data.is_null());
     }

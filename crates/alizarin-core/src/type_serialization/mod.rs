@@ -419,7 +419,12 @@ mod tests {
             fn render_search(&self, _: &Value, _: &str) -> Result<Option<Value>, ExtensionError> {
                 unimplemented!()
             }
-            fn resolve_markers(&self, td: &Value, _: &str) -> Result<Value, ExtensionError> {
+            fn resolve_markers(
+                &self,
+                td: &Value,
+                _: &str,
+                _: &crate::label_resolution::ConceptSources,
+            ) -> Result<Value, ExtensionError> {
                 Ok(td.clone())
             }
             fn description(&self) -> &str {
@@ -482,7 +487,12 @@ mod tests {
             fn render_search(&self, _: &Value, _: &str) -> Result<Option<Value>, ExtensionError> {
                 unimplemented!()
             }
-            fn resolve_markers(&self, td: &Value, _: &str) -> Result<Value, ExtensionError> {
+            fn resolve_markers(
+                &self,
+                td: &Value,
+                _: &str,
+                _: &crate::label_resolution::ConceptSources,
+            ) -> Result<Value, ExtensionError> {
                 Ok(td.clone())
             }
             fn description(&self) -> &str {
@@ -546,7 +556,12 @@ mod tests {
             fn render_search(&self, _: &Value, _: &str) -> Result<Option<Value>, ExtensionError> {
                 Ok(Some(json!({"search": "result"})))
             }
-            fn resolve_markers(&self, td: &Value, _: &str) -> Result<Value, ExtensionError> {
+            fn resolve_markers(
+                &self,
+                td: &Value,
+                _: &str,
+                _: &crate::label_resolution::ConceptSources,
+            ) -> Result<Value, ExtensionError> {
                 Ok(td.clone())
             }
             fn description(&self) -> &str {
@@ -610,7 +625,12 @@ mod tests {
             fn render_search(&self, _: &Value, _: &str) -> Result<Option<Value>, ExtensionError> {
                 Ok(Some(json!("should-not-use")))
             }
-            fn resolve_markers(&self, td: &Value, _: &str) -> Result<Value, ExtensionError> {
+            fn resolve_markers(
+                &self,
+                td: &Value,
+                _: &str,
+                _: &crate::label_resolution::ConceptSources,
+            ) -> Result<Value, ExtensionError> {
                 Ok(td.clone())
             }
             fn description(&self) -> &str {

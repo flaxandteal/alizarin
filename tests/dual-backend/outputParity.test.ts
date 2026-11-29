@@ -372,18 +372,38 @@ function routes(): [string, string, () => any][] {
     "tree:fromTiles",
     () => native.buildTreeFromTiles(JSON.stringify(resourceFixture.tiles), RESOURCE_ID, graph.graphid),
   ]);
-  out.push([
-    "RdmCache.resolveLabelsInTree",
-    "tree:labelsResolved",
-    () => {
-      const { graph: built, collections } = csvGraph();
-      const graphId = native.registerGraph(JSON.stringify(built));
-      const cache = backend === "napi" ? new native.NapiRdmCache() : new native.WasmRdmCache();
-      cache.loadFromSkosJson(JSON.stringify(collections));
-      const tree = { person_type: "Historical Figure", names: [{ name_value: "John Smith", name_type: "Preferred Name" }] };
-      return JSON.parse(cache.resolveLabelsInTree(JSON.stringify(tree), graphId, true));
-    },
-  ]);
+  // A tree's concept labels to tiles, each datatype resolving its own in the
+  // node's collection (the global RDM cache's); then the tiles loaded back as
+  // JSON and checked, clean and with person_type holding name_type's value.
+  const conceptTiles = () => {
+    const { graph: built, collections } = csvGraph();
+    const graphId = native.registerGraph(JSON.stringify(built));
+    native.clearGlobalRdmCache();
+    native.addToGlobalRdmCacheFromSkosJson(JSON.stringify(collections));
+    try {
+      const tree = {
+        resourceinstanceid: "0c0c0c0c-0000-4000-8000-000000000001",
+        person_type: "Historical Figure",
+        names: [{ name_value: "John Smith", name_type: "Preferred Name" }],
+      };
+      const tiles = treeToTiles(
+        JSON.stringify(tree), parseStaticGraph(JSON.stringify(built)), false, true, null, false, TILE_NAMESPACE,
+      );
+      const business = JSON.parse(JSON.stringify(tiles));
+      const clean = native.validateConceptValues(JSON.stringify(business), graphId);
+      const nodeId = (alias: string) => built.nodes.find((n: any) => n.alias === alias).nodeid;
+      const [personType, nameType] = [nodeId("person_type"), nodeId("name_type")];
+      const resourceTiles = business.business_data.resources[0].tiles;
+      const nameValue = resourceTiles.find((t: any) => nameType in t.data).data[nameType];
+      for (const t of resourceTiles) if (personType in t.data) t.data[personType] = nameValue;
+      const wrong = native.validateConceptValues(JSON.stringify(business), graphId);
+      return { tiles, validation: { clean, wrong } };
+    } finally {
+      native.clearGlobalRdmCache();
+    }
+  };
+  out.push(["treeToTiles (concepts)", "tree:conceptTiles", () => conceptTiles().tiles]);
+  out.push(["validateConceptValues", "concepts:validation", () => conceptTiles().validation]);
   out.push([
     "buildAliasToCollectionMap",
     "labels:aliasMap",

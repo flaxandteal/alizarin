@@ -287,6 +287,7 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         &self,
         tile_data: &serde_json::Value,
         language: &str,
+        concepts: &crate::label_resolution::ConceptSources,
     ) -> Result<serde_json::Value, ExtensionError> {
         let handlers = TYPE_HANDLERS.read().unwrap();
 
@@ -298,23 +299,15 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
                     ExtensionError::new(format!("Failed to serialize tile_data: {}", e))
                 })?;
 
-                // Cheap Arc handle to the global RDM cache — a refcount bump, not
-                // a per-value deep copy of every collection/concept (which made
-                // this the batch hotpath's real bottleneck).
-                let core_cache: Option<Arc<crate::rdm_cache::RdmCache>> =
-                    crate::get_global_rdm_cache_arc();
-
                 // SAFETY: Calling resolve_markers FFI function pointer registered via PyCapsule.
-                // cache_ptr is either null or points to an Arc<crate::rdm_cache::RdmCache> kept alive by
-                // core_cache for the duration of this call. RDM callback fn pointers
-                // (rdm_has_collection, rdm_lookup_by_id, etc.) are safe extern "C" functions
-                // defined in this crate. Result memory is freed via free_fn before returning.
+                // sources_ptr points to `concepts`, borrowed for the duration of this
+                // call; the RDM callback fn pointers (rdm_has_collection,
+                // rdm_lookup_by_id, etc.) are safe extern "C" functions defined in this
+                // crate, which read it back as a `ConceptSources`. Result memory is
+                // freed via free_fn before returning.
                 unsafe {
-                    let cache_ptr = if let Some(ref cache) = core_cache {
-                        Arc::as_ptr(cache) as *mut c_void
-                    } else {
-                        std::ptr::null_mut()
-                    };
+                    let sources_ptr =
+                        concepts as *const crate::label_resolution::ConceptSources as *mut c_void;
 
                     // The resolve_fn expects: (json_ptr, json_len, config_ptr, config_len,
                     //                          has_collection_fn, lookup_by_id_fn, lookup_by_label_fn,
@@ -329,7 +322,7 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
                         rdm_lookup_by_id,
                         rdm_lookup_by_label,
                         free_concept_json,
-                        cache_ptr,
+                        sources_ptr,
                     );
 
                     if result.error_ptr.is_null() {
@@ -793,6 +786,22 @@ pub fn unregister_handler(type_name: &str) -> bool {
 }
 
 // ---- RDM lookup callbacks passed to an extension's resolve_markers ----
+//
+// `user_data` points to the call's `ConceptSources` (see `resolve_markers`):
+// each lookup goes to the first source holding the collection, so a handler
+// resolves against the same caches core's own `concept` coercion does.
+
+/// The source holding `collection_id`, of the `ConceptSources` at `user_data`
+/// (null: none).
+unsafe fn cache_for<'a>(
+    user_data: *mut c_void,
+    collection_id: &str,
+) -> Option<&'a crate::rdm_cache::RdmCache> {
+    if user_data.is_null() {
+        return None;
+    }
+    (*(user_data as *const crate::label_resolution::ConceptSources)).cache_for(collection_id)
+}
 
 unsafe extern "C" fn rdm_lookup_by_id(
     user_data: *mut c_void,
@@ -803,20 +812,15 @@ unsafe extern "C" fn rdm_lookup_by_id(
     concept_json_ptr: *mut *mut u8,
     concept_json_len: *mut usize,
 ) -> bool {
-    // A null cache pointer means no global RDM cache exists (see `resolve_markers`,
-    // which passes null when `get_global_rdm_cache_arc()` is None). Treat that as a
-    // lookup miss rather than dereferencing null and segfaulting.
-    if user_data.is_null() {
-        return false;
-    }
-    let cache = &*(user_data as *const crate::rdm_cache::RdmCache);
-
     let collection_id = match std::str::from_utf8(std::slice::from_raw_parts(
         collection_id_ptr,
         collection_id_len,
     )) {
         Ok(s) => s,
         Err(_) => return false,
+    };
+    let Some(cache) = cache_for(user_data, collection_id) else {
+        return false;
     };
 
     let concept_id =
@@ -859,7 +863,7 @@ unsafe fn write_concept_json(
 
 /// C ABI callback to look up a concept by label in the RDM cache
 ///
-/// The user_data pointer points to a crate::rdm_cache::RdmCache
+/// The user_data pointer points to the call's `ConceptSources`
 unsafe extern "C" fn rdm_lookup_by_label(
     user_data: *mut c_void,
     collection_id_ptr: *const u8,
@@ -869,18 +873,15 @@ unsafe extern "C" fn rdm_lookup_by_label(
     concept_json_ptr: *mut *mut u8,
     concept_json_len: *mut usize,
 ) -> bool {
-    // See `rdm_lookup_by_id`: null cache pointer => no cache => lookup miss.
-    if user_data.is_null() {
-        return false;
-    }
-    let cache = &*(user_data as *const crate::rdm_cache::RdmCache);
-
     let collection_id = match std::str::from_utf8(std::slice::from_raw_parts(
         collection_id_ptr,
         collection_id_len,
     )) {
         Ok(s) => s,
         Err(_) => return false,
+    };
+    let Some(cache) = cache_for(user_data, collection_id) else {
+        return false;
     };
 
     let label = match std::str::from_utf8(std::slice::from_raw_parts(label_ptr, label_len)) {
@@ -906,19 +907,11 @@ unsafe extern "C" fn rdm_has_collection(
     collection_id_ptr: *const u8,
     collection_id_len: usize,
 ) -> bool {
-    // See `rdm_lookup_by_id`: null cache pointer => no cache => collection absent.
-    if user_data.is_null() {
-        return false;
-    }
-    let cache = &*(user_data as *const crate::rdm_cache::RdmCache);
-
-    let collection_id = match std::str::from_utf8(std::slice::from_raw_parts(
+    match std::str::from_utf8(std::slice::from_raw_parts(
         collection_id_ptr,
         collection_id_len,
     )) {
-        Ok(s) => s,
-        Err(_) => return false,
-    };
-
-    cache.has_collection(collection_id)
+        Ok(collection_id) => cache_for(user_data, collection_id).is_some(),
+        Err(_) => false,
+    }
 }

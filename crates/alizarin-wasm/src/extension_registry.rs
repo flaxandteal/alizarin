@@ -111,6 +111,61 @@ fn js_to_json(value: &JsValue) -> Option<Value> {
     serde_json::from_str(&js_sys::JSON::stringify(value).ok()?.as_string()?).ok()
 }
 
+/// The concept as the C ABI's lookup callbacks hand it an extension.
+fn concept_js(concept: &alizarin_core::rdm_cache::RdmConcept) -> JsValue {
+    crate::js_json::to_value(&serde_json::json!({
+        "id": concept.id,
+        "uri": concept.uri,
+        "pref_label": concept.pref_label,
+        "alt_labels": concept.alt_labels,
+        "scope_notes": concept.scope_note,
+        "narrower": concept.narrower,
+    }))
+    .unwrap_or(JsValue::NULL)
+}
+
+type LookupFn = dyn FnMut(String, String) -> JsValue;
+
+/// `{byId, byLabel}` for a JS handler's `resolveMarkers`, over a call's
+/// `ConceptSources`. The closures hold a pointer to them, so must not outlive
+/// the call: dropping this (at its end) invalidates them in JS.
+struct ConceptLookups {
+    object: JsValue,
+    _by_id: Closure<LookupFn>,
+    _by_label: Closure<LookupFn>,
+}
+
+impl ConceptLookups {
+    fn new(concepts: &alizarin_core::label_resolution::ConceptSources) -> Self {
+        // SAFETY: `sources` outlives the closures: both are dropped with this
+        // struct before `resolve_markers` (which borrows `concepts`) returns,
+        // and wasm-bindgen refuses a call through a dropped closure. The
+        // `'static` only erases that borrow's lifetime for the closures' type.
+        let sources = (concepts as *const alizarin_core::label_resolution::ConceptSources<'_>)
+            .cast::<alizarin_core::label_resolution::ConceptSources<'static>>();
+        let by_id = Closure::wrap(Box::new(move |collection_id: String, concept_id: String| {
+            unsafe { &*sources }
+                .cache_for(&collection_id)
+                .and_then(|cache| cache.lookup_concept(&collection_id, &concept_id))
+                .map_or(JsValue::NULL, concept_js)
+        }) as Box<LookupFn>);
+        let by_label = Closure::wrap(Box::new(move |collection_id: String, label: String| {
+            unsafe { &*sources }
+                .cache_for(&collection_id)
+                .and_then(|cache| cache.lookup_by_label(&collection_id, &label))
+                .map_or(JsValue::NULL, concept_js)
+        }) as Box<LookupFn>);
+        let object = js_sys::Object::new();
+        let _ = js_sys::Reflect::set(&object, &"byId".into(), by_id.as_ref());
+        let _ = js_sys::Reflect::set(&object, &"byLabel".into(), by_label.as_ref());
+        ConceptLookups {
+            object: object.into(),
+            _by_id: by_id,
+            _by_label: by_label,
+        }
+    }
+}
+
 /// What a JS callback threw, as the native handlers' errors carry it: an
 /// `Error`'s message, or a thrown string; otherwise `<callback> failed`.
 fn callback_error(thrown: &JsValue, callback: &str) -> ExtensionError {
@@ -316,8 +371,9 @@ pub fn extension_resolve_markers(
 ) -> Result<JsValue, JsError> {
     let tile_data: Value =
         crate::js_json::from_value(tile_data).map_err(|e| JsError::new(&e.to_string()))?;
+    let concepts = alizarin_core::ConceptSources::new(None, None);
     let resolved = build_extension_registry()
-        .resolve_markers(datatype, &tile_data, language)
+        .resolve_markers(datatype, &tile_data, language, &concepts)
         .map_err(|e| JsError::new(&e.message))?;
     crate::js_json::to_value(&resolved).map_err(|e| JsError::new(&e.to_string()))
 }
@@ -651,7 +707,18 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
         })
     }
 
-    fn resolve_markers(&self, tile_data: &Value, language: &str) -> Result<Value, ExtensionError> {
+    /// A JS handler's `resolveMarkers(tileData, language, lookups)` gets
+    /// `lookups.byId(collectionId, conceptId)` and
+    /// `lookups.byLabel(collectionId, label)`, each giving a concept
+    /// (`{id, uri, pref_label, alt_labels, scope_notes, narrower}`) or null:
+    /// the C ABI's RDM callbacks for JS, against the same `concepts` core's
+    /// own coercion uses. They work only during the call.
+    fn resolve_markers(
+        &self,
+        tile_data: &Value,
+        language: &str,
+        concepts: &alizarin_core::label_resolution::ConceptSources,
+    ) -> Result<Value, ExtensionError> {
         JS_TYPE_HANDLERS.with(|handlers| {
             let handlers = handlers.borrow();
 
@@ -670,8 +737,14 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                         })?;
 
                     let js_language = JsValue::from_str(language);
+                    let lookups = ConceptLookups::new(concepts);
 
-                    match resolve_fn.call2(&JsValue::NULL, &js_tile_data, &js_language) {
+                    match resolve_fn.call3(
+                        &JsValue::NULL,
+                        &js_tile_data,
+                        &js_language,
+                        &lookups.object,
+                    ) {
                         Ok(result) => {
                             let json = js_sys::JSON::stringify(&result)
                                 .map_err(|_| {

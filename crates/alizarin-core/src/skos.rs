@@ -30,16 +30,6 @@ const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const DCTERMS_TITLE: &str = "http://purl.org/dc/terms/title";
 const DCTERMS_IDENTIFIER: &str = "http://purl.org/dc/terms/identifier";
 
-/// A label with language tag
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SkosLabel {
-    pub id: String,
-    pub value: String,
-    pub language_id: String,
-    pub valuetype_id: String,
-    pub list_item_id: String,
-}
-
 /// A parsed SKOS concept
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SkosConcept {

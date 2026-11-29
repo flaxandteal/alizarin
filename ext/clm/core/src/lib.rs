@@ -187,10 +187,16 @@ pub fn coerce_reference_value(
         config: &ReferenceNodeConfig,
     ) -> Result<(Value, Value), String> {
         match value {
+            // As arches-controlled-lists' transform_value_for_tile: an object
+            // carrying a `list_item_id` (to_json's output) is that list item,
+            // its display values discarded.
+            Value::Object(obj) if obj.get("list_item_id").is_some_and(Value::is_string) => {
+                coerce_single(&obj["list_item_id"], config)
+            }
             Value::Object(obj) if obj.contains_key("labels") || obj.contains_key("list_id") => {
                 Err(format!(
                     "Pre-formed reference objects are not valid input. \
-                     Use a label string or UUID instead. Got: {:?}",
+                     Use a label string, a UUID or {{list_item_id}} instead. Got: {:?}",
                     value
                 ))
             }
@@ -549,39 +555,39 @@ where
     }
 }
 
-/// Resolve reference markers using the global RDM cache.
+/// Resolve reference markers against `concepts`: each collection in the first
+/// source holding it (the caller's cache, the global RDM cache, or a CSV
+/// build's collections), as core's own `concept` coercion does.
 ///
-/// Convenience wrapper around `resolve_reference_markers_with_lookups` that uses
-/// `alizarin_core::with_global_rdm_cache` for lookups. Suitable for standalone
-/// (non-FFI) use where the global cache is in the same binary.
+/// Convenience wrapper around `resolve_reference_markers_with_lookups`, for
+/// standalone (non-FFI) use where core is in the same binary.
 #[cfg(feature = "core")]
-pub fn resolve_reference_markers(tile_data: &Value, language: &str) -> Result<Value, String> {
+pub fn resolve_reference_markers(
+    tile_data: &Value,
+    language: &str,
+    concepts: &alizarin_core::label_resolution::ConceptSources,
+) -> Result<Value, String> {
+    let concept_json = |c: &alizarin_core::rdm_cache::RdmConcept| {
+        serde_json::json!({
+            "id": c.id,
+            "uri": c.uri,
+            "pref_label": c.pref_label,
+        })
+    };
     resolve_reference_markers_with_lookups(
         tile_data,
         language,
         |collection_id, concept_id| {
-            alizarin_core::with_global_rdm_cache(|cache| {
-                cache.lookup_concept(collection_id, concept_id).map(|c| {
-                    serde_json::json!({
-                        "id": c.id,
-                        "uri": c.uri,
-                        "pref_label": c.pref_label,
-                    })
-                })
-            })
-            .flatten()
+            concepts
+                .cache_for(collection_id)?
+                .lookup_concept(collection_id, concept_id)
+                .map(concept_json)
         },
         |collection_id, label| {
-            alizarin_core::with_global_rdm_cache(|cache| {
-                cache.lookup_by_label(collection_id, label).map(|c| {
-                    serde_json::json!({
-                        "id": c.id,
-                        "uri": c.uri,
-                        "pref_label": c.pref_label,
-                    })
-                })
-            })
-            .flatten()
+            concepts
+                .cache_for(collection_id)?
+                .lookup_by_label(collection_id, label)
+                .map(concept_json)
         },
     )
 }
@@ -745,8 +751,13 @@ impl ExtensionTypeHandler for ReferenceTypeHandler {
         }
     }
 
-    fn resolve_markers(&self, tile_data: &Value, language: &str) -> Result<Value, ExtensionError> {
-        resolve_reference_markers(tile_data, language).map_err(ExtensionError::new)
+    fn resolve_markers(
+        &self,
+        tile_data: &Value,
+        language: &str,
+        concepts: &alizarin_core::label_resolution::ConceptSources,
+    ) -> Result<Value, ExtensionError> {
+        resolve_reference_markers(tile_data, language, concepts).map_err(ExtensionError::new)
     }
 
     fn node_config(&self, config: &Value) -> Option<Value> {
@@ -867,6 +878,18 @@ mod tests {
         });
         let config = ReferenceNodeConfig::default();
         assert!(coerce_reference_value(&value, &config).is_err());
+    }
+
+    #[test]
+    fn an_object_with_a_list_item_id_is_that_list_item() {
+        // As arches-controlled-lists' transform_value_for_tile: to_json's
+        // output, its display values discarded.
+        const ITEM: &str = "550e8400-e29b-41d4-a716-446655440000";
+        let value = json!({"list_item_id": ITEM, "display_value": "Noun", "labels": []});
+        let config = ReferenceNodeConfig::default();
+        let (tile_data, _) = coerce_reference_value(&value, &config).unwrap();
+        let (from_id, _) = coerce_reference_value(&json!(ITEM), &config).unwrap();
+        assert_eq!(tile_data, from_id);
     }
 
     #[test]
@@ -1015,10 +1038,14 @@ mod tests {
         set_global_rdm_cache(cache);
 
         let handler = ReferenceTypeHandler;
+        // No cache of the call's own: lookups go to the global one.
+        let concepts = alizarin_core::label_resolution::ConceptSources::new(None, None);
 
         // Label marker → full StaticReference
         let label_marker = json!([{"__needs_rdm_label_lookup": true, "label": "noun", "controlledList": "coll-pos"}]);
-        let resolved = handler.resolve_markers(&label_marker, "en").unwrap();
+        let resolved = handler
+            .resolve_markers(&label_marker, "en", &concepts)
+            .unwrap();
         let resolved_arr = resolved.as_array().unwrap();
         assert_eq!(resolved_arr.len(), 1);
         assert!(
@@ -1034,7 +1061,9 @@ mod tests {
         // UUID marker with controlledList → full StaticReference
         let uuid_marker =
             json!([{"__needs_rdm_lookup": true, "uuid": NOUN, "controlledList": "coll-pos"}]);
-        let uuid_resolved = handler.resolve_markers(&uuid_marker, "en").unwrap();
+        let uuid_resolved = handler
+            .resolve_markers(&uuid_marker, "en", &concepts)
+            .unwrap();
         assert!(
             uuid_resolved[0].get("labels").is_some(),
             "Should be StaticReference"
@@ -1043,13 +1072,15 @@ mod tests {
 
         // Bare UUID string passes through unchanged
         assert_eq!(
-            handler.resolve_markers(&json!([NOUN]), "en").unwrap(),
+            handler
+                .resolve_markers(&json!([NOUN]), "en", &concepts)
+                .unwrap(),
             json!([NOUN])
         );
 
         // Missing label → marker passed through (not dropped)
         let miss = json!([{"__needs_rdm_label_lookup": true, "label": "verb", "controlledList": "coll-pos"}]);
-        let miss_resolved = handler.resolve_markers(&miss, "en").unwrap();
+        let miss_resolved = handler.resolve_markers(&miss, "en", &concepts).unwrap();
         let miss_arr = miss_resolved.as_array().unwrap();
         assert_eq!(miss_arr.len(), 1);
         assert_eq!(
@@ -1065,7 +1096,9 @@ mod tests {
             ..Default::default()
         };
         let (from_name, _) = coerce_reference_value(&json!("noun"), &cfg).unwrap();
-        let from_name_resolved = handler.resolve_markers(&from_name, "en").unwrap();
+        let from_name_resolved = handler
+            .resolve_markers(&from_name, "en", &concepts)
+            .unwrap();
         assert!(from_name_resolved[0].get("labels").is_some());
         assert_eq!(
             reference_index_keys(&from_name_resolved),
@@ -1075,7 +1108,7 @@ mod tests {
         // Coerced UUID → resolves to StaticReference (now includes controlledList)
         let (from_id, _) = coerce_reference_value(&json!(NOUN), &cfg).unwrap();
         assert!(from_id.is_array());
-        let from_id_resolved = handler.resolve_markers(&from_id, "en").unwrap();
+        let from_id_resolved = handler.resolve_markers(&from_id, "en", &concepts).unwrap();
         assert!(from_id_resolved[0].get("labels").is_some());
         assert_eq!(
             reference_index_keys(&from_id_resolved),

@@ -163,8 +163,9 @@ fn extension_resolve_markers(
     let tile_data: serde_json::Value = serde_json::from_str(tile_data_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
     })?;
+    let concepts = alizarin_core::ConceptSources::new(None, None);
     let resolved = build_extension_registry()
-        .resolve_markers(type_name, &tile_data, lang)
+        .resolve_markers(type_name, &tile_data, lang, &concepts)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
     pythonize::pythonize(py, &resolved)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
@@ -1823,46 +1824,26 @@ fn matches_semantic_child(
     ))
 }
 
-/// Resolve labels to UUIDs in a JSON tree using an RDM cache
+/// Check loaded business data's concept values, as a CSV build checks them
 ///
-/// This pre-processes a tree by looking up label strings in the appropriate
-/// RDM collection (based on node config) and replacing them with UUIDs.
+/// Each `concept`/`concept-list` value is looked up in its node's
+/// `rdmCollection` in the global RDM cache (an RDM cache's own
+/// `validate_concept_values` uses that cache first).
 ///
 /// Args:
-///     tree_json: The input tree as JSON string
+///     resources_json: Resources as JSON (an array, or a business data file)
 ///     graph_id: Graph ID (must be registered via register_graph first)
-///     rdm_cache: The RDM cache containing collections (optional, uses global if not provided)
-///     strict: If true, fail on unresolved labels; if false, leave them as-is
 ///
 /// Returns:
-///     The tree with labels resolved to UUIDs (as JSON string)
+///     {"diagnostics": [{resourceinstanceid, tileid, node, value, message}],
+///      "unchecked_collections": [ids no cache held]}
 #[pyfunction]
-#[pyo3(signature = (tree_json, graph_id, rdm_cache=None, strict = false))]
-fn resolve_labels_in_tree(
-    tree_json: String,
-    graph_id: String,
-    rdm_cache: Option<&rdm_cache_py::RdmCache>,
-    strict: bool,
-) -> PyResult<String> {
-    let tree: serde_json::Value = serde_json::from_str(&tree_json).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to parse tree: {}", e))
-    })?;
-    // A KeyError for an unregistered graph, as before; the rest is core's.
-    get_registered_graph(&graph_id)?;
-    let resolved_tree = alizarin_core::resolve_labels_in_tree(
-        tree,
-        &graph_id,
-        rdm_cache.map(|c| c.inner()),
-        strict,
-    )
-    .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-
-    serde_json::to_string(&resolved_tree).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to serialize result: {}",
-            e
-        ))
-    })
+fn validate_concept_values(py: Python, resources_json: &str, graph_id: &str) -> PyResult<PyObject> {
+    let validation =
+        alizarin_core::validate_concept_values_from_json(resources_json, graph_id, None)
+            .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+    pythonize::pythonize(py, &validation)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 /// Register a graph in the core registry for batch_merge_resources descriptor computation
@@ -2476,7 +2457,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(streamed_merge_from_files, m)?)?;
 
     // Label resolution (resolve concept labels to UUIDs before conversion)
-    m.add_function(wrap_pyfunction!(resolve_labels_in_tree, m)?)?;
+    m.add_function(wrap_pyfunction!(validate_concept_values, m)?)?;
 
     // Wrapper classes
     m.add_class::<PyResourceModelWrapper>()?;

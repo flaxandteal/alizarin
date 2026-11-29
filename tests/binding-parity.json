@@ -1146,16 +1146,6 @@
           "python": "remove_collection"
         },
         {
-          "wasm": "resolveLabels",
-          "napi": "resolveLabels",
-          "python": "resolve_labels"
-        },
-        {
-          "wasm": "resolveLabelsInTree",
-          "napi": "resolveLabelsInTree",
-          "python": "resolve_labels_in_tree"
-        },
-        {
           "wasm": "searchAll",
           "napi": "searchAll",
           "python": "search_all"
@@ -1174,6 +1164,11 @@
           "wasm": "validateConcept",
           "napi": "validateConcept",
           "python": "validate_concept"
+        },
+        {
+          "wasm": "validateConceptValues",
+          "napi": "validateConceptValues",
+          "python": "validate_concept_values"
         },
         {
           "wasm": "validateValue",
@@ -3541,11 +3536,6 @@
       "napi": "removeFromGlobalRdmCache",
       "python": "remove_from_global_rdm_cache"
     },
-    "resolve_labels_in_tree": {
-      "wasm": "resolveLabelsInTree",
-      "napi": "resolveLabelsInTree",
-      "python": "resolve_labels_in_tree"
-    },
     "resource_lifecycle_state": {
       "wasm": "resourceLifecycleState",
       "napi": "resourceLifecycleState",
@@ -3637,6 +3627,11 @@
       "wasm": "updateCollectionNestedInGlobalRdmCache",
       "napi": "updateCollectionNestedInGlobalRdmCache",
       "python": "update_collection_nested_in_global_rdm_cache"
+    },
+    "validate_concept_values": {
+      "wasm": "validateConceptValues",
+      "napi": "validateConceptValues",
+      "python": "validate_concept_values"
     },
     "validate_model_csvs": {
       "wasm": "validateModelCsvs",

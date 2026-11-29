@@ -209,6 +209,7 @@ pub use type_coercion::{
     coerce_url,
     // Dispatcher and result
     coerce_value,
+    coerce_value_with_concepts,
     coerce_value_with_registry,
     // Language configuration
     get_current_language,
@@ -251,9 +252,10 @@ pub use type_serialization::{
 // Label resolution
 pub use label_resolution::{
     alias_to_collection_for_graph, alias_to_collection_map_from_json,
-    build_alias_to_collection_map, find_needed_collections, is_valid_uuid, resolve_labels,
-    resolve_labels_in_tree, ConceptLookup, LabelResolutionConfig, LabelResolutionError,
-    DEFAULT_CONFIG_KEYS, DEFAULT_RESOLVABLE_DATATYPES,
+    build_alias_to_collection_map, find_needed_collections, is_valid_uuid, node_collection_id,
+    resolve_concept_value, validate_concept_values, validate_concept_values_from_json,
+    ConceptDiagnostic, ConceptIdKind, ConceptLookup, ConceptSources, ConceptValidation,
+    LabelResolutionConfig, DEFAULT_CONFIG_KEYS, DEFAULT_RESOLVABLE_DATATYPES,
 };
 
 // Card-based traversal (card hierarchy instead of node hierarchy)

@@ -7,7 +7,7 @@ use wasm_bindgen::prelude::*;
 // Re-export core types
 pub use alizarin_core::skos::{
     collection_to_skos_xml, collections_to_skos_xml, parse_skos_to_collections, SkosCollection,
-    SkosConcept, SkosLabel, SkosValue,
+    SkosConcept, SkosValue,
 };
 
 /// Parse SKOS RDF/XML and return collections as JS value

@@ -219,9 +219,9 @@ export declare function exportAllGraphs(): any
  * are derived and reproducible, and each layer must use its own; omitted, they
  * are random.
  */
-export declare function buildResourcesFromBusinessCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null, rdmCache?: NapiRdmCache | undefined | null): JsonOut
+export declare function buildResourcesFromBusinessCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null): JsonOut
 /** Deprecated: `buildResourcesFromBusinessCsv`'s old name, kept for one release. */
-export declare function buildBusinessDataFromCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null, rdmCache?: NapiRdmCache | undefined | null): JsonOut
+export declare function buildBusinessDataFromCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null): JsonOut
 /**
  * Compose one resource across an ordered layer stack, in memory — the binding
  * form of the substrate's `hydrate_layers` (no DuckDB). The same resource as it
@@ -423,12 +423,13 @@ export declare function tilesToTree(resourceJson: string): any
  */
 export declare function buildTreeFromTiles(tilesJson: string, resourceId: string, graphId: string): any
 /**
- * The concept labels in a tree resolved to ids (as JSON), against the global
- * RDM cache, each alias's collection from registered graph `graphId`;
- * `strict` fails on an unresolved label. Core's, as WASM's and Python's; a
- * cache's own `resolveLabelsInTree` resolves against that cache.
+ * Business data's concept values (JSON: resources, or a business data file)
+ * checked as a CSV build checks them, each in its node's collection on
+ * registered graph `graphId`, against the global RDM cache:
+ * `{diagnostics, unchecked_collections}`. Core's, as WASM's and Python's; a
+ * cache's own `validateConceptValues` uses that cache first.
  */
-export declare function resolveLabelsInTree(treeJson: string, graphId: string, strict: boolean): string
+export declare function validateConceptValues(resourcesJson: string, graphId: string): any
 /**
  * One resource as a card tree (`{resourceinstance, cards}`), against the
  * registered graph it names.
@@ -529,13 +530,11 @@ export declare class NapiRdmCache {
   /** Clear all collections from the cache. */
   clear(): void
   /**
-   * The concept labels in a tree resolved to ids (as JSON) against this
-   * cache, each alias's collection from registered graph `graphId`: the
-   * free `resolveLabelsInTree`, with this cache instead of the global one.
+   * Business data's concept values (JSON) checked against this cache, else
+   * the global one, each in its node's collection on registered graph
+   * `graphId`: the free `validateConceptValues`, with this cache first.
    */
-  resolveLabelsInTree(treeJson: string, graphId: string, strict: boolean): string
-  /** Resolve labels to UUIDs using this cache for lookups. */
-  resolveLabels(treeJson: string, aliasToCollection: Record<string, string>, strict: boolean): any
+  validateConceptValues(resourcesJson: string, graphId: string): any
   /** Every loaded collection's id. */
   getCollectionIds(): Array<string>
   /** A concept's label in a language, if any. */

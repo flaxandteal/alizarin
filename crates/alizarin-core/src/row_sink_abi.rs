@@ -18,7 +18,7 @@ use serde::Serialize;
 
 use crate::extension_type_registry::ExtensionTypeRegistry;
 use crate::graph::{StaticGraph, StaticResource};
-use crate::json_conversion::{batch_convert_trees, label_resolution, BatchOptions};
+use crate::json_conversion::{batch_convert_trees, BatchOptions};
 
 /// What a binding's `batch_trees_to_row_sink` returns: the counts written
 /// to the sink, and the per-tree errors (in non-strict mode) and warnings.
@@ -114,9 +114,8 @@ pub unsafe fn batch_trees_to_row_sink_from_json(
     }
     let trees: Vec<serde_json::Value> =
         serde_json::from_str(trees_json).map_err(|e| format!("Failed to parse trees: {e}"))?;
-    let labels = label_resolution(graph, ext_registry, opts.from_camel, cache);
-    let lookup = labels.as_ref().map(|(a, c)| (a, c.as_ref()));
-    let outcome = batch_convert_trees(&trees, graph, ext_registry, lookup, opts)?;
+    let concepts = crate::label_resolution::ConceptSources::new(cache.as_deref(), None);
+    let outcome = batch_convert_trees(&trees, graph, ext_registry, &concepts, opts)?;
 
     let mut tile_count = 0;
     for resource in &outcome.resources {

@@ -85,31 +85,26 @@ pub fn build_tree_from_tiles(
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
 }
 
-/// The concept labels in a tree resolved to ids (as JSON), against the global
-/// RDM cache, each alias's collection from registered graph `graphId`;
-/// `strict` fails on an unresolved label. Core's, as NAPI's and Python's; a
-/// cache's own `resolveLabelsInTree` resolves against that cache.
-#[wasm_bindgen(js_name = resolveLabelsInTree)]
-pub fn resolve_labels_in_tree(
-    tree_json: &str,
-    graph_id: &str,
-    strict: bool,
-) -> Result<String, JsError> {
-    resolve_labels_in_tree_against(tree_json, graph_id, None, strict)
+/// Business data's concept values (JSON: resources, or a business data file)
+/// checked as a CSV build checks them, each in its node's collection on
+/// registered graph `graphId`, against the global RDM cache:
+/// `{diagnostics, unchecked_collections}`. Core's, as NAPI's and Python's; a
+/// cache's own `validateConceptValues` uses that cache first.
+#[wasm_bindgen(js_name = validateConceptValues)]
+pub fn validate_concept_values(resources_json: &str, graph_id: &str) -> Result<JsValue, JsError> {
+    validate_concept_values_against(resources_json, graph_id, None)
 }
 
-/// [`resolve_labels_in_tree`] against `cache` (None: the global cache).
-pub(crate) fn resolve_labels_in_tree_against(
-    tree_json: &str,
+/// [`validate_concept_values`] against `cache` first (None: the global cache).
+pub(crate) fn validate_concept_values_against(
+    resources_json: &str,
     graph_id: &str,
     cache: Option<&alizarin_core::rdm_cache::RdmCache>,
-    strict: bool,
-) -> Result<String, JsError> {
-    let tree: serde_json::Value = serde_json::from_str(tree_json)
-        .map_err(|e| JsError::new(&format!("Failed to parse tree: {e}")))?;
-    let resolved = alizarin_core::resolve_labels_in_tree(tree, graph_id, cache, strict)
-        .map_err(|e| JsError::new(&e))?;
-    serde_json::to_string(&resolved).map_err(|e| JsError::new(&e.to_string()))
+) -> Result<JsValue, JsError> {
+    let validation =
+        alizarin_core::validate_concept_values_from_json(resources_json, graph_id, cache)
+            .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&validation).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Convert tiles to a card-structured tree.

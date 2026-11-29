@@ -621,7 +621,6 @@ fn build_resources_from_business_csv(
         collections_json,
         options,
         Some(&registry),
-        None,
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     // Through a Value, so keys are sorted, as the other bindings give them.

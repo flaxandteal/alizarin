@@ -1129,15 +1129,14 @@ pub fn build_business_data_from_csv(
     default_language: Option<String>,
     strict_concepts: Option<bool>,
     uuid_namespace: Option<String>,
-    rdm_cache: Option<&NapiRdmCache>,
 ) -> Result<JsonOut> {
     let options = alizarin_core::csv_business_data_loader::BusinessDataCsvOptions {
         default_language: default_language.unwrap_or_else(|| "en".to_string()),
         strict_concepts: strict_concepts.unwrap_or(true),
         uuid_namespace,
     };
-    // Core's, as WASM and Python: extension types always, concept labels
-    // against `rdmCache` when given (else the collections).
+    // Core's, as WASM and Python: extension types always, concept values in
+    // their node's collection (the collections, else the global RDM cache).
     let registry = extension_registry();
     let wrapped = alizarin_core::csv_business_data_loader::business_data_from_csv_json(
         &csv_data,
@@ -1145,7 +1144,6 @@ pub fn build_business_data_from_csv(
         &collections_json,
         options,
         Some(&registry),
-        rdm_cache.map(|rc| std::sync::Arc::new(rc.inner().clone())),
     )
     .map_err(napi::Error::from_reason)?;
     serde_json::to_value(wrapped)
@@ -1162,7 +1160,6 @@ pub fn build_business_data_from_csv_deprecated(
     default_language: Option<String>,
     strict_concepts: Option<bool>,
     uuid_namespace: Option<String>,
-    rdm_cache: Option<&NapiRdmCache>,
 ) -> Result<JsonOut> {
     build_business_data_from_csv(
         csv_data,
@@ -1171,7 +1168,6 @@ pub fn build_business_data_from_csv_deprecated(
         default_language,
         strict_concepts,
         uuid_namespace,
-        rdm_cache,
     )
 }
 
@@ -1286,9 +1282,10 @@ pub fn extension_resolve_markers(
     #[napi(ts_arg_type = "any")] tile_data: JsonArg,
     language: String,
 ) -> Result<serde_json::Value> {
+    let concepts = alizarin_core::ConceptSources::new(None, None);
     let registry = extension_registry();
     registry
-        .resolve_markers(&datatype, &tile_data.0, &language)
+        .resolve_markers(&datatype, &tile_data.0, &language, &concepts)
         .map_err(|e| napi::Error::from_reason(e.message))
 }
 
@@ -1808,27 +1805,29 @@ pub fn build_tree_from_tiles(
         .map_err(napi::Error::from_reason)
 }
 
-/// The concept labels in a tree resolved to ids (as JSON), against the global
-/// RDM cache, each alias's collection from registered graph `graphId`;
-/// `strict` fails on an unresolved label. Core's, as WASM's and Python's; a
-/// cache's own `resolveLabelsInTree` resolves against that cache.
+/// Business data's concept values (JSON: resources, or a business data file)
+/// checked as a CSV build checks them, each in its node's collection on
+/// registered graph `graphId`, against the global RDM cache:
+/// `{diagnostics, unchecked_collections}`. Core's, as WASM's and Python's; a
+/// cache's own `validateConceptValues` uses that cache first.
 #[napi]
-pub fn resolve_labels_in_tree(tree_json: String, graph_id: String, strict: bool) -> Result<String> {
-    resolve_labels_in_tree_against(&tree_json, &graph_id, None, strict)
+pub fn validate_concept_values(
+    resources_json: String,
+    graph_id: String,
+) -> Result<serde_json::Value> {
+    validate_concept_values_against(&resources_json, &graph_id, None)
 }
 
-/// [`resolve_labels_in_tree`] against `cache` (None: the global cache).
-pub(crate) fn resolve_labels_in_tree_against(
-    tree_json: &str,
+/// [`validate_concept_values`] against `cache` first (None: the global cache).
+pub(crate) fn validate_concept_values_against(
+    resources_json: &str,
     graph_id: &str,
     cache: Option<&alizarin_core::rdm_cache::RdmCache>,
-    strict: bool,
-) -> Result<String> {
-    let tree: serde_json::Value = serde_json::from_str(tree_json)
-        .map_err(|e| napi::Error::from_reason(format!("Failed to parse tree: {e}")))?;
-    let resolved = alizarin_core::resolve_labels_in_tree(tree, graph_id, cache, strict)
-        .map_err(napi::Error::from_reason)?;
-    serde_json::to_string(&resolved).map_err(|e| napi::Error::from_reason(e.to_string()))
+) -> Result<serde_json::Value> {
+    let validation =
+        alizarin_core::validate_concept_values_from_json(resources_json, graph_id, cache)
+            .map_err(napi::Error::from_reason)?;
+    serde_json::to_value(validation).map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
 /// One resource as a card tree (`{resourceinstance, cards}`), against the

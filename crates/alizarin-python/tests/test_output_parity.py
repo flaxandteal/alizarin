@@ -436,15 +436,43 @@ def routes():
         )
     )
 
-    def labels_resolved():
+    # A tree's concept labels to tiles, each datatype resolving its own in the
+    # node's collection (the global RDM cache's); then the tiles loaded back as
+    # JSON and checked, clean and with person_type holding name_type's value.
+    def concept_tiles():
         built = csv_graph()
         graph_id = alizarin.register_graph(json.dumps(built["graph"]))
-        cache = alizarin.RustRdmCache()
-        cache.load_from_skos_json(json.dumps(built["collections"]))
-        tree = {"person_type": "Historical Figure", "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}]}
-        return json.loads(cache.resolve_labels_in_tree(json.dumps(tree), graph_id, True))
+        alizarin.clear_global_rdm_cache()
+        alizarin.add_to_global_rdm_cache_from_skos_json(json.dumps(built["collections"]))
+        try:
+            tree = {
+                "resourceinstanceid": "0c0c0c0c-0000-4000-8000-000000000001",
+                "person_type": "Historical Figure",
+                "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}],
+            }
+            tiles = alizarin.tree_to_tiles(
+                json.dumps(tree),
+                tree["resourceinstanceid"],
+                graph_id,
+                strict=True,
+                tile_namespace=tile_namespace,
+            )
+            business = json.loads(json.dumps(tiles))
+            clean = alizarin.validate_concept_values(json.dumps(business), graph_id)
+            node_id = {n["alias"]: n["nodeid"] for n in built["graph"]["nodes"] if n.get("alias")}
+            person_type, name_type = node_id["person_type"], node_id["name_type"]
+            resource_tiles = business["business_data"]["resources"][0]["tiles"]
+            name_value = next(t["data"][name_type] for t in resource_tiles if name_type in t["data"])
+            for t in resource_tiles:
+                if person_type in t["data"]:
+                    t["data"][person_type] = name_value
+            wrong = alizarin.validate_concept_values(json.dumps(business), graph_id)
+            return tiles, {"clean": clean, "wrong": wrong}
+        finally:
+            alizarin.clear_global_rdm_cache()
 
-    out.append(("RustRdmCache.resolve_labels_in_tree", "tree:labelsResolved", labels_resolved))
+    out.append(("tree_to_tiles (concepts)", "tree:conceptTiles", lambda: concept_tiles()[0]))
+    out.append(("validate_concept_values", "concepts:validation", lambda: concept_tiles()[1]))
     out.append(
         (
             "build_alias_to_collection_map",

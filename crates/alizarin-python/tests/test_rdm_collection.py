@@ -265,13 +265,9 @@ def test_batch_conversion_with_rdm_cache():
         # Register the graph first (required by new API)
         graph_id = alizarin.register_graph(graph_json)
 
-        # Resolve labels to UUIDs using the global cache before batch conversion
-        # (batch_trees_to_tiles does not auto-resolve; use resolve_labels_in_tree)
-        resolved_trees = [
-            json.loads(alizarin.resolve_labels_in_tree(json.dumps(t), graph_id, strict=True))
-            for t in trees
-        ]
-        trees_json = json.dumps(resolved_trees)
+        # The labels go in as they are: each concept value resolves in its
+        # node's collection, against the global cache, as it converts.
+        trees_json = json.dumps(trees)
 
         # Batch convert with resolved UUIDs
         result = alizarin.batch_trees_to_tiles(
@@ -308,8 +304,9 @@ def test_batch_conversion_with_rdm_cache():
                 # concept-list stores an array of UUIDs; concept stores a single UUID
                 values_to_check = value if isinstance(value, list) else [value]
                 for v in values_to_check:
-                    assert cache.validate_concept(collection_id, v), \
-                        f"Resolved value {v} should be a valid concept ID"
+                    # A value id, as Arches stores a concept
+                    assert cache.validate_value(collection_id, v), \
+                        f"Resolved value {v} should be one of the collection's value ids"
 
         print("\n✓ Label resolution successful!")
         print(f"  Converted {len(resources)} resources")
@@ -355,15 +352,9 @@ def test_batch_conversion_with_explicit_cache():
         # Register the graph first (required by new API)
         graph_id = alizarin.register_graph(json.dumps(graph_data))
 
-        # Resolve labels to UUIDs before batch conversion
-        resolved_trees = [
-            json.loads(alizarin.resolve_labels_in_tree(json.dumps(t), graph_id, strict=True))
-            for t in trees
-        ]
-
-        # Batch convert using resolved UUIDs
+        # Batch convert, the label resolving in its node's collection
         result = alizarin.batch_trees_to_tiles(
-            trees_json=json.dumps(resolved_trees),
+            trees_json=json.dumps(trees),
             graph_id=graph_id,
             from_camel=False,
             strict=True,
@@ -453,28 +444,27 @@ def test_resolve_labels_function():
     assert alias_to_collection[node_alias] == collection_id
     assert list(alias_to_collection) == sorted(alias_to_collection)
     needed_collections = alizarin.find_needed_collections(tree_json, alias_to_collection)
-
-    resolved_tree = cache.resolve_labels(tree_json, alias_to_collection, strict=True)
-
-    # Extract the resolved value (handle both wrapped and unwrapped structures)
-    if parent_alias and parent_alias in resolved_tree:
-        # Wrapped: {'permissions': [{'action': UUID}]}
-        resolved_value = resolved_tree[parent_alias][0][node_alias]
-    else:
-        # Unwrapped: {'group_type': UUID}
-        resolved_value = resolved_tree[node_alias]
-
-    # Value should now be a UUID, not "Label One"
-    assert resolved_value != "Label One", "Should have resolved to UUID"
-    # concept-list stores an array of UUIDs; concept stores a single UUID
-    values_to_check = resolved_value if isinstance(resolved_value, list) else [resolved_value]
-    for v in values_to_check:
-        assert cache.validate_concept(collection_id, v), \
-            "Resolved value should be valid concept ID"
-
     assert collection_id in needed_collections
 
-    print(f"✓ resolve_labels: 'Label One' → '{resolved_value}'")
+    # The label resolves as the tree converts, to the value id (as Arches
+    # stores a concept), in the node's own collection.
+    graph_id = alizarin.register_graph(graph_json)
+    tiles = alizarin.tree_to_tiles(
+        tree_json, "0c0c0c0c-0000-4000-8000-000000000002", graph_id, rdm_cache=cache, strict=True
+    )
+    node_id = concept_node["nodeid"]
+    values = [
+        v
+        for tile in tiles["business_data"]["resources"][0]["tiles"]
+        if node_id in tile["data"]
+        for v in (tile["data"][node_id] if isinstance(tile["data"][node_id], list) else [tile["data"][node_id]])
+    ]
+    assert values and "Label One" not in values
+    assert all(cache.validate_value(collection_id, v) for v in values), values
+
+    # And the tiles, loaded back, check clean against the same cache.
+    validation = cache.validate_concept_values(json.dumps(tiles), graph_id)
+    assert validation == {"diagnostics": [], "unchecked_collections": []}
 
 
 def test_hierarchical_collection():
@@ -986,14 +976,8 @@ def test_skos_roundtrip():
             # Register the graph first (required by new API)
             graph_id = alizarin.register_graph(graph_json)
 
-            # Resolve labels to UUIDs before batch conversion
-            resolved_trees = [
-                json.loads(alizarin.resolve_labels_in_tree(json.dumps(t), graph_id, strict=True))
-                for t in trees
-            ]
-            trees_json = json.dumps(resolved_trees)
-
-            # Batch convert with resolved UUIDs
+            # Batch convert, each label resolving in its node's collection
+            trees_json = json.dumps(trees)
             result = alizarin.batch_trees_to_tiles(
                 trees_json=trees_json,
                 graph_id=graph_id,
@@ -1021,8 +1005,9 @@ def test_skos_roundtrip():
                 # concept-list stores an array of UUIDs; concept stores a single UUID
                 values_to_check = resolved_value if isinstance(resolved_value, list) else [resolved_value]
                 for v in values_to_check:
-                    assert cache.validate_concept(collection_id, v), \
-                        "Resolved value should be a valid concept UUID"
+                    # A value id, as Arches stores a concept
+                    assert cache.validate_value(collection_id, v), \
+                        "Resolved value should be one of the collection's value ids"
                 print(f"  Resource {i}: Label resolved to UUID in tiles")
 
             print("\n✓ SKOS Roundtrip Complete!")

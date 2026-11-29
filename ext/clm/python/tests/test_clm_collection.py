@@ -151,15 +151,9 @@ def test_collection_labels_resolve_on_concept_list():
 
         graph_id = alizarin.register_graph(json.dumps(graph_data))
 
-        # Resolve labels to concept ids using the RDM cache
-        resolved_trees_json = alizarin.resolve_labels_in_tree(
-            tree_json=json.dumps(trees),
-            graph_id=graph_id,
-            strict=True
-        )
-
+        # The labels resolve as the trees convert, each in its node's collection
         result = alizarin.batch_trees_to_tiles(
-            trees_json=resolved_trees_json,
+            trees_json=json.dumps(trees),
             graph_id=graph_id,
             from_camel=False,
             strict=True,
@@ -171,7 +165,8 @@ def test_collection_labels_resolve_on_concept_list():
 
         found = node_values(resources[0], activities_node['nodeid'])
         assert found, "Activity concepts should be in the tiles"
-        concept_ids = found[0]
+        # Value ids, as Arches stores a concept-list, each its concept's
+        concept_ids = [collection.get_concept_id_for_value(v) for v in found[0]]
         assert concept_ids == [
             collection.find_by_label("Hiking Adventure").id,
             collection.find_by_label("Cycling Tour").id,

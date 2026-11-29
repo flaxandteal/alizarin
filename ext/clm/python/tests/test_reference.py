@@ -1527,9 +1527,9 @@ class TestLabelResolutionIntegration:
 
     These tests demonstrate the full workflow:
     1. Create a collection with from_labels
-    2. Use resolve_labels_in_tree to convert label strings to UUIDs
-    3. Use tree_to_tiles to convert to tiles
-    4. Verify success and failure cases
+    2. Use tree_to_tiles to convert to tiles, each label resolving in its
+       node's collection as it converts
+    3. Verify success and failure cases
 
     Note: These tests require a full Arches graph with concept nodes.
     The Person graph is used as a base and extended with concept node config.
@@ -1606,69 +1606,6 @@ class TestLabelResolutionIntegration:
         concept1 = coll1.find_by_label("A")
         concept2 = coll2.find_by_label("A")
         assert concept1.id == concept2.id
-
-    def test_resolve_labels_with_real_graph(self, concept_graph_json, concept_graph_data, test_collection):
-        """
-        Test label resolution with a real graph structure.
-
-        Note: The Person graph uses 'reference' datatype, not 'concept'.
-        resolve_labels_in_tree only resolves 'concept' and 'concept-list' datatypes.
-        This test verifies the API works even if no resolution occurs.
-        """
-        from alizarin.alizarin import resolve_labels_in_tree, register_graph
-
-        cache, collection = test_collection
-
-        # JSON tree with a value that won't be resolved (reference nodes, not concept)
-        tree = {
-            "test": [{"_value": "Some Value"}]
-        }
-        tree_json = json.dumps(tree)
-
-        # Register graph before resolution
-        graph_id = register_graph(concept_graph_json)
-
-        # Should not raise - passes through since 'test' is a reference node, not concept
-        resolved_json = resolve_labels_in_tree(
-            tree_json=tree_json,
-            graph_id=graph_id,
-            rdm_cache=cache,
-            strict=False
-        )
-
-        resolved = json.loads(resolved_json)
-        # Value should pass through unchanged (no concept node to resolve)
-        assert resolved["test"][0]["_value"] == "Some Value"
-
-    def test_uuid_passthrough_with_real_graph(self, concept_graph_json, test_collection):
-        """Test that UUID values pass through unchanged regardless of node type."""
-        from alizarin.alizarin import resolve_labels_in_tree, register_graph
-
-        cache, collection = test_collection
-
-        # Get an actual UUID from the collection
-        concept = collection.find_by_label("Category A")
-        uuid_value = concept.id
-
-        # JSON tree with UUID
-        tree = {
-            "test": [{"_value": uuid_value}]
-        }
-        tree_json = json.dumps(tree)
-
-        # Register graph before resolution
-        graph_id = register_graph(concept_graph_json)
-
-        # UUIDs should always pass through unchanged
-        resolved_json = resolve_labels_in_tree(
-            tree_json=tree_json,
-            graph_id=graph_id,
-            rdm_cache=cache,
-            strict=False
-        )
-
-        resolved = json.loads(resolved_json)
-        assert resolved["test"][0]["_value"] == uuid_value
 
     def test_global_cache_with_tree_to_tiles(self, concept_graph_json, concept_graph_data):
         """

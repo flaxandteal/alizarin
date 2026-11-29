@@ -184,6 +184,38 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     expect(valuesOf(files).map((v: any) => v.length)).toEqual([2]);
   });
 
+  test("a reference label becomes Arches' reference, from a CSV and from a tree, on every binding", async () => {
+    // The list in the global RDM cache: clm's handler resolves its markers
+    // against it, through the host, as core resolves a concept.
+    const native: any = getBackend() === 'napi' ? getNapiModule() : wasm;
+    const item = REFERENCE[0].labels[0];
+    native.clearGlobalRdmCache();
+    native.addCollectionToGlobalRdmCache({
+      id: LIST_ID, name: "List",
+      concepts: [{ id: item.list_item_id, prefLabels: { en: { id: item.id, value: item.value } } }],
+    });
+    try {
+      const graphJson = recordGraphJson();
+      const kindNode = graphJson.nodes.find((n: any) => n.alias === "kind");
+      const references = (resource: any) => resource.tiles.find((t: any) => kindNode.nodeid in t.data).data[kindNode.nodeid];
+      const expected = [expect.objectContaining({
+        list_id: LIST_ID,
+        labels: [expect.objectContaining({ list_item_id: item.list_item_id, value: item.value })],
+      })];
+
+      const { buildResourcesFromBusinessCsv } = await import('../../js/csvModelLoader');
+      const fromCsv = buildResourcesFromBusinessCsv(`ResourceID,kind\nr1,${item.value}\n`, graphJson, [], "en", true);
+      expect(references(fromCsv.business_data.resources[0])).toEqual(expected);
+
+      const graph = parseStaticGraph(JSON.stringify({ graph: [graphJson] }));
+      const tree = { resourceinstanceid: RESOURCE_ID, kind: [item.value] };
+      const fromTree = treeToTiles(JSON.stringify(tree), graph, false, true).business_data.resources[0];
+      expect(references(fromTree)).toEqual(expected);
+    } finally {
+      native.clearGlobalRdmCache();
+    }
+  });
+
   test("clm refuses a pre-formed reference object as tree input on every binding", async () => {
     // WASM's handler had no coerce, so took one as it was; the native
     // handlers refused it. All three now coerce through alizarin_clm_core.

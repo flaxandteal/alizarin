@@ -234,39 +234,16 @@ impl NapiRdmCache {
         self.inner.clear();
     }
 
-    /// The concept labels in a tree resolved to ids (as JSON) against this
-    /// cache, each alias's collection from registered graph `graphId`: the
-    /// free `resolveLabelsInTree`, with this cache instead of the global one.
+    /// Business data's concept values (JSON) checked against this cache, else
+    /// the global one, each in its node's collection on registered graph
+    /// `graphId`: the free `validateConceptValues`, with this cache first.
     #[napi]
-    pub fn resolve_labels_in_tree(
+    pub fn validate_concept_values(
         &self,
-        tree_json: String,
+        resources_json: String,
         graph_id: String,
-        strict: bool,
-    ) -> Result<String> {
-        crate::resolve_labels_in_tree_against(&tree_json, &graph_id, Some(&self.inner), strict)
-    }
-
-    /// Resolve labels to UUIDs using this cache for lookups.
-    #[napi]
-    pub fn resolve_labels(
-        &self,
-        tree_json: String,
-        alias_to_collection: HashMap<String, String>,
-        strict: bool,
     ) -> Result<serde_json::Value> {
-        let tree: serde_json::Value = serde_json::from_str(&tree_json)
-            .map_err(|e| napi::Error::from_reason(format!("Invalid tree JSON: {e}")))?;
-
-        let resolved = alizarin_core::label_resolution::resolve_labels(
-            tree,
-            &alias_to_collection,
-            &self.inner,
-            strict,
-        )
-        .map_err(|e| napi::Error::from_reason(e.message))?;
-
-        Ok(resolved)
+        crate::validate_concept_values_against(&resources_json, &graph_id, Some(&self.inner))
     }
 
     // As WASM's WasmRdmCache and Python's RustRdmCache: lookups, all core's.

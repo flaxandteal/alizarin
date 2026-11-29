@@ -90,6 +90,19 @@ pub fn coerce_value_with_registry(
     config: Option<&Value>,
     extension_registry: Option<&ExtensionTypeRegistry>,
 ) -> CoercionResult {
+    coerce_value_with_concepts(datatype, value, config, extension_registry, None)
+}
+
+/// As [`coerce_value_with_registry`], with `concept`/`concept-list` values
+/// resolved and checked in their node's collection against `concepts` (see
+/// [`coerce_concept_value`]); `None` checks only a UUID's form.
+pub fn coerce_value_with_concepts(
+    datatype: &str,
+    value: &Value,
+    config: Option<&Value>,
+    extension_registry: Option<&ExtensionTypeRegistry>,
+    concepts: Option<&crate::label_resolution::ConceptSources>,
+) -> CoercionResult {
     match datatype {
         // Phase 1: Simple scalars
         "number" => coerce_number(value),
@@ -110,8 +123,8 @@ pub fn coerce_value_with_registry(
         "domain-value" => coerce_domain_value(value, config),
         "domain-value-list" => coerce_domain_value_list(value, config),
         // Phase 4: RDM-dependent types
-        "concept" => coerce_concept_value(value, config),
-        "concept-list" => coerce_concept_list(value, config),
+        "concept" => coerce_concept_value(value, config, concepts),
+        "concept-list" => coerce_concept_list(value, config, concepts),
         // Phase 5: Format normalization
         "resource-instance" => coerce_resource_instance(value, config),
         "resource-instance-list" => coerce_resource_instance_list(value, config),

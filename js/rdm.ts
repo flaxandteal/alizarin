@@ -1,68 +1,9 @@
-import { StaticCollection, StaticGraph } from "./static-types";
+import { StaticCollection } from "./static-types";
 import { ArchesClient, archesClient } from "./client";
-import {
-  getRdmCache,
-  buildAliasToCollectionMap,
-  findNeededCollections,
-  isValidUuid,
-  getDefaultResolvableDatatypes,
-  getDefaultConfigKeys,
-  safeStringify,
-} from "./backend";
+import { getRdmCache, isValidUuid } from "./backend";
 
 // Re-export WASM utilities
 export { isValidUuid };
-
-// Lazy-loaded defaults from Rust (single source of truth)
-// Deferred to avoid calling WASM functions before initialization
-let _labelResolvableDatatypes: Set<string> | null = null;
-let _collectionConfigKeys: string[] | null = null;
-
-// Extension-registered resolvable datatypes (e.g. CLM registers "reference")
-const _extensionResolvableDatatypes: Set<string> = new Set();
-
-function getLabelResolvableDatatypes(): Set<string> {
-  if (_labelResolvableDatatypes === null) {
-    _labelResolvableDatatypes = new Set(getDefaultResolvableDatatypes());
-  }
-  // Merge in extension-registered datatypes
-  if (_extensionResolvableDatatypes.size > 0) {
-    return new Set([..._labelResolvableDatatypes, ..._extensionResolvableDatatypes]);
-  }
-  return _labelResolvableDatatypes;
-}
-
-/**
- * Register an additional datatype for label resolution.
- * Extensions should call this to include their datatypes in resolveLabels.
- * E.g. CLM registers "reference" so reference labels are resolved.
- */
-function registerResolvableDatatype(datatype: string): void {
-  _extensionResolvableDatatypes.add(datatype);
-}
-
-/**
- * Unregister a previously registered resolvable datatype.
- */
-function unregisterResolvableDatatype(datatype: string): void {
-  _extensionResolvableDatatypes.delete(datatype);
-}
-
-function getCollectionConfigKeys(): string[] {
-  if (_collectionConfigKeys === null) {
-    _collectionConfigKeys = getDefaultConfigKeys();
-  }
-  return _collectionConfigKeys;
-}
-
-interface ResolveLabelsOptions {
-  /** If true, throw errors for unresolved labels. Default: false */
-  strict?: boolean;
-  /** Additional datatypes to resolve beyond the defaults and any extension-registered types */
-  additionalDatatypes?: string[];
-  /** Additional config keys to check for collection IDs */
-  additionalConfigKeys?: string[];
-}
 
 class ReferenceDataManager {
   archesClient: ArchesClient;
@@ -126,82 +67,8 @@ class ReferenceDataManager {
       // Ignore errors - cache may not be initialized yet
     }
   }
-
-  /**
-   * Resolve label strings to UUIDs in a JSON tree.
-   *
-   * Uses centralized Rust/WASM implementation for tree traversal and resolution.
-   * Only loads collections that are actually needed (lazy loading).
-   *
-   * @param tree - The data tree to resolve
-   * @param graph - The graph definition (for node configs)
-   * @param options - Resolution options
-   * @returns The tree with labels resolved to UUIDs
-   *
-   * @example
-   * ```typescript
-   * const tree = { status: ["Active", "Pending"] };
-   * const resolved = await RDM.resolveLabels(tree, graph);
-   * // resolved = { status: ["uuid-1", "uuid-2"] }
-   * ```
-   */
-  async resolveLabels<T extends object>(
-    tree: T,
-    graph: StaticGraph,
-    options: ResolveLabelsOptions = {}
-  ): Promise<T> {
-    const { strict = false, additionalDatatypes = [], additionalConfigKeys = [] } = options;
-
-    // Build datatypes and config keys arrays (lazy-loaded from Rust)
-    const resolvableDatatypes = [
-      ...getLabelResolvableDatatypes(),
-      ...additionalDatatypes,
-    ];
-    const configKeys = [...getCollectionConfigKeys(), ...additionalConfigKeys];
-
-    // Serialize tree and graph for Rust
-    const treeJson = JSON.stringify(tree);
-    const graphJson = safeStringify({ graph: [graph] });
-
-    // Use Rust to build alias -> collection mapping
-    const aliasToCollection = buildAliasToCollectionMap(
-      graphJson,
-      resolvableDatatypes,
-      configKeys
-    );
-
-    if (Object.keys(aliasToCollection).length === 0) {
-      // No resolvable nodes, return tree unchanged
-      return tree;
-    }
-
-    // Use Rust to find which collections are actually needed
-    const neededCollectionIds = findNeededCollections(treeJson, aliasToCollection);
-
-    // Load needed collections and sync to Rust cache
-    const collectionPromises = neededCollectionIds.map((id: string) =>
-      this.retrieveCollection(id)
-    );
-    const loadedCollections = await Promise.all(collectionPromises);
-
-    // Ensure all collections are in the Rust cache
-    const cache = getRdmCache();
-    for (const collection of loadedCollections) {
-      if (collection.ensureInCache) {
-        collection.ensureInCache();
-      }
-    }
-
-    // Use Rust cache to resolve labels (no JS lookup table needed)
-    return cache.resolveLabels(
-      treeJson,
-      aliasToCollection,
-      strict
-    ) as T;
-  }
 }
 
 const RDM = new ReferenceDataManager(archesClient);
 
-export { StaticCollection, ReferenceDataManager, RDM, registerResolvableDatatype, unregisterResolvableDatatype };
-export type { ResolveLabelsOptions };
+export { StaticCollection, ReferenceDataManager, RDM };

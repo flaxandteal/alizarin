@@ -1,4 +1,4 @@
-import { RDM, nodeConfig, utils, viewModels, registerExtensionHandler, registerExtensionMutation, registerResolvableDatatype, wasmReady, getBackend } from "alizarin";
+import { RDM, nodeConfig, utils, viewModels, registerExtensionHandler, registerExtensionMutation, wasmReady, getBackend } from "alizarin";
 import type { interfaces, staticTypes } from "alizarin";
 import {
   initSync,
@@ -7,6 +7,7 @@ import {
   referenceDisplayAsList,
   referenceDeclarations,
   coerceReference,
+  resolveReferenceMarkers,
   buildItemUri,
   referenceChangeCollection,
   setClmBaseUri as setWasmClmBaseUri,
@@ -145,6 +146,10 @@ wasmReady.then(() => {
     // Coercion is the native handlers' own (alizarin_clm_core), so WASM takes
     // and refuses the same values NAPI and Python do.
     coerce: (value: unknown, config: unknown) => coerceReference(value, config),
+    // Its markers resolve to references as the native handlers' do, the
+    // concepts looked up through the host's `lookups` (the call's caches).
+    resolveMarkers: (tileData: unknown, language: string, lookups: unknown) =>
+      resolveReferenceMarkers(tileData, language, lookups),
     renderDisplay: (tileData: unknown, language: string) =>
       renderReferenceDisplay(tileData, language) ?? null,
     // The reference node config, supplied to core at runtime (core models only
@@ -685,10 +690,6 @@ class ReferenceMergedDataType {
 }
 
 viewModels.CUSTOM_DATATYPES.set("reference", ReferenceMergedDataType);
-// Register "reference" as a resolvable datatype for label resolution.
-// This tells the core that reference nodes should be included in
-// alias-to-collection mapping, so resolveLabels resolves reference labels.
-registerResolvableDatatype("reference");
 
 // Also register with the NAPI backend, when it is in use and the native ext
 // (@alizarin/clm-napi) is installed. Both are OPTIONAL peers: a WASM/browser
