@@ -299,7 +299,6 @@ fn has_extension_mutation(name: &str) -> PyResult<bool> {
 /// Returns:
 ///     List of registered mutation names, sorted
 #[pyfunction]
-#[pyo3(name = "list_extension_mutations")]
 fn get_registered_extension_mutations() -> PyResult<Vec<String>> {
     Ok(mutation_abi::registered_extension_mutations())
 }

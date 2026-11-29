@@ -74,7 +74,7 @@ result = alizarin.batch_trees_to_tiles(
    - Returns both resolved JSON and needed collection IDs
    - Useful for pre-processing before conversion
 
-6. **`get_needed_collections()`**
+6. **`find_needed_collections()`**
    - Scans tree to find required collection IDs
    - Enables pre-fetching collections
    - No resolution - just identification
@@ -94,7 +94,7 @@ result = alizarin.batch_trees_to_tiles(
 | `test_batch_conversion_with_rdm_cache()` | **Main test** - batch conversion with global cache |
 | `test_batch_conversion_with_explicit_cache()` | Passing cache explicitly |
 | `test_collection_multilanguage()` | Multi-language label support |
-| `test_get_needed_collections()` | Collection ID discovery |
+| `test_find_needed_collections()` | Collection ID discovery |
 | `test_resolve_labels_function()` | Standalone label resolution |
 | `test_skos_roundtrip()` | **SKOS roundtrip** - serialize → file → parse → convert |
 
@@ -158,7 +158,7 @@ result = alizarin.batch_trees_to_tiles(...)
 ### Data Migration
 ```python
 # Load existing controlled lists from API
-collection_ids = alizarin.get_needed_collections(tree_json, graph_json)
+collection_ids = alizarin.find_needed_collections(tree_json, graph_json)
 
 cache = alizarin.RustRdmCache()
 for coll_id in collection_ids:
@@ -177,7 +177,7 @@ migrated = alizarin.batch_trees_to_tiles(
 ### Form Validation
 ```python
 # Pre-check if all labels are valid
-needed = alizarin.get_needed_collections(user_input, graph_json)
+needed = alizarin.find_needed_collections(user_input, graph_json)
 ensure_all_loaded(needed)  # Load if missing
 
 resolved, _ = alizarin.resolve_labels(

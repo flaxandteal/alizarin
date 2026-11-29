@@ -310,7 +310,7 @@ if (!nativeBinding) {
   throw new Error(`Failed to load native binding`)
 }
 
-const { NapiRdmCache, setGlobalRdmCache, hasGlobalRdmCache, clearGlobalRdmCache, addToGlobalRdmCacheFromSkosXml, addCollectionToGlobalRdmCache, removeFromGlobalRdmCache, globalRdmLookupLabel, globalRdmHasCollection, globalRdmGetParentId, globalRdmGetCollectionIds, getGlobalRdmCache, globalRdmLookupValue, globalRdmConceptPrefLabel, addFromSkosJsonToGlobalCache, composeCollectionsInGlobalCache, composeCollectionsFromCsvInGlobalCache, updateCollectionInGlobalCache, updateCollectionNestedInGlobalCache, NapiNodeConfigManager, NapiTileData, NapiStaticTile, NapiPseudoValue, NapiPseudoList, NapiPopulateResult, NapiResourceInstanceWrapper, NapiPseudoNode, NapiResourceModelWrapper, NapiStaticDomainValue, NapiNodeConfigBoolean, NapiNodeConfigConcept, NapiNodeConfigDomain, registerExtensionHandler, registerDeriveProvider, registerExtensionMutation, unregisterExtensionMutation, hasExtensionMutation, getRegisteredExtensionMutations, applyMutationsWithExtensions, hasDeriveProvider, foldMayMatch, getCurrentLanguage, setCurrentLanguage, NapiPrebuildExporter, buildPrebuildExport, exportGraphsToDir, exportAllGraphsToDir, exportCollectionsToDir, exportPrebuild, NapiStaticGraph, NapiStaticResourceRegistry, applyMutationsFromJson, applyMutationsCreate, getMutationSchema, buildGraphFromCsvs, validateModelCsvs, buildGraphFromCsv, buildGraphFromInstructions, registerGraph, getRegisteredGraphIds, getGraphJson, getGraphSchema, setDescriptorTemplate, exportGraphs, exportAllGraphs, buildBusinessDataFromCsv, composeResourceLayers, resourceLifecycleState, transitionResourceLifecycle, extensionCoerce, extensionRenderDisplay, extensionResolveMarkers, hasExtensionHandler, getRegisteredExtensionHandlers, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, applyAggregateFunctionsFromFile, buildAliasToCollectionMap, findNeededCollections, summaryToMetadata, constructStatic, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, generateUuidV5, parseRdmNamespace, generateCollectionUuid, generateConceptUuid, generateValueUuid, labelsToDeterministicString, describeField, describeFieldGroup, compareNodes, resourcesFromBusinessDataJson, staticResourceFromSummary, tilesToTree, cardsToTree, batchTilesToTrees, setRdmNamespace, getRdmNamespace, getRdmNamespaceRaw, hasRdmNamespace, clearRdmNamespace, isValidUuid, getDefaultResolvableDatatypes, getDefaultConfigKeys, importPrebuild } = nativeBinding
+const { NapiRdmCache, setGlobalRdmCache, hasGlobalRdmCache, clearGlobalRdmCache, addToGlobalRdmCacheFromSkosXml, addCollectionToGlobalRdmCache, removeFromGlobalRdmCache, globalRdmLookupLabel, globalRdmHasCollection, globalRdmGetParentId, globalRdmGetCollectionIds, getGlobalRdmCache, globalRdmLookupValue, globalRdmConceptPrefLabel, addToGlobalRdmCacheFromSkosJson, composeCollectionsInGlobalRdmCache, composeCollectionsFromCsvInGlobalRdmCache, updateCollectionInGlobalRdmCache, updateCollectionNestedInGlobalRdmCache, NapiNodeConfigManager, NapiTileData, NapiStaticTile, NapiPseudoValue, NapiPseudoList, NapiPopulateResult, NapiResourceInstanceWrapper, NapiPseudoNode, NapiResourceModelWrapper, NapiStaticDomainValue, NapiNodeConfigBoolean, NapiNodeConfigConcept, NapiNodeConfigDomain, registerExtensionHandler, registerDeriveProvider, registerExtensionMutation, unregisterExtensionMutation, hasExtensionMutation, getRegisteredExtensionMutations, applyMutationsWithExtensions, hasDeriveProvider, foldMayMatch, getCurrentLanguage, setCurrentLanguage, NapiPrebuildExporter, buildPrebuildExport, exportGraphsToDir, exportAllGraphsToDir, exportCollectionsToDir, exportPrebuild, NapiStaticGraph, NapiStaticResourceRegistry, applyMutationsFromJson, applyMutationsCreate, getMutationSchema, buildGraphFromModelCsvs, buildGraphFromCsvs, validateModelCsvs, buildGraphFromCsv, buildGraphFromInstructions, registerGraph, getRegisteredGraphIds, getGraphJson, getGraphSchema, setDescriptorTemplate, exportGraphs, exportAllGraphs, buildResourcesFromBusinessCsv, buildBusinessDataFromCsv, composeResourceLayers, resourceLifecycleState, transitionResourceLifecycle, extensionCoerce, extensionRenderDisplay, extensionResolveMarkers, hasExtensionHandler, getRegisteredExtensionHandlers, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, applyAggregateFunctionsFromFile, buildAliasToCollectionMap, findNeededCollections, summaryToMetadata, constructStatic, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, generateUuidV5, parseRdmNamespace, generateCollectionUuid, generateConceptUuid, generateValueUuid, labelsToDeterministicString, describeField, describeFieldGroup, compareNodes, resourcesFromBusinessDataJson, staticResourceFromSummary, tilesToTree, cardsToTree, batchTilesToTrees, setRdmNamespace, getRdmNamespace, getRdmNamespaceRaw, hasRdmNamespace, clearRdmNamespace, isValidUuid, getDefaultResolvableDatatypes, getDefaultConfigKeys, importPrebuild } = nativeBinding
 
 module.exports.NapiRdmCache = NapiRdmCache
 module.exports.setGlobalRdmCache = setGlobalRdmCache
@@ -326,11 +326,11 @@ module.exports.globalRdmGetCollectionIds = globalRdmGetCollectionIds
 module.exports.getGlobalRdmCache = getGlobalRdmCache
 module.exports.globalRdmLookupValue = globalRdmLookupValue
 module.exports.globalRdmConceptPrefLabel = globalRdmConceptPrefLabel
-module.exports.addFromSkosJsonToGlobalCache = addFromSkosJsonToGlobalCache
-module.exports.composeCollectionsInGlobalCache = composeCollectionsInGlobalCache
-module.exports.composeCollectionsFromCsvInGlobalCache = composeCollectionsFromCsvInGlobalCache
-module.exports.updateCollectionInGlobalCache = updateCollectionInGlobalCache
-module.exports.updateCollectionNestedInGlobalCache = updateCollectionNestedInGlobalCache
+module.exports.addToGlobalRdmCacheFromSkosJson = addToGlobalRdmCacheFromSkosJson
+module.exports.composeCollectionsInGlobalRdmCache = composeCollectionsInGlobalRdmCache
+module.exports.composeCollectionsFromCsvInGlobalRdmCache = composeCollectionsFromCsvInGlobalRdmCache
+module.exports.updateCollectionInGlobalRdmCache = updateCollectionInGlobalRdmCache
+module.exports.updateCollectionNestedInGlobalRdmCache = updateCollectionNestedInGlobalRdmCache
 module.exports.NapiNodeConfigManager = NapiNodeConfigManager
 module.exports.NapiTileData = NapiTileData
 module.exports.NapiStaticTile = NapiStaticTile
@@ -366,6 +366,7 @@ module.exports.NapiStaticResourceRegistry = NapiStaticResourceRegistry
 module.exports.applyMutationsFromJson = applyMutationsFromJson
 module.exports.applyMutationsCreate = applyMutationsCreate
 module.exports.getMutationSchema = getMutationSchema
+module.exports.buildGraphFromModelCsvs = buildGraphFromModelCsvs
 module.exports.buildGraphFromCsvs = buildGraphFromCsvs
 module.exports.validateModelCsvs = validateModelCsvs
 module.exports.buildGraphFromCsv = buildGraphFromCsv
@@ -377,6 +378,7 @@ module.exports.getGraphSchema = getGraphSchema
 module.exports.setDescriptorTemplate = setDescriptorTemplate
 module.exports.exportGraphs = exportGraphs
 module.exports.exportAllGraphs = exportAllGraphs
+module.exports.buildResourcesFromBusinessCsv = buildResourcesFromBusinessCsv
 module.exports.buildBusinessDataFromCsv = buildBusinessDataFromCsv
 module.exports.composeResourceLayers = composeResourceLayers
 module.exports.resourceLifecycleState = resourceLifecycleState

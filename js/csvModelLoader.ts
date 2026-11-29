@@ -47,8 +47,8 @@ export function buildGraphFromModelCsvs(
 ): CsvModelBuildResult {
   if (getBackend() === 'napi') {
     const napi = getNapiModule();
-    if (napi?.buildGraphFromCsvs) {
-      return napi.buildGraphFromCsvs(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
+    if (napi?.buildGraphFromModelCsvs) {
+      return napi.buildGraphFromModelCsvs(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
     }
   }
   return wasmBuild(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
@@ -108,8 +108,8 @@ export function buildResourcesFromBusinessCsv(
 ): BusinessDataResult {
   if (getBackend() === 'napi') {
     const napi = getNapiModule();
-    if (napi?.buildBusinessDataFromCsv) {
-      return napi.buildBusinessDataFromCsv(
+    if (napi?.buildResourcesFromBusinessCsv) {
+      return napi.buildResourcesFromBusinessCsv(
         csvData,
         safeStringify(graph),
         safeStringify(collections),

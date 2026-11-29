@@ -680,9 +680,9 @@ class TestExtensionRegistration:
 
         # These may be None if Rust extension not compiled
         # but the attributes should exist
-        assert hasattr(alizarin, "register_type_handler")
-        assert hasattr(alizarin, "has_type_handler")
-        assert hasattr(alizarin, "coerce_with_extension")
+        assert hasattr(alizarin, "register_extension_handler")
+        assert hasattr(alizarin, "has_extension_handler")
+        assert hasattr(alizarin, "extension_coerce")
 
 
 class TestFullRustIntegration:
@@ -707,7 +707,7 @@ class TestFullRustIntegration:
             data = json.load(f)
         return data["graph"][0]
 
-    def test_json_tree_to_tiles_with_reference_field(self, person_graph_json, person_graph_data):
+    def test_tree_to_tiles_with_reference_field(self, person_graph_json, person_graph_data):
         """
         Test full Rust flow: JSON tree with label strings → resolved reference tiles.
 
@@ -746,7 +746,7 @@ class TestFullRustIntegration:
 
             graph_id = alizarin.register_graph(person_graph_json)
 
-            result = alizarin.json_tree_to_tiles(
+            result = alizarin.tree_to_tiles(
                 tree_json=tree_json,
                 resource_id=resource_id,
                 graph_id=graph_id,
@@ -795,7 +795,7 @@ class TestFullRustIntegration:
         print(f"Created {len(resource['tiles'])} tiles")
         print(f"Reference data in tile: {json.dumps(ref_data, indent=2)}")
 
-    def test_json_tree_to_tiles_keeps_a_stored_concept_uri(self, person_graph_json, person_graph_data):
+    def test_tree_to_tiles_keeps_a_stored_concept_uri(self, person_graph_json, person_graph_data):
         """A concept's stored URI reaches the reference through the C ABI's
         RDM lookup callbacks, rather than a synthesised CLM item URI."""
         import alizarin
@@ -816,7 +816,7 @@ class TestFullRustIntegration:
 
         try:
             graph_id = alizarin.register_graph(person_graph_json)
-            result = alizarin.json_tree_to_tiles(
+            result = alizarin.tree_to_tiles(
                 tree_json=json.dumps({"test": ["Test Reference Value"]}),
                 resource_id="test-person-uri",
                 graph_id=graph_id,
@@ -835,8 +835,8 @@ class TestFullRustIntegration:
     def test_full_rust_pipeline_json_to_tiles_to_coercion(self, person_graph_json, person_graph_data):
         """
         Test complete Rust pipeline:
-        1. json_tree_to_tiles (Rust) - converts JSON tree to tile structure
-        2. coerce_with_extension (Rust) - coerces reference values via extension handler
+        1. tree_to_tiles (Rust) - converts JSON tree to tile structure
+        2. extension_coerce (Rust) - coerces reference values via extension handler
 
         This demonstrates end-to-end Rust processing without Python data manipulation.
         """
@@ -867,7 +867,7 @@ class TestFullRustIntegration:
 
             tree_json = json.dumps(person_tree)
             graph_id = alizarin.register_graph(person_graph_json)
-            result = alizarin.json_tree_to_tiles(
+            result = alizarin.tree_to_tiles(
                 tree_json=tree_json,
                 resource_id="test-person-002",
                 graph_id=graph_id,
@@ -940,7 +940,7 @@ class TestFullRustIntegration:
             graph_id = alizarin.register_graph(person_graph_json)
 
             # Step 1: tree → tiles — label gets resolved to StaticReference
-            tiles_result = alizarin.json_tree_to_tiles(
+            tiles_result = alizarin.tree_to_tiles(
                 tree_json=json.dumps(original_tree),
                 resource_id=resource_id,
                 graph_id=graph_id,
@@ -968,7 +968,7 @@ class TestFullRustIntegration:
             assert "labels" in ref_data[0], "Should be resolved StaticReference"
 
             # Step 2: tiles → tree — resolved data goes back to tree format
-            tree_result = alizarin.tiles_to_json_tree(json.dumps({
+            tree_result = alizarin.tiles_to_tree(json.dumps({
                 "graph_id": graph_id,
                 "resourceinstanceid": resource_id,
                 "tiles": tiles_resource["tiles"],
@@ -988,12 +988,12 @@ class TestRustCoercionIntegration:
         import alizarin_clm  # noqa: F401
         import alizarin
 
-        assert alizarin.has_type_handler("reference") is True
-        assert alizarin.has_type_handler("nonexistent_type") is False
+        assert alizarin.has_extension_handler("reference") is True
+        assert alizarin.has_extension_handler("nonexistent_type") is False
 
-    def test_coerce_with_extension_single_reference(self):
+    def test_extension_coerce_single_reference(self):
         """
-        Test coerce_with_extension with a single label string.
+        Test extension_coerce with a single label string.
 
         Label strings produce __needs_rdm_label_lookup markers.
         """
@@ -1006,7 +1006,7 @@ class TestRustCoercionIntegration:
             "multiValue": False,
         })
 
-        tile_data = alizarin.coerce_with_extension(
+        tile_data = alizarin.extension_coerce(
             "reference", value_json, config_json,
         )["tileData"]
         assert isinstance(tile_data, list)
@@ -1016,9 +1016,9 @@ class TestRustCoercionIntegration:
         assert tile_data["label"] == "Item 1>1"
         assert tile_data["controlledList"] == "2730d609-3a8d-49dc-bf51-6ac34e80294a"
 
-    def test_coerce_with_extension_single_uuid(self):
+    def test_extension_coerce_single_uuid(self):
         """
-        Test coerce_with_extension with a single UUID string.
+        Test extension_coerce with a single UUID string.
 
         UUID strings produce __needs_rdm_lookup markers.
         """
@@ -1032,7 +1032,7 @@ class TestRustCoercionIntegration:
             "multiValue": False,
         })
 
-        tile_data = alizarin.coerce_with_extension(
+        tile_data = alizarin.extension_coerce(
             "reference", value_json, config_json,
         )["tileData"]
         assert isinstance(tile_data, list)
@@ -1041,9 +1041,9 @@ class TestRustCoercionIntegration:
         assert tile_data.get("__needs_rdm_lookup") is True
         assert tile_data["uuid"] == uuid_val
 
-    def test_coerce_with_extension_reference_array(self):
+    def test_extension_coerce_reference_array(self):
         """
-        Test coerce_with_extension with an array of label strings.
+        Test extension_coerce with an array of label strings.
 
         Each label produces a __needs_rdm_label_lookup marker.
         """
@@ -1056,7 +1056,7 @@ class TestRustCoercionIntegration:
             "multiValue": True,
         })
 
-        tile_data = alizarin.coerce_with_extension(
+        tile_data = alizarin.extension_coerce(
             "reference", value_json, config_json,
         )["tileData"]
         assert isinstance(tile_data, list)
@@ -1068,7 +1068,7 @@ class TestRustCoercionIntegration:
 
     def test_coerce_rejects_preformed_reference_object(self):
         """
-        Test that coerce_with_extension rejects pre-formed StaticReference objects.
+        Test that extension_coerce rejects pre-formed StaticReference objects.
 
         Pre-formed objects (with labels/list_id keys) are not valid coercion input.
         """
@@ -1092,13 +1092,13 @@ class TestRustCoercionIntegration:
         config_json = json.dumps({"multiValue": False})
 
         with pytest.raises(ValueError, match="Pre-formed reference objects are not valid input"):
-            alizarin.coerce_with_extension("reference", value_json, config_json)
+            alizarin.extension_coerce("reference", value_json, config_json)
 
     def test_coerce_with_a_missing_handler_gives_none(self):
         """An unregistered type has no coercion: None, as NAPI's extensionCoerce gives null."""
         import alizarin
 
-        assert alizarin.coerce_with_extension("nonexistent_type", "{}", None) is None
+        assert alizarin.extension_coerce("nonexistent_type", "{}", None) is None
 
 
 class TestPhase0NodeConfigManager:
@@ -1523,12 +1523,12 @@ class TestPhase0RdmCache:
 
 class TestLabelResolutionIntegration:
     """
-    End-to-end tests for label resolution in json_tree_to_tiles.
+    End-to-end tests for label resolution in tree_to_tiles.
 
     These tests demonstrate the full workflow:
     1. Create a collection with from_labels
     2. Use resolve_labels_in_tree to convert label strings to UUIDs
-    3. Use json_tree_to_tiles to convert to tiles
+    3. Use tree_to_tiles to convert to tiles
     4. Verify success and failure cases
 
     Note: These tests require a full Arches graph with concept nodes.
@@ -1670,14 +1670,14 @@ class TestLabelResolutionIntegration:
         resolved = json.loads(resolved_json)
         assert resolved["test"][0]["_value"] == uuid_value
 
-    def test_global_cache_with_json_tree_to_tiles(self, concept_graph_json, concept_graph_data):
+    def test_global_cache_with_tree_to_tiles(self, concept_graph_json, concept_graph_data):
         """
-        Integration test: Global RDM cache with json_tree_to_tiles.
+        Integration test: Global RDM cache with tree_to_tiles.
 
         Demonstrates the full workflow:
         1. Create a collection with from_labels
         2. Set it as the global RDM cache
-        3. Call json_tree_to_tiles WITHOUT passing rdm_cache
+        3. Call tree_to_tiles WITHOUT passing rdm_cache
         4. Verify label resolution happens automatically via global cache
         """
         from alizarin.alizarin import (
@@ -1687,7 +1687,7 @@ class TestLabelResolutionIntegration:
             set_global_rdm_cache,
             get_global_rdm_cache,
             clear_global_rdm_cache,
-            json_tree_to_tiles,
+            tree_to_tiles,
             register_graph,
         )
 
@@ -1720,10 +1720,10 @@ class TestLabelResolutionIntegration:
             }
             tree_json = json.dumps(tree)
 
-            # Step 5: Register graph and call json_tree_to_tiles WITHOUT passing rdm_cache
+            # Step 5: Register graph and call tree_to_tiles WITHOUT passing rdm_cache
             # The global cache should be used automatically
             graph_id = register_graph(concept_graph_json)
-            result = json_tree_to_tiles(
+            result = tree_to_tiles(
                 tree_json=tree_json,
                 resource_id=resource_id,
                 graph_id=graph_id,
@@ -2107,9 +2107,9 @@ class TestBatchTreesToTilesWithMultiValueReference:
         finally:
             clear_global_rdm_cache()
 
-    def test_coerce_with_extension_marks_label_string_for_lookup(self):
+    def test_extension_coerce_marks_label_string_for_lookup(self):
         """
-        Test that coerce_with_extension marks non-UUID strings for label lookup.
+        Test that extension_coerce marks non-UUID strings for label lookup.
 
         Plain strings like "Hotel/Inn" should be marked for RDM label lookup
         so Python can resolve them against the collection.
@@ -2126,7 +2126,7 @@ class TestBatchTreesToTilesWithMultiValueReference:
         })
 
         # Should succeed and return a marker for label lookup
-        tile_data = alizarin.coerce_with_extension(
+        tile_data = alizarin.extension_coerce(
             "reference", label_value, config_json
         )["tileData"]
 
@@ -2141,9 +2141,9 @@ class TestBatchTreesToTilesWithMultiValueReference:
         assert item.get("label") == "Hotel/Inn"
         assert item.get("controlledList") == "2730d609-3a8d-49dc-bf51-6ac34e80294a"
 
-    def test_coerce_with_extension_accepts_uuid_array(self):
+    def test_extension_coerce_accepts_uuid_array(self):
         """
-        Test that coerce_with_extension accepts an array of UUIDs
+        Test that extension_coerce accepts an array of UUIDs
         for a multiValue reference field.
 
         UUIDs should be marked for RDM lookup.
@@ -2163,7 +2163,7 @@ class TestBatchTreesToTilesWithMultiValueReference:
         })
 
         # Should succeed - UUIDs are valid input
-        tile_data = alizarin.coerce_with_extension(
+        tile_data = alizarin.extension_coerce(
             "reference", uuid_array, config_json
         )["tileData"]
 
@@ -2176,9 +2176,9 @@ class TestBatchTreesToTilesWithMultiValueReference:
             assert item.get("__needs_rdm_lookup") is True, \
                 f"UUID should be marked for RDM lookup: {item}"
 
-    def test_coerce_with_extension_rejects_static_reference_array(self):
+    def test_extension_coerce_rejects_static_reference_array(self):
         """
-        Test that coerce_with_extension rejects an array of pre-formed
+        Test that extension_coerce rejects an array of pre-formed
         StaticReference objects.
         """
         import alizarin
@@ -2199,7 +2199,7 @@ class TestBatchTreesToTilesWithMultiValueReference:
         })
 
         with pytest.raises(ValueError, match="Pre-formed reference objects are not valid input"):
-            alizarin.coerce_with_extension("reference", ref_array, config_json)
+            alizarin.extension_coerce("reference", ref_array, config_json)
 
 
 class TestResolveReferenceMarkers:

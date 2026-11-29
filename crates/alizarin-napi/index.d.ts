@@ -39,21 +39,21 @@ export declare function globalRdmConceptPrefLabel(collectionId: string, conceptI
  * Add the SKOS collections in `jsonContent` (one or an array) to the global
  * RDM cache: their ids.
  */
-export declare function addFromSkosJsonToGlobalCache(jsonContent: string): Array<string>
+export declare function addToGlobalRdmCacheFromSkosJson(jsonContent: string): Array<string>
 /**
  * Fold `sourceIds` into collection `targetId` in the global RDM cache,
  * removing the other sources: how many were removed.
  */
-export declare function composeCollectionsInGlobalCache(targetId: string, sourceIds: Array<string>, targetName?: string | undefined | null): number
+export declare function composeCollectionsInGlobalRdmCache(targetId: string, sourceIds: Array<string>, targetName?: string | undefined | null): number
 /**
  * The compositions in a CSV (`target`, `sources`, `name`) applied to the
  * global RDM cache: each composed target's id.
  */
-export declare function composeCollectionsFromCsvInGlobalCache(csvText: string): Array<string>
+export declare function composeCollectionsFromCsvInGlobalRdmCache(csvText: string): Array<string>
 /** `updateCollection` on the global RDM cache's collection. */
-export declare function updateCollectionInGlobalCache(collectionId: string, labels: Array<string | Record<string, string>>): number
+export declare function updateCollectionInGlobalRdmCache(collectionId: string, labels: Array<string | Record<string, string>>): number
 /** `updateCollectionNested` on the global RDM cache's collection. */
-export declare function updateCollectionNestedInGlobalCache(collectionId: string, structure: Record<string, any>): number
+export declare function updateCollectionNestedInGlobalRdmCache(collectionId: string, structure: Record<string, any>): number
 /**
  * Register an extension type handler from a raw `TypeHandlerInfo` pointer, passed
  * from the extension's native module through JS as a `BigInt`.
@@ -155,8 +155,11 @@ export declare function getMutationSchema(): any
  * Build a StaticGraph from model CSVs (graph.csv, nodes.csv, optional collections.csv).
  *
  * Returns the graph as a JSON string. The `rdm_namespace` is used for
- * deterministic ID generation (typically a UUID or URL).
+ * deterministic ID generation (typically a UUID or URL). As WASM's and
+ * Python's `buildGraphFromModelCsvs`.
  */
+export declare function buildGraphFromModelCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string): any
+/** Deprecated: `buildGraphFromModelCsvs`'s old name, kept for one release. */
 export declare function buildGraphFromCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string): any
 /**
  * The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
@@ -202,7 +205,8 @@ export declare function exportGraphs(graphIds: Array<string>): any
 export declare function exportAllGraphs(): any
 /**
  * Build StaticResources from a business data CSV, given a graph JSON string
- * and collections JSON string (as returned by `buildGraphFromCsvs`).
+ * and collections JSON string (as returned by `buildGraphFromModelCsvs`). As
+ * WASM's and Python's `buildResourcesFromBusinessCsv`.
  *
  * Returns the resources wrapped in the `{ business_data: { resources: [...] } }`
  * format expected by PrebuildLoader.
@@ -211,6 +215,8 @@ export declare function exportAllGraphs(): any
  * are derived and reproducible, and each layer must use its own; omitted, they
  * are random.
  */
+export declare function buildResourcesFromBusinessCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null, rdmCache?: NapiRdmCache | undefined | null): JsonOut
+/** Deprecated: `buildResourcesFromBusinessCsv`'s old name, kept for one release. */
 export declare function buildBusinessDataFromCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null, rdmCache?: NapiRdmCache | undefined | null): JsonOut
 /**
  * Compose one resource across an ordered layer stack, in memory — the binding

@@ -281,13 +281,13 @@ def _register_rust_handler() -> bool:
 
         # Import alizarin's registration function
         import alizarin
-        if not hasattr(alizarin, 'register_type_handler') or alizarin.register_type_handler is None:
+        if not hasattr(alizarin, 'register_extension_handler') or alizarin.register_extension_handler is None:
             # Rust extension functions not available
             return False
 
         # Get the capsule and register it
         capsule = rust_ext.get_reference_handler_capsule()
-        alizarin.register_type_handler(capsule)
+        alizarin.register_extension_handler(capsule)
         return True
     except ImportError:
         # Rust extension not built yet - this is fine

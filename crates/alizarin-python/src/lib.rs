@@ -45,7 +45,6 @@ fn get_registered_extension_handlers() -> Vec<String> {
 /// Delegates to core's shared C-ABI registration (ABI handshake, store, and
 /// global-registry install). Called once at import time by an extension.
 #[pyfunction]
-#[pyo3(name = "register_type_handler")]
 fn register_extension_handler(capsule: &Bound<'_, PyCapsule>) -> PyResult<()> {
     let ptr = capsule.pointer() as *const TypeHandlerInfo;
     // SAFETY: ptr comes from PyCapsule::pointer(), set by the extension when it
@@ -83,7 +82,6 @@ fn has_derive_provider(provider_id: &str) -> bool {
 
 /// Check if a type handler is registered
 #[pyfunction]
-#[pyo3(name = "has_type_handler")]
 fn has_extension_handler(type_name: &str) -> bool {
     alizarin_core::has_registered_handler(type_name)
 }
@@ -93,6 +91,7 @@ fn has_extension_handler(type_name: &str) -> bool {
 /// Returns {"tileData", "displayValue", "warnings"} (core's, as NAPI's
 /// extensionCoerce), or None if no handler can coerce; raises if it fails.
 #[pyfunction]
+#[pyo3(name = "extension_coerce")]
 fn coerce_with_extension(
     py: Python,
     type_name: &str,
@@ -134,6 +133,7 @@ fn has_display_renderer(type_name: &str) -> bool {
 /// Returns the display string or raises an error.
 /// Raises KeyError if no handler is registered or handler doesn't support display rendering.
 #[pyfunction]
+#[pyo3(name = "extension_render_display")]
 fn render_display_with_extension(
     type_name: &str,
     resolved_json: &str,
@@ -213,7 +213,7 @@ fn get_registered_graph(graph_id: &str) -> PyResult<std::sync::Arc<AlizarinCoreS
 /// Returns:
 ///     Nested dict structure representing the resource tree with resourceinstanceid and graph_id
 #[pyfunction]
-#[pyo3(signature = (resource_json))]
+#[pyo3(name = "tiles_to_tree", signature = (resource_json))]
 fn tiles_to_json_tree(py: Python, resource_json: String) -> PyResult<PyObject> {
     let result = alizarin_core::tiles_to_tree_from_json_registered(&resource_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
@@ -268,7 +268,7 @@ fn build_tree_from_tiles(
 /// Returns:
 ///     Card-structured dict with widgets and nested cards
 #[pyfunction]
-#[pyo3(signature = (resource_json))]
+#[pyo3(name = "cards_to_tree", signature = (resource_json))]
 fn cards_to_json_tree(py: Python, resource_json: String) -> PyResult<PyObject> {
     let result = alizarin_core::cards_to_tree_from_json_registered(&resource_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
@@ -305,7 +305,7 @@ fn cards_to_json_tree(py: Python, resource_json: String) -> PyResult<PyObject> {
 /// they stay random.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(signature = (tree_json, resource_id, graph_id, from_camel=false, strict=true, rdm_cache=None, id_key=None, scopes=None, tile_namespace=None))]
+#[pyo3(name = "tree_to_tiles", signature = (tree_json, resource_id, graph_id, from_camel=false, strict=true, rdm_cache=None, id_key=None, scopes=None, tile_namespace=None))]
 fn json_tree_to_tiles(
     py: Python,
     tree_json: String,

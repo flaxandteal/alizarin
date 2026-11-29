@@ -80,10 +80,23 @@ describe(`binding parity [${backend} backend]`, () => {
     expect(problems).toEqual([]);
   });
 
+  test('each deprecated alias is exported beside the function it aliases', () => {
+    const canonical = new Map(functions);
+    const problems = Object.entries((manifest as any).deprecated?.[backend] ?? {}).flatMap(([alias, name]) => {
+      const target = canonical.get(name as string)?.[backend];
+      return typeof module[alias] === 'function' && typeof module[target] === 'function'
+        ? []
+        : [`${alias} -> ${name}`];
+    });
+    expect(problems).toEqual([]);
+  });
+
   test('nothing is exported that the manifest does not list', () => {
     const listed = new Set([
       ...Object.values((manifest as any).classes).map((spec: any) => spec[backend]),
       ...functions.map(([, spec]) => spec[backend]),
+      // Old names kept for one release, each an alias of a listed function.
+      ...Object.keys((manifest as any).deprecated?.[backend] ?? {}),
     ]);
     const unlisted = Object.keys(module)
       .filter((name) => name !== 'default' && !name.startsWith('__') && typeof module[name] === 'function')

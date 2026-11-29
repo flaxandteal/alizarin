@@ -91,7 +91,7 @@ def test_tiles_to_tree_basic():
     resource_json = json.dumps(resource)
 
     # Call the binding with single resource JSON
-    result = alizarin.tiles_to_json_tree(resource_json)
+    result = alizarin.tiles_to_tree(resource_json)
 
     # Verify result structure
     assert isinstance(result, dict), "Result should be a dictionary"
@@ -126,7 +126,7 @@ def test_tree_to_tiles_basic():
     graph_id = alizarin.register_graph(graph_json)
 
     # Call the binding with resource_id and graph_id as parameters
-    result = alizarin.json_tree_to_tiles(
+    result = alizarin.tree_to_tiles(
         tree_json=tree_json,
         resource_id='test-resource-456',
         graph_id=graph_id
@@ -176,13 +176,13 @@ def test_roundtrip_preserves_data():
     }
 
     # tiles -> tree
-    tree = alizarin.tiles_to_json_tree(json.dumps(resource))
+    tree = alizarin.tiles_to_tree(json.dumps(resource))
 
     print(f"Intermediate tree: {json.dumps(tree, indent=2)}")
 
     # tree -> tiles (returns BusinessDataWrapper format)
     tree_json = json.dumps(tree)
-    result = alizarin.json_tree_to_tiles(
+    result = alizarin.tree_to_tiles(
         tree_json=tree_json,
         resource_id='test-resource-123',
         graph_id=graph_id
@@ -227,7 +227,7 @@ def test_invalid_json_handling():
 
     # Invalid resource JSON
     with pytest.raises(Exception):
-        alizarin.tiles_to_json_tree("not valid json")
+        alizarin.tiles_to_tree("not valid json")
 
     # Invalid graph JSON during registration
     with pytest.raises(Exception):
@@ -240,7 +240,7 @@ def test_invalid_json_handling():
             'graph_id': 'non-existent-graph-id',
             'tiles': [],
         }
-        alizarin.tiles_to_json_tree(json.dumps(resource))
+        alizarin.tiles_to_tree(json.dumps(resource))
 
 
 def test_batch_trees_to_tiles():

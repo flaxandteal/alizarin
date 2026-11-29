@@ -104,8 +104,8 @@ def routes():
 
     alizarin.register_graph(json.dumps(GRAPH))
     resource_text = json.dumps(RESOURCE)
-    out.append(("tiles_to_json_tree", "tree", lambda: alizarin.tiles_to_json_tree(resource_text)))
-    out.append(("cards_to_json_tree", "tree:cards", lambda: alizarin.cards_to_json_tree(resource_text)))
+    out.append(("tiles_to_tree", "tree", lambda: alizarin.tiles_to_tree(resource_text)))
+    out.append(("cards_to_tree", "tree:cards", lambda: alizarin.cards_to_tree(resource_text)))
     out.append(
         ("batch_tiles_to_trees", "trees:batch", lambda: alizarin.batch_tiles_to_trees(f"[{resource_text}]", True))
     )
@@ -214,12 +214,12 @@ def routes():
     # Trees back to tiles (a tile namespace fixes the ids), and merging.
     tile_namespace = "0d0d0d0d-0000-4000-8000-000000000001"
     resource_id = RESOURCE["resourceinstance"]["resourceinstanceid"]
-    tree_text = lambda: json.dumps(alizarin.tiles_to_json_tree(resource_text))  # noqa: E731
+    tree_text = lambda: json.dumps(alizarin.tiles_to_tree(resource_text))  # noqa: E731
     out.append(
         (
-            "json_tree_to_tiles",
+            "tree_to_tiles",
             "tiles:tree",
-            lambda: alizarin.json_tree_to_tiles(
+            lambda: alizarin.tree_to_tiles(
                 tree_text(), resource_id, GRAPH["graphid"], strict=True, tile_namespace=tile_namespace
             ),
         )
@@ -234,7 +234,7 @@ def routes():
         )
     )
     def iterated():
-        # Python's iterator converts each tree as json_tree_to_tiles does.
+        # Python's iterator converts each tree as tree_to_tiles does.
         items = list(alizarin.TreeToTilesIterator([tree_text()], GRAPH["graphid"], tile_namespace=tile_namespace))
         assert [item["error"] for item in items] == [None]
         return {"business_data": {"resources": [items[0]["resource"]]}}
@@ -343,15 +343,15 @@ def routes():
         alizarin.set_global_rdm_cache(cache)
         try:
             return {
-                "updated": alizarin.update_collection_in_global_cache(colours, ["Blue", "Red"]),
-                "updatedNested": alizarin.update_collection_nested_in_global_cache(colours, {"Zebra": {"Hooves": None}}),
+                "updated": alizarin.update_collection_in_global_rdm_cache(colours, ["Blue", "Red"]),
+                "updatedNested": alizarin.update_collection_nested_in_global_rdm_cache(colours, {"Zebra": {"Hooves": None}}),
                 "value": alizarin.global_rdm_lookup_value(colours, red.to_dict()["pref_label"]["en"]["id"]),
                 "prefLabel": alizarin.global_rdm_concept_pref_label(colours, red.id, "ga"),
-                "skosAdded": alizarin.add_from_skos_json_to_global_cache(skos_json),
-                "composed": alizarin.compose_collections_in_global_cache(
+                "skosAdded": alizarin.add_to_global_rdm_cache_from_skos_json(skos_json),
+                "composed": alizarin.compose_collections_in_global_rdm_cache(
                     "c2c2c2c2-0000-4000-8000-000000000001", [colours, skos_id], "Composed"
                 ),
-                "composedFromCsv": alizarin.compose_collections_from_csv_in_global_cache(
+                "composedFromCsv": alizarin.compose_collections_from_csv_in_global_rdm_cache(
                     "target,sources,name\n"
                     "c3c3c3c3-0000-4000-8000-000000000001,c2c2c2c2-0000-4000-8000-000000000001,Again\n"
                 ),

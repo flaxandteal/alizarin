@@ -414,7 +414,7 @@ def test_get_needed_collections():
     tree = create_tree_with_concept(node_alias, "Some Label", parent_alias, datatype=concept_node['datatype'])
 
     # Get needed collections
-    needed = alizarin.get_needed_collections(
+    needed = alizarin.find_needed_collections(
         tree_json=json.dumps(tree),
         graph_json=json.dumps(graph_data)
     )

@@ -26,10 +26,12 @@ apply_aggregate_functions_from_file = _alizarin_rust.apply_aggregate_functions_f
 fold_may_match = _alizarin_rust.fold_may_match
 get_graph_json = _alizarin_rust.get_graph_json
 get_graph_schema = _alizarin_rust.get_graph_schema
-tiles_to_json_tree = _alizarin_rust.tiles_to_json_tree
-cards_to_json_tree = _alizarin_rust.cards_to_json_tree
+tiles_to_tree = _alizarin_rust.tiles_to_tree
+cards_to_tree = _alizarin_rust.cards_to_tree
 build_tree_from_tiles = _alizarin_rust.build_tree_from_tiles
-json_tree_to_tiles = _alizarin_rust.json_tree_to_tiles
+tree_to_tiles = _alizarin_rust.tree_to_tiles
+collection_to_skos_xml = _alizarin_rust.collection_to_skos_xml
+collections_to_skos_xml = _alizarin_rust.collections_to_skos_xml
 batch_trees_to_tiles = _alizarin_rust.batch_trees_to_tiles
 batch_trees_to_row_sink = _alizarin_rust.batch_trees_to_row_sink
 batch_tiles_to_trees = _alizarin_rust.batch_tiles_to_trees
@@ -286,15 +288,15 @@ from .node_config import (
 # =============================================================================
 
 from . import alizarin as _alizarin_rust
-register_type_handler = _alizarin_rust.register_type_handler
-has_type_handler = _alizarin_rust.has_type_handler
+register_extension_handler = _alizarin_rust.register_extension_handler
+has_extension_handler = _alizarin_rust.has_extension_handler
 # Derive providers from extensions (a capsule over their DeriveProviderInfo),
 # as TypeScript's registerDeriveProvider / hasDeriveProvider.
 register_derive_provider = _alizarin_rust.register_derive_provider
 has_derive_provider = _alizarin_rust.has_derive_provider
-coerce_with_extension = _alizarin_rust.coerce_with_extension
+extension_coerce = _alizarin_rust.extension_coerce
 has_display_renderer = _alizarin_rust.has_display_renderer
-render_display_with_extension = _alizarin_rust.render_display_with_extension
+extension_render_display = _alizarin_rust.extension_render_display
 get_registered_extension_handlers = _alizarin_rust.get_registered_extension_handlers
 
 # =============================================================================
@@ -308,7 +310,7 @@ apply_mutations_with_extensions = _alizarin_rust.apply_mutations_with_extensions
 register_extension_mutation = _alizarin_rust.register_extension_mutation
 unregister_extension_mutation = _alizarin_rust.unregister_extension_mutation
 has_extension_mutation = _alizarin_rust.has_extension_mutation
-list_extension_mutations = _alizarin_rust.list_extension_mutations
+get_registered_extension_mutations = _alizarin_rust.get_registered_extension_mutations
 generate_uuid_v5 = _alizarin_rust.generate_uuid_v5
 # What a plain string is taken as (coercion, edits): core's, as TypeScript's
 # setCurrentLanguage / getCurrentLanguage are.
@@ -356,13 +358,13 @@ global_rdm_concept_pref_label = _alizarin_rust.global_rdm_concept_pref_label
 global_rdm_get_parent_id = _alizarin_rust.global_rdm_get_parent_id
 global_rdm_get_collection_ids = _alizarin_rust.global_rdm_get_collection_ids
 remove_from_global_rdm_cache = _alizarin_rust.remove_from_global_rdm_cache
-add_collection_to_global_cache = _alizarin_rust.add_collection_to_global_cache
-add_from_skos_xml_to_global_cache = _alizarin_rust.add_from_skos_xml_to_global_cache
-add_from_skos_json_to_global_cache = _alizarin_rust.add_from_skos_json_to_global_cache
-update_collection_in_global_cache = _alizarin_rust.update_collection_in_global_cache
-update_collection_nested_in_global_cache = _alizarin_rust.update_collection_nested_in_global_cache
-compose_collections_in_global_cache = _alizarin_rust.compose_collections_in_global_cache
-compose_collections_from_csv_in_global_cache = _alizarin_rust.compose_collections_from_csv_in_global_cache
+add_collection_to_global_rdm_cache = _alizarin_rust.add_collection_to_global_rdm_cache
+add_to_global_rdm_cache_from_skos_xml = _alizarin_rust.add_to_global_rdm_cache_from_skos_xml
+add_to_global_rdm_cache_from_skos_json = _alizarin_rust.add_to_global_rdm_cache_from_skos_json
+update_collection_in_global_rdm_cache = _alizarin_rust.update_collection_in_global_rdm_cache
+update_collection_nested_in_global_rdm_cache = _alizarin_rust.update_collection_nested_in_global_rdm_cache
+compose_collections_in_global_rdm_cache = _alizarin_rust.compose_collections_in_global_rdm_cache
+compose_collections_from_csv_in_global_rdm_cache = _alizarin_rust.compose_collections_from_csv_in_global_rdm_cache
 # RDM namespace configuration for deterministic UUID generation
 set_rdm_namespace = _alizarin_rust.set_rdm_namespace
 get_rdm_namespace = _alizarin_rust.get_rdm_namespace
@@ -375,7 +377,7 @@ labels_to_deterministic_string = _alizarin_rust.labels_to_deterministic_string
 has_rdm_namespace = _alizarin_rust.has_rdm_namespace
 clear_rdm_namespace = _alizarin_rust.clear_rdm_namespace
 resolve_labels = _alizarin_rust.resolve_labels
-get_needed_collections = _alizarin_rust.get_needed_collections
+find_needed_collections = _alizarin_rust.find_needed_collections
 is_valid_uuid = _alizarin_rust.is_valid_uuid
 summary_to_metadata = _alizarin_rust.summary_to_metadata
 static_resource_from_summary = _alizarin_rust.static_resource_from_summary
@@ -449,10 +451,12 @@ __all__ = [
     "fold_may_match",
     "get_graph_schema",
     # Core Rust functions
-    "tiles_to_json_tree",
-    "cards_to_json_tree",
+    "tiles_to_tree",
+    "cards_to_tree",
     "build_tree_from_tiles",
-    "json_tree_to_tiles",
+    "tree_to_tiles",
+    "collection_to_skos_xml",
+    "collections_to_skos_xml",
     "batch_trees_to_tiles",
     "batch_trees_to_row_sink",
     "compose_resource_layers",
@@ -550,13 +554,13 @@ __all__ = [
     "nodeConfigManager",
     "register_node_config_adapter",
     # Extension Registration
-    "register_type_handler",
-    "has_type_handler",
+    "register_extension_handler",
+    "has_extension_handler",
     "register_derive_provider",
     "has_derive_provider",
-    "coerce_with_extension",
+    "extension_coerce",
     "has_display_renderer",
-    "render_display_with_extension",
+    "extension_render_display",
     "get_registered_extension_handlers",
     # List Datatype Registry
     "register_list_datatype",
@@ -583,13 +587,13 @@ __all__ = [
     "global_rdm_get_parent_id",
     "global_rdm_get_collection_ids",
     "remove_from_global_rdm_cache",
-    "add_collection_to_global_cache",
-    "add_from_skos_xml_to_global_cache",
-    "add_from_skos_json_to_global_cache",
-    "update_collection_in_global_cache",
-    "update_collection_nested_in_global_cache",
-    "compose_collections_in_global_cache",
-    "compose_collections_from_csv_in_global_cache",
+    "add_collection_to_global_rdm_cache",
+    "add_to_global_rdm_cache_from_skos_xml",
+    "add_to_global_rdm_cache_from_skos_json",
+    "update_collection_in_global_rdm_cache",
+    "update_collection_nested_in_global_rdm_cache",
+    "compose_collections_in_global_rdm_cache",
+    "compose_collections_from_csv_in_global_rdm_cache",
     # RDM Namespace (for deterministic UUID generation)
     "set_rdm_namespace",
     "get_rdm_namespace",
@@ -602,7 +606,7 @@ __all__ = [
     "has_rdm_namespace",
     "clear_rdm_namespace",
     "resolve_labels",
-    "get_needed_collections",
+    "find_needed_collections",
     "is_valid_uuid",
     "summary_to_metadata",
     "static_resource_from_summary",
@@ -617,7 +621,7 @@ __all__ = [
     "register_extension_mutation",
     "unregister_extension_mutation",
     "has_extension_mutation",
-    "list_extension_mutations",
+    "get_registered_extension_mutations",
     "generate_uuid_v5",
     "get_current_language",
     "set_current_language",
@@ -639,3 +643,44 @@ __all__ = [
     # Build pipeline
     "process_mutation_csvs",
 ]
+
+# Names renamed to the bindings' one name for each function (as WASM's and
+# NAPI's), kept for one release: each warns, then gives the new function.
+_DEPRECATED_NAMES = {
+    "tiles_to_json_tree": "tiles_to_tree",
+    "json_tree_to_tiles": "tree_to_tiles",
+    "cards_to_json_tree": "cards_to_tree",
+    "skos_collection_to_xml": "collection_to_skos_xml",
+    "skos_collections_to_xml": "collections_to_skos_xml",
+    "get_needed_collections": "find_needed_collections",
+    "register_type_handler": "register_extension_handler",
+    "has_type_handler": "has_extension_handler",
+    "add_collection_to_global_cache": "add_collection_to_global_rdm_cache",
+    "add_from_skos_xml_to_global_cache": "add_to_global_rdm_cache_from_skos_xml",
+    "add_from_skos_json_to_global_cache": "add_to_global_rdm_cache_from_skos_json",
+    "update_collection_in_global_cache": "update_collection_in_global_rdm_cache",
+    "update_collection_nested_in_global_cache": "update_collection_nested_in_global_rdm_cache",
+    "compose_collections_in_global_cache": "compose_collections_in_global_rdm_cache",
+    "compose_collections_from_csv_in_global_cache": "compose_collections_from_csv_in_global_rdm_cache",
+    "list_extension_mutations": "get_registered_extension_mutations",
+    "coerce_with_extension": "extension_coerce",
+    "render_display_with_extension": "extension_render_display",
+}
+
+
+# Hidden from type checkers: a module __getattr__ would make mypy resolve the
+# stub-less native submodule (`from . import alizarin`) through it.
+if not TYPE_CHECKING:
+
+    def __getattr__(name: str) -> Any:
+        if name in _DEPRECATED_NAMES:
+            import warnings
+
+            new_name = _DEPRECATED_NAMES[name]
+            warnings.warn(
+                f"alizarin.{name} is deprecated; use alizarin.{new_name}",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            return globals()[new_name]
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

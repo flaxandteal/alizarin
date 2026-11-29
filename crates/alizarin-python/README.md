@@ -19,8 +19,8 @@ This package provides Python bindings to the Alizarin library, enabling Python a
 ### Implemented Components
 
 **PyO3 Bindings** (Rust to Python):
-- `tiles_to_json_tree()` - Convert tiled resources to nested JSON
-- `json_tree_to_tiles()` - Convert nested JSON to tiled resources
+- `tiles_to_tree()` - Convert tiled resources to nested JSON
+- `tree_to_tiles()` - Convert nested JSON to tiled resources
 - Core type bindings for Graph, Node, Tile, etc.
 
 **Python Wrapper Layer**:
@@ -92,7 +92,7 @@ tiles = [{
 }]
 
 # Convert tiles to nested JSON tree
-tree = alizarin.tiles_to_json_tree(
+tree = alizarin.tiles_to_tree(
     tiles_json=json.dumps(tiles),
     resource_id='resource-123',
     graph_id=graph_data['graph'][0]['graphid'],
@@ -109,7 +109,7 @@ tree['basic_info'][0]['name'] = {
 }
 
 # Convert back to tiles
-result = alizarin.json_tree_to_tiles(
+result = alizarin.tree_to_tiles(
     tree_json=json.dumps(tree),
     graph_json=graph_json
 )

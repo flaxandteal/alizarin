@@ -77,26 +77,19 @@ CURATED = {"instanceWrapper", "modelWrapper", "pseudoList", "pseudoValue", "stat
 CLASS_FLAGS = {"staticTranslatableString": {"stringLike": True}}
 
 # Same function, different spelling: canonical -> {binding: name}. Canonical is
-# core's name where core has one, else the majority spelling.
-FUNCTION_RENAMES = {
-    "tiles_to_tree": {"wasm": "tilesToTree", "python": "tiles_to_json_tree"},
-    "tree_to_tiles": {"wasm": "treeToTiles", "python": "json_tree_to_tiles"},
-    "cards_to_tree": {"wasm": "cardsToTree", "python": "cards_to_json_tree"},
-    "collection_to_skos_xml": {"wasm": "collectionToSkosXml", "napi": "collectionToSkosXml", "python": "skos_collection_to_xml"},
-    "collections_to_skos_xml": {"wasm": "collectionsToSkosXml", "napi": "collectionsToSkosXml", "python": "skos_collections_to_xml"},
-    "find_needed_collections": {"wasm": "findNeededCollections", "napi": "findNeededCollections", "python": "get_needed_collections"},
-    "build_graph_from_model_csvs": {"wasm": "buildGraphFromModelCsvs", "napi": "buildGraphFromCsvs", "python": "build_graph_from_model_csvs"},
-    "build_resources_from_business_csv": {"wasm": "buildResourcesFromBusinessCsv", "napi": "buildBusinessDataFromCsv", "python": "build_resources_from_business_csv"},
-    "register_extension_handler": {"wasm": "registerExtensionHandler", "napi": "registerExtensionHandler", "python": "register_type_handler"},
-    "has_extension_handler": {"wasm": "hasExtensionHandler", "napi": "hasExtensionHandler", "python": "has_type_handler"},
-    "coerce_with_extension": {"napi": "extensionCoerce", "python": "coerce_with_extension"},
-    "render_display_with_extension": {"napi": "extensionRenderDisplay", "python": "render_display_with_extension"},
-    "add_collection_to_global_rdm_cache": {"wasm": "addCollectionToGlobalRdmCache", "napi": "addCollectionToGlobalRdmCache",
-                                           "python": "add_collection_to_global_cache"},
-    "add_to_global_rdm_cache_from_skos_xml": {"wasm": "addToGlobalRdmCacheFromSkosXml", "napi": "addToGlobalRdmCacheFromSkosXml",
-                                              "python": "add_from_skos_xml_to_global_cache"},
-    "get_registered_extension_mutations": {"wasm": "getRegisteredExtensionMutations", "napi": "getRegisteredExtensionMutations",
-                                           "python": "list_extension_mutations"},
+# core's name where core has one, else the majority spelling. Empty: every
+# function now has one name on every binding (PARITY-RESEARCH.md A-6).
+FUNCTION_RENAMES = {}
+
+# Old names a binding still exports for one release, as deprecated aliases of
+# a canonical function: listed apart (`deprecated`), so the parity tests accept
+# them without counting them as functions. Python's live in the package's
+# __init__.py, not the native module, so none are listed for it.
+DEPRECATED_ALIASES = {
+    "napi": {
+        "buildGraphFromCsvs": "build_graph_from_model_csvs",
+        "buildBusinessDataFromCsv": "build_resources_from_business_csv",
+    },
 }
 
 ECO_FS = "ecosystem: reads or writes the filesystem, which WASM has not"
@@ -156,7 +149,6 @@ REASONS = [
     ("class:rustRdmCollection", {"wasm": "ecosystem: JS gets RDM collections as plain JSON", "napi": "ecosystem: JS gets RDM collections as plain JSON"}),
     ("class:rustRdmConcept", {"wasm": "ecosystem: JS gets RDM concepts as plain JSON", "napi": "ecosystem: JS gets RDM concepts as plain JSON"}),
     # Function families bound unevenly.
-    ("fn:coerce_with_extension", {"wasm": GAP_EXTENSIONS}),
     ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
     ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
     ("fn:*widget*", {"wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
@@ -292,6 +284,8 @@ def main():
     functions = {}
     for b in BINDINGS:
         for fn in surfaces[b]["functions"]:
+            if fn in DEPRECATED_ALIASES.get(b, {}):
+                continue
             canonical = renamed.get((b, fn), snake(fn))
             functions.setdefault(canonical, {x: None for x in BINDINGS})[b] = fn
     previous = manifest.get("functions", {})
@@ -303,6 +297,7 @@ def main():
 
     manifest["classes"] = dict(sorted(classes.items()))
     manifest["functions"] = dict(sorted(functions.items()))
+    manifest["deprecated"] = DEPRECATED_ALIASES
     manifest["_doc"] = (
         "Every public class, method and free function of each binding, by binding, under one canonical name "
         "(snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a "
@@ -310,7 +305,8 @@ def main():
         "A class a binding lacks is null, explained once in the class's `why`. "
         "tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py "
         "check each binding exports exactly what is listed here, so anything added to one binding only fails until "
-        "it is listed. Rebuild with scripts/guards/binding_manifest.py."
+        "it is listed. `deprecated` lists the old names a binding keeps for one release, each mapped to its "
+        "canonical function. Rebuild with scripts/guards/binding_manifest.py."
     )
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
 

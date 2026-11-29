@@ -447,7 +447,7 @@ pub fn global_rdm_concept_pref_label(
 /// Add the SKOS collections in `jsonContent` (one or an array) to the global
 /// RDM cache: their ids.
 #[napi]
-pub fn add_from_skos_json_to_global_cache(json_content: String) -> Result<Vec<String>> {
+pub fn add_to_global_rdm_cache_from_skos_json(json_content: String) -> Result<Vec<String>> {
     alizarin_core::add_to_global_rdm_cache_from_skos_json(&json_content)
         .map_err(napi::Error::from_reason)
 }
@@ -455,7 +455,7 @@ pub fn add_from_skos_json_to_global_cache(json_content: String) -> Result<Vec<St
 /// Fold `sourceIds` into collection `targetId` in the global RDM cache,
 /// removing the other sources: how many were removed.
 #[napi]
-pub fn compose_collections_in_global_cache(
+pub fn compose_collections_in_global_rdm_cache(
     target_id: String,
     source_ids: Vec<String>,
     target_name: Option<String>,
@@ -467,14 +467,14 @@ pub fn compose_collections_in_global_cache(
 /// The compositions in a CSV (`target`, `sources`, `name`) applied to the
 /// global RDM cache: each composed target's id.
 #[napi]
-pub fn compose_collections_from_csv_in_global_cache(csv_text: String) -> Result<Vec<String>> {
+pub fn compose_collections_from_csv_in_global_rdm_cache(csv_text: String) -> Result<Vec<String>> {
     alizarin_core::compose_collections_from_csv_in_global_rdm_cache(&csv_text)
         .map_err(napi::Error::from_reason)
 }
 
 /// `updateCollection` on the global RDM cache's collection.
 #[napi]
-pub fn update_collection_in_global_cache(
+pub fn update_collection_in_global_rdm_cache(
     collection_id: String,
     #[napi(ts_arg_type = "Array<string | Record<string, string>>")] labels: crate::JsonArg,
 ) -> Result<u32> {
@@ -485,7 +485,7 @@ pub fn update_collection_in_global_cache(
 
 /// `updateCollectionNested` on the global RDM cache's collection.
 #[napi]
-pub fn update_collection_nested_in_global_cache(
+pub fn update_collection_nested_in_global_rdm_cache(
     collection_id: String,
     #[napi(ts_arg_type = "Record<string, any>")] structure: crate::JsonText,
 ) -> Result<u32> {

@@ -34,7 +34,7 @@ describe(`RDM collection editing [${getBackend()} backend]`, () => {
   });
 
   test("the global cache's edits need it to hold the collection", () => {
-    expect(() => module.updateCollectionInGlobalCache(COLOURS, ["Red"])).toThrow(
+    expect(() => module.updateCollectionInGlobalRdmCache(COLOURS, ["Red"])).toThrow(
       `Collection '${COLOURS}' not found in global cache`,
     );
     expect(module.getGlobalRdmCache()).toBeNull();

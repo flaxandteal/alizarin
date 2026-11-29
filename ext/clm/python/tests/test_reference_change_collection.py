@@ -309,7 +309,7 @@ class TestIntegrationWithAlizarin:
 
         # Step 1: importing alizarin_clm registered the native handler
         assert alizarin.has_extension_mutation("clm.reference_change_collection")
-        assert "clm.reference_change_collection" in alizarin.list_extension_mutations()
+        assert "clm.reference_change_collection" in alizarin.get_registered_extension_mutations()
 
         # Step 2: Create the mutation request
         mutation_request = {
@@ -491,7 +491,7 @@ class TestDisplayTextWithUpdatedCollection:
             "multiValue": False,
         })
 
-        tile_data = alizarin.coerce_with_extension(
+        tile_data = alizarin.extension_coerce(
             "reference", value_json, config_json,
         )["tileData"]
         assert isinstance(tile_data, list)
@@ -523,7 +523,7 @@ class TestEndToEndWorkflow:
             data = json.load(f)
         return data["graph"][0]
 
-    def test_full_workflow_json_tree_to_tiles(self, person_graph):
+    def test_full_workflow_tree_to_tiles(self, person_graph):
         """
         End-to-end test: Change collection, then convert JSON tree to tiles.
 
@@ -593,7 +593,7 @@ class TestEndToEndWorkflow:
 
             resource_id = "test-person-001"
             graph_id = alizarin.register_graph(updated_graph_json)
-            result = alizarin.json_tree_to_tiles(
+            result = alizarin.tree_to_tiles(
                 tree_json=json.dumps(person_tree),
                 resource_id=resource_id,
                 graph_id=graph_id,
@@ -725,7 +725,7 @@ class TestEndToEndWorkflow:
 
             # Step 5: Register graph and convert to tiles - labels should be resolved to UUIDs
             graph_id = alizarin.register_graph(updated_graph_json)
-            result = alizarin.json_tree_to_tiles(
+            result = alizarin.tree_to_tiles(
                 tree_json=tree_json,
                 resource_id=resource_id,
                 graph_id=graph_id,

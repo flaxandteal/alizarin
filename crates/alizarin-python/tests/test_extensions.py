@@ -92,8 +92,8 @@ def _record(kind):
 
 
 def test_both_handlers_are_registered():
-    assert alizarin.has_type_handler("reference")
-    assert alizarin.has_type_handler("file-list")
+    assert alizarin.has_extension_handler("reference")
+    assert alizarin.has_extension_handler("file-list")
 
 
 REGISTRATIONS = os.path.join(
@@ -110,7 +110,7 @@ def test_importing_an_extension_registers_what_it_does_on_every_binding(extensio
     with open(REGISTRATIONS) as f:
         expected = json.load(f)[extension]
     handlers = alizarin.get_registered_extension_handlers()
-    mutations = alizarin.list_extension_mutations()
+    mutations = alizarin.get_registered_extension_mutations()
     assert [h for h in expected["handlers"] if h not in handlers] == []
     assert [m for m in expected["mutations"] if m not in mutations] == []
     assert [d for d in expected["derive"] if not alizarin.has_derive_provider(d)] == []

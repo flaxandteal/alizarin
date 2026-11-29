@@ -1,5 +1,5 @@
 {
-  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. Rebuild with scripts/guards/binding_manifest.py.",
+  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
   "classes": {
     "instanceWrapper": {
       "wasm": "WASMResourceInstanceWrapper",
@@ -2990,17 +2990,17 @@
     "add_collection_to_global_rdm_cache": {
       "wasm": "addCollectionToGlobalRdmCache",
       "napi": "addCollectionToGlobalRdmCache",
-      "python": "add_collection_to_global_cache"
+      "python": "add_collection_to_global_rdm_cache"
     },
-    "add_from_skos_json_to_global_cache": {
-      "wasm": "addFromSkosJsonToGlobalCache",
-      "napi": "addFromSkosJsonToGlobalCache",
-      "python": "add_from_skos_json_to_global_cache"
+    "add_to_global_rdm_cache_from_skos_json": {
+      "wasm": "addToGlobalRdmCacheFromSkosJson",
+      "napi": "addToGlobalRdmCacheFromSkosJson",
+      "python": "add_to_global_rdm_cache_from_skos_json"
     },
     "add_to_global_rdm_cache_from_skos_xml": {
       "wasm": "addToGlobalRdmCacheFromSkosXml",
       "napi": "addToGlobalRdmCacheFromSkosXml",
-      "python": "add_from_skos_xml_to_global_cache"
+      "python": "add_to_global_rdm_cache_from_skos_xml"
     },
     "apply_aggregate_functions_from_file": {
       "wasm": null,
@@ -3069,7 +3069,7 @@
     },
     "build_graph_from_model_csvs": {
       "wasm": "buildGraphFromModelCsvs",
-      "napi": "buildGraphFromCsvs",
+      "napi": "buildGraphFromModelCsvs",
       "python": "build_graph_from_model_csvs"
     },
     "build_prebuild_export": {
@@ -3079,7 +3079,7 @@
     },
     "build_resources_from_business_csv": {
       "wasm": "buildResourcesFromBusinessCsv",
-      "napi": "buildBusinessDataFromCsv",
+      "napi": "buildResourcesFromBusinessCsv",
       "python": "build_resources_from_business_csv"
     },
     "build_tree_from_tiles": {
@@ -3103,7 +3103,7 @@
     "cards_to_tree": {
       "wasm": "cardsToTree",
       "napi": "cardsToTree",
-      "python": "cards_to_json_tree"
+      "python": "cards_to_tree"
     },
     "clear_global_rdm_cache": {
       "wasm": "clearGlobalRdmCache",
@@ -3124,23 +3124,15 @@
         "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
       }
     },
-    "coerce_with_extension": {
-      "wasm": null,
-      "napi": "extensionCoerce",
-      "python": "coerce_with_extension",
-      "why": {
-        "wasm": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
-    },
     "collection_to_skos_xml": {
       "wasm": "collectionToSkosXml",
       "napi": "collectionToSkosXml",
-      "python": "skos_collection_to_xml"
+      "python": "collection_to_skos_xml"
     },
     "collections_to_skos_xml": {
       "wasm": "collectionsToSkosXml",
       "napi": "collectionsToSkosXml",
-      "python": "skos_collections_to_xml"
+      "python": "collections_to_skos_xml"
     },
     "compare_nodes": {
       "wasm": null,
@@ -3150,15 +3142,15 @@
         "wasm": "ecosystem: a static method on WASM's node class, StaticNode.compare"
       }
     },
-    "compose_collections_from_csv_in_global_cache": {
-      "wasm": "composeCollectionsFromCsvInGlobalCache",
-      "napi": "composeCollectionsFromCsvInGlobalCache",
-      "python": "compose_collections_from_csv_in_global_cache"
+    "compose_collections_from_csv_in_global_rdm_cache": {
+      "wasm": "composeCollectionsFromCsvInGlobalRdmCache",
+      "napi": "composeCollectionsFromCsvInGlobalRdmCache",
+      "python": "compose_collections_from_csv_in_global_rdm_cache"
     },
-    "compose_collections_in_global_cache": {
-      "wasm": "composeCollectionsInGlobalCache",
-      "napi": "composeCollectionsInGlobalCache",
-      "python": "compose_collections_in_global_cache"
+    "compose_collections_in_global_rdm_cache": {
+      "wasm": "composeCollectionsInGlobalRdmCache",
+      "napi": "composeCollectionsInGlobalRdmCache",
+      "python": "compose_collections_in_global_rdm_cache"
     },
     "compose_resource_layers": {
       "wasm": "composeResourceLayers",
@@ -3225,6 +3217,22 @@
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not (build_prebuild_export returns it instead)"
       }
     },
+    "extension_coerce": {
+      "wasm": null,
+      "napi": "extensionCoerce",
+      "python": "extension_coerce",
+      "why": {
+        "wasm": "gap: the extension registry functions differ per binding (A-6, G)"
+      }
+    },
+    "extension_render_display": {
+      "wasm": null,
+      "napi": "extensionRenderDisplay",
+      "python": "extension_render_display",
+      "why": {
+        "wasm": "gap: the extension registry functions differ per binding (A-6, G)"
+      }
+    },
     "extension_resolve_markers": {
       "wasm": null,
       "napi": "extensionResolveMarkers",
@@ -3237,7 +3245,7 @@
     "find_needed_collections": {
       "wasm": "findNeededCollections",
       "napi": "findNeededCollections",
-      "python": "get_needed_collections"
+      "python": "find_needed_collections"
     },
     "fold_may_match": {
       "wasm": "foldMayMatch",
@@ -3323,7 +3331,7 @@
     "get_registered_extension_mutations": {
       "wasm": "getRegisteredExtensionMutations",
       "napi": "getRegisteredExtensionMutations",
-      "python": "list_extension_mutations"
+      "python": "get_registered_extension_mutations"
     },
     "get_registered_graph_ids": {
       "wasm": "getRegisteredGraphIds",
@@ -3395,7 +3403,7 @@
     "has_extension_handler": {
       "wasm": "hasExtensionHandler",
       "napi": "hasExtensionHandler",
-      "python": "has_type_handler"
+      "python": "has_extension_handler"
     },
     "has_extension_mutation": {
       "wasm": "hasExtensionMutation",
@@ -3539,7 +3547,7 @@
     "register_extension_handler": {
       "wasm": "registerExtensionHandler",
       "napi": "registerExtensionHandler",
-      "python": "register_type_handler"
+      "python": "register_extension_handler"
     },
     "register_extension_mutation": {
       "wasm": "registerExtensionMutation",
@@ -3591,14 +3599,6 @@
       "wasm": "removeFromGlobalRdmCache",
       "napi": "removeFromGlobalRdmCache",
       "python": "remove_from_global_rdm_cache"
-    },
-    "render_display_with_extension": {
-      "wasm": null,
-      "napi": "extensionRenderDisplay",
-      "python": "render_display_with_extension",
-      "why": {
-        "wasm": "gap: the extension registry functions differ per binding (A-6, G)"
-      }
     },
     "resolve_labels": {
       "wasm": null,
@@ -3688,7 +3688,7 @@
     "tiles_to_tree": {
       "wasm": "tilesToTree",
       "napi": "tilesToTree",
-      "python": "tiles_to_json_tree"
+      "python": "tiles_to_tree"
     },
     "transition_resource_lifecycle": {
       "wasm": "transitionResourceLifecycle",
@@ -3698,7 +3698,7 @@
     "tree_to_tiles": {
       "wasm": "treeToTiles",
       "napi": "treeToTiles",
-      "python": "json_tree_to_tiles"
+      "python": "tree_to_tiles"
     },
     "unregister_extension_handler": {
       "wasm": "unregisterExtensionHandler",
@@ -3714,15 +3714,15 @@
       "napi": "unregisterExtensionMutation",
       "python": "unregister_extension_mutation"
     },
-    "update_collection_in_global_cache": {
-      "wasm": "updateCollectionInGlobalCache",
-      "napi": "updateCollectionInGlobalCache",
-      "python": "update_collection_in_global_cache"
+    "update_collection_in_global_rdm_cache": {
+      "wasm": "updateCollectionInGlobalRdmCache",
+      "napi": "updateCollectionInGlobalRdmCache",
+      "python": "update_collection_in_global_rdm_cache"
     },
-    "update_collection_nested_in_global_cache": {
-      "wasm": "updateCollectionNestedInGlobalCache",
-      "napi": "updateCollectionNestedInGlobalCache",
-      "python": "update_collection_nested_in_global_cache"
+    "update_collection_nested_in_global_rdm_cache": {
+      "wasm": "updateCollectionNestedInGlobalRdmCache",
+      "napi": "updateCollectionNestedInGlobalRdmCache",
+      "python": "update_collection_nested_in_global_rdm_cache"
     },
     "validate_model_csvs": {
       "wasm": "validateModelCsvs",
@@ -3737,6 +3737,12 @@
         "wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
         "napi": "gap: core's widget registry (registry.rs) is bound only in Python"
       }
+    }
+  },
+  "deprecated": {
+    "napi": {
+      "buildGraphFromCsvs": "build_graph_from_model_csvs",
+      "buildBusinessDataFromCsv": "build_resources_from_business_csv"
     }
   }
 }

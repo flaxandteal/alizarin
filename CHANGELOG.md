@@ -40,9 +40,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `updateCollectionNested(collectionId, structure)`, `lookupByLabel`,
   `lookupAllByLabel`, `searchAll` and `validateConcept`; free functions
   `getGlobalRdmCache`, `globalRdmLookupValue`, `globalRdmConceptPrefLabel`,
-  `addFromSkosJsonToGlobalCache`, `composeCollectionsInGlobalCache`,
-  `composeCollectionsFromCsvInGlobalCache`, `updateCollectionInGlobalCache`
-  and `updateCollectionNestedInGlobalCache`. A collection is core's
+  `addToGlobalRdmCacheFromSkosJson`, `composeCollectionsInGlobalRdmCache`,
+  `composeCollectionsFromCsvInGlobalRdmCache`, `updateCollectionInGlobalRdmCache`
+  and `updateCollectionNestedInGlobalRdmCache`. A collection is core's
   `{id, name, concepts}` JSON; labels are strings or `{language: label}`
   objects; a nested structure's children keep their key order. WASM and
   Python gain NAPI's `loadCollectionJson`/`loadFromSkosJson`; Python's
@@ -63,6 +63,32 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - Python re-exports `export_graphs_to_dir`, `export_all_graphs_to_dir` and
   `export_collections_to_dir` from the `alizarin` package, beside
   `export_prebuild`.
+
+### Deprecated
+- Each function now has one name on every binding. The old names work for
+  one release, then go:
+  - Python (each warns with a `DeprecationWarning`): `tiles_to_json_tree`,
+    `json_tree_to_tiles`, `cards_to_json_tree` → `tiles_to_tree`,
+    `tree_to_tiles`, `cards_to_tree`; `skos_collection(s)_to_xml` →
+    `collection(s)_to_skos_xml`; `get_needed_collections` →
+    `find_needed_collections`; `register_type_handler`, `has_type_handler` →
+    `register_extension_handler`, `has_extension_handler`;
+    `list_extension_mutations` → `get_registered_extension_mutations`;
+    `coerce_with_extension`, `render_display_with_extension` →
+    `extension_coerce`, `extension_render_display`;
+    `add_collection_to_global_cache` → `add_collection_to_global_rdm_cache`;
+    `add_from_skos_xml_to_global_cache`, `add_from_skos_json_to_global_cache` →
+    `add_to_global_rdm_cache_from_skos_xml`/`_json`;
+    `update_collection(_nested)_in_global_cache`,
+    `compose_collections(_from_csv)_in_global_cache` → `…_in_global_rdm_cache`.
+    The native module (`alizarin.alizarin`) has only the new names.
+  - NAPI: `buildGraphFromCsvs`, `buildBusinessDataFromCsv` →
+    `buildGraphFromModelCsvs`, `buildResourcesFromBusinessCsv` (as WASM's).
+  - The JS global-cache editors added in this release take the same form:
+    `addToGlobalRdmCacheFromSkosJson`, `updateCollection(Nested)InGlobalRdmCache`,
+    `composeCollections(FromCsv)InGlobalRdmCache`.
+  - The extension packages (clm, filelist, geo) register through
+    `register_extension_handler`.
 
 ### Removed
 - **Breaking** (WASM, Python): the standalone coercion functions

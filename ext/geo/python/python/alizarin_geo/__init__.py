@@ -33,11 +33,11 @@ def _register_rust_handler() -> bool:
         from . import _rust as rust_ext
 
         import alizarin
-        if not hasattr(alizarin, "register_type_handler") or alizarin.register_type_handler is None:
+        if not hasattr(alizarin, "register_extension_handler") or alizarin.register_extension_handler is None:
             return False
 
         capsule = rust_ext.get_geo_handler_capsule()
-        alizarin.register_type_handler(capsule)
+        alizarin.register_extension_handler(capsule)
         # The UTM derive function ("utm"), for graphs that declare it.
         if hasattr(alizarin, "register_derive_provider"):
             alizarin.register_derive_provider(rust_ext.get_utm_derive_capsule())

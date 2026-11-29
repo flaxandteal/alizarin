@@ -311,17 +311,17 @@ function routes(): [string, string, () => any][] {
       rdm.setGlobalRdmCache(cache);
       try {
         // In call order; the golden's keys are sorted.
-        const updated = rdm.updateCollectionInGlobalCache(COLOURS, ["Blue", "Red"]);
-        const updatedNested = rdm.updateCollectionNestedInGlobalCache(COLOURS, JSON.parse('{"Zebra": {"Hooves": null}}'));
+        const updated = rdm.updateCollectionInGlobalRdmCache(COLOURS, ["Blue", "Red"]);
+        const updatedNested = rdm.updateCollectionNestedInGlobalRdmCache(COLOURS, JSON.parse('{"Zebra": {"Hooves": null}}'));
         const value = rdm.globalRdmLookupValue(COLOURS, red.pref_label.en.id);
         const prefLabel = rdm.globalRdmConceptPrefLabel(COLOURS, red.id, "ga");
-        const skosAdded = rdm.addFromSkosJsonToGlobalCache(read("skos-collection.json"));
-        const composed = rdm.composeCollectionsInGlobalCache(
+        const skosAdded = rdm.addToGlobalRdmCacheFromSkosJson(read("skos-collection.json"));
+        const composed = rdm.composeCollectionsInGlobalRdmCache(
           "c2c2c2c2-0000-4000-8000-000000000001",
           [COLOURS, SKOS_ID],
           "Composed",
         );
-        const composedFromCsv = rdm.composeCollectionsFromCsvInGlobalCache(
+        const composedFromCsv = rdm.composeCollectionsFromCsvInGlobalRdmCache(
           "target,sources,name\nc3c3c3c3-0000-4000-8000-000000000001,c2c2c2c2-0000-4000-8000-000000000001,Again\n",
         );
         const collectionIds = rdm.getGlobalRdmCache().getCollectionIds();

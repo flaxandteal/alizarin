@@ -70,6 +70,7 @@ pub fn parse_skos_xml_to_collection(xml_content: &str, base_uri: &str) -> PyResu
 /// Raises:
 ///     ValueError: If JSON parsing fails
 #[pyfunction]
+#[pyo3(name = "collection_to_skos_xml")]
 pub fn skos_collection_to_xml(collection_json: &str, base_uri: &str) -> PyResult<String> {
     let collection: SkosCollection = serde_json::from_str(collection_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
@@ -93,6 +94,7 @@ pub fn skos_collection_to_xml(collection_json: &str, base_uri: &str) -> PyResult
 /// Raises:
 ///     ValueError: If JSON parsing fails
 #[pyfunction]
+#[pyo3(name = "collections_to_skos_xml")]
 pub fn skos_collections_to_xml(collections_json: &str, base_uri: &str) -> PyResult<String> {
     let collections: Vec<SkosCollection> = serde_json::from_str(collections_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(

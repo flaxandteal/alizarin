@@ -31,7 +31,7 @@ try {
   napi = await import('@alizarin/napi');
 }
 
-const { buildGraphFromCsvs, buildBusinessDataFromCsv } = napi;
+const { buildGraphFromModelCsvs, buildResourcesFromBusinessCsv } = napi;
 
 const args = process.argv.slice(2);
 if (args.length < 1) {
@@ -88,7 +88,7 @@ for (const modelDir of modelDirs) {
   // Build graph
   let result;
   try {
-    result = buildGraphFromCsvs(graphCsv, nodesCsv, collectionsCsv, RDM_NAMESPACE);
+    result = buildGraphFromModelCsvs(graphCsv, nodesCsv, collectionsCsv, RDM_NAMESPACE);
   } catch (e) {
     console.error(`    Failed to build graph: ${e.message}`);
     continue;
@@ -123,7 +123,7 @@ for (const modelDir of modelDirs) {
   if (existsSync(bdCsvPath)) {
     const csvData = readFileSync(bdCsvPath, 'utf-8');
     try {
-      const businessData = buildBusinessDataFromCsv(
+      const businessData = buildResourcesFromBusinessCsv(
         csvData,
         JSON.stringify(graph),
         JSON.stringify(collections),

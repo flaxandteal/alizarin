@@ -41,7 +41,7 @@ use alizarin_core::label_resolution::{
 
 /// Set the global RDM cache for automatic label resolution.
 ///
-/// Once set, functions like `json_tree_to_tiles` will automatically
+/// Once set, functions like `tree_to_tiles` will automatically
 /// resolve label strings to UUIDs using this cache.
 ///
 /// Note: This clones the cache, so you can continue using the original.
@@ -154,6 +154,7 @@ pub fn global_rdm_concept_pref_label(
 /// This modifies the global cache in-place. If no global cache exists,
 /// creates one first.
 #[pyfunction]
+#[pyo3(name = "add_collection_to_global_rdm_cache")]
 pub fn add_collection_to_global_cache(collection: RdmCollection) {
     alizarin_core::ensure_global_rdm_cache(|cache| {
         cache.add_collection(collection.into_inner());
@@ -180,7 +181,10 @@ pub fn add_collection_to_global_cache(collection: RdmCollection) {
 /// Returns:
 ///     Number of antecedent source lists removed.
 #[pyfunction]
-#[pyo3(signature = (target_id, source_ids, target_name=None))]
+#[pyo3(
+    name = "compose_collections_in_global_rdm_cache",
+    signature = (target_id, source_ids, target_name=None)
+)]
 pub fn compose_collections_in_global_cache(
     target_id: String,
     source_ids: Vec<String>,
@@ -195,7 +199,7 @@ pub fn compose_collections_in_global_cache(
 
 /// Apply controlled-list compositions declared in a CSV to the global RDM cache.
 ///
-/// The CSV-driven form of `compose_collections_in_global_cache`, so
+/// The CSV-driven form of `compose_collections_in_global_rdm_cache`, so
 /// compositions can live in a reference-data mutation CSV. Columns (order
 /// independent; unknown columns such as a downstream `repoint` are ignored):
 /// `target` (required), `sources` (required, `;`-separated), `name` (optional;
@@ -203,6 +207,7 @@ pub fn compose_collections_in_global_cache(
 ///
 /// Returns the composed target id of each processed row.
 #[pyfunction]
+#[pyo3(name = "compose_collections_from_csv_in_global_rdm_cache")]
 pub fn compose_collections_from_csv_in_global_cache(csv_text: &str) -> PyResult<Vec<String>> {
     alizarin_core::compose_collections_from_csv_in_global_rdm_cache(csv_text).map_err(value_error)
 }
@@ -219,6 +224,7 @@ pub fn compose_collections_from_csv_in_global_cache(csv_text: &str) -> PyResult<
 /// Returns:
 ///     List of collection IDs that were added
 #[pyfunction]
+#[pyo3(name = "add_to_global_rdm_cache_from_skos_xml")]
 pub fn add_from_skos_xml_to_global_cache(
     xml_content: &str,
     base_uri: &str,
@@ -240,6 +246,7 @@ pub fn add_from_skos_xml_to_global_cache(
 /// Returns:
 ///     List of collection IDs that were added
 #[pyfunction]
+#[pyo3(name = "add_to_global_rdm_cache_from_skos_json")]
 pub fn add_from_skos_json_to_global_cache(json_content: &str) -> PyResult<Vec<String>> {
     alizarin_core::add_to_global_rdm_cache_from_skos_json(json_content).map_err(value_error)
 }
@@ -259,6 +266,7 @@ pub fn add_from_skos_json_to_global_cache(json_content: &str) -> PyResult<Vec<St
 /// Raises:
 ///     ValueError: If collection_id is not in the global cache
 #[pyfunction]
+#[pyo3(name = "update_collection_in_global_rdm_cache")]
 pub fn update_collection_in_global_cache(
     py: Python,
     collection_id: String,
@@ -283,6 +291,7 @@ pub fn update_collection_in_global_cache(
 /// Raises:
 ///     ValueError: If collection_id is not in the global cache
 #[pyfunction]
+#[pyo3(name = "update_collection_nested_in_global_rdm_cache")]
 pub fn update_collection_nested_in_global_cache(
     collection_id: String,
     structure: &Bound<'_, PyDict>,
@@ -1568,7 +1577,10 @@ pub fn resolve_labels(
 /// Returns:
 ///     List of collection IDs that need to be loaded
 #[pyfunction]
-#[pyo3(signature = (tree_json, graph_json, resolvable_datatypes=None, config_keys=None))]
+#[pyo3(
+    name = "find_needed_collections",
+    signature = (tree_json, graph_json, resolvable_datatypes=None, config_keys=None)
+)]
 pub fn get_needed_collections(
     tree_json: &str,
     graph_json: &str,

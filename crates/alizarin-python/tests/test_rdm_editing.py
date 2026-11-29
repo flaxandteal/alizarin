@@ -35,7 +35,7 @@ def test_an_edit_fails_changing_nothing_without_its_collection_a_uuid_id_or_a_la
 
 def test_the_global_caches_edits_need_it_to_hold_the_collection():
     with pytest.raises(ValueError, match=f"Collection '{COLOURS}' not found in global cache"):
-        alizarin.update_collection_in_global_cache(COLOURS, ["Red"])
+        alizarin.update_collection_in_global_rdm_cache(COLOURS, ["Red"])
     assert alizarin.get_global_rdm_cache() is None
     assert alizarin.global_rdm_lookup_value(COLOURS, "nope") is None
 

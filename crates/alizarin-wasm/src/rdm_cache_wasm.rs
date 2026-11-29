@@ -514,7 +514,7 @@ pub fn global_rdm_concept_pref_label(
 
 /// Add the SKOS collections in `jsonContent` (one or an array) to the global
 /// RDM cache: their ids.
-#[wasm_bindgen(js_name = addFromSkosJsonToGlobalCache)]
+#[wasm_bindgen(js_name = addToGlobalRdmCacheFromSkosJson)]
 pub fn add_from_skos_json_to_global_cache(json_content: &str) -> Result<Vec<String>, JsError> {
     alizarin_core::add_to_global_rdm_cache_from_skos_json(json_content)
         .map_err(|e| JsError::new(&e))
@@ -522,7 +522,7 @@ pub fn add_from_skos_json_to_global_cache(json_content: &str) -> Result<Vec<Stri
 
 /// Fold `sourceIds` into collection `targetId` in the global RDM cache,
 /// removing the other sources: how many were removed.
-#[wasm_bindgen(js_name = composeCollectionsInGlobalCache)]
+#[wasm_bindgen(js_name = composeCollectionsInGlobalRdmCache)]
 pub fn compose_collections_in_global_cache(
     target_id: &str,
     source_ids: Vec<String>,
@@ -533,7 +533,7 @@ pub fn compose_collections_in_global_cache(
 
 /// The compositions in a CSV (`target`, `sources`, `name`) applied to the
 /// global RDM cache: each composed target's id.
-#[wasm_bindgen(js_name = composeCollectionsFromCsvInGlobalCache)]
+#[wasm_bindgen(js_name = composeCollectionsFromCsvInGlobalRdmCache)]
 pub fn compose_collections_from_csv_in_global_cache(
     csv_text: &str,
 ) -> Result<Vec<String>, JsError> {
@@ -542,7 +542,7 @@ pub fn compose_collections_from_csv_in_global_cache(
 }
 
 /// `updateCollection` on the global RDM cache's collection.
-#[wasm_bindgen(js_name = updateCollectionInGlobalCache)]
+#[wasm_bindgen(js_name = updateCollectionInGlobalRdmCache)]
 pub fn update_collection_in_global_cache(
     collection_id: &str,
     labels: JsValue,
@@ -552,7 +552,7 @@ pub fn update_collection_in_global_cache(
 }
 
 /// `updateCollectionNested` on the global RDM cache's collection.
-#[wasm_bindgen(js_name = updateCollectionNestedInGlobalCache)]
+#[wasm_bindgen(js_name = updateCollectionNestedInGlobalRdmCache)]
 pub fn update_collection_nested_in_global_cache(
     collection_id: &str,
     structure: JsValue,

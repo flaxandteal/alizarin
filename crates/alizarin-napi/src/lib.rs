@@ -956,8 +956,9 @@ pub fn get_mutation_schema() -> serde_json::Value {
 /// Build a StaticGraph from model CSVs (graph.csv, nodes.csv, optional collections.csv).
 ///
 /// Returns the graph as a JSON string. The `rdm_namespace` is used for
-/// deterministic ID generation (typically a UUID or URL).
-#[napi]
+/// deterministic ID generation (typically a UUID or URL). As WASM's and
+/// Python's `buildGraphFromModelCsvs`.
+#[napi(js_name = "buildGraphFromModelCsvs")]
 pub fn build_graph_from_csvs(
     graph_csv: String,
     nodes_csv: String,
@@ -974,6 +975,17 @@ pub fn build_graph_from_csvs(
     .map_err(csv_err)?;
     serde_json::to_value(alizarin_core::GraphFromCsvs::from(built))
         .map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
+/// Deprecated: `buildGraphFromModelCsvs`'s old name, kept for one release.
+#[napi(js_name = "buildGraphFromCsvs")]
+pub fn build_graph_from_csvs_deprecated(
+    graph_csv: String,
+    nodes_csv: String,
+    collections_csv: Option<String>,
+    rdm_namespace: String,
+) -> Result<serde_json::Value> {
+    build_graph_from_csvs(graph_csv, nodes_csv, collections_csv, rdm_namespace)
 }
 
 /// The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
@@ -1086,7 +1098,8 @@ pub fn export_all_graphs() -> Result<serde_json::Value> {
 }
 
 /// Build StaticResources from a business data CSV, given a graph JSON string
-/// and collections JSON string (as returned by `buildGraphFromCsvs`).
+/// and collections JSON string (as returned by `buildGraphFromModelCsvs`). As
+/// WASM's and Python's `buildResourcesFromBusinessCsv`.
 ///
 /// Returns the resources wrapped in the `{ business_data: { resources: [...] } }`
 /// format expected by PrebuildLoader.
@@ -1094,7 +1107,7 @@ pub fn export_all_graphs() -> Result<serde_json::Value> {
 /// `uuid_namespace` is a layer namespace (a UUID): given, multi-valued tile ids
 /// are derived and reproducible, and each layer must use its own; omitted, they
 /// are random.
-#[napi]
+#[napi(js_name = "buildResourcesFromBusinessCsv")]
 pub fn build_business_data_from_csv(
     csv_data: String,
     graph_json: String,
@@ -1124,6 +1137,28 @@ pub fn build_business_data_from_csv(
     serde_json::to_value(wrapped)
         .map(JsonOut)
         .map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
+/// Deprecated: `buildResourcesFromBusinessCsv`'s old name, kept for one release.
+#[napi(js_name = "buildBusinessDataFromCsv")]
+pub fn build_business_data_from_csv_deprecated(
+    csv_data: String,
+    graph_json: String,
+    collections_json: String,
+    default_language: Option<String>,
+    strict_concepts: Option<bool>,
+    uuid_namespace: Option<String>,
+    rdm_cache: Option<&NapiRdmCache>,
+) -> Result<JsonOut> {
+    build_business_data_from_csv(
+        csv_data,
+        graph_json,
+        collections_json,
+        default_language,
+        strict_concepts,
+        uuid_namespace,
+        rdm_cache,
+    )
 }
 
 /// Compose one resource across an ordered layer stack, in memory — the binding
