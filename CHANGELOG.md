@@ -5,7 +5,11 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
-## Unreleased
+## 2.0.0-alpha.151
+
+alpha.150's crates never reached crates.io (its token had expired); this is
+the first alpha.150-or-later release there. Crates now publish through
+crates.io Trusted Publishing.
 
 ### Changed
 - **Breaking** (Rust only; no binding changes): `ResourceInstanceWrapperCore`'s
