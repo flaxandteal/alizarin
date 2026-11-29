@@ -1,6 +1,6 @@
 [package]
 name = "wasm-wrapper-derive"
-version = "2.0.0-alpha.149"
+version = "2.0.0-alpha.150"
 edition = "2021"
 
 [lib]
