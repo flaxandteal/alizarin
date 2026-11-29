@@ -229,8 +229,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      id-token: write   # crates.io Trusted Publishing
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -238,7 +237,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      # A short-lived token from crates.io for this workflow (each crate's
+      # Trusted Publisher names release.yml), so no stored token to expire.
+      - name: Authenticate with crates.io
+        id: crates-io-auth
+        uses: rust-lang/crates-io-auth-action@v1
       - name: Publish foundation crates (serial, dependency order)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
         run: |
           # Publish one crate dir: tolerate "already uploaded" (safe re-runs),
           # retry past crates.io index lag, return non-zero on a genuine failure.
@@ -303,8 +309,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+      id-token: write   # crates.io Trusted Publishing
     strategy:
       fail-fast: false
       matrix:
@@ -316,7 +321,12 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      - name: Authenticate with crates.io
+        id: crates-io-auth
+        uses: rust-lang/crates-io-auth-action@v1
       - name: Publish ext/${{ matrix.crate }}/core
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
         run: |
           publish() {
             local dir="$1" out
