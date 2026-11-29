@@ -334,6 +334,55 @@ fn outputs() -> BTreeMap<String, String> {
         None,
     );
     put("csv:business_data".into(), canonical(&business.unwrap()));
+    put(
+        "csv:diagnostics".into(),
+        canonical(
+            &alizarin_core::csv_model_loader::validate_model_csvs_from_strings(
+                &csv("graph.csv"),
+                &csv("nodes.csv"),
+                Some(&csv("collections.csv")),
+            ),
+        ),
+    );
+
+    // Graphs built from instructions (CSV, and JSON), unstamped; then the CSV
+    // one registered and read back through the registry: its schema, a
+    // descriptor template set, its JSON and its export.
+    {
+        use alizarin_core::graph_mutator::{
+            build_graph_from_instructions_csv_with_extensions, build_graph_from_instructions_json,
+            MutatorOptions,
+        };
+        let options = MutatorOptions {
+            skip_publication: true,
+            ..Default::default()
+        };
+        let from_csv = build_graph_from_instructions_csv_with_extensions(
+            &read("graph-instructions.csv"),
+            options,
+            None,
+        )
+        .unwrap();
+        put("graph:fromCsv".into(), canonical(&from_csv));
+        let from_json =
+            build_graph_from_instructions_json(&read("graph-instructions.json")).unwrap();
+        put("graph:fromInstructions".into(), canonical(&from_json));
+
+        let id =
+            alizarin_core::register_graph_from_json(&serde_json::to_string(&from_csv).unwrap())
+                .unwrap();
+        let schema = alizarin_core::registered_graph_schema(&id).unwrap();
+        alizarin_core::set_registered_graph_descriptor_template(&id, "name", "<Name>").unwrap();
+        let registry = serde_json::json!({
+            "id": id,
+            "registered": alizarin_core::get_registered_graph_ids().contains(&id),
+            "schema": schema,
+            "json": alizarin_core::registered_graph_json(&id).unwrap(),
+            "exported": alizarin_core::export_graphs(std::slice::from_ref(&id)).unwrap(),
+        });
+        alizarin_core::unregister_graph(&id);
+        put("graph:registry".into(), canonical(&registry));
+    }
 
     // The registered graph exported as prebuild files.
     let ids = [graph.graphid.clone()];

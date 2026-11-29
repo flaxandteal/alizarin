@@ -12,9 +12,10 @@ use alizarin_core::graph_mutator::{
     apply_mutations_create_from_json as core_apply_mutations_create,
     apply_mutations_from_json as core_apply_mutations,
     apply_mutations_from_json_with_extensions as core_apply_mutations_with_ext,
+    build_graph_from_instructions_csv_with_extensions, build_graph_from_instructions_json,
     generate_uuid_v5 as core_generate_uuid, get_mutation_schema as core_get_schema,
     ExtensionMutationHandler, ExtensionMutationRegistry, MutationConformance, MutationError,
-    MutatorOptions,
+    MutationRequestOptions, MutatorOptions,
 };
 use alizarin_core::StaticGraph as CoreStaticGraph;
 
@@ -332,6 +333,45 @@ pub fn apply_mutations_create(
     });
 
     core_apply_mutations_create(mutations_json, existing_graph.as_ref())
+        .map(StaticGraph::from)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// Build options from JS: core's `{autocreate_card, autocreate_widget,
+/// skip_publication, published_time}`, each optional (undefined: defaults).
+fn build_options(options: JsValue) -> Result<MutatorOptions, JsError> {
+    let json: serde_json::Value = if options.is_undefined() || options.is_null() {
+        serde_json::json!({})
+    } else {
+        crate::js_json::from_value(options)
+            .map_err(|e| JsError::new(&format!("Invalid build options: {e}")))?
+    };
+    serde_json::from_value::<MutationRequestOptions>(json)
+        .map(Into::into)
+        .map_err(|e| JsError::new(&format!("Invalid build options: {e}")))
+}
+
+/// Build or mutate a graph from CSV instructions (`action`, `subject`,
+/// `object`, `params.*`; the first row `create_model`, `create_branch` or
+/// `load_graph`), unknown actions going to the registered extension
+/// mutations: core's, as NAPI's and Python's `buildGraphFromCsv`.
+#[wasm_bindgen(js_name = buildGraphFromCsv)]
+pub fn build_graph_from_csv(csv_text: &str, options: JsValue) -> Result<StaticGraph, JsError> {
+    let registry = build_mutation_registry();
+    build_graph_from_instructions_csv_with_extensions(
+        csv_text,
+        build_options(options)?,
+        Some(&registry),
+    )
+    .map(StaticGraph::from)
+    .map_err(|e| JsError::new(&e))
+}
+
+/// Build a graph from JSON instructions, `{instructions, options}`: core's,
+/// as NAPI's and Python's `buildGraphFromInstructions`.
+#[wasm_bindgen(js_name = buildGraphFromInstructions)]
+pub fn build_graph_from_instructions(instructions_json: &str) -> Result<StaticGraph, JsError> {
+    build_graph_from_instructions_json(instructions_json)
         .map(StaticGraph::from)
         .map_err(|e| JsError::new(&e))
 }

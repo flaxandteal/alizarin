@@ -50,6 +50,8 @@ PyResourceModelWrapper = _alizarin_rust.PyResourceModelWrapper
 import_prebuild = _alizarin_rust.import_prebuild
 export_prebuild = _alizarin_rust.export_prebuild
 build_prebuild_export = _alizarin_rust.build_prebuild_export
+export_graphs = _alizarin_rust.export_graphs
+export_all_graphs = _alizarin_rust.export_all_graphs
 export_graphs_to_dir = _alizarin_rust.export_graphs_to_dir
 export_all_graphs_to_dir = _alizarin_rust.export_all_graphs_to_dir
 export_collections_to_dir = _alizarin_rust.export_collections_to_dir
@@ -628,6 +630,8 @@ __all__ = [
     "import_prebuild",
     "export_prebuild",
     "build_prebuild_export",
+    "export_graphs",
+    "export_all_graphs",
     "export_graphs_to_dir",
     "export_all_graphs_to_dir",
     "export_collections_to_dir",

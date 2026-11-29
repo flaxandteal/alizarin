@@ -10,6 +10,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Resource registry (`getFull`/`getSummary`) | ✓ | ✓ | ✓ |
 | Registry calls behind `StaticStore` (`getAllFullForGraph`/`mergeFromResources`/`insert`) | ✓ | ✓ | ✓ |
 | Graph / prebuild export | ✓ | ✓ | ✓ |
+| Graph registry and builders (`registerGraph`, `getGraphJson`, `getGraphSchema`, `setDescriptorTemplate`, `buildGraphFromCsv`, `buildGraphFromInstructions`, `validateModelCsvs`) | ✓ | ✓ | ✓ |
 | SKOS / RDM parse | ✓ | ✓ | ✓ |
 | RDM cache lookups, global RDM cache | ✓ | ✓ | ✓ |
 | RDM collection editing / label search, on a cache and the global cache (`updateCollection(Nested)`, `lookupByLabel`, `searchAll`, `addCollection`/`getCollection`, compositions) | ✓ | ✓ | ✓ |

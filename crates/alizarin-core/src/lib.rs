@@ -388,7 +388,8 @@ pub use ontology::{OntologyConfig, OntologyError, OntologyValidationDetail, Onto
 // Graph registry (for looking up graphs by graph_id)
 pub use registry::{
     clear_registry, get_graph, get_registered_graph_ids, is_graph_registered, register_graph,
-    register_graph_owned, registry_size, unregister_graph,
+    register_graph_from_json, register_graph_owned, registered_graph_json, registered_graph_schema,
+    registry_size, set_registered_graph_descriptor_template, unregister_graph,
 };
 
 // Model registry: a model per model wrapper, by id; a graph id names its latest

@@ -976,6 +976,115 @@ pub fn build_graph_from_csvs(
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
+/// The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
+/// as WASM's and Python's `validateModelCsvs`.
+#[napi]
+pub fn validate_model_csvs(
+    graph_csv: String,
+    nodes_csv: String,
+    collections_csv: Option<String>,
+) -> Result<serde_json::Value> {
+    let diagnostics = alizarin_core::csv_model_loader::validate_model_csvs_from_strings(
+        &graph_csv,
+        &nodes_csv,
+        collections_csv.as_deref(),
+    );
+    serde_json::to_value(diagnostics).map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
+/// Build or mutate a graph from CSV instructions (`action`, `subject`,
+/// `object`, `params.*`; the first row `create_model`, `create_branch` or
+/// `load_graph`), unknown actions going to the registered extension
+/// mutations: core's, as WASM's and Python's `buildGraphFromCsv`. `options`
+/// is `{autocreate_card, autocreate_widget, skip_publication,
+/// published_time}`, each optional.
+#[napi]
+pub fn build_graph_from_csv(
+    csv_text: String,
+    #[napi(ts_arg_type = "any")] options: Option<JsonArg>,
+) -> Result<NapiStaticGraph> {
+    let options = options
+        .map(|o| o.0)
+        .filter(|o| !o.is_null())
+        .unwrap_or_else(|| serde_json::json!({}));
+    let options: alizarin_core::graph_mutator::MutationRequestOptions =
+        serde_json::from_value(options)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid build options: {e}")))?;
+    alizarin_core::mutation_abi::build_graph_from_csv_with_registered_extensions(
+        &csv_text,
+        options.into(),
+    )
+    .map(|inner| NapiStaticGraph { inner })
+    .map_err(napi::Error::from_reason)
+}
+
+/// Build a graph from JSON instructions, `{instructions, options}`: core's,
+/// as WASM's and Python's `buildGraphFromInstructions`.
+#[napi]
+pub fn build_graph_from_instructions(instructions_json: String) -> Result<NapiStaticGraph> {
+    alizarin_core::graph_mutator::build_graph_from_instructions_json(&instructions_json)
+        .map(|inner| NapiStaticGraph { inner })
+        .map_err(napi::Error::from_reason)
+}
+
+// The graph registry: core's, as WASM's and Python's.
+
+/// Parse a graph (the graph, or `{graph: [graph]}`) and register it: its id.
+#[napi]
+pub fn register_graph(graph_json: String) -> Result<String> {
+    alizarin_core::register_graph_from_json(&graph_json).map_err(napi::Error::from_reason)
+}
+
+/// Every registered graph's id.
+#[napi]
+pub fn get_registered_graph_ids() -> Vec<String> {
+    alizarin_core::get_registered_graph_ids()
+}
+
+/// A registered graph as pretty JSON, its keys sorted.
+#[napi]
+pub fn get_graph_json(graph_id: String) -> Result<String> {
+    alizarin_core::registered_graph_json(&graph_id).map_err(napi::Error::from_reason)
+}
+
+/// A registered graph's schema: its node aliases and structure.
+#[napi]
+pub fn get_graph_schema(graph_id: String) -> Result<serde_json::Value> {
+    alizarin_core::registered_graph_schema(&graph_id).map_err(napi::Error::from_reason)
+}
+
+/// Set a registered graph's descriptor template (`slug`, `name`,
+/// `description`, `map_popup`), `<Node Name>` placeholders and all.
+#[napi]
+pub fn set_descriptor_template(
+    graph_id: String,
+    descriptor_type: String,
+    string_template: String,
+) -> Result<()> {
+    alizarin_core::set_registered_graph_descriptor_template(
+        &graph_id,
+        &descriptor_type,
+        &string_template,
+    )
+    .map_err(napi::Error::from_reason)
+}
+
+/// The registered graphs `graphIds` as prebuild files, `[{relativePath,
+/// content}]`, in memory: core's, as WASM's and Python's.
+#[napi]
+pub fn export_graphs(graph_ids: Vec<String>) -> Result<serde_json::Value> {
+    let files = alizarin_core::export_graphs(&graph_ids).map_err(exporter_err)?;
+    serde_json::to_value(files).map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
+/// Every registered graph as prebuild files, in memory: core's, as WASM's and
+/// Python's.
+#[napi]
+pub fn export_all_graphs() -> Result<serde_json::Value> {
+    let files = alizarin_core::export_all_graphs().map_err(exporter_err)?;
+    serde_json::to_value(files).map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
 /// Build StaticResources from a business data CSV, given a graph JSON string
 /// and collections JSON string (as returned by `buildGraphFromCsvs`).
 ///

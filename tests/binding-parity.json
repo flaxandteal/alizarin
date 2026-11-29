@@ -3101,22 +3101,14 @@
       }
     },
     "build_graph_from_csv": {
-      "wasm": null,
-      "napi": null,
-      "python": "build_graph_from_csv",
-      "why": {
-        "wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM"
-      }
+      "wasm": "buildGraphFromCsv",
+      "napi": "buildGraphFromCsv",
+      "python": "build_graph_from_csv"
     },
     "build_graph_from_instructions": {
-      "wasm": null,
-      "napi": null,
-      "python": "build_graph_from_instructions",
-      "why": {
-        "wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM"
-      }
+      "wasm": "buildGraphFromInstructions",
+      "napi": "buildGraphFromInstructions",
+      "python": "build_graph_from_instructions"
     },
     "build_graph_from_model_csvs": {
       "wasm": "buildGraphFromModelCsvs",
@@ -3356,12 +3348,8 @@
     },
     "export_all_graphs": {
       "wasm": "exportAllGraphs",
-      "napi": null,
-      "python": null,
-      "why": {
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM",
-        "python": "gap: graph registry, builders and exports are bound unevenly (A-6)"
-      }
+      "napi": "exportAllGraphs",
+      "python": "export_all_graphs"
     },
     "export_all_graphs_to_dir": {
       "wasm": null,
@@ -3381,12 +3369,8 @@
     },
     "export_graphs": {
       "wasm": "exportGraphs",
-      "napi": null,
-      "python": null,
-      "why": {
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM",
-        "python": "gap: graph registry, builders and exports are bound unevenly (A-6)"
-      }
+      "napi": "exportGraphs",
+      "python": "export_graphs"
     },
     "export_graphs_to_dir": {
       "wasm": null,
@@ -3470,22 +3454,14 @@
       "python": "get_global_rdm_cache"
     },
     "get_graph_json": {
-      "wasm": null,
-      "napi": null,
-      "python": "get_graph_json",
-      "why": {
-        "wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM"
-      }
+      "wasm": "getGraphJson",
+      "napi": "getGraphJson",
+      "python": "get_graph_json"
     },
     "get_graph_schema": {
-      "wasm": null,
-      "napi": null,
-      "python": "get_graph_schema",
-      "why": {
-        "wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM"
-      }
+      "wasm": "getGraphSchema",
+      "napi": "getGraphSchema",
+      "python": "get_graph_schema"
     },
     "get_mutation_schema": {
       "wasm": "getMutationSchema",
@@ -3514,11 +3490,8 @@
     },
     "get_registered_graph_ids": {
       "wasm": "getRegisteredGraphIds",
-      "napi": null,
-      "python": "get_registered_graph_ids",
-      "why": {
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM"
-      }
+      "napi": "getRegisteredGraphIds",
+      "python": "get_registered_graph_ids"
     },
     "get_rscv_timings": {
       "wasm": "getRscvTimings",
@@ -3737,13 +3710,9 @@
       "python": "register_extension_mutation"
     },
     "register_graph": {
-      "wasm": null,
-      "napi": null,
-      "python": "register_graph",
-      "why": {
-        "wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM"
-      }
+      "wasm": "registerGraph",
+      "napi": "registerGraph",
+      "python": "register_graph"
     },
     "register_list_datatype": {
       "wasm": null,
@@ -3840,13 +3809,9 @@
       "python": "set_current_language"
     },
     "set_descriptor_template": {
-      "wasm": null,
-      "napi": null,
-      "python": "set_descriptor_template",
-      "why": {
-        "wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-        "napi": "gap: graph registry, builders and exports are bound unevenly (A-6)"
-      }
+      "wasm": "setDescriptorTemplate",
+      "napi": "setDescriptorTemplate",
+      "python": "set_descriptor_template"
     },
     "set_global_rdm_cache": {
       "wasm": "setGlobalRdmCache",
@@ -3924,11 +3889,8 @@
     },
     "validate_model_csvs": {
       "wasm": "validateModelCsvs",
-      "napi": null,
-      "python": "validate_model_csvs",
-      "why": {
-        "napi": "gap: missing on NAPI; js/csvModelLoader.ts validates through WASM even under NAPI"
-      }
+      "napi": "validateModelCsvs",
+      "python": "validate_model_csvs"
     },
     "widget_mappings": {
       "wasm": null,

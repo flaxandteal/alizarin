@@ -48,6 +48,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
   Python gain NAPI's `loadCollectionJson`/`loadFromSkosJson`; Python's
   `add_collection` also takes the `{id, name, concepts}` dict, and
   `RustRdmCollection.to_dict()` gives it.
+- The graph registry and builders on every binding, each over core:
+  `registerGraph(graphJson)`, `getGraphJson(graphId)`, `getGraphSchema(graphId)`,
+  `setDescriptorTemplate(graphId, type, template)`,
+  `buildGraphFromCsv(csvText, options)` and
+  `buildGraphFromInstructions(instructionsJson)` on WASM and NAPI (as
+  Python's; JS's CSV build takes `{autocreate_card, autocreate_widget,
+  skip_publication, published_time}` and no ontology validator), and
+  `getRegisteredGraphIds`, `exportGraphs`, `exportAllGraphs` and
+  `validateModelCsvs` on NAPI, Python gaining `export_graphs` and
+  `export_all_graphs`. `js/csvModelLoader.ts`'s `validateModelCsvs` uses NAPI
+  under the NAPI backend. A JSON instructions request's `options` may give
+  `skip_publication` and `published_time`.
 - Python re-exports `export_graphs_to_dir`, `export_all_graphs_to_dir` and
   `export_collections_to_dir` from the `alizarin` package, beside
   `export_prebuild`.

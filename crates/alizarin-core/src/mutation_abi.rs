@@ -80,6 +80,22 @@ pub fn apply_mutations_with_registered_extensions(
     })?
 }
 
+/// Build or mutate a graph from CSV instructions, with the registered
+/// extension mutations: NAPI's and Python's `build_graph_from_csv` (WASM's
+/// passes its JS handlers instead).
+pub fn build_graph_from_csv_with_registered_extensions(
+    csv_text: &str,
+    options: MutatorOptions,
+) -> Result<StaticGraph, String> {
+    with_extension_mutations(|registry| {
+        crate::graph_mutator::build_graph_from_instructions_csv_with_extensions(
+            csv_text,
+            options,
+            Some(registry),
+        )
+    })?
+}
+
 /// An extension's mutation, called through its exported functions.
 struct AbiMutationHandler {
     name: String,

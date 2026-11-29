@@ -1,0 +1,4 @@
+action,subject,object,params.name,params.datatype,params.cardinality
+create_model,monument,,Monument,,
+add_node,monument,name,Name,string,n
+add_node,monument,period,Period,string,1

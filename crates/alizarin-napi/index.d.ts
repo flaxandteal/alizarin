@@ -159,6 +159,48 @@ export declare function getMutationSchema(): any
  */
 export declare function buildGraphFromCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string): any
 /**
+ * The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
+ * as WASM's and Python's `validateModelCsvs`.
+ */
+export declare function validateModelCsvs(graphCsv: string, nodesCsv: string, collectionsCsv?: string | undefined | null): any
+/**
+ * Build or mutate a graph from CSV instructions (`action`, `subject`,
+ * `object`, `params.*`; the first row `create_model`, `create_branch` or
+ * `load_graph`), unknown actions going to the registered extension
+ * mutations: core's, as WASM's and Python's `buildGraphFromCsv`. `options`
+ * is `{autocreate_card, autocreate_widget, skip_publication,
+ * published_time}`, each optional.
+ */
+export declare function buildGraphFromCsv(csvText: string, options?: any): NapiStaticGraph
+/**
+ * Build a graph from JSON instructions, `{instructions, options}`: core's,
+ * as WASM's and Python's `buildGraphFromInstructions`.
+ */
+export declare function buildGraphFromInstructions(instructionsJson: string): NapiStaticGraph
+/** Parse a graph (the graph, or `{graph: [graph]}`) and register it: its id. */
+export declare function registerGraph(graphJson: string): string
+/** Every registered graph's id. */
+export declare function getRegisteredGraphIds(): Array<string>
+/** A registered graph as pretty JSON, its keys sorted. */
+export declare function getGraphJson(graphId: string): string
+/** A registered graph's schema: its node aliases and structure. */
+export declare function getGraphSchema(graphId: string): any
+/**
+ * Set a registered graph's descriptor template (`slug`, `name`,
+ * `description`, `map_popup`), `<Node Name>` placeholders and all.
+ */
+export declare function setDescriptorTemplate(graphId: string, descriptorType: string, stringTemplate: string): void
+/**
+ * The registered graphs `graphIds` as prebuild files, `[{relativePath,
+ * content}]`, in memory: core's, as WASM's and Python's.
+ */
+export declare function exportGraphs(graphIds: Array<string>): any
+/**
+ * Every registered graph as prebuild files, in memory: core's, as WASM's and
+ * Python's.
+ */
+export declare function exportAllGraphs(): any
+/**
  * Build StaticResources from a business data CSV, given a graph JSON string
  * and collections JSON string (as returned by `buildGraphFromCsvs`).
  *

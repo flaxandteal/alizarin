@@ -170,6 +170,51 @@ pub fn get_registered_graph_ids() -> Vec<String> {
         .unwrap_or_default()
 }
 
+// The bindings' graph registry functions: each a one-liner over these.
+
+fn registered_graph(graph_id: &str) -> Result<Arc<StaticGraph>, String> {
+    get_graph(graph_id)
+        .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
+}
+
+/// Parse a graph (the graph, or `{"graph": [graph]}`) and register it: its
+/// id. Every binding's `register_graph`.
+pub fn register_graph_from_json(graph_json: &str) -> Result<String, String> {
+    let graph = StaticGraph::from_json_string(graph_json)
+        .map_err(|e| format!("Failed to parse graph: {e}"))?;
+    let graph_id = graph.graphid.clone();
+    register_graph_owned(graph);
+    Ok(graph_id)
+}
+
+/// A registered graph as pretty JSON, its keys sorted: every binding's
+/// `get_graph_json`.
+pub fn registered_graph_json(graph_id: &str) -> Result<String, String> {
+    let value = serde_json::to_value(&*registered_graph(graph_id)?)
+        .map_err(|e| format!("Failed to serialize graph: {e}"))?;
+    serde_json::to_string_pretty(&crate::sort_json_keys(value))
+        .map_err(|e| format!("Failed to serialize graph: {e}"))
+}
+
+/// A registered graph's schema ([`StaticGraph::get_schema`]): every binding's
+/// `get_graph_schema`.
+pub fn registered_graph_schema(graph_id: &str) -> Result<serde_json::Value, String> {
+    Ok(registered_graph(graph_id)?.get_schema())
+}
+
+/// Set a registered graph's `descriptor_type` template, registering the
+/// changed graph: every binding's `set_descriptor_template`.
+pub fn set_registered_graph_descriptor_template(
+    graph_id: &str,
+    descriptor_type: &str,
+    template: &str,
+) -> Result<(), String> {
+    let mut graph = (*registered_graph(graph_id)?).clone();
+    graph.set_descriptor_template(descriptor_type, template)?;
+    register_graph_owned(graph);
+    Ok(())
+}
+
 // ============================================================================
 // Model Registry
 // ============================================================================

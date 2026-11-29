@@ -1887,14 +1887,8 @@ fn resolve_labels_in_tree(
 #[pyfunction]
 #[pyo3(signature = (graph_json,))]
 fn register_graph(graph_json: String) -> PyResult<String> {
-    let graph = AlizarinCoreStaticGraph::from_json_string(&graph_json).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to parse graph: {}", e))
-    })?;
-
-    let graph_id = graph.graphid.clone();
-    alizarin_core::register_graph_owned(graph);
-
-    Ok(graph_id)
+    alizarin_core::register_graph_from_json(&graph_json)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
 }
 
 /// Run a resource's Aggregate functions over a business-data file, streamed one
@@ -1980,18 +1974,12 @@ fn set_descriptor_template(
     descriptor_type: &str,
     string_template: &str,
 ) -> PyResult<()> {
-    let graph_arc = alizarin_core::get_graph(graph_id).ok_or_else(|| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Graph '{}' not found in registry",
-            graph_id
-        ))
-    })?;
-    let mut graph = (*graph_arc).clone();
-    graph
-        .set_descriptor_template(descriptor_type, string_template)
-        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    alizarin_core::register_graph_owned(graph);
-    Ok(())
+    alizarin_core::set_registered_graph_descriptor_template(
+        graph_id,
+        descriptor_type,
+        string_template,
+    )
+    .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
 }
 
 /// Register a datatype as a list type.
@@ -2087,9 +2075,6 @@ fn widget_mappings() -> Vec<(String, String)> {
     alizarin_core::widget_mappings()
 }
 
-// sort_json_keys is provided by alizarin_core::sort_json_keys
-use alizarin_core::sort_json_keys;
-
 /// Get the JSON representation of a registered graph.
 ///
 /// The output is deterministic (sorted keys) for reliable git diffing.
@@ -2109,23 +2094,8 @@ use alizarin_core::sort_json_keys;
 #[pyfunction]
 #[pyo3(signature = (graph_id,))]
 fn get_graph_json(graph_id: String) -> PyResult<String> {
-    let graph = alizarin_core::get_graph(&graph_id).ok_or_else(|| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Graph '{}' not registered. Call register_graph() first.",
-            graph_id
-        ))
-    })?;
-
-    // Serialize to Value first, then sort all keys for deterministic output
-    let value = serde_json::to_value(&*graph).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to serialize graph: {}", e))
-    })?;
-
-    let sorted = sort_json_keys(value);
-
-    serde_json::to_string_pretty(&sorted).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to serialize graph: {}", e))
-    })
+    alizarin_core::registered_graph_json(&graph_id)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
 }
 
 /// Get a simplified schema view of a registered graph showing node aliases and structure.
@@ -2343,6 +2313,26 @@ fn batch_merge_result_to_py(
 // Prebuild Exporter
 // ============================================================================
 
+/// The registered graphs `graph_ids` as prebuild files, `[{relativePath,
+/// content}]`, in memory: core's, as WASM's and NAPI's `exportGraphs`.
+#[pyfunction]
+fn export_graphs(py: Python, graph_ids: Vec<String>) -> PyResult<PyObject> {
+    let files = alizarin_core::export_graphs(&graph_ids)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
+    pythonize::pythonize(py, &files)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
+
+/// Every registered graph as prebuild files, in memory: core's, as WASM's
+/// and NAPI's `exportAllGraphs`.
+#[pyfunction]
+fn export_all_graphs(py: Python) -> PyResult<PyObject> {
+    let files = alizarin_core::export_all_graphs()
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
+    pythonize::pythonize(py, &files)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
+
 /// Export registered graphs to a directory.
 ///
 /// Classifies graphs as resource_models or branches based on `isresource`,
@@ -2495,6 +2485,8 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(get_registered_graph_ids, m)?)?;
 
     // Prebuild exporter / importer
+    m.add_function(wrap_pyfunction!(export_graphs, m)?)?;
+    m.add_function(wrap_pyfunction!(export_all_graphs, m)?)?;
     m.add_function(wrap_pyfunction!(export_graphs_to_dir, m)?)?;
     m.add_function(wrap_pyfunction!(export_all_graphs_to_dir, m)?)?;
     m.add_function(wrap_pyfunction!(export_collections_to_dir, m)?)?;

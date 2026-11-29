@@ -10,9 +10,8 @@ use alizarin_core::graph_mutator::{
     apply_mutations_create_from_json as core_apply_mutations_create,
     apply_mutations_from_json as core_apply_mutations,
     build_graph_from_instructions_json as core_build_from_instructions,
-    build_graph_from_instructions_with_extensions, generate_uuid_v5 as core_generate_uuid,
-    get_mutation_schema as core_get_schema, parse_instructions_from_csv, ExtensionMutationHandler,
-    MutationConformance, MutationError, MutatorOptions,
+    generate_uuid_v5 as core_generate_uuid, get_mutation_schema as core_get_schema,
+    ExtensionMutationHandler, MutationConformance, MutationError, MutatorOptions,
 };
 use alizarin_core::mutation_abi;
 use alizarin_core::ontology::OntologyValidator;
@@ -420,16 +419,9 @@ fn build_graph_from_csv(
         published_time: None,
     };
 
-    let instructions = parse_instructions_from_csv(csv_text)
+    // Core's, with the registered extension mutations, as on WASM and NAPI.
+    let graph = mutation_abi::build_graph_from_csv_with_registered_extensions(csv_text, options)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-
-    // Use the registered extension mutations, if there are any
-    let graph = mutation_abi::with_extension_mutations(|registry| {
-        let ext_registry = (!registry.list().is_empty()).then_some(registry);
-        build_graph_from_instructions_with_extensions(instructions, options, ext_registry)
-    })
-    .map_err(runtime_error)?
-    .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
     serde_json::to_string(&graph).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(

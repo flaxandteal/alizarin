@@ -181,12 +181,6 @@ REASONS = [
                             "python": "gap: label resolution is bound with a different signature per binding (A-6)"}),
     ("fn:build_alias_to_collection_map", {"python": "gap: label-resolution helpers not bound in Python (A-6)"}),
     ("fn:get_default_config_keys", {"python": "gap: label-resolution defaults not bound in Python (A-6)"}),
-    ("fn:*graph*", {"wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-                    "napi": "gap: graph registry, builders and exports are bound unevenly (A-6); js/csvModelLoader.ts falls back to WASM",
-                    "python": "gap: graph registry, builders and exports are bound unevenly (A-6)"}),
-    ("fn:set_descriptor_template", {"wasm": "gap: graph registry, builders and exports are bound unevenly (A-6)",
-                                    "napi": "gap: graph registry, builders and exports are bound unevenly (A-6)"}),
-    ("fn:validate_model_csvs", {"napi": "gap: missing on NAPI; js/csvModelLoader.ts validates through WASM even under NAPI"}),
     ("class:napiPrebuildExporter", {
         "wasm": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers",
         "python": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers"}),

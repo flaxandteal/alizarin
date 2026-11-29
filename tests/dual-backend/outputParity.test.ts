@@ -50,7 +50,7 @@ import {
   buildPrebuildExport,
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
-import { composeResourceLayers, buildGraphFromModelCsvs, buildResourcesFromBusinessCsv } from "../../js/csvModelLoader";
+import { composeResourceLayers, buildGraphFromModelCsvs, buildResourcesFromBusinessCsv, validateModelCsvs } from "../../js/csvModelLoader";
 import { resourceLifecycleState, transitionResourceLifecycle } from "../../js/lifecycle";
 
 const DIR = path.join(__dirname, "../data/output-parity");
@@ -336,6 +336,37 @@ function routes(): [string, string, () => any][] {
   const csvGraph = () =>
     buildGraphFromModelCsvs(csv("graph.csv"), csv("nodes.csv"), CSV_NAMESPACE, csv("collections.csv"));
   out.push(["buildGraphFromModelCsvs", "csv:graph", csvGraph]);
+  out.push([
+    "validateModelCsvs",
+    "csv:diagnostics",
+    () => validateModelCsvs(csv("graph.csv"), csv("nodes.csv"), csv("collections.csv")),
+  ]);
+  // Graphs built from instructions, unstamped; then the CSV one registered and
+  // read back through the registry, as core's.
+  const native: any = backend === "napi" ? getNapiModule() : wasm;
+  const fromCsv = () => native.buildGraphFromCsv(read("graph-instructions.csv"), { skip_publication: true });
+  out.push(["buildGraphFromCsv", "graph:fromCsv", () => fromCsv().toJSON()]);
+  out.push([
+    "buildGraphFromInstructions",
+    "graph:fromInstructions",
+    () => native.buildGraphFromInstructions(read("graph-instructions.json")).toJSON(),
+  ]);
+  out.push([
+    "graph registry",
+    "graph:registry",
+    () => {
+      const id = native.registerGraph(JSON.stringify(fromCsv().toJSON()));
+      const schema = native.getGraphSchema(id);
+      native.setDescriptorTemplate(id, "name", "<Name>");
+      return {
+        exported: native.exportGraphs([id]),
+        id,
+        json: native.getGraphJson(id),
+        registered: native.getRegisteredGraphIds().includes(id),
+        schema,
+      };
+    },
+  ]);
   out.push([
     "buildResourcesFromBusinessCsv",
     "csv:business_data",

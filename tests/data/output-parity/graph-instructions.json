@@ -1,0 +1,7 @@
+{
+  "instructions": [
+    {"action": "create_model", "subject": "monument", "object": "", "params": {"name": "Monument"}},
+    {"action": "add_node", "subject": "monument", "object": "name", "params": {"name": "Name", "datatype": "string", "cardinality": "n"}}
+  ],
+  "options": {"autocreate_card": true, "autocreate_widget": true, "skip_publication": true}
+}

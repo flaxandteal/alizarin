@@ -6,8 +6,8 @@
  * nodes.csv, collections.csv) and builds an Arches resource model graph
  * with SKOS collections.
  *
- * The build functions route to native NAPI implementations when that backend
- * is active and exposes them; validateModelCsvs always uses WASM.
+ * Each function routes to the native NAPI implementation when that backend
+ * is active and exposes it.
  *
  * @module csvModelLoader
  */
@@ -67,6 +67,12 @@ export function validateModelCsvs(
   nodesCsv: string,
   collectionsCsv?: string,
 ): CsvModelDiagnostic[] {
+  if (getBackend() === 'napi') {
+    const napi = getNapiModule();
+    if (napi?.validateModelCsvs) {
+      return napi.validateModelCsvs(graphCsv, nodesCsv, collectionsCsv ?? null);
+    }
+  }
   return wasmValidate(graphCsv, nodesCsv, collectionsCsv ?? null);
 }
 

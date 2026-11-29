@@ -386,6 +386,44 @@ def routes():
         )
 
     out.append(("build_graph_from_model_csvs", "csv:graph", csv_graph))
+    out.append(
+        (
+            "validate_model_csvs",
+            "csv:diagnostics",
+            lambda: json.loads(alizarin.validate_model_csvs(csv("graph.csv"), csv("nodes.csv"), csv("collections.csv"))),
+        )
+    )
+
+    # Graphs built from instructions, unstamped; then the CSV one registered and
+    # read back through the registry, as core's.
+    def data(name):
+        with open(os.path.join(DATA_DIR, name), encoding="utf-8") as f:
+            return f.read()
+
+    def from_csv():
+        return alizarin.build_graph_from_csv(data("graph-instructions.csv"), skip_publication=True)
+
+    def graph_registry():
+        graph_id = alizarin.register_graph(from_csv())
+        schema = alizarin.get_graph_schema(graph_id)
+        alizarin.set_descriptor_template(graph_id, "name", "<Name>")
+        return {
+            "exported": alizarin.export_graphs([graph_id]),
+            "id": graph_id,
+            "json": alizarin.get_graph_json(graph_id),
+            "registered": graph_id in alizarin.get_registered_graph_ids(),
+            "schema": schema,
+        }
+
+    out.append(("build_graph_from_csv", "graph:fromCsv", lambda: json.loads(from_csv())))
+    out.append(
+        (
+            "build_graph_from_instructions",
+            "graph:fromInstructions",
+            lambda: json.loads(alizarin.build_graph_from_instructions(data("graph-instructions.json"))),
+        )
+    )
+    out.append(("graph registry", "graph:registry", graph_registry))
     out.append(("build_resources_from_business_csv", "csv:business_data", csv_business_data))
     layer_text = json.dumps(LAYER)
     out.append(("merge_resources", "merged", lambda: alizarin.merge_resources(f"[{resource_text},{layer_text}]")))

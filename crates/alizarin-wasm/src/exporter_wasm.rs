@@ -45,3 +45,39 @@ pub fn build_prebuild_export(
 pub fn get_registered_graph_ids() -> Vec<String> {
     alizarin_core::get_registered_graph_ids()
 }
+
+// The graph registry: core's, as NAPI's and Python's.
+
+/// Parse a graph (the graph, or `{graph: [graph]}`) and register it: its id.
+#[wasm_bindgen(js_name = registerGraph)]
+pub fn register_graph(graph_json: &str) -> Result<String, JsError> {
+    alizarin_core::register_graph_from_json(graph_json).map_err(|e| JsError::new(&e))
+}
+
+/// A registered graph as pretty JSON, its keys sorted.
+#[wasm_bindgen(js_name = getGraphJson)]
+pub fn get_graph_json(graph_id: &str) -> Result<String, JsError> {
+    alizarin_core::registered_graph_json(graph_id).map_err(|e| JsError::new(&e))
+}
+
+/// A registered graph's schema: its node aliases and structure.
+#[wasm_bindgen(js_name = getGraphSchema)]
+pub fn get_graph_schema(graph_id: &str) -> Result<JsValue, JsError> {
+    to_js(&alizarin_core::registered_graph_schema(graph_id).map_err(|e| JsError::new(&e))?)
+}
+
+/// Set a registered graph's descriptor template (`slug`, `name`,
+/// `description`, `map_popup`), `<Node Name>` placeholders and all.
+#[wasm_bindgen(js_name = setDescriptorTemplate)]
+pub fn set_descriptor_template(
+    graph_id: &str,
+    descriptor_type: &str,
+    string_template: &str,
+) -> Result<(), JsError> {
+    alizarin_core::set_registered_graph_descriptor_template(
+        graph_id,
+        descriptor_type,
+        string_template,
+    )
+    .map_err(|e| JsError::new(&e))
+}

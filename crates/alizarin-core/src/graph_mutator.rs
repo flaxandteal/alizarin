@@ -4556,6 +4556,12 @@ pub struct MutationRequestOptions {
     /// Automatically add default widgets to cards
     #[serde(default = "default_true")]
     pub autocreate_widget: bool,
+    /// Leave the built graph without a publication stamp
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub skip_publication: bool,
+    /// Stamp the publication with this time rather than now
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published_time: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -4568,8 +4574,8 @@ impl From<MutationRequestOptions> for MutatorOptions {
             autocreate_card: opts.autocreate_card,
             autocreate_widget: opts.autocreate_widget,
             ontology_validator: None,
-            skip_publication: false,
-            published_time: None,
+            skip_publication: opts.skip_publication,
+            published_time: opts.published_time,
         }
     }
 }
@@ -5851,8 +5857,19 @@ pub fn build_graph_from_instructions_csv(
     csv_text: &str,
     options: MutatorOptions,
 ) -> Result<StaticGraph, String> {
+    build_graph_from_instructions_csv_with_extensions(csv_text, options, None)
+}
+
+/// [`build_graph_from_instructions_csv`], dispatching actions it doesn't know
+/// to `registry`'s extension mutations: every binding's `build_graph_from_csv`.
+pub fn build_graph_from_instructions_csv_with_extensions(
+    csv_text: &str,
+    options: MutatorOptions,
+    registry: Option<&ExtensionMutationRegistry>,
+) -> Result<StaticGraph, String> {
     let instructions = parse_instructions_from_csv(csv_text)?;
-    build_graph_from_instructions(instructions, options)
+    let registry = registry.filter(|r| !r.list().is_empty());
+    build_graph_from_instructions_with_extensions(instructions, options, registry)
 }
 
 /// Apply a list of instructions to a graph
