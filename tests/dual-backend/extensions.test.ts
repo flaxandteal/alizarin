@@ -172,11 +172,11 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
       resourceinstance: { graph_id: graph.graphid, resourceinstanceid: RESOURCE_ID, name: "Record" },
       tiles: asset.$.resource.tiles.map((t: any) => (t.toJSON ? t.toJSON() : t)),
     };
-    const tree = tilesToTree(JSON.stringify(resource), graph);
+    const tree = tilesToTree(JSON.stringify(resource));
     // References go in as clm takes them (list item ids; the native handlers
     // refuse pre-formed reference objects as input).
     tree.kind = [REFERENCE[0].labels[0].list_item_id, second.labels[0].list_item_id];
-    const tiles = treeToTiles(JSON.stringify(tree), graph, false, true).business_data.resources[0].tiles;
+    const tiles = treeToTiles(JSON.stringify(tree), graph.graphid).business_data.resources[0].tiles;
     const kind = asset.__.getNodeObjectsByAlias().get("kind");
     const files = asset.__.getNodeObjectsByAlias().get("attachments");
     const valuesOf = (node: any) => tiles.filter((t: any) => node.nodeid in t.data).map((t: any) => t.data[node.nodeid]);
@@ -207,9 +207,9 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
       const fromCsv = buildResourcesFromBusinessCsv(`ResourceID,kind\nr1,${item.value}\n`, graphJson, [], "en", true);
       expect(references(fromCsv.business_data.resources[0])).toEqual(expected);
 
-      const graph = parseStaticGraph(JSON.stringify({ graph: [graphJson] }));
+      const graphId = native.registerGraph(JSON.stringify(graphJson));
       const tree = { resourceinstanceid: RESOURCE_ID, kind: [item.value] };
-      const fromTree = treeToTiles(JSON.stringify(tree), graph, false, true).business_data.resources[0];
+      const fromTree = treeToTiles(JSON.stringify(tree), graphId).business_data.resources[0];
       expect(references(fromTree)).toEqual(expected);
     } finally {
       native.clearGlobalRdmCache();
@@ -222,7 +222,7 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     const asset = await record();
     const graph = asset.__.graph;
     const tree = { kind: [REFERENCE[0]] };
-    expect(() => treeToTiles(JSON.stringify(tree), graph, false, true)).toThrow(
+    expect(() => treeToTiles(JSON.stringify(tree), graph.graphid)).toThrow(
       /Pre-formed reference objects are not valid input/,
     );
   });

@@ -29,13 +29,13 @@ graph_id = alizarin.register_graph(graph_json)
 # Convert tiles to a nested JSON tree (returns a dict)
 with open("resource.json") as f:
     resource_json = f.read()
-tree = alizarin.tiles_to_json_tree(resource_json)
+tree = alizarin.tiles_to_tree(resource_json)
 print(tree)
 
-# Convert back to tiles (json_tree_to_tiles takes a JSON string)
+# Convert back to tiles (tree_to_tiles takes a JSON string)
 resource_id = tree["resourceinstanceid"]
-tiles = alizarin.json_tree_to_tiles(
-    json.dumps(tree), resource_id, graph_id,
+tiles = alizarin.tree_to_tiles(
+    json.dumps(tree), graph_id, resource_id,
     from_camel=True, strict=False
 )
 ```
@@ -85,8 +85,8 @@ state = alizarin.resource_lifecycle_state(json.dumps(resource), json.dumps(graph
 | `build_tree_from_tiles(tiles_json, resource_id, graph_id)` | Pre-extracted tiles to tree |
 | `batch_tiles_to_trees(resources_json, strict=True)` | Parallel batch tiles-to-tree conversion: `{success, results, count, errors, error_count}` |
 | `cards_to_tree(resource_json)` | Tiles to card-structured tree, as for `tiles_to_tree` |
-| `tree_to_tiles(tree_json, resource_id, graph_id, from_camel, strict, rdm_cache, id_key, scopes, tile_namespace)` | Tree back to tiles format; concept labels and ids resolve in their node's own collection (to value ids), extension values through their handlers |
-| `batch_trees_to_tiles(trees, graph_id, from_camel, strict, ...)` | Parallel batch conversion |
+| `tree_to_tiles(tree_json, graph_id, resource_id=None, id_key=None, from_camel=False, strict=True, random_ids=False, scopes=None, tile_namespace=None)` | Tree back to tiles format; concept labels and ids resolve in their node's own collection (to value ids), extension values through their handlers. `RustRdmCache.tree_to_tiles` resolves against that cache first |
+| `batch_trees_to_tiles(trees_json, graph_id, id_keys=None, from_camel=False, strict=True, random_ids=False, resolve_markers=True, scopes=None, skip_extensions=False, tile_namespace=None)` | Parallel batch conversion (and `RustRdmCache.batch_trees_to_tiles`) |
 
 ### Graph & Resource Registry
 

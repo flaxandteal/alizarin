@@ -1045,6 +1045,11 @@
           "python": "add_from_skos_xml"
         },
         {
+          "wasm": "batchTreesToTiles",
+          "napi": "batchTreesToTiles",
+          "python": "batch_trees_to_tiles"
+        },
+        {
           "wasm": "clear",
           "napi": "clear",
           "python": "clear"
@@ -1149,6 +1154,11 @@
           "wasm": "searchAll",
           "napi": "searchAll",
           "python": "search_all"
+        },
+        {
+          "wasm": "treeToTiles",
+          "napi": "treeToTiles",
+          "python": "tree_to_tiles"
         },
         {
           "wasm": "updateCollection",

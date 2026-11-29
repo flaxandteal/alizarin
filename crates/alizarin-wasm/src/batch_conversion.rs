@@ -1,6 +1,4 @@
-use std::ops::Deref;
-
-use crate::graph::StaticGraph;
+use alizarin_core::conversion_defaults as defaults;
 use serde_json::Value;
 
 /// Batch conversion functions for WASM - parallel processing
@@ -9,63 +7,109 @@ use serde_json::Value;
 /// in parallel, matching the Python API and enabling optimized bulk operations.
 use wasm_bindgen::prelude::*;
 
-/// Single tree to tiles conversion with from_camel and strict parameters
-///
-/// This provides a more complete API than the basic json_conversion functions.
+/// Parse an optional JSON argument (`what` names it in the error).
+fn parse_json(json: Option<String>, what: &str) -> Result<Option<Value>, JsError> {
+    json.map(|s| serde_json::from_str(&s))
+        .transpose()
+        .map_err(|e| JsError::new(&format!("Failed to parse {what}: {e}")))
+}
+
+/// Single tree to tiles conversion, against registered graph `graph_id`.
 ///
 /// Args:
 ///     tree_json: Single tree structure as JSON string
-///     graph: StaticGraph wrapper
-///     from_camel: If true, convert keys from camelCase to snake_case
-///     strict: If true, fail on any validation error
+///     graph_id: Graph ID (registered with registerGraph)
+///     resource_id: The resource's id, when the tree has none
 ///     id_key: Optional key for deterministic UUID v5 resourceinstanceid generation
+///     from_camel: If true, convert keys from camelCase to snake_case (default false)
+///     strict: If true, fail on any validation error (default true)
+///     random_ids: If true, random ids rather than deterministic (default false)
+///     scopes: Optional JSON set as every resource's scopes
 ///     tile_namespace: Optional layer namespace (a UUID). Given, cardinality-n
 ///         tile ids are derived so the same tree yields the same ids; each layer
 ///         must use its own. Omitted, they stay random.
 ///
+/// Concept values resolve against the global RDM cache; a cache's own
+/// `treeToTiles` uses that cache first. As NAPI's and Python's.
+///
 /// Returns:
 ///     BusinessDataWrapper format: {business_data: {resources: [...]}}
 #[wasm_bindgen(js_name = treeToTiles)]
-pub fn tree_to_tiles_enhanced(
+#[allow(clippy::too_many_arguments)]
+pub fn tree_to_tiles(
     tree_json: &str,
-    graph: &StaticGraph,
-    from_camel: bool,
-    strict: bool,
+    graph_id: &str,
+    resource_id: Option<String>,
     id_key: Option<String>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
     random_ids: Option<bool>,
+    scopes: Option<String>,
     tile_namespace: Option<String>,
 ) -> Result<JsValue, JsError> {
-    let opts = alizarin_core::TreeToTilesOptions {
-        id_key: id_key.as_deref(),
+    tree_to_tiles_against(
+        None,
+        tree_json,
+        graph_id,
+        resource_id,
+        id_key,
         from_camel,
         strict,
-        random_ids: random_ids.unwrap_or(true),
+        random_ids,
+        scopes,
+        tile_namespace,
+    )
+}
+
+/// [`tree_to_tiles`] against `cache` first (None: the global cache).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn tree_to_tiles_against(
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    tree_json: &str,
+    graph_id: &str,
+    resource_id: Option<String>,
+    id_key: Option<String>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
+    random_ids: Option<bool>,
+    scopes: Option<String>,
+    tile_namespace: Option<String>,
+) -> Result<JsValue, JsError> {
+    let scopes = parse_json(scopes, "scopes")?;
+    let opts = alizarin_core::TreeToTilesOptions {
+        resource_id: resource_id.as_deref(),
+        id_key: id_key.as_deref(),
+        from_camel: from_camel.unwrap_or(defaults::FROM_CAMEL),
+        strict: strict.unwrap_or(defaults::STRICT),
+        random_ids: random_ids.unwrap_or(defaults::RANDOM_IDS),
+        scopes: scopes.as_ref(),
         tile_namespace: tile_namespace.as_deref(),
-        ..Default::default()
     };
     let ext_registry = crate::extension_registry::build_extension_registry();
-    let wrapper =
-        alizarin_core::tree_to_tiles_from_json(tree_json, graph, &opts, Some(&ext_registry), None)
-            .map_err(|e| JsError::new(&e))?;
+    let wrapper = alizarin_core::tree_to_tiles_registered(
+        tree_json,
+        graph_id,
+        &opts,
+        Some(&ext_registry),
+        cache,
+    )
+    .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&wrapper)
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
 }
 
-/// Single tiles to tree conversion
+/// Single tiles to tree conversion, against the registered graph the
+/// resource names.
 ///
 /// Args:
 ///     resource_json: Single resource as JSON string: StaticResource, or flat
 ///         `{resourceinstanceid, graph_id, tiles}` (see core's `resource_for_tree`)
-///     graph: StaticGraph wrapper
 ///
 /// Returns:
 ///     Tree structure with resourceinstanceid and graph_id metadata
 #[wasm_bindgen(js_name = tilesToTree)]
-pub fn tiles_to_tree_enhanced(
-    resource_json: &str,
-    graph: &StaticGraph,
-) -> Result<JsValue, JsError> {
-    let tree = alizarin_core::tiles_to_tree_from_json(resource_json, graph.deref())
+pub fn tiles_to_tree(resource_json: &str) -> Result<JsValue, JsError> {
+    let tree = alizarin_core::tiles_to_tree_from_json_registered(resource_json)
         .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&tree)
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
@@ -114,31 +158,38 @@ pub(crate) fn validate_concept_values_against(
 /// nested child cards.
 ///
 /// Args:
-///     resource_json: Resource JSON string (same format as tilesToTree)
-///     graph: StaticGraph wrapper (must have cards loaded)
+///     resource_json: Resource JSON string (same format as tilesToTree); its
+///         registered graph must have cards loaded
 ///
 /// Returns:
 ///     Card-structured tree with widgets and nested cards
 #[wasm_bindgen(js_name = cardsToTree)]
-pub fn cards_to_tree(resource_json: &str, graph: &StaticGraph) -> Result<JsValue, JsError> {
-    let tree = alizarin_core::cards_to_tree_from_json(resource_json, graph.deref())
+pub fn cards_to_tree(resource_json: &str) -> Result<JsValue, JsError> {
+    let tree = alizarin_core::cards_to_tree_from_json_registered(resource_json)
         .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&tree)
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
 }
 
-/// Batch convert multiple JSON trees to tiles in parallel
+/// Batch convert multiple JSON trees to tiles in parallel, against registered
+/// graph `graph_id`.
 ///
 /// Args:
 ///     trees_json: Array of tree structures as JSON string
-///     graph: StaticGraph wrapper
-///     from_camel: If true, convert keys from camelCase to snake_case
-///     strict: If true, fail on any validation error
-///     id_keys_json: Optional JSON array of keys for deterministic UUID v5 generation (one per tree)
-///     random_ids: Optional boolean - if not True and no id_keys, will try to use `slug`
-///         descriptor with uuid5, erroring instead of using uuid4.
+///     graph_id: Graph ID (registered with registerGraph)
+///     id_keys: Optional keys for deterministic UUID v5 generation (one per tree)
+///     from_camel: If true, convert keys from camelCase to snake_case (default false)
+///     strict: If true, fail on any validation error (default true)
+///     random_ids: If true, random ids; otherwise (the default) and with no
+///         id_keys, the `slug` descriptor with uuid5, erroring instead of uuid4
+///     resolve_markers: Resolve extension markers (default true)
+///     scopes: Optional JSON set as every resource's scopes
+///     skip_extensions: Skip extension coercion (default false)
 ///     tile_namespace: Optional layer namespace for derived cardinality-n tile
 ///         ids, as for `treeToTiles`.
+///
+/// Concept values resolve against the global RDM cache; a cache's own
+/// `batchTreesToTiles` uses that cache first.
 ///
 /// Returns:
 ///     {business_data: {resources: [...]}, errors, error_count, warnings, warning_count}
@@ -147,64 +198,90 @@ pub fn cards_to_tree(resource_json: &str, graph: &StaticGraph) -> Result<JsValue
 #[allow(clippy::too_many_arguments)]
 pub fn batch_trees_to_tiles(
     trees_json: &str,
-    graph: &StaticGraph,
-    from_camel: bool,
-    strict: bool,
-    id_keys_json: Option<String>,
+    graph_id: &str,
+    id_keys: Option<Vec<String>>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
     random_ids: Option<bool>,
     resolve_markers: Option<bool>,
-    scopes_json: Option<String>,
+    scopes: Option<String>,
+    skip_extensions: Option<bool>,
     tile_namespace: Option<String>,
 ) -> Result<JsValue, JsError> {
-    let id_keys: Option<Vec<String>> = id_keys_json
-        .map(|json| serde_json::from_str(&json))
-        .transpose()
-        .map_err(|e| JsError::new(&format!("Failed to parse id_keys: {}", e)))?;
-    let scopes: Option<Value> = scopes_json
-        .map(|s| serde_json::from_str(&s))
-        .transpose()
-        .map_err(|e| JsError::new(&format!("Failed to parse scopes: {}", e)))?;
-    let opts = alizarin_core::BatchOptions {
-        graph_id: graph.graph_id(),
+    batch_trees_to_tiles_against(
+        None,
+        trees_json,
+        graph_id,
+        id_keys,
         from_camel,
         strict,
-        random_ids: random_ids.unwrap_or(false),
-        resolve_markers: resolve_markers.unwrap_or(false),
+        random_ids,
+        resolve_markers,
+        scopes,
+        skip_extensions,
+        tile_namespace,
+    )
+}
+
+/// [`batch_trees_to_tiles`] against `cache` first (None: the global cache).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn batch_trees_to_tiles_against(
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    trees_json: &str,
+    graph_id: &str,
+    id_keys: Option<Vec<String>>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
+    random_ids: Option<bool>,
+    resolve_markers: Option<bool>,
+    scopes: Option<String>,
+    skip_extensions: Option<bool>,
+    tile_namespace: Option<String>,
+) -> Result<JsValue, JsError> {
+    let scopes = parse_json(scopes, "scopes")?;
+    let opts = alizarin_core::BatchOptions {
+        graph_id,
+        from_camel: from_camel.unwrap_or(defaults::FROM_CAMEL),
+        strict: strict.unwrap_or(defaults::STRICT),
+        random_ids: random_ids.unwrap_or(defaults::RANDOM_IDS),
+        resolve_markers: resolve_markers.unwrap_or(defaults::RESOLVE_MARKERS),
         id_keys: id_keys.as_deref(),
         scopes: scopes.as_ref(),
         tile_namespace: tile_namespace.as_deref(),
     };
-    let ext_registry = crate::extension_registry::build_extension_registry();
-    let output = alizarin_core::batch_trees_to_tiles_from_json(
+    let ext_registry = (!skip_extensions.unwrap_or(defaults::SKIP_EXTENSIONS))
+        .then(crate::extension_registry::build_extension_registry);
+    let output = alizarin_core::batch_trees_to_tiles_registered(
         trees_json,
-        graph,
         &opts,
-        Some(&ext_registry),
-        None,
+        ext_registry.as_ref(),
+        cache,
     )
     .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&output)
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
 }
 
-/// Batch convert multiple tiled resources to JSON trees
+/// Batch convert multiple tiled resources to JSON trees, each against the
+/// registered graph it names.
 ///
 /// Args:
 ///     resources_json: Array of resources as JSON string
-///     graph: StaticGraph wrapper
-///     strict: If true, fail on any conversion error
+///     strict: If true, fail on any conversion error (default true)
 ///
 /// Returns:
 ///     {success: bool, results: [...], count: N, errors: [...], error_count: M}
 #[wasm_bindgen(js_name = batchTilesToTrees)]
 pub fn batch_tiles_to_trees(
     resources_json: &str,
-    graph: &StaticGraph,
-    strict: bool,
+    strict: Option<bool>,
 ) -> Result<JsValue, JsError> {
-    let output =
-        alizarin_core::batch_tiles_to_trees_from_json(resources_json, Some(graph.deref()), strict)
-            .map_err(|e| JsError::new(&e))?;
+    let output = alizarin_core::batch_tiles_to_trees_from_json(
+        resources_json,
+        None,
+        strict.unwrap_or(defaults::STRICT),
+    )
+    .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&output)
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
 }

@@ -698,28 +698,36 @@ export function describeFieldGroup(
 }
 
 /**
- * Trees to tiles, and resource merging, by core on either backend; the
- * arguments are WASM's (graph: the active backend's StaticGraph). Each
- * returns core's JSON: `{business_data: {resources}}`; batch adds `errors`,
- * `error_count`, `warnings`, `warning_count`; merges give `{resource,
- * warnings}` / `{resources, warnings}`.
+ * Trees to tiles, and resource merging, by core on either backend, against
+ * registered graph `graphId` (`registerGraph`), with the arguments and
+ * defaults every binding has (fromCamel false, strict true, randomIds false,
+ * resolveMarkers true, skipExtensions false). Concept values resolve against
+ * the global RDM cache (a cache's own `treeToTiles` / `batchTreesToTiles` uses
+ * that cache first). Each returns core's JSON: `{business_data: {resources}}`;
+ * batch adds `errors`, `error_count`, `warnings`, `warning_count`; merges give
+ * `{resource, warnings}` / `{resources, warnings}`.
  */
 export function treeToTiles(
-  treeJson: string, graph: any, fromCamel: boolean, strict: boolean,
-  idKey?: string | null, randomIds?: boolean | null, tileNamespace?: string | null,
+  treeJson: string, graphId: string, resourceId?: string | null, idKey?: string | null,
+  fromCamel?: boolean | null, strict?: boolean | null, randomIds?: boolean | null,
+  scopes?: string | null, tileNamespace?: string | null,
 ): any {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
-  return module.treeToTiles(treeJson, graph, fromCamel, strict, idKey, randomIds, tileNamespace);
+  return module.treeToTiles(
+    treeJson, graphId, resourceId, idKey, fromCamel, strict, randomIds, scopes, tileNamespace,
+  );
 }
 
 export function batchTreesToTiles(
-  treesJson: string, graph: any, fromCamel: boolean, strict: boolean,
-  idKeysJson?: string | null, randomIds?: boolean | null, resolveMarkers?: boolean | null,
-  scopesJson?: string | null, tileNamespace?: string | null,
+  treesJson: string, graphId: string, idKeys?: string[] | null,
+  fromCamel?: boolean | null, strict?: boolean | null, randomIds?: boolean | null,
+  resolveMarkers?: boolean | null, scopes?: string | null, skipExtensions?: boolean | null,
+  tileNamespace?: string | null,
 ): any {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
   return module.batchTreesToTiles(
-    treesJson, graph, fromCamel, strict, idKeysJson, randomIds, resolveMarkers, scopesJson, tileNamespace,
+    treesJson, graphId, idKeys, fromCamel, strict, randomIds, resolveMarkers, scopes, skipExtensions,
+    tileNamespace,
   );
 }
 
@@ -844,44 +852,32 @@ export function getRdmNamespaceRaw(): string | null {
 
 /**
  * One resource's JSON (a StaticResource, or flat `{resourceinstanceid,
- * graph_id, tiles}`) as a node tree. WASM converts against `graph`; NAPI
- * against the registered graph the resource names (registered when a
- * `ResourceModelWrapper` is made for it). Core does the work on both.
+ * graph_id, tiles}`) as a node tree, against the registered graph the
+ * resource names (registered when a `ResourceModelWrapper` is made for it, or
+ * with `registerGraph`). Core does the work, on either backend.
  */
-export function tilesToTree(resourceJson: string, graph: any): any {
-  if (_backend === 'napi') {
-    const napi = getNapiModule();
-    if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    return napi.tilesToTree(resourceJson);
-  }
-  return getWasmModule().tilesToTree(resourceJson, graph);
+export function tilesToTree(resourceJson: string): any {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.tilesToTree(resourceJson);
 }
 
 /**
  * One resource's JSON as a card tree (`{resourceinstance, cards}`), as for
  * `tilesToTree`.
  */
-export function cardsToTree(resourceJson: string, graph: any): any {
-  if (_backend === 'napi') {
-    const napi = getNapiModule();
-    if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    return napi.cardsToTree(resourceJson);
-  }
-  return getWasmModule().cardsToTree(resourceJson, graph);
+export function cardsToTree(resourceJson: string): any {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.cardsToTree(resourceJson);
 }
 
 /**
  * Each resource of a JSON array as a node tree, as for `tilesToTree`:
- * `{success, results, count, errors, error_count}`. Strict, the first
- * failure throws.
+ * `{success, results, count, errors, error_count}`. Strict (the default), the
+ * first failure throws.
  */
-export function batchTilesToTrees(resourcesJson: string, graph: any, strict: boolean): any {
-  if (_backend === 'napi') {
-    const napi = getNapiModule();
-    if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    return napi.batchTilesToTrees(resourcesJson, strict);
-  }
-  return getWasmModule().batchTilesToTrees(resourcesJson, graph, strict);
+export function batchTilesToTrees(resourcesJson: string, strict?: boolean | null): any {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.batchTilesToTrees(resourcesJson, strict);
 }
 
 /**

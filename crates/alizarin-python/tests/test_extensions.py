@@ -120,7 +120,7 @@ def test_a_reference_label_becomes_arches_reference_from_a_csv_and_from_a_tree(r
 
         graph_id = alizarin.register_graph(json.dumps(graph))
         from_tree = alizarin.tree_to_tiles(
-            json.dumps({"kind": [item["value"]]}), RESOURCE_ID, graph_id, strict=True,
+            json.dumps({"kind": [item["value"]]}), graph_id, RESOURCE_ID, strict=True,
         )
         as_expected(references(from_tree["business_data"]["resources"][0]))
     finally:
@@ -197,7 +197,7 @@ def test_a_list_datatypes_value_converts_tiles_to_tree_and_back_as_one_value():
         # References go in as clm takes them (list item ids; its handler
         # refuses pre-formed reference objects as input).
         tree["kind"] = [r["labels"][0]["list_item_id"] for r in (REFERENCE[0], second)]
-        result = alizarin.tree_to_tiles(json.dumps(tree), RESOURCE_ID, graph["graphid"])
+        result = alizarin.tree_to_tiles(json.dumps(tree), graph["graphid"], RESOURCE_ID)
         tiles = result["business_data"]["resources"][0]["tiles"]
         nodes = {n["alias"]: n for n in graph["nodes"] if n.get("alias")}
 

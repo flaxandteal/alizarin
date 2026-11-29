@@ -449,8 +449,8 @@ def test_resolve_labels_function():
     # The label resolves as the tree converts, to the value id (as Arches
     # stores a concept), in the node's own collection.
     graph_id = alizarin.register_graph(graph_json)
-    tiles = alizarin.tree_to_tiles(
-        tree_json, "0c0c0c0c-0000-4000-8000-000000000002", graph_id, rdm_cache=cache, strict=True
+    tiles = cache.tree_to_tiles(
+        tree_json, graph_id, "0c0c0c0c-0000-4000-8000-000000000002", strict=True
     )
     node_id = concept_node["nodeid"]
     values = [

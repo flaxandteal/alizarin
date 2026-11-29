@@ -220,7 +220,7 @@ def routes():
             "tree_to_tiles",
             "tiles:tree",
             lambda: alizarin.tree_to_tiles(
-                tree_text(), resource_id, GRAPH["graphid"], strict=True, tile_namespace=tile_namespace
+                tree_text(), GRAPH["graphid"], resource_id, strict=True, tile_namespace=tile_namespace
             ),
         )
     )
@@ -452,8 +452,8 @@ def routes():
             }
             tiles = alizarin.tree_to_tiles(
                 json.dumps(tree),
-                tree["resourceinstanceid"],
                 graph_id,
+                tree["resourceinstanceid"],
                 strict=True,
                 tile_namespace=tile_namespace,
             )

@@ -1299,6 +1299,87 @@ impl RdmCache {
             .map_err(value_error)
     }
 
+    /// The free `tree_to_tiles` (same arguments), its concept values resolving
+    /// against this cache first, as WASM's and NAPI's.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (
+        tree_json, graph_id, resource_id=None, id_key=None,
+        from_camel=alizarin_core::conversion_defaults::FROM_CAMEL,
+        strict=alizarin_core::conversion_defaults::STRICT,
+        random_ids=alizarin_core::conversion_defaults::RANDOM_IDS,
+        scopes=None, tile_namespace=None,
+    ))]
+    fn tree_to_tiles(
+        &self,
+        py: Python,
+        tree_json: &str,
+        graph_id: &str,
+        resource_id: Option<String>,
+        id_key: Option<String>,
+        from_camel: bool,
+        strict: bool,
+        random_ids: bool,
+        scopes: Option<String>,
+        tile_namespace: Option<String>,
+    ) -> PyResult<PyObject> {
+        crate::tree_to_tiles_against(
+            py,
+            Some(&self.inner),
+            tree_json,
+            graph_id,
+            resource_id,
+            id_key,
+            from_camel,
+            strict,
+            random_ids,
+            scopes,
+            tile_namespace,
+        )
+    }
+
+    /// The free `batch_trees_to_tiles` (same arguments), its concept values
+    /// resolving against this cache first, as WASM's and NAPI's.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (
+        trees_json, graph_id, id_keys=None,
+        from_camel=alizarin_core::conversion_defaults::FROM_CAMEL,
+        strict=alizarin_core::conversion_defaults::STRICT,
+        random_ids=alizarin_core::conversion_defaults::RANDOM_IDS,
+        resolve_markers=alizarin_core::conversion_defaults::RESOLVE_MARKERS,
+        scopes=None,
+        skip_extensions=alizarin_core::conversion_defaults::SKIP_EXTENSIONS,
+        tile_namespace=None,
+    ))]
+    fn batch_trees_to_tiles(
+        &self,
+        py: Python,
+        trees_json: &str,
+        graph_id: &str,
+        id_keys: Option<Vec<String>>,
+        from_camel: bool,
+        strict: bool,
+        random_ids: bool,
+        resolve_markers: bool,
+        scopes: Option<String>,
+        skip_extensions: bool,
+        tile_namespace: Option<String>,
+    ) -> PyResult<PyObject> {
+        crate::batch_trees_to_tiles_against(
+            py,
+            Some(&self.inner),
+            trees_json,
+            graph_id,
+            id_keys,
+            from_camel,
+            strict,
+            random_ids,
+            resolve_markers,
+            scopes,
+            skip_extensions,
+            tile_namespace,
+        )
+    }
+
     /// Business data's concept values (JSON: resources, or a business data
     /// file) checked against this cache, else the global one, each in its
     /// node's collection on registered graph `graph_id`:

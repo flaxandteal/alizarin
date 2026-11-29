@@ -1951,6 +1951,18 @@ pub fn batch_convert_trees(
     })
 }
 
+/// Every binding's defaults for tree-to-tiles conversion, single and batch
+/// (each binding's arguments default to these).
+pub mod conversion_defaults {
+    pub const FROM_CAMEL: bool = false;
+    pub const STRICT: bool = true;
+    /// Deterministic ids (from `id_key`, else the slug), not random ones.
+    pub const RANDOM_IDS: bool = false;
+    /// Extension markers resolved, so a reference is Arches' reference.
+    pub const RESOLVE_MARKERS: bool = true;
+    pub const SKIP_EXTENSIONS: bool = false;
+}
+
 /// Options for [`tree_to_tiles_from_json`]: [`convert_single_tree`]'s, plus
 /// the resource's id (when the tree lacks one) and scopes.
 #[derive(Debug, Default)]
@@ -1974,14 +1986,14 @@ pub fn tree_to_tiles_from_json(
     graph: &StaticGraph,
     opts: &TreeToTilesOptions,
     ext_registry: Option<&ExtensionTypeRegistry>,
-    cache: Option<Arc<crate::RdmCache>>,
+    cache: Option<&crate::RdmCache>,
 ) -> Result<BusinessDataWrapper, String> {
     let mut tree: Value =
         serde_json::from_str(tree_json).map_err(|e| format!("Failed to parse tree: {e}"))?;
     if let (Some(id), Value::Object(map)) = (opts.resource_id, &mut tree) {
         map.insert("resourceinstanceid".into(), Value::String(id.into()));
     }
-    let concepts = crate::label_resolution::ConceptSources::new(cache.as_deref(), None);
+    let concepts = crate::label_resolution::ConceptSources::new(cache, None);
     let mut resource = convert_single_tree(
         &tree,
         graph,
@@ -2024,11 +2036,11 @@ pub fn batch_trees_to_tiles_from_json(
     graph: &StaticGraph,
     opts: &BatchOptions,
     ext_registry: Option<&ExtensionTypeRegistry>,
-    cache: Option<Arc<crate::RdmCache>>,
+    cache: Option<&crate::RdmCache>,
 ) -> Result<BatchTreesToTiles, String> {
     let trees: Vec<Value> =
         serde_json::from_str(trees_json).map_err(|e| format!("Failed to parse trees: {e}"))?;
-    let concepts = crate::label_resolution::ConceptSources::new(cache.as_deref(), None);
+    let concepts = crate::label_resolution::ConceptSources::new(cache, None);
     let outcome = batch_convert_trees(&trees, graph, ext_registry, &concepts, opts)?;
     Ok(BatchTreesToTiles {
         error_count: outcome.errors.len(),
@@ -2039,6 +2051,38 @@ pub fn batch_trees_to_tiles_from_json(
         errors: outcome.errors,
         warnings: outcome.warnings,
     })
+}
+
+/// The graph registered as `graph_id`, or why there is none.
+fn registered_graph(graph_id: &str) -> Result<Arc<StaticGraph>, String> {
+    crate::registry::get_graph(graph_id)
+        .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
+}
+
+/// [`tree_to_tiles_from_json`] against registered graph `graph_id`: every
+/// binding's `tree_to_tiles` (and an RDM cache's, with that cache).
+pub fn tree_to_tiles_registered(
+    tree_json: &str,
+    graph_id: &str,
+    opts: &TreeToTilesOptions,
+    ext_registry: Option<&ExtensionTypeRegistry>,
+    cache: Option<&crate::RdmCache>,
+) -> Result<BusinessDataWrapper, String> {
+    let graph = registered_graph(graph_id)?;
+    tree_to_tiles_from_json(tree_json, &graph, opts, ext_registry, cache)
+}
+
+/// [`batch_trees_to_tiles_from_json`] against registered graph
+/// `opts.graph_id`: every binding's `batch_trees_to_tiles` (and an RDM
+/// cache's, with that cache).
+pub fn batch_trees_to_tiles_registered(
+    trees_json: &str,
+    opts: &BatchOptions,
+    ext_registry: Option<&ExtensionTypeRegistry>,
+    cache: Option<&crate::RdmCache>,
+) -> Result<BatchTreesToTiles, String> {
+    let graph = registered_graph(opts.graph_id)?;
+    batch_trees_to_tiles_from_json(trees_json, &graph, opts, ext_registry, cache)
 }
 
 #[cfg(test)]

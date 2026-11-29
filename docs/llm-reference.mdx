@@ -197,13 +197,13 @@ See [Resource lifecycles](/docs/lifecycles) and [Resource layers](/docs/resource
 
 ```python
 import alizarin
-tree = alizarin.tiles_to_json_tree(resource_json)
+tree = alizarin.tiles_to_tree(resource_json)
 ```
 
 ### Convert JSON tree back to tiles
 
 ```python
-tiles = alizarin.json_tree_to_tiles(tree_json, resource_id, graph_id,
+tiles = alizarin.tree_to_tiles(tree_json, graph_id, resource_id,
     from_camel=True, strict=False)
 ```
 
@@ -273,7 +273,7 @@ add_node,heritage_item,description,Description,string,1,E62_String,P3_has_note
 
 ## Common Anti-Patterns to Avoid
 
-1. **Don't parse Arches tiles manually.** Use `tiles_to_json_tree()` (Python) or `GraphManager.loadGraph()` (JS). The tile format is complex with nested nodegroups and provisional edits.
+1. **Don't parse Arches tiles manually.** Use `tiles_to_tree()` (Python) or `GraphManager.loadGraph()` (JS). The tile format is complex with nested nodegroups and provisional edits.
 
 2. **Don't build graph JSON by hand.** Use the CSV mutation format or `GraphMutator`. Graphs have internal consistency requirements (nodegroup membership, edge integrity, card/widget linkage).
 
@@ -281,7 +281,7 @@ add_node,heritage_item,description,Description,string,1,E62_String,P3_has_note
 
 4. **Don't re-implement concept lookups.** Use the RDM system: `RDM.archesClient = archesClient` in JS (an `ArchesClient` instance, not the `client` namespace), or `add_to_global_rdm_cache_from_skos_xml()` in Python, then pass labels to `tree_to_tiles`: each concept value resolves in its node's own collection as it converts (to the value id Arches stores), and `validate_concept_values()` checks loaded business data the same way.
 
-5. **Don't convert between camelCase and snake_case manually for Arches data.** The `from_camel` parameter in `json_tree_to_tiles()` handles this.
+5. **Don't convert between camelCase and snake_case manually for Arches data.** The `from_camel` parameter in `tree_to_tiles()` handles this.
 
 6. **Don't use raw HTTP to query Arches if Alizarin can do it.** `ArchesClientRemote` wraps the Arches REST API with proper pagination, error handling, and caching.
 

@@ -179,16 +179,21 @@ function routes(): [string, string, () => any][] {
     out.push([`createStaticTile(tiles[${i}])`, `tile:${t.tileid}`, () => createStaticTile(t)]);
   });
   const resourceText = JSON.stringify(resourceFixture);
-  out.push(["tilesToTree", "tree", () => tilesToTree(resourceText, graph)]);
-  out.push(["cardsToTree", "tree:cards", () => cardsToTree(resourceText, graph)]);
-  out.push(["batchTilesToTrees", "trees:batch", () => batchTilesToTrees(`[${resourceText}]`, graph, true)]);
+  // Against the registered graph (the model wrapper registers it).
+  out.push(["tilesToTree", "tree", () => tilesToTree(resourceText)]);
+  out.push(["cardsToTree", "tree:cards", () => cardsToTree(resourceText)]);
+  out.push(["batchTilesToTrees", "trees:batch", () => batchTilesToTrees(`[${resourceText}]`, true)]);
   // Trees back to tiles (a tile namespace fixes the ids), and merging.
-  const treeText = () => JSON.stringify(tilesToTree(resourceText, graph));
-  out.push(["treeToTiles", "tiles:tree", () => treeToTiles(treeText(), graph, false, true, null, false, TILE_NAMESPACE)]);
+  const treeText = () => JSON.stringify(tilesToTree(resourceText));
+  out.push([
+    "treeToTiles",
+    "tiles:tree",
+    () => treeToTiles(treeText(), graph.graphid, null, null, false, true, false, null, TILE_NAMESPACE),
+  ]);
   out.push([
     "batchTreesToTiles",
     "tiles:batch",
-    () => batchTreesToTiles(`[${treeText()}]`, graph, false, true, null, false, false, null, TILE_NAMESPACE),
+    () => batchTreesToTiles(`[${treeText()}]`, graph.graphid, null, false, true, false, false, null, false, TILE_NAMESPACE),
   ]);
   // Deterministic ids from fixed inputs, in the CSV fixtures' namespace.
   out.push([
@@ -386,9 +391,7 @@ function routes(): [string, string, () => any][] {
         person_type: "Historical Figure",
         names: [{ name_value: "John Smith", name_type: "Preferred Name" }],
       };
-      const tiles = treeToTiles(
-        JSON.stringify(tree), parseStaticGraph(JSON.stringify(built)), false, true, null, false, TILE_NAMESPACE,
-      );
+      const tiles = treeToTiles(JSON.stringify(tree), graphId, null, null, false, true, false, null, TILE_NAMESPACE);
       const business = JSON.parse(JSON.stringify(tiles));
       const clean = native.validateConceptValues(JSON.stringify(business), graphId);
       const nodeId = (alias: string) => built.nodes.find((n: any) => n.alias === alias).nodeid;

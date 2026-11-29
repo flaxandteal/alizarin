@@ -336,18 +336,21 @@ export declare function summaryToMetadata(summary: any): any
  */
 export declare function constructStatic(kind: string, value: any): JsonOut
 /**
- * One alias-keyed tree to a resource, as `{business_data: {resources: [...]}}`:
- * core's `tree_to_tiles_from_json`, as WASM's `treeToTiles` (same arguments)
- * and Python's `json_tree_to_tiles`.
+ * One alias-keyed tree to a resource, as `{business_data: {resources: [...]}}`,
+ * against registered graph `graphId`: core's `tree_to_tiles_registered`, as
+ * WASM's and Python's `treeToTiles` (same arguments and defaults). Concept
+ * values resolve against the global RDM cache; a cache's own `treeToTiles`
+ * uses that cache first.
  */
-export declare function treeToTiles(treeJson: string, graph: NapiStaticGraph, fromCamel: boolean, strict: boolean, idKey?: string | undefined | null, randomIds?: boolean | undefined | null, tileNamespace?: string | undefined | null): JsonOut
+export declare function treeToTiles(treeJson: string, graphId: string, resourceId?: string | undefined | null, idKey?: string | undefined | null, fromCamel?: boolean | undefined | null, strict?: boolean | undefined | null, randomIds?: boolean | undefined | null, scopes?: string | undefined | null, tileNamespace?: string | undefined | null): JsonOut
 /**
- * Many alias-keyed trees to resources: core's `batch_trees_to_tiles_from_json`,
- * as WASM's `batchTreesToTiles` (same arguments) and Python's
- * `batch_trees_to_tiles`. Returns `{business_data, errors, error_count,
- * warnings, warning_count}`.
+ * Many alias-keyed trees to resources, against registered graph `graphId`:
+ * core's `batch_trees_to_tiles_registered`, as WASM's and Python's
+ * `batchTreesToTiles` (same arguments and defaults). Returns
+ * `{business_data, errors, error_count, warnings, warning_count}`. A cache's
+ * own `batchTreesToTiles` resolves concept values against that cache first.
  */
-export declare function batchTreesToTiles(treesJson: string, graph: NapiStaticGraph, fromCamel: boolean, strict: boolean, idKeysJson?: string | undefined | null, randomIds?: boolean | undefined | null, resolveMarkers?: boolean | undefined | null, scopesJson?: string | undefined | null, tileNamespace?: string | undefined | null): JsonOut
+export declare function batchTreesToTiles(treesJson: string, graphId: string, idKeys?: Array<string> | undefined | null, fromCamel?: boolean | undefined | null, strict?: boolean | undefined | null, randomIds?: boolean | undefined | null, resolveMarkers?: boolean | undefined | null, scopes?: string | undefined | null, skipExtensions?: boolean | undefined | null, tileNamespace?: string | undefined | null): JsonOut
 /**
  * Resources with one resourceinstanceid merged into one, as `{resource,
  * warnings}`: core's `merge_resources_from_json`, as WASM's `mergeResources`.
@@ -437,10 +440,10 @@ export declare function validateConceptValues(resourcesJson: string, graphId: st
 export declare function cardsToTree(resourceJson: string): any
 /**
  * Each resource of a JSON array as a node tree, against the registered graph
- * each names: `{success, results, count, errors, error_count}`. Strict, the
- * first failure throws.
+ * each names: `{success, results, count, errors, error_count}`. Strict (the
+ * default), the first failure throws.
  */
-export declare function batchTilesToTrees(resourcesJson: string, strict: boolean): any
+export declare function batchTilesToTrees(resourcesJson: string, strict?: boolean | undefined | null): any
 /**
  * Set the global RDM namespace (UUID or http(s) URL) for deterministic UUID
  * generation; the string itself is kept as the RDF base URI.
@@ -529,6 +532,16 @@ export declare class NapiRdmCache {
   removeCollection(collectionId: string): boolean
   /** Clear all collections from the cache. */
   clear(): void
+  /**
+   * The free `treeToTiles` (same arguments), its concept values resolving
+   * against this cache first.
+   */
+  treeToTiles(treeJson: string, graphId: string, resourceId?: string | undefined | null, idKey?: string | undefined | null, fromCamel?: boolean | undefined | null, strict?: boolean | undefined | null, randomIds?: boolean | undefined | null, scopes?: string | undefined | null, tileNamespace?: string | undefined | null): JsonOut
+  /**
+   * The free `batchTreesToTiles` (same arguments), its concept values
+   * resolving against this cache first.
+   */
+  batchTreesToTiles(treesJson: string, graphId: string, idKeys?: Array<string> | undefined | null, fromCamel?: boolean | undefined | null, strict?: boolean | undefined | null, randomIds?: boolean | undefined | null, resolveMarkers?: boolean | undefined | null, scopes?: string | undefined | null, skipExtensions?: boolean | undefined | null, tileNamespace?: string | undefined | null): JsonOut
   /**
    * Business data's concept values (JSON) checked against this cache, else
    * the global one, each in its node's collection on registered graph

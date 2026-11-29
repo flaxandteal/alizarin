@@ -227,6 +227,30 @@ entries is tracked in `PARITY-RESEARCH.md`.
   on every binding, its result sorted by alias (it was a hash map's order,
   differing by binding and by run). `find_needed_collections` is sorted too
   (core returns a `BTreeSet`).
+- **Breaking**: tree ↔ tiles conversion takes one set of arguments, in one
+  order, with one set of defaults (core's `conversion_defaults`), on every
+  binding and in the TS wrappers (`js/backend.ts`), against registered graphs:
+  - `treeToTiles(treeJson, graphId, resourceId?, idKey?, fromCamel?, strict?,
+    randomIds?, scopes?, tileNamespace?)`: WASM and NAPI took a graph object
+    and no resource id or scopes; Python took `(tree, resource_id, graph_id,
+    …, rdm_cache, …)` and no `random_ids`.
+  - `batchTreesToTiles(treesJson, graphId, idKeys?, fromCamel?, strict?,
+    randomIds?, resolveMarkers?, scopes?, skipExtensions?, tileNamespace?)`:
+    JS took a graph object, `idKeysJson` and `scopesJson`, and no
+    `skipExtensions`; Python had another order.
+  - `tilesToTree(resourceJson)`, `cardsToTree(resourceJson)`,
+    `batchTilesToTrees(resourcesJson, strict?)`: WASM took a graph object too;
+    every binding now reads the graph the resource names from the registry.
+  - Defaults: `strict` true (JS required it), `randomIds` false (JS's single
+    tree defaulted to random ids), `resolveMarkers` true (JS defaulted to
+    false, leaving markers).
+  - The cache: an RDM cache's own `treeToTiles` / `batchTreesToTiles` (same
+    arguments) resolves concept values against it first, on every binding;
+    the free functions use the global cache. Python's `rdm_cache` argument
+    goes (WASM can't borrow an optional cache argument).
+  - Core: `tree_to_tiles_registered`, `batch_trees_to_tiles_registered`;
+    `tree_to_tiles_from_json` and `batch_trees_to_tiles_from_json` borrow the
+    cache (`Option<&RdmCache>`) rather than taking an `Arc` of a copy.
 - **Breaking**: one argument order per function on every binding.
   - Python's `generate_uuid_v5(group_type, group_id, key)` (was `group_type,
     key, group_id=None`): a positional call gave a different id.

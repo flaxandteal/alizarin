@@ -317,6 +317,68 @@ impl WasmRdmCache {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// The free `treeToTiles` (same arguments), its concept values resolving
+    /// against this cache first.
+    #[wasm_bindgen(js_name = treeToTiles)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn tree_to_tiles(
+        &self,
+        tree_json: &str,
+        graph_id: &str,
+        resource_id: Option<String>,
+        id_key: Option<String>,
+        from_camel: Option<bool>,
+        strict: Option<bool>,
+        random_ids: Option<bool>,
+        scopes: Option<String>,
+        tile_namespace: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        crate::batch_conversion::tree_to_tiles_against(
+            Some(&self.inner),
+            tree_json,
+            graph_id,
+            resource_id,
+            id_key,
+            from_camel,
+            strict,
+            random_ids,
+            scopes,
+            tile_namespace,
+        )
+    }
+
+    /// The free `batchTreesToTiles` (same arguments), its concept values
+    /// resolving against this cache first.
+    #[wasm_bindgen(js_name = batchTreesToTiles)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn batch_trees_to_tiles(
+        &self,
+        trees_json: &str,
+        graph_id: &str,
+        id_keys: Option<Vec<String>>,
+        from_camel: Option<bool>,
+        strict: Option<bool>,
+        random_ids: Option<bool>,
+        resolve_markers: Option<bool>,
+        scopes: Option<String>,
+        skip_extensions: Option<bool>,
+        tile_namespace: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        crate::batch_conversion::batch_trees_to_tiles_against(
+            Some(&self.inner),
+            trees_json,
+            graph_id,
+            id_keys,
+            from_camel,
+            strict,
+            random_ids,
+            resolve_markers,
+            scopes,
+            skip_extensions,
+            tile_namespace,
+        )
+    }
+
     /// Business data's concept values (JSON) checked against this cache, else
     /// the global one, each in its node's collection on registered graph
     /// `graphId`: the free `validateConceptValues`, with this cache first.

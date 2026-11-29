@@ -276,73 +276,108 @@ fn cards_to_json_tree(py: Python, resource_json: String) -> PyResult<PyObject> {
     })
 }
 
-/// Convert nested JSON tree to tiled resource
+/// Parse an optional JSON string argument (`what` names it in the error).
+fn parse_json_arg(json: Option<String>, what: &str) -> PyResult<Option<serde_json::Value>> {
+    json.map(|s| serde_json::from_str(&s))
+        .transpose()
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to parse {what}: {e}"))
+        })
+}
+
+/// Convert nested JSON tree to tiled resource, against registered graph
+/// `graph_id`, as WASM's and NAPI's `treeToTiles` (same arguments and
+/// defaults)
 ///
 /// Args:
 ///     tree_json: Nested JSON tree as string
-///     resource_id: Resource instance ID
 ///     graph_id: Graph ID (must be registered via register_graph first)
-///     from_camel: If True, convert keys from camelCase to snake_case before resolving
+///     resource_id: The resource's id, when the tree has none
+///     id_key: Key for a deterministic UUID v5 resourceinstanceid, when the
+///         tree has none
+///     from_camel: If True, convert keys from camelCase to snake_case
 ///     strict: If True, raise an error for any validation failures or unparseable data
+///     random_ids: If True, random ids rather than deterministic ones
+///     scopes: JSON string set as the resource's scopes
+///     tile_namespace: A UUID: cardinality-n tile ids are derived so the same
+///         tree yields the same ids; each layer must use its own. Without it
+///         they stay random.
 ///
 /// Returns:
-///     Dict with 'resourceinstanceid', 'graph_id', and 'tiles'
+///     {"business_data": {"resources": [...]}}
 ///
-/// If a global RDM cache is set (via set_global_rdm_cache), label strings
-/// will automatically be resolved to UUIDs before conversion.
-///
-/// If id_key is provided and the tree does not contain a resourceinstanceid,
-/// a deterministic UUID v5 will be generated using the key and graph ID.
-///
-/// If scopes is provided (as JSON string), it will be set on all resulting resources.
-///
-/// If tile_namespace (a UUID) is provided, cardinality-n tile ids are derived so
-/// the same tree yields the same ids; each layer must use its own. Without it
-/// they stay random.
+/// Concept values resolve in their node's collection against the global RDM
+/// cache; an RDM cache's own `tree_to_tiles` uses that cache first.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(name = "tree_to_tiles", signature = (tree_json, resource_id, graph_id, from_camel=false, strict=true, rdm_cache=None, id_key=None, scopes=None, tile_namespace=None))]
+#[pyo3(name = "tree_to_tiles", signature = (
+    tree_json, graph_id, resource_id=None, id_key=None,
+    from_camel=alizarin_core::conversion_defaults::FROM_CAMEL,
+    strict=alizarin_core::conversion_defaults::STRICT,
+    random_ids=alizarin_core::conversion_defaults::RANDOM_IDS,
+    scopes=None, tile_namespace=None,
+))]
 fn json_tree_to_tiles(
     py: Python,
     tree_json: String,
-    resource_id: String,
     graph_id: String,
+    resource_id: Option<String>,
+    id_key: Option<String>,
     from_camel: bool,
     strict: bool,
-    rdm_cache: Option<&rdm_cache_py::RdmCache>,
-    id_key: Option<String>,
+    random_ids: bool,
     scopes: Option<String>,
     tile_namespace: Option<String>,
 ) -> PyResult<PyObject> {
-    let scopes: Option<serde_json::Value> = scopes
-        .map(|s| serde_json::from_str(&s))
-        .transpose()
-        .map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to parse scopes: {}",
-                e
-            ))
-        })?;
-    let graph = get_registered_graph(&graph_id)?;
+    tree_to_tiles_against(
+        py,
+        None,
+        &tree_json,
+        &graph_id,
+        resource_id,
+        id_key,
+        from_camel,
+        strict,
+        random_ids,
+        scopes,
+        tile_namespace,
+    )
+}
+
+/// [`json_tree_to_tiles`] against `cache` first (None: the global cache).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn tree_to_tiles_against(
+    py: Python,
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    tree_json: &str,
+    graph_id: &str,
+    resource_id: Option<String>,
+    id_key: Option<String>,
+    from_camel: bool,
+    strict: bool,
+    random_ids: bool,
+    scopes: Option<String>,
+    tile_namespace: Option<String>,
+) -> PyResult<PyObject> {
+    let scopes = parse_json_arg(scopes, "scopes")?;
     let opts = alizarin_core::TreeToTilesOptions {
-        resource_id: Some(&resource_id),
+        resource_id: resource_id.as_deref(),
         id_key: id_key.as_deref(),
         from_camel,
         strict,
-        random_ids: false,
+        random_ids,
         scopes: scopes.as_ref(),
         tile_namespace: tile_namespace.as_deref(),
     };
     let ext_registry = build_extension_registry();
-    let output = alizarin_core::tree_to_tiles_from_json(
-        &tree_json,
-        &graph,
+    let output = alizarin_core::tree_to_tiles_registered(
+        tree_json,
+        graph_id,
         &opts,
         Some(&ext_registry),
-        rdm_cache.map(|c| Arc::new(c.inner().clone())),
+        cache,
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-
     pythonize::pythonize(py, &output).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
             "Failed to convert result to Python: {}",
@@ -360,46 +395,82 @@ fn json_tree_to_tiles(
 /// Args:
 ///     trees_json: Array of trees as JSON string
 ///     graph_id: Graph ID (must be registered via register_graph first)
+///     id_keys: Optional list of keys for deterministic UUID generation
 ///     from_camel: If True, convert keys from camelCase to snake_case
 ///     strict: If True, fail on first error (including extension coercion errors)
-///     id_keys: Optional list of keys for deterministic UUID generation
-///     scopes: Optional JSON string to set as scopes on all resources
-///     resolve_markers: If True, resolve extension markers (e.g. label→UUID) via RDM cache
 ///     random_ids: If True, generate random UUIDs instead of slug-based IDs
+///     resolve_markers: If True, resolve extension markers (e.g. label→UUID) via RDM cache
+///     scopes: Optional JSON string to set as scopes on all resources
 ///     skip_extensions: If True, skip extension coercion (unknown datatypes will error in strict mode)
 ///     tile_namespace: Optional layer namespace (a UUID) for derived cardinality-n
 ///         tile ids; each layer must use its own. Without it they stay random.
+///
+/// The order and defaults are WASM's and NAPI's `batchTreesToTiles`'; an RDM
+/// cache's own `batch_trees_to_tiles` resolves concept values against that
+/// cache first.
 ///
 /// Returns:
 ///     BusinessDataWrapper format: {business_data: {resources: [...]}, errors: [...], error_count: int}
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(signature = (trees_json, graph_id, from_camel=false, strict=true, id_keys=None, scopes=None, resolve_markers=true, random_ids=false, skip_extensions=false, tile_namespace=None))]
+#[pyo3(signature = (
+    trees_json, graph_id, id_keys=None,
+    from_camel=alizarin_core::conversion_defaults::FROM_CAMEL,
+    strict=alizarin_core::conversion_defaults::STRICT,
+    random_ids=alizarin_core::conversion_defaults::RANDOM_IDS,
+    resolve_markers=alizarin_core::conversion_defaults::RESOLVE_MARKERS,
+    scopes=None,
+    skip_extensions=alizarin_core::conversion_defaults::SKIP_EXTENSIONS,
+    tile_namespace=None,
+))]
 fn batch_trees_to_tiles(
     py: Python,
     trees_json: String,
     graph_id: String,
+    id_keys: Option<Vec<String>>,
     from_camel: bool,
     strict: bool,
-    id_keys: Option<Vec<String>>,
-    scopes: Option<String>,
-    resolve_markers: bool,
     random_ids: bool,
+    resolve_markers: bool,
+    scopes: Option<String>,
     skip_extensions: bool,
     tile_namespace: Option<String>,
 ) -> PyResult<PyObject> {
-    let scopes: Option<serde_json::Value> = scopes
-        .map(|s| serde_json::from_str(&s))
-        .transpose()
-        .map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to parse scopes: {}",
-                e
-            ))
-        })?;
-    let graph = get_registered_graph(&graph_id)?;
+    batch_trees_to_tiles_against(
+        py,
+        None,
+        &trees_json,
+        &graph_id,
+        id_keys,
+        from_camel,
+        strict,
+        random_ids,
+        resolve_markers,
+        scopes,
+        skip_extensions,
+        tile_namespace,
+    )
+}
+
+/// [`batch_trees_to_tiles`] against `cache` first (None: the global cache).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn batch_trees_to_tiles_against(
+    py: Python,
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    trees_json: &str,
+    graph_id: &str,
+    id_keys: Option<Vec<String>>,
+    from_camel: bool,
+    strict: bool,
+    random_ids: bool,
+    resolve_markers: bool,
+    scopes: Option<String>,
+    skip_extensions: bool,
+    tile_namespace: Option<String>,
+) -> PyResult<PyObject> {
+    let scopes = parse_json_arg(scopes, "scopes")?;
     let opts = alizarin_core::BatchOptions {
-        graph_id: &graph_id,
+        graph_id,
         from_camel,
         strict,
         random_ids,
@@ -409,12 +480,11 @@ fn batch_trees_to_tiles(
         tile_namespace: tile_namespace.as_deref(),
     };
     let ext_registry = (!skip_extensions).then(build_extension_registry);
-    let output = alizarin_core::batch_trees_to_tiles_from_json(
-        &trees_json,
-        &graph,
+    let output = alizarin_core::batch_trees_to_tiles_registered(
+        trees_json,
         &opts,
         ext_registry.as_ref(),
-        None,
+        cache,
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
@@ -1359,7 +1429,7 @@ impl TreeToTilesIterator {
 /// Resources must contain graph_id in resourceinstance.graph_id or graph_id field.
 /// Graphs must be registered via register_graph first.
 #[pyfunction]
-#[pyo3(signature = (resources_json, strict=true))]
+#[pyo3(signature = (resources_json, strict=alizarin_core::conversion_defaults::STRICT))]
 fn batch_tiles_to_trees(py: Python, resources_json: String, strict: bool) -> PyResult<PyObject> {
     let output = alizarin_core::batch_tiles_to_trees_from_json(&resources_json, None, strict)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;

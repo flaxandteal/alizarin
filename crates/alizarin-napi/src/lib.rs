@@ -1537,82 +1537,144 @@ pub fn construct_static(
         .map_err(napi::Error::from_reason)
 }
 
-/// One alias-keyed tree to a resource, as `{business_data: {resources: [...]}}`:
-/// core's `tree_to_tiles_from_json`, as WASM's `treeToTiles` (same arguments)
-/// and Python's `json_tree_to_tiles`.
+/// Parse an optional JSON argument (`what` names it in the error).
+fn parse_json_arg(json: Option<String>, what: &str) -> Result<Option<serde_json::Value>> {
+    json.map(|s| serde_json::from_str(&s))
+        .transpose()
+        .map_err(|e| napi::Error::from_reason(format!("Failed to parse {what}: {e}")))
+}
+
+/// One alias-keyed tree to a resource, as `{business_data: {resources: [...]}}`,
+/// against registered graph `graphId`: core's `tree_to_tiles_registered`, as
+/// WASM's and Python's `treeToTiles` (same arguments and defaults). Concept
+/// values resolve against the global RDM cache; a cache's own `treeToTiles`
+/// uses that cache first.
 #[napi]
+#[allow(clippy::too_many_arguments)]
 pub fn tree_to_tiles(
     tree_json: String,
-    graph: &NapiStaticGraph,
-    from_camel: bool,
-    strict: bool,
+    graph_id: String,
+    resource_id: Option<String>,
     id_key: Option<String>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
     random_ids: Option<bool>,
+    scopes: Option<String>,
     tile_namespace: Option<String>,
 ) -> Result<JsonOut> {
-    let opts = alizarin_core::TreeToTilesOptions {
-        id_key: id_key.as_deref(),
+    tree_to_tiles_against(
+        None,
+        &tree_json,
+        &graph_id,
+        resource_id,
+        id_key,
         from_camel,
         strict,
-        random_ids: random_ids.unwrap_or(true),
+        random_ids,
+        scopes,
+        tile_namespace,
+    )
+}
+
+/// [`tree_to_tiles`] against `cache` first (None: the global cache).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn tree_to_tiles_against(
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    tree_json: &str,
+    graph_id: &str,
+    resource_id: Option<String>,
+    id_key: Option<String>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
+    random_ids: Option<bool>,
+    scopes: Option<String>,
+    tile_namespace: Option<String>,
+) -> Result<JsonOut> {
+    use alizarin_core::conversion_defaults as defaults;
+    let scopes = parse_json_arg(scopes, "scopes")?;
+    let opts = alizarin_core::TreeToTilesOptions {
+        resource_id: resource_id.as_deref(),
+        id_key: id_key.as_deref(),
+        from_camel: from_camel.unwrap_or(defaults::FROM_CAMEL),
+        strict: strict.unwrap_or(defaults::STRICT),
+        random_ids: random_ids.unwrap_or(defaults::RANDOM_IDS),
+        scopes: scopes.as_ref(),
         tile_namespace: tile_namespace.as_deref(),
-        ..Default::default()
     };
     let ext = extension_registry();
     let wrapper =
-        alizarin_core::tree_to_tiles_from_json(&tree_json, &graph.inner, &opts, Some(&ext), None)
+        alizarin_core::tree_to_tiles_registered(tree_json, graph_id, &opts, Some(&ext), cache)
             .map_err(napi::Error::from_reason)?;
     serde_json::to_value(wrapper)
         .map(JsonOut)
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
-/// Many alias-keyed trees to resources: core's `batch_trees_to_tiles_from_json`,
-/// as WASM's `batchTreesToTiles` (same arguments) and Python's
-/// `batch_trees_to_tiles`. Returns `{business_data, errors, error_count,
-/// warnings, warning_count}`.
+/// Many alias-keyed trees to resources, against registered graph `graphId`:
+/// core's `batch_trees_to_tiles_registered`, as WASM's and Python's
+/// `batchTreesToTiles` (same arguments and defaults). Returns
+/// `{business_data, errors, error_count, warnings, warning_count}`. A cache's
+/// own `batchTreesToTiles` resolves concept values against that cache first.
 #[napi]
 #[allow(clippy::too_many_arguments)]
 pub fn batch_trees_to_tiles(
     trees_json: String,
-    graph: &NapiStaticGraph,
-    from_camel: bool,
-    strict: bool,
-    id_keys_json: Option<String>,
+    graph_id: String,
+    id_keys: Option<Vec<String>>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
     random_ids: Option<bool>,
     resolve_markers: Option<bool>,
-    scopes_json: Option<String>,
+    scopes: Option<String>,
+    skip_extensions: Option<bool>,
     tile_namespace: Option<String>,
 ) -> Result<JsonOut> {
-    let parse = |s: Option<String>, what: &str| -> Result<Option<serde_json::Value>> {
-        s.map(|s| serde_json::from_str(&s))
-            .transpose()
-            .map_err(|e| napi::Error::from_reason(format!("Failed to parse {what}: {e}")))
-    };
-    let id_keys: Option<Vec<String>> = parse(id_keys_json, "id_keys")?
-        .map(serde_json::from_value)
-        .transpose()
-        .map_err(|e| napi::Error::from_reason(format!("Failed to parse id_keys: {e}")))?;
-    let scopes = parse(scopes_json, "scopes")?;
-    let opts = alizarin_core::BatchOptions {
-        graph_id: &graph.inner.graphid,
+    batch_trees_to_tiles_against(
+        None,
+        &trees_json,
+        &graph_id,
+        id_keys,
         from_camel,
         strict,
-        random_ids: random_ids.unwrap_or(false),
-        resolve_markers: resolve_markers.unwrap_or(false),
+        random_ids,
+        resolve_markers,
+        scopes,
+        skip_extensions,
+        tile_namespace,
+    )
+}
+
+/// [`batch_trees_to_tiles`] against `cache` first (None: the global cache).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn batch_trees_to_tiles_against(
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    trees_json: &str,
+    graph_id: &str,
+    id_keys: Option<Vec<String>>,
+    from_camel: Option<bool>,
+    strict: Option<bool>,
+    random_ids: Option<bool>,
+    resolve_markers: Option<bool>,
+    scopes: Option<String>,
+    skip_extensions: Option<bool>,
+    tile_namespace: Option<String>,
+) -> Result<JsonOut> {
+    use alizarin_core::conversion_defaults as defaults;
+    let scopes = parse_json_arg(scopes, "scopes")?;
+    let opts = alizarin_core::BatchOptions {
+        graph_id,
+        from_camel: from_camel.unwrap_or(defaults::FROM_CAMEL),
+        strict: strict.unwrap_or(defaults::STRICT),
+        random_ids: random_ids.unwrap_or(defaults::RANDOM_IDS),
+        resolve_markers: resolve_markers.unwrap_or(defaults::RESOLVE_MARKERS),
         id_keys: id_keys.as_deref(),
         scopes: scopes.as_ref(),
         tile_namespace: tile_namespace.as_deref(),
     };
-    let ext = extension_registry();
-    let output = alizarin_core::batch_trees_to_tiles_from_json(
-        &trees_json,
-        &graph.inner,
-        &opts,
-        Some(&ext),
-        None,
-    )
-    .map_err(napi::Error::from_reason)?;
+    let ext = (!skip_extensions.unwrap_or(defaults::SKIP_EXTENSIONS)).then(extension_registry);
+    let output =
+        alizarin_core::batch_trees_to_tiles_registered(trees_json, &opts, ext.as_ref(), cache)
+            .map_err(napi::Error::from_reason)?;
     serde_json::to_value(output)
         .map(JsonOut)
         .map_err(|e| napi::Error::from_reason(e.to_string()))
@@ -1839,10 +1901,14 @@ pub fn cards_to_tree(resource_json: String) -> Result<serde_json::Value> {
 }
 
 /// Each resource of a JSON array as a node tree, against the registered graph
-/// each names: `{success, results, count, errors, error_count}`. Strict, the
-/// first failure throws.
+/// each names: `{success, results, count, errors, error_count}`. Strict (the
+/// default), the first failure throws.
 #[napi(js_name = "batchTilesToTrees")]
-pub fn batch_tiles_to_trees(resources_json: String, strict: bool) -> Result<serde_json::Value> {
+pub fn batch_tiles_to_trees(
+    resources_json: String,
+    strict: Option<bool>,
+) -> Result<serde_json::Value> {
+    let strict = strict.unwrap_or(alizarin_core::conversion_defaults::STRICT);
     let outcome = alizarin_core::batch_tiles_to_trees_from_json(&resources_json, None, strict)
         .map_err(napi::Error::from_reason)?;
     serde_json::to_value(outcome)

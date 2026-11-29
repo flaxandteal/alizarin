@@ -267,13 +267,14 @@ pub use card_traversal::{
 // JSON conversion (tiles <-> tree)
 pub use json_conversion::{
     batch_convert_trees, batch_tiles_to_trees_from_json, batch_trees_to_tiles_from_json,
-    build_tree_from_tiles, convert_single_tree, create_static_resource, resolve_extension_markers,
-    resource_for_tree, resource_graph_id, resource_tiles_to_tree,
-    resource_tiles_to_tree_with_context, tiles_to_tree, tiles_to_tree_from_json,
-    tiles_to_tree_from_json_registered, tree_to_tiles, tree_to_tiles_from_json,
-    tree_to_tiles_with_namespace, tree_to_tiles_with_options, validate_business_data, BatchOptions,
-    BatchOutcome, BatchTreesOutcome, BatchTreesToTiles, BusinessData, BusinessDataWrapper,
-    TreeToTilesOptions, ValidationDiagnostic, ValidationMode,
+    batch_trees_to_tiles_registered, build_tree_from_tiles, conversion_defaults,
+    convert_single_tree, create_static_resource, resolve_extension_markers, resource_for_tree,
+    resource_graph_id, resource_tiles_to_tree, resource_tiles_to_tree_with_context, tiles_to_tree,
+    tiles_to_tree_from_json, tiles_to_tree_from_json_registered, tree_to_tiles,
+    tree_to_tiles_from_json, tree_to_tiles_registered, tree_to_tiles_with_namespace,
+    tree_to_tiles_with_options, validate_business_data, BatchOptions, BatchOutcome,
+    BatchTreesOutcome, BatchTreesToTiles, BusinessData, BusinessDataWrapper, TreeToTilesOptions,
+    ValidationDiagnostic, ValidationMode,
 };
 
 // Pseudo value core types (for JSON conversion)
