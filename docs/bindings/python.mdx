@@ -133,11 +133,13 @@ All mutations are applied via JSON requests — see [Graph Mutations](/docs/muta
 | `get_global_rdm_cache()` | Get global concept cache |
 | `has_global_rdm_cache()` | Check if global cache exists |
 | `clear_global_rdm_cache()` | Clear global cache |
-| `add_collection_to_global_cache(...)` | Add a collection to the cache |
-| `add_from_skos_xml_to_global_cache(...)` | Parse SKOS XML and add to cache |
-| `add_from_skos_json_to_global_cache(...)` | Parse SKOS JSON and add to cache |
-| `resolve_labels(...)` | Resolve concept labels to UUIDs |
-| `get_needed_collections(...)` | Get collection IDs needed by a graph |
+| `add_collection_to_global_rdm_cache(...)` | Add a collection to the cache |
+| `add_to_global_rdm_cache_from_skos_xml(...)` | Parse SKOS XML and add to cache |
+| `add_to_global_rdm_cache_from_skos_json(...)` | Parse SKOS JSON and add to cache |
+| `resolve_labels_in_tree(tree_json, graph_id, rdm_cache=None, strict=False)` | Resolve a tree's concept labels to UUIDs against a registered graph |
+| `RustRdmCache.resolve_labels(tree_json, alias_to_collection, strict=False)` | Resolve labels against this cache, by an alias map |
+| `build_alias_to_collection_map(graph_json, ...)` | Each concept node's alias and its collection |
+| `find_needed_collections(...)` | Get collection IDs needed by a tree |
 | `set_rdm_namespace(...)` / `get_rdm_namespace()` / `get_rdm_namespace_raw()` | Configure RDM namespace for UUID generation; the raw string is the base URI for SKOS XML |
 
 ### SKOS Vocabularies

@@ -445,6 +445,13 @@ def routes():
         return json.loads(cache.resolve_labels_in_tree(json.dumps(tree), graph_id, True))
 
     out.append(("RustRdmCache.resolve_labels_in_tree", "tree:labelsResolved", labels_resolved))
+    out.append(
+        (
+            "build_alias_to_collection_map",
+            "labels:aliasMap",
+            lambda: alizarin.build_alias_to_collection_map(json.dumps(csv_graph()["graph"])),
+        )
+    )
     out.append(("build_resources_from_business_csv", "csv:business_data", csv_business_data))
     layer_text = json.dumps(LAYER)
     out.append(("merge_resources", "merged", lambda: alizarin.merge_resources(f"[{resource_text},{layer_text}]")))

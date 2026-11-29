@@ -132,6 +132,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   tests (`semantic_children_test.rs`), which covered every case Python's did.
 
 ### Removed
+- **Breaking** (Python): the free `resolve_labels(tree_json, graph_json, cache,
+  …)` and its `(resolved_json, needed_collection_ids)` tuple, bound nowhere
+  else and called by nothing. Use `resolve_labels_in_tree`, or
+  `build_alias_to_collection_map` (now bound in Python, with
+  `get_default_resolvable_datatypes` and `get_default_config_keys`) with
+  `RustRdmCache.resolve_labels`, as on WASM and NAPI.
+- **Breaking** (WASM): `resolveLabelsWithLookup`, resolving against a
+  hand-built label table, bound nowhere else and called by nothing. An
+  `RdmCache`'s `resolveLabels` does the same on every binding.
 - **Breaking** (WASM, Python): the standalone coercion functions
   (`coerceValue`, `coerceString`, `coerceNumber`, `coerceDate`, `coerceEdtf`,
   `coerceBoolean`, `coerceUrl`, `coerceGeoJson`, `coerceNonLocalizedString`,
@@ -146,6 +155,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   as on WASM and NAPI.
 
 ### Changed
+- `build_alias_to_collection_map` is core's `alias_to_collection_map_from_json`
+  on every binding, its result sorted by alias (it was a hash map's order,
+  differing by binding and by run); Python's `find_needed_collections` builds
+  its map the same way.
 - Python's `ResourceModelWrapper` takes a node's children (and their order),
   the nodegroup ids, nodegroup names and the root from core, as TypeScript's
   does, rather than working them out over its own graph: children and

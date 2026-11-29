@@ -3057,10 +3057,7 @@
     "build_alias_to_collection_map": {
       "wasm": "buildAliasToCollectionMap",
       "napi": "buildAliasToCollectionMap",
-      "python": null,
-      "why": {
-        "python": "gap: label-resolution helpers not bound in Python (A-6)"
-      }
+      "python": "build_alias_to_collection_map"
     },
     "build_graph_from_csv": {
       "wasm": "buildGraphFromCsv",
@@ -3281,18 +3278,12 @@
     "get_default_config_keys": {
       "wasm": "getDefaultConfigKeys",
       "napi": "getDefaultConfigKeys",
-      "python": null,
-      "why": {
-        "python": "gap: label-resolution defaults not bound in Python (A-6)"
-      }
+      "python": "get_default_config_keys"
     },
     "get_default_resolvable_datatypes": {
       "wasm": "getDefaultResolvableDatatypes",
       "napi": "getDefaultResolvableDatatypes",
-      "python": null,
-      "why": {
-        "python": "gap: label-resolution defaults not bound in Python (A-6)"
-      }
+      "python": "get_default_resolvable_datatypes"
     },
     "get_global_rdm_cache": {
       "wasm": "getGlobalRdmCache",
@@ -3564,28 +3555,10 @@
       "napi": "removeFromGlobalRdmCache",
       "python": "remove_from_global_rdm_cache"
     },
-    "resolve_labels": {
-      "wasm": null,
-      "napi": null,
-      "python": "resolve_labels",
-      "why": {
-        "wasm": "gap: label resolution is bound with a different signature per binding (A-6)",
-        "napi": "gap: label resolution is bound with a different signature per binding (A-6)"
-      }
-    },
     "resolve_labels_in_tree": {
       "wasm": "resolveLabelsInTree",
       "napi": "resolveLabelsInTree",
       "python": "resolve_labels_in_tree"
-    },
-    "resolve_labels_with_lookup": {
-      "wasm": "resolveLabelsWithLookup",
-      "napi": null,
-      "python": null,
-      "why": {
-        "napi": "gap: label resolution is bound with a different signature per binding (A-6)",
-        "python": "gap: label resolution is bound with a different signature per binding (A-6)"
-      }
     },
     "resource_lifecycle_state": {
       "wasm": "resourceLifecycleState",

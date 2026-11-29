@@ -1453,37 +1453,24 @@ pub fn apply_aggregate_functions_from_file(
 /// Build a mapping from node alias to collection ID based on graph definition.
 ///
 /// Equivalent to WASM's `buildAliasToCollectionMap`.
-#[napi(js_name = "buildAliasToCollectionMap")]
+#[napi(
+    js_name = "buildAliasToCollectionMap",
+    ts_return_type = "Record<string, string>"
+)]
 pub fn build_alias_to_collection_map(
     graph_json: String,
     resolvable_datatypes: Option<Vec<String>>,
     config_keys: Option<Vec<String>>,
-) -> Result<HashMap<String, String>> {
-    let graph: serde_json::Value = serde_json::from_str(&graph_json)
-        .map_err(|e| napi::Error::from_reason(format!("Invalid graph JSON: {e}")))?;
-
-    let config = alizarin_core::LabelResolutionConfig {
-        resolvable_datatypes: resolvable_datatypes.unwrap_or_else(|| {
-            alizarin_core::DEFAULT_RESOLVABLE_DATATYPES
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
-        }),
-        config_keys: config_keys.unwrap_or_else(|| {
-            alizarin_core::DEFAULT_CONFIG_KEYS
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
-        }),
-        strict: false,
-    };
-
+) -> Result<serde_json::Value> {
     let registry = alizarin_core::build_extension_registry_from_registered();
-    Ok(alizarin_core::build_alias_to_collection_map(
-        &graph,
-        &config,
+    let alias_map = alizarin_core::alias_to_collection_map_from_json(
+        &graph_json,
+        resolvable_datatypes,
+        config_keys,
         Some(&registry),
-    ))
+    )
+    .map_err(napi::Error::from_reason)?;
+    serde_json::to_value(alias_map).map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
 /// Scan a JSON tree to find which collections are needed for resolution.

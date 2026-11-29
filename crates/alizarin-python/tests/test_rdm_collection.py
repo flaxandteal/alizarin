@@ -426,7 +426,7 @@ def test_get_needed_collections():
 
 
 def test_resolve_labels_function():
-    """Test the standalone resolve_labels function"""
+    """Labels resolve through the graph's alias map and a cache, as on WASM and NAPI"""
     graph_data = load_test_graph()
     concept_node, parent_alias = find_concept_node(graph_data)
 
@@ -449,16 +449,12 @@ def test_resolve_labels_function():
     tree_json = json.dumps(tree)
     graph_json = json.dumps(graph_data)
 
-    # Resolve labels
-    resolved_json, needed_collections = alizarin.resolve_labels(
-        tree_json=tree_json,
-        graph_json=graph_json,
-        cache=cache,
-        strict=True
-    )
+    alias_to_collection = alizarin.build_alias_to_collection_map(graph_json)
+    assert alias_to_collection[node_alias] == collection_id
+    assert list(alias_to_collection) == sorted(alias_to_collection)
+    needed_collections = alizarin.find_needed_collections(tree_json, graph_json)
 
-    # Parse resolved tree
-    resolved_tree = json.loads(resolved_json)
+    resolved_tree = cache.resolve_labels(tree_json, alias_to_collection, strict=True)
 
     # Extract the resolved value (handle both wrapped and unwrapped structures)
     if parent_alias and parent_alias in resolved_tree:

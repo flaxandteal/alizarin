@@ -146,15 +146,13 @@ known dead; they are candidates to review, not to remove unchecked:
   `clearGlobalRdmCache`, `globalRdmGetCollectionIds`, `globalRdmGetParentId`,
   `globalRdmHasCollection`, `globalRdmLookupLabel`, `hasGlobalRdmCache`,
   `removeFromGlobalRdmCache`, `setGlobalRdmCache`
-- Coercion: `coerceBoolean`, `coerceConceptList`, `coerceEdtf`, `coerceGeoJson`,
-  `coerceNonLocalizedString`, `coerceUrl`
 - Ids: `generateCollectionUuid`, `generateConceptUuid`, `generateUuidV5`,
   `generateValueUuid`, `parseRdmNamespace`
 - Extensions: `applyMutationsWithExtensions`, `getRegisteredExtensionHandlers`,
   `getRegisteredExtensionMutations`, `hasExtensionMutation`,
   `registerExtensionMutation`, `unregisterExtensionHandler`,
   `unregisterExtensionMutation`
-- Labels: `labelsToDeterministicString`, `resolveLabelsWithLookup`
+- Labels: `labelsToDeterministicString`
 - Other: `buildPrebuildExport`, `getRegisteredGraphIds`, `WasmPopulateResult`
   (returned by `populate()`), `WasmSpan` (the tracing API's span)
 

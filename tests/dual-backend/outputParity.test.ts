@@ -385,6 +385,11 @@ function routes(): [string, string, () => any][] {
     },
   ]);
   out.push([
+    "buildAliasToCollectionMap",
+    "labels:aliasMap",
+    () => native.buildAliasToCollectionMap(JSON.stringify(csvGraph().graph)),
+  ]);
+  out.push([
     "buildResourcesFromBusinessCsv",
     "csv:business_data",
     () => {

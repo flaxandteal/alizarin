@@ -221,9 +221,6 @@ impl WasmRdmCache {
 
     /// Resolve labels to UUIDs using this cache for lookups.
     ///
-    /// This is more efficient than `resolveLabelsWithLookup` because it uses
-    /// the cache's internal indexes instead of requiring JS to build a lookup table.
-    ///
     /// @param treeJson - JSON string of the tree to resolve
     /// @param aliasToCollection - Map<string, string> mapping node aliases to collection IDs
     /// @param strict - If true, return error for unresolved labels

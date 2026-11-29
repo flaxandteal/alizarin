@@ -190,6 +190,28 @@ pub fn build_alias_to_collection_map(
     alias_to_collection
 }
 
+/// [`build_alias_to_collection_map`] from a graph's JSON, each list left out
+/// taking its default: every binding's `build_alias_to_collection_map`. Sorted
+/// by alias, so each binding gives it in one order.
+pub fn alias_to_collection_map_from_json(
+    graph_json: &str,
+    resolvable_datatypes: Option<Vec<String>>,
+    config_keys: Option<Vec<String>>,
+    registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let graph: Value =
+        serde_json::from_str(graph_json).map_err(|e| format!("Invalid graph JSON: {e}"))?;
+    let defaults = LabelResolutionConfig::default();
+    let config = LabelResolutionConfig {
+        resolvable_datatypes: resolvable_datatypes.unwrap_or(defaults.resolvable_datatypes),
+        config_keys: config_keys.unwrap_or(defaults.config_keys),
+        strict: false,
+    };
+    Ok(build_alias_to_collection_map(&graph, &config, registry)
+        .into_iter()
+        .collect())
+}
+
 /// [`build_alias_to_collection_map`] over a parsed graph, with the default
 /// config keys. Every datatype with a handler in `registry` is resolvable,
 /// alongside [`DEFAULT_RESOLVABLE_DATATYPES`].

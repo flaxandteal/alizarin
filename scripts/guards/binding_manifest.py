@@ -155,14 +155,8 @@ REASONS = [
     # Function families bound unevenly.
     ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
     ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
-    ("fn:get_default_resolvable_datatypes", {"python": "gap: label-resolution defaults not bound in Python (A-6)"}),
     ("class:rustSemanticChildResult", {"wasm": "gap: core's semantic-child match is bound only in Python",
                                        "napi": "gap: core's semantic-child match is bound only in Python"}),
-    ("fn:resolve_labels*", {"wasm": "gap: label resolution is bound with a different signature per binding (A-6)",
-                            "napi": "gap: label resolution is bound with a different signature per binding (A-6)",
-                            "python": "gap: label resolution is bound with a different signature per binding (A-6)"}),
-    ("fn:build_alias_to_collection_map", {"python": "gap: label-resolution helpers not bound in Python (A-6)"}),
-    ("fn:get_default_config_keys", {"python": "gap: label-resolution defaults not bound in Python (A-6)"}),
     ("class:napiPrebuildExporter", {
         "wasm": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers",
         "python": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers"}),

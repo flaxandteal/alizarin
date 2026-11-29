@@ -278,7 +278,7 @@ add_node,heritage_item,description,Description,string,1,E62_String,P3_has_note
 
 3. **Don't write custom SKOS parsers.** Use `parseSkosXml()` (JS) or `add_from_skos_xml_to_global_cache()` / the native module's `parse_skos_xml_to_collection()` (Python).
 
-4. **Don't re-implement concept lookups.** Use the RDM system: `RDM.archesClient = archesClient` in JS (an `ArchesClient` instance, not the `client` namespace), or `add_from_skos_xml_to_global_cache()`/`resolve_labels()` in Python.
+4. **Don't re-implement concept lookups.** Use the RDM system: `RDM.archesClient = archesClient` in JS (an `ArchesClient` instance, not the `client` namespace), or `add_to_global_rdm_cache_from_skos_xml()`/`resolve_labels_in_tree()` in Python.
 
 5. **Don't convert between camelCase and snake_case manually for Arches data.** The `from_camel` parameter in `json_tree_to_tiles()` handles this.
 

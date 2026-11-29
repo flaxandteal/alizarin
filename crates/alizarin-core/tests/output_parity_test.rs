@@ -374,6 +374,15 @@ fn outputs() -> BTreeMap<String, String> {
         let resolved =
             alizarin_core::resolve_labels_in_tree(tree, &graph_id, Some(&cache), true).unwrap();
         put("tree:labelsResolved".into(), canonical(&resolved));
+        // The concept nodes' aliases and collections, sorted by alias.
+        let alias_map = alizarin_core::alias_to_collection_map_from_json(
+            &serde_json::to_string(&built.graph).unwrap(),
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        put("labels:aliasMap".into(), canonical(&alias_map));
     }
 
     // Graphs built from instructions (CSV, and JSON), unstamped; then the CSV

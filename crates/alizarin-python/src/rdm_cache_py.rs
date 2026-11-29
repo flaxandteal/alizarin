@@ -30,10 +30,7 @@ use alizarin_core::skos::{collection_to_skos_xml, parse_skos_to_collections};
 use alizarin_core::type_coercion::get_current_language;
 
 // Label resolution from core
-use alizarin_core::label_resolution::{
-    self, build_alias_to_collection_map, find_needed_collections, ConceptLookup,
-    LabelResolutionConfig,
-};
+use alizarin_core::label_resolution::{self, find_needed_collections, ConceptLookup};
 
 // =============================================================================
 // Global RDM Cache — delegates to alizarin_core's global
@@ -1526,59 +1523,42 @@ impl ConceptLookup for RdmCache {
 // Label Resolution Functions
 // =============================================================================
 
-/// Resolve label strings to UUIDs in a JSON tree.
-///
-/// This is the core label resolution function that can be called from Python.
-/// It uses the centralized Rust implementation shared with WASM.
+/// Build a mapping from node alias to the collection its labels resolve in.
 ///
 /// Args:
-///     tree_json: JSON string of the tree to process
 ///     graph_json: JSON string of the graph definition
-///     cache: RdmCache instance with collections loaded
-///     resolvable_datatypes: List of datatypes to resolve (default: concept, concept-list)
-///     config_keys: List of config keys to check for collection IDs (default: rdmCollection).
+///     resolvable_datatypes: Datatypes to resolve (default: concept, concept-list)
+///     config_keys: Config keys naming a node's collection (default: rdmCollection).
 ///         An extension datatype with a registered handler names its own collection.
-///     strict: If True, raise errors for unresolved labels
 ///
 /// Returns:
-///     Tuple of (resolved_json, needed_collection_ids)
+///     Dict of alias -> collection id
 #[pyfunction]
-#[pyo3(signature = (tree_json, graph_json, cache, resolvable_datatypes=None, config_keys=None, strict=false))]
-pub fn resolve_labels(
-    tree_json: &str,
+#[pyo3(signature = (graph_json, resolvable_datatypes=None, config_keys=None))]
+pub fn build_alias_to_collection_map(
     graph_json: &str,
-    cache: &RdmCache,
     resolvable_datatypes: Option<Vec<String>>,
     config_keys: Option<Vec<String>>,
-    strict: bool,
-) -> PyResult<(String, Vec<String>)> {
-    let config = LabelResolutionConfig {
-        resolvable_datatypes: resolvable_datatypes.unwrap_or_else(|| {
-            label_resolution::DEFAULT_RESOLVABLE_DATATYPES
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
-        }),
-        config_keys: config_keys.unwrap_or_else(|| {
-            label_resolution::DEFAULT_CONFIG_KEYS
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
-        }),
-        strict,
-    };
-
-    // Use the inner core cache for label resolution
-    let (resolved_json, needed_collections) = label_resolution::resolve_labels_full(
-        tree_json,
+) -> PyResult<std::collections::BTreeMap<String, String>> {
+    alizarin_core::alias_to_collection_map_from_json(
         graph_json,
-        cache.inner(),
-        &config,
+        resolvable_datatypes,
+        config_keys,
         Some(&crate::build_extension_registry()),
     )
-    .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.message))?;
+    .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+}
 
-    Ok((resolved_json, needed_collections.into_iter().collect()))
+/// The datatypes label resolution resolves by default: concept, concept-list.
+#[pyfunction]
+pub fn get_default_resolvable_datatypes() -> Vec<String> {
+    label_resolution::LabelResolutionConfig::default().resolvable_datatypes
+}
+
+/// The config keys that name a node's collection by default: rdmCollection.
+#[pyfunction]
+pub fn get_default_config_keys() -> Vec<String> {
+    label_resolution::LabelResolutionConfig::default().config_keys
 }
 
 /// Get the list of collection IDs needed for a tree (without resolving).
@@ -1605,36 +1585,13 @@ pub fn get_needed_collections(
     resolvable_datatypes: Option<Vec<String>>,
     config_keys: Option<Vec<String>>,
 ) -> PyResult<Vec<String>> {
-    let config = LabelResolutionConfig {
-        resolvable_datatypes: resolvable_datatypes.unwrap_or_else(|| {
-            label_resolution::DEFAULT_RESOLVABLE_DATATYPES
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
-        }),
-        config_keys: config_keys.unwrap_or_else(|| {
-            label_resolution::DEFAULT_CONFIG_KEYS
-                .iter()
-                .map(|s| s.to_string())
-                .collect()
-        }),
-        strict: false,
-    };
-
-    // Parse inputs
     let tree: serde_json::Value = serde_json::from_str(tree_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid tree JSON: {}", e))
     })?;
-
-    let graph: serde_json::Value = serde_json::from_str(graph_json).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid graph JSON: {}", e))
-    })?;
-
-    // Build alias -> collection mapping
-    let alias_to_collection =
-        build_alias_to_collection_map(&graph, &config, Some(&crate::build_extension_registry()));
-
-    // Find needed collections
+    let alias_to_collection: HashMap<String, String> =
+        build_alias_to_collection_map(graph_json, resolvable_datatypes, config_keys)?
+            .into_iter()
+            .collect();
     let needed = find_needed_collections(&tree, &alias_to_collection);
 
     Ok(needed.into_iter().collect())
@@ -1695,7 +1652,9 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(clear_rdm_namespace, m)?)?;
 
     // Label resolution functions
-    m.add_function(wrap_pyfunction!(resolve_labels, m)?)?;
+    m.add_function(wrap_pyfunction!(build_alias_to_collection_map, m)?)?;
+    m.add_function(wrap_pyfunction!(get_default_resolvable_datatypes, m)?)?;
+    m.add_function(wrap_pyfunction!(get_default_config_keys, m)?)?;
     m.add_function(wrap_pyfunction!(get_needed_collections, m)?)?;
     m.add_function(wrap_pyfunction!(is_valid_uuid, m)?)?;
 

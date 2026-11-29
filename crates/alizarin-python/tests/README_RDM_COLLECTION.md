@@ -69,9 +69,9 @@ result = alizarin.batch_trees_to_tiles(
    - Strict mode: fails on unresolved labels
    - Returns standard BusinessDataWrapper format
 
-5. **`resolve_labels()` function**
-   - Standalone label resolution
-   - Returns both resolved JSON and needed collection IDs
+5. **`resolve_labels_in_tree()` and `RustRdmCache.resolve_labels()`**
+   - Standalone label resolution: against a registered graph, or an alias
+     map from `build_alias_to_collection_map()`
    - Useful for pre-processing before conversion
 
 6. **`find_needed_collections()`**

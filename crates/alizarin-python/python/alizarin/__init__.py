@@ -376,7 +376,9 @@ generate_value_uuid = _alizarin_rust.generate_value_uuid
 labels_to_deterministic_string = _alizarin_rust.labels_to_deterministic_string
 has_rdm_namespace = _alizarin_rust.has_rdm_namespace
 clear_rdm_namespace = _alizarin_rust.clear_rdm_namespace
-resolve_labels = _alizarin_rust.resolve_labels
+build_alias_to_collection_map = _alizarin_rust.build_alias_to_collection_map
+get_default_resolvable_datatypes = _alizarin_rust.get_default_resolvable_datatypes
+get_default_config_keys = _alizarin_rust.get_default_config_keys
 find_needed_collections = _alizarin_rust.find_needed_collections
 is_valid_uuid = _alizarin_rust.is_valid_uuid
 summary_to_metadata = _alizarin_rust.summary_to_metadata
@@ -605,7 +607,9 @@ __all__ = [
     "labels_to_deterministic_string",
     "has_rdm_namespace",
     "clear_rdm_namespace",
-    "resolve_labels",
+    "build_alias_to_collection_map",
+    "get_default_resolvable_datatypes",
+    "get_default_config_keys",
     "find_needed_collections",
     "is_valid_uuid",
     "summary_to_metadata",
