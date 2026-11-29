@@ -8,6 +8,7 @@
  * Usage: node scripts/guards/binding_surface.mjs   (needs pkg/ and a NAPI build)
  */
 import { readFileSync } from 'node:fs';
+import { signatures } from './dts_signatures.mjs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -56,4 +57,8 @@ const wasm = await import(path.join(root, 'pkg/alizarin.js'));
 wasm.initSync({ module: readFileSync(path.join(root, 'pkg/alizarin_bg.wasm')) });
 const napi = require(path.join(root, 'crates/alizarin-napi/index.js'));
 
-console.log(JSON.stringify({ wasm: surface(wasm, wasmClasses), napi: surface(napi, napiClasses) }, null, 2));
+const withSignatures = (s, dts, prefix) => ({ ...s, signatures: signatures(dts, prefix) });
+console.log(JSON.stringify({
+  wasm: withSignatures(surface(wasm, wasmClasses), wasmDts, 'export function'),
+  napi: withSignatures(surface(napi, napiClasses), napiDts, 'export declare function'),
+}, null, 2));

@@ -180,6 +180,48 @@ REASONS = [
 ]
 
 
+# Functions whose parameters differ by binding by design: the reason is
+# written to the function's `params_why`. Any other difference fails the
+# generator, until the signatures agree or a reason is given here.
+SIGNATURE_REASONS = {
+    "build_graph_from_csv": "ecosystem: Python's keyword arguments, JS's options object",
+    "register_derive_provider": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule",
+    "register_extension_handler": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule",
+    "register_extension_mutation": "ecosystem: JS callbacks and Python callables, NAPI's pointer",
+}
+
+
+def python_params(name):
+    """A Python function's `[name, optional]` pairs, as dts_signatures.mjs gives JS's."""
+    try:
+        params = inspect.signature(getattr(py, name)).parameters.values()
+    except (TypeError, ValueError):
+        return None
+    return [[p.name, p.default is not inspect.Parameter.empty] for p in params]
+
+
+def signature_entry(canonical, entry, surfaces):
+    """`{"params": [...]}` when every binding with the function agrees,
+    `{"params_why": reason}` when they differ by design; a ValueError
+    describing the difference otherwise."""
+    per = {}
+    for b in BINDINGS:
+        if entry[b] is None:
+            continue
+        params = python_params(entry[b]) if b == "python" else surfaces[b]["signatures"].get(entry[b])
+        if params is not None:
+            per[b] = [list(p) for p in params]
+    if not per:
+        return {}
+    if canonical in SIGNATURE_REASONS:
+        return {"params_why": SIGNATURE_REASONS[canonical]}
+    first = next(iter(per.values()))
+    if all(p == first for p in per.values()):
+        return {"params": first}
+    detail = "; ".join(f"{b}: {per[b]}" for b in per)
+    raise ValueError(f"{canonical}: parameters differ by binding ({detail})")
+
+
 def reason(key, binding, fallback=UNCLASSIFIED):
     for pattern, per in REASONS:
         if fnmatch.fnmatchcase(key, pattern) and binding in per:
@@ -272,11 +314,20 @@ def main():
             canonical = renamed.get((b, fn), snake(fn))
             functions.setdefault(canonical, {x: None for x in BINDINGS})[b] = fn
     previous = manifest.get("functions", {})
+    differ = []
     for canonical, entry in functions.items():
         old_why = previous.get(canonical, {}).get("why", {})
         missing = {b: reason(f"fn:{canonical}", b, old_why.get(b, UNCLASSIFIED)) for b in BINDINGS if entry[b] is None}
         if missing:
             entry["why"] = missing
+        try:
+            entry.update(signature_entry(canonical, entry, surfaces))
+        except ValueError as e:
+            differ.append(str(e))
+    if differ:
+        raise SystemExit(
+            "Align these, or give each a reason in SIGNATURE_REASONS:\n  " + "\n  ".join(differ)
+        )
 
     manifest["classes"] = dict(sorted(classes.items()))
     manifest["functions"] = dict(sorted(functions.items()))
@@ -288,8 +339,10 @@ def main():
         "A class a binding lacks is null, explained once in the class's `why`. "
         "tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py "
         "check each binding exports exactly what is listed here, so anything added to one binding only fails until "
-        "it is listed. `deprecated` lists the old names a binding keeps for one release, each mapped to its "
-        "canonical function. Rebuild with scripts/guards/binding_manifest.py."
+        "it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, "
+        "optional only with a default or a TS `?`), which the same tests check; `params_why` says why a "
+        "function's differ by binding instead. `deprecated` lists the old names a binding keeps for one release, "
+        "each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py."
     )
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
 

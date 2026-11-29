@@ -1787,8 +1787,8 @@ pub fn labels_to_deterministic_string(labels: HashMap<String, String>) -> String
 /// How the ORM names a field: core's `describe_field` (`"<model> - <node
 /// name>"`, a list's in brackets), as WASM and Python give it.
 #[napi]
-pub fn describe_field(model_name: Option<String>, node_name: String, list: bool) -> String {
-    alizarin_core::describe_field(model_name.as_deref(), &node_name, list)
+pub fn describe_field(model_name: Option<String>, node_name: String, list: Option<bool>) -> String {
+    alizarin_core::describe_field(model_name.as_deref(), &node_name, list.unwrap_or(false))
 }
 
 /// How the ORM names a field's group: core's `describe_field_group`.
@@ -1797,13 +1797,13 @@ pub fn describe_field_group(
     model_name: Option<String>,
     node_name: String,
     nodegroup_name: Option<String>,
-    list: bool,
+    list: Option<bool>,
 ) -> String {
     alizarin_core::describe_field_group(
         model_name.as_deref(),
         &node_name,
         nodegroup_name.as_deref(),
-        list,
+        list.unwrap_or(false),
     )
 }
 

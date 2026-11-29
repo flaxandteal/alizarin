@@ -393,9 +393,9 @@ export declare function labelsToDeterministicString(labels: Record<string, strin
  * How the ORM names a field: core's `describe_field` (`"<model> - <node
  * name>"`, a list's in brackets), as WASM and Python give it.
  */
-export declare function describeField(modelName: string | undefined | null, nodeName: string, list: boolean): string
+export declare function describeField(modelName: string | undefined | null, nodeName: string, list?: boolean | undefined | null): string
 /** How the ORM names a field's group: core's `describe_field_group`. */
-export declare function describeFieldGroup(modelName: string | undefined | null, nodeName: string, nodegroupName: string | undefined | null, list: boolean): string
+export declare function describeFieldGroup(modelName: string | undefined | null, nodeName: string, nodegroupName?: string | undefined | null, list?: boolean | undefined | null): string
 /**
  * Whether two nodes (whole or partial objects) are the same apart from their
  * ids: core's `compare_nodes`, as WASM's `StaticNode.compare`. One of

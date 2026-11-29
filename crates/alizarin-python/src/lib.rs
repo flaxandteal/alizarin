@@ -609,7 +609,7 @@ fn describe_field(model_name: Option<&str>, node_name: &str, list: bool) -> Stri
 
 /// How the ORM names a field's group: core's `describe_field_group`.
 #[pyfunction]
-#[pyo3(signature = (model_name, node_name, nodegroup_name, list=false))]
+#[pyo3(signature = (model_name, node_name, nodegroup_name=None, list=false))]
 fn describe_field_group(
     model_name: Option<&str>,
     node_name: &str,

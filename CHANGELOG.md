@@ -227,6 +227,14 @@ entries is tracked in `PARITY-RESEARCH.md`.
   on every binding, its result sorted by alias (it was a hash map's order,
   differing by binding and by run). `find_needed_collections` is sorted too
   (core returns a `BTreeSet`).
+- The binding parity guard checks parameters, not only names: every free
+  function's `[name, optional]` pairs are in `tests/binding-parity.json`
+  (`params`), from each binding's TS declarations and Python's
+  `inspect.signature`, and the parity tests check them on all three. The
+  generator fails on a difference unless `SIGNATURE_REASONS` gives one
+  (`params_why`: the `register_*` forms, and Python's keyword arguments where
+  JS takes an options object). `describeField(Group)`'s `list` (and
+  `nodegroupName`) are optional on JS, as on Python.
 - **Breaking** (keyword callers): one parameter name per argument on every
   binding. Python takes JS's: `datatype` (was `type_name`) for the extension
   functions, `value`/`config` (were `value_json`/`config_json`) for

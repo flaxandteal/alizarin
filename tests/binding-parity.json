@@ -1,5 +1,5 @@
 {
-  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
+  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, optional only with a default or a TS `?`), which the same tests check; `params_why` says why a function's differ by binding instead. `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
   "classes": {
     "instanceWrapper": {
       "wasm": "WASMResourceInstanceWrapper",
@@ -3000,17 +3000,39 @@
     "add_collection_to_global_rdm_cache": {
       "wasm": "addCollectionToGlobalRdmCache",
       "napi": "addCollectionToGlobalRdmCache",
-      "python": "add_collection_to_global_rdm_cache"
+      "python": "add_collection_to_global_rdm_cache",
+      "params": [
+        [
+          "collection",
+          false
+        ]
+      ]
     },
     "add_to_global_rdm_cache_from_skos_json": {
       "wasm": "addToGlobalRdmCacheFromSkosJson",
       "napi": "addToGlobalRdmCacheFromSkosJson",
-      "python": "add_to_global_rdm_cache_from_skos_json"
+      "python": "add_to_global_rdm_cache_from_skos_json",
+      "params": [
+        [
+          "json_content",
+          false
+        ]
+      ]
     },
     "add_to_global_rdm_cache_from_skos_xml": {
       "wasm": "addToGlobalRdmCacheFromSkosXml",
       "napi": "addToGlobalRdmCacheFromSkosXml",
-      "python": "add_to_global_rdm_cache_from_skos_xml"
+      "python": "add_to_global_rdm_cache_from_skos_xml",
+      "params": [
+        [
+          "xml_content",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ]
+      ]
     },
     "apply_aggregate_functions_from_file": {
       "wasm": null,
@@ -3018,32 +3040,96 @@
       "python": "apply_aggregate_functions_from_file",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
-      }
+      },
+      "params": [
+        [
+          "resource_json",
+          false
+        ],
+        [
+          "business_data_path",
+          false
+        ]
+      ]
     },
     "apply_mutations_create": {
       "wasm": "applyMutationsCreate",
       "napi": "applyMutationsCreate",
-      "python": "apply_mutations_create"
+      "python": "apply_mutations_create",
+      "params": [
+        [
+          "mutations_json",
+          false
+        ],
+        [
+          "graph",
+          true
+        ]
+      ]
     },
     "apply_mutations_from_json": {
       "wasm": "applyMutationsFromJson",
       "napi": "applyMutationsFromJson",
-      "python": "apply_mutations_from_json"
+      "python": "apply_mutations_from_json",
+      "params": [
+        [
+          "graph",
+          false
+        ],
+        [
+          "mutations_json",
+          false
+        ]
+      ]
     },
     "apply_mutations_with_extensions": {
       "wasm": "applyMutationsWithExtensions",
       "napi": "applyMutationsWithExtensions",
-      "python": "apply_mutations_with_extensions"
+      "python": "apply_mutations_with_extensions",
+      "params": [
+        [
+          "graph",
+          false
+        ],
+        [
+          "mutations_json",
+          false
+        ]
+      ]
     },
     "batch_merge_resources": {
       "wasm": "batchMergeResources",
       "napi": "batchMergeResources",
-      "python": "batch_merge_resources"
+      "python": "batch_merge_resources",
+      "params": [
+        [
+          "batches_json",
+          false
+        ],
+        [
+          "recompute_descriptors",
+          true
+        ],
+        [
+          "strict",
+          true
+        ]
+      ]
     },
     "batch_tiles_to_trees": {
       "wasm": "batchTilesToTrees",
       "napi": "batchTilesToTrees",
-      "python": "batch_tiles_to_trees"
+      "python": "batch_tiles_to_trees",
+      "params": [
+        [
+          "resources_json",
+          false
+        ],
+        [
+          "strict",
+          true
+        ]
+      ]
     },
     "batch_trees_to_row_sink": {
       "wasm": null,
@@ -3052,47 +3138,228 @@
       "why": {
         "wasm": "ecosystem: a C-ABI row sink, for alizarin-pg, which ships for Python only (G-4)",
         "napi": "ecosystem: a C-ABI row sink, for alizarin-pg, which ships for Python only (G-4)"
-      }
+      },
+      "params": [
+        [
+          "trees_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "sink",
+          false
+        ],
+        [
+          "from_camel",
+          true
+        ],
+        [
+          "strict",
+          true
+        ],
+        [
+          "id_keys",
+          true
+        ],
+        [
+          "resolve_markers",
+          true
+        ],
+        [
+          "random_ids",
+          true
+        ],
+        [
+          "skip_extensions",
+          true
+        ],
+        [
+          "tile_namespace",
+          true
+        ]
+      ]
     },
     "batch_trees_to_tiles": {
       "wasm": "batchTreesToTiles",
       "napi": "batchTreesToTiles",
-      "python": "batch_trees_to_tiles"
+      "python": "batch_trees_to_tiles",
+      "params": [
+        [
+          "trees_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "id_keys",
+          true
+        ],
+        [
+          "from_camel",
+          true
+        ],
+        [
+          "strict",
+          true
+        ],
+        [
+          "random_ids",
+          true
+        ],
+        [
+          "resolve_markers",
+          true
+        ],
+        [
+          "scopes",
+          true
+        ],
+        [
+          "skip_extensions",
+          true
+        ],
+        [
+          "tile_namespace",
+          true
+        ]
+      ]
     },
     "build_alias_to_collection_map": {
       "wasm": "buildAliasToCollectionMap",
       "napi": "buildAliasToCollectionMap",
-      "python": "build_alias_to_collection_map"
+      "python": "build_alias_to_collection_map",
+      "params": [
+        [
+          "graph_json",
+          false
+        ],
+        [
+          "resolvable_datatypes",
+          true
+        ],
+        [
+          "config_keys",
+          true
+        ]
+      ]
     },
     "build_graph_from_csv": {
       "wasm": "buildGraphFromCsv",
       "napi": "buildGraphFromCsv",
-      "python": "build_graph_from_csv"
+      "python": "build_graph_from_csv",
+      "params_why": "ecosystem: Python's keyword arguments, JS's options object"
     },
     "build_graph_from_instructions": {
       "wasm": "buildGraphFromInstructions",
       "napi": "buildGraphFromInstructions",
-      "python": "build_graph_from_instructions"
+      "python": "build_graph_from_instructions",
+      "params": [
+        [
+          "instructions_json",
+          false
+        ]
+      ]
     },
     "build_graph_from_model_csvs": {
       "wasm": "buildGraphFromModelCsvs",
       "napi": "buildGraphFromModelCsvs",
-      "python": "build_graph_from_model_csvs"
+      "python": "build_graph_from_model_csvs",
+      "params": [
+        [
+          "graph_csv",
+          false
+        ],
+        [
+          "nodes_csv",
+          false
+        ],
+        [
+          "collections_csv",
+          false
+        ],
+        [
+          "rdm_namespace",
+          false
+        ],
+        [
+          "autocreate_card",
+          true
+        ],
+        [
+          "autocreate_widget",
+          true
+        ]
+      ]
     },
     "build_prebuild_export": {
       "wasm": "buildPrebuildExport",
       "napi": "buildPrebuildExport",
-      "python": "build_prebuild_export"
+      "python": "build_prebuild_export",
+      "params": [
+        [
+          "base_uri",
+          false
+        ],
+        [
+          "graph_ids",
+          true
+        ]
+      ]
     },
     "build_resources_from_business_csv": {
       "wasm": "buildResourcesFromBusinessCsv",
       "napi": "buildResourcesFromBusinessCsv",
-      "python": "build_resources_from_business_csv"
+      "python": "build_resources_from_business_csv",
+      "params": [
+        [
+          "csv_data",
+          false
+        ],
+        [
+          "graph_json",
+          false
+        ],
+        [
+          "collections_json",
+          false
+        ],
+        [
+          "default_language",
+          true
+        ],
+        [
+          "strict_concepts",
+          true
+        ],
+        [
+          "uuid_namespace",
+          true
+        ]
+      ]
     },
     "build_tree_from_tiles": {
       "wasm": "buildTreeFromTiles",
       "napi": "buildTreeFromTiles",
-      "python": "build_tree_from_tiles"
+      "python": "build_tree_from_tiles",
+      "params": [
+        [
+          "tiles_json",
+          false
+        ],
+        [
+          "resource_id",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ]
+      ]
     },
     "canonical_static": {
       "wasm": null,
@@ -3101,22 +3368,40 @@
       "why": {
         "wasm": "ecosystem: WASM's static classes already serialise through core",
         "napi": "ecosystem: NAPI's static types are core's JSON already, built by constructStatic"
-      }
+      },
+      "params": [
+        [
+          "kind",
+          false
+        ],
+        [
+          "value",
+          false
+        ]
+      ]
     },
     "cards_to_tree": {
       "wasm": "cardsToTree",
       "napi": "cardsToTree",
-      "python": "cards_to_tree"
+      "python": "cards_to_tree",
+      "params": [
+        [
+          "resource_json",
+          false
+        ]
+      ]
     },
     "clear_global_rdm_cache": {
       "wasm": "clearGlobalRdmCache",
       "napi": "clearGlobalRdmCache",
-      "python": "clear_global_rdm_cache"
+      "python": "clear_global_rdm_cache",
+      "params": []
     },
     "clear_rdm_namespace": {
       "wasm": "clearRdmNamespace",
       "napi": "clearRdmNamespace",
-      "python": "clear_rdm_namespace"
+      "python": "clear_rdm_namespace",
+      "params": []
     },
     "clear_rscv_timings": {
       "wasm": "clearRscvTimings",
@@ -3125,17 +3410,38 @@
       "why": {
         "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
         "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
-      }
+      },
+      "params": []
     },
     "collection_to_skos_xml": {
       "wasm": "collectionToSkosXml",
       "napi": "collectionToSkosXml",
-      "python": "collection_to_skos_xml"
+      "python": "collection_to_skos_xml",
+      "params": [
+        [
+          "collection_json",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ]
+      ]
     },
     "collections_to_skos_xml": {
       "wasm": "collectionsToSkosXml",
       "napi": "collectionsToSkosXml",
-      "python": "collections_to_skos_xml"
+      "python": "collections_to_skos_xml",
+      "params": [
+        [
+          "collections_json",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ]
+      ]
     },
     "compare_nodes": {
       "wasm": null,
@@ -3143,22 +3449,70 @@
       "python": "compare_nodes",
       "why": {
         "wasm": "ecosystem: a static method on WASM's node class, StaticNode.compare"
-      }
+      },
+      "params": [
+        [
+          "a",
+          false
+        ],
+        [
+          "b",
+          false
+        ]
+      ]
     },
     "compose_collections_from_csv_in_global_rdm_cache": {
       "wasm": "composeCollectionsFromCsvInGlobalRdmCache",
       "napi": "composeCollectionsFromCsvInGlobalRdmCache",
-      "python": "compose_collections_from_csv_in_global_rdm_cache"
+      "python": "compose_collections_from_csv_in_global_rdm_cache",
+      "params": [
+        [
+          "csv_text",
+          false
+        ]
+      ]
     },
     "compose_collections_in_global_rdm_cache": {
       "wasm": "composeCollectionsInGlobalRdmCache",
       "napi": "composeCollectionsInGlobalRdmCache",
-      "python": "compose_collections_in_global_rdm_cache"
+      "python": "compose_collections_in_global_rdm_cache",
+      "params": [
+        [
+          "target_id",
+          false
+        ],
+        [
+          "source_ids",
+          false
+        ],
+        [
+          "target_name",
+          true
+        ]
+      ]
     },
     "compose_resource_layers": {
       "wasm": "composeResourceLayers",
       "napi": "composeResourceLayers",
-      "python": "compose_resource_layers"
+      "python": "compose_resource_layers",
+      "params": [
+        [
+          "resources_json",
+          false
+        ],
+        [
+          "base_graph_json",
+          false
+        ],
+        [
+          "overlay_graphs_json",
+          false
+        ],
+        [
+          "strict",
+          true
+        ]
+      ]
     },
     "construct_static": {
       "wasm": null,
@@ -3166,22 +3520,65 @@
       "python": "construct_static",
       "why": {
         "wasm": "ecosystem: WASM's static classes' constructors (new StaticNode(...)) build through core"
-      }
+      },
+      "params": [
+        [
+          "kind",
+          false
+        ],
+        [
+          "value",
+          false
+        ]
+      ]
     },
     "describe_field": {
       "wasm": "describeField",
       "napi": "describeField",
-      "python": "describe_field"
+      "python": "describe_field",
+      "params": [
+        [
+          "model_name",
+          false
+        ],
+        [
+          "node_name",
+          false
+        ],
+        [
+          "list",
+          true
+        ]
+      ]
     },
     "describe_field_group": {
       "wasm": "describeFieldGroup",
       "napi": "describeFieldGroup",
-      "python": "describe_field_group"
+      "python": "describe_field_group",
+      "params": [
+        [
+          "model_name",
+          false
+        ],
+        [
+          "node_name",
+          false
+        ],
+        [
+          "nodegroup_name",
+          true
+        ],
+        [
+          "list",
+          true
+        ]
+      ]
     },
     "export_all_graphs": {
       "wasm": "exportAllGraphs",
       "napi": "exportAllGraphs",
-      "python": "export_all_graphs"
+      "python": "export_all_graphs",
+      "params": []
     },
     "export_all_graphs_to_dir": {
       "wasm": null,
@@ -3189,7 +3586,13 @@
       "python": "export_all_graphs_to_dir",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
-      }
+      },
+      "params": [
+        [
+          "out_dir",
+          false
+        ]
+      ]
     },
     "export_collections_to_dir": {
       "wasm": null,
@@ -3197,12 +3600,28 @@
       "python": "export_collections_to_dir",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
-      }
+      },
+      "params": [
+        [
+          "out_dir",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ]
+      ]
     },
     "export_graphs": {
       "wasm": "exportGraphs",
       "napi": "exportGraphs",
-      "python": "export_graphs"
+      "python": "export_graphs",
+      "params": [
+        [
+          "graph_ids",
+          false
+        ]
+      ]
     },
     "export_graphs_to_dir": {
       "wasm": null,
@@ -3210,7 +3629,17 @@
       "python": "export_graphs_to_dir",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
-      }
+      },
+      "params": [
+        [
+          "graph_ids",
+          false
+        ],
+        [
+          "out_dir",
+          false
+        ]
+      ]
     },
     "export_prebuild": {
       "wasm": null,
@@ -3218,112 +3647,262 @@
       "python": "export_prebuild",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not (build_prebuild_export returns it instead)"
-      }
+      },
+      "params": [
+        [
+          "out_dir",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ],
+        [
+          "graph_ids",
+          true
+        ]
+      ]
     },
     "extension_coerce": {
       "wasm": "extensionCoerce",
       "napi": "extensionCoerce",
-      "python": "extension_coerce"
+      "python": "extension_coerce",
+      "params": [
+        [
+          "datatype",
+          false
+        ],
+        [
+          "value",
+          false
+        ],
+        [
+          "config",
+          true
+        ]
+      ]
     },
     "extension_render_display": {
       "wasm": "extensionRenderDisplay",
       "napi": "extensionRenderDisplay",
-      "python": "extension_render_display"
+      "python": "extension_render_display",
+      "params": [
+        [
+          "datatype",
+          false
+        ],
+        [
+          "tile_data",
+          false
+        ],
+        [
+          "language",
+          false
+        ]
+      ]
     },
     "extension_resolve_markers": {
       "wasm": "extensionResolveMarkers",
       "napi": "extensionResolveMarkers",
-      "python": "extension_resolve_markers"
+      "python": "extension_resolve_markers",
+      "params": [
+        [
+          "datatype",
+          false
+        ],
+        [
+          "tile_data",
+          false
+        ],
+        [
+          "language",
+          false
+        ]
+      ]
     },
     "find_needed_collections": {
       "wasm": "findNeededCollections",
       "napi": "findNeededCollections",
-      "python": "find_needed_collections"
+      "python": "find_needed_collections",
+      "params": [
+        [
+          "tree_json",
+          false
+        ],
+        [
+          "alias_to_collection",
+          false
+        ]
+      ]
     },
     "fold_may_match": {
       "wasm": "foldMayMatch",
       "napi": "foldMayMatch",
-      "python": "fold_may_match"
+      "python": "fold_may_match",
+      "params": [
+        [
+          "datatype",
+          false
+        ],
+        [
+          "summary",
+          false
+        ],
+        [
+          "predicate",
+          false
+        ],
+        [
+          "config",
+          true
+        ]
+      ]
     },
     "generate_collection_uuid": {
       "wasm": "generateCollectionUuid",
       "napi": "generateCollectionUuid",
-      "python": "generate_collection_uuid"
+      "python": "generate_collection_uuid",
+      "params": [
+        [
+          "name",
+          false
+        ]
+      ]
     },
     "generate_concept_uuid": {
       "wasm": "generateConceptUuid",
       "napi": "generateConceptUuid",
-      "python": "generate_concept_uuid"
+      "python": "generate_concept_uuid",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "label",
+          false
+        ]
+      ]
     },
     "generate_uuid_v5": {
       "wasm": "generateUuidV5",
       "napi": "generateUuidV5",
-      "python": "generate_uuid_v5"
+      "python": "generate_uuid_v5",
+      "params": [
+        [
+          "group_type",
+          false
+        ],
+        [
+          "group_id",
+          false
+        ],
+        [
+          "key",
+          false
+        ]
+      ]
     },
     "generate_value_uuid": {
       "wasm": "generateValueUuid",
       "napi": "generateValueUuid",
-      "python": "generate_value_uuid"
+      "python": "generate_value_uuid",
+      "params": [
+        [
+          "concept_id",
+          false
+        ],
+        [
+          "value",
+          false
+        ],
+        [
+          "language",
+          false
+        ]
+      ]
     },
     "get_current_language": {
       "wasm": "getCurrentLanguage",
       "napi": "getCurrentLanguage",
-      "python": "get_current_language"
+      "python": "get_current_language",
+      "params": []
     },
     "get_default_config_keys": {
       "wasm": "getDefaultConfigKeys",
       "napi": "getDefaultConfigKeys",
-      "python": "get_default_config_keys"
+      "python": "get_default_config_keys",
+      "params": []
     },
     "get_default_resolvable_datatypes": {
       "wasm": "getDefaultResolvableDatatypes",
       "napi": "getDefaultResolvableDatatypes",
-      "python": "get_default_resolvable_datatypes"
+      "python": "get_default_resolvable_datatypes",
+      "params": []
     },
     "get_global_rdm_cache": {
       "wasm": "getGlobalRdmCache",
       "napi": "getGlobalRdmCache",
-      "python": "get_global_rdm_cache"
+      "python": "get_global_rdm_cache",
+      "params": []
     },
     "get_graph_json": {
       "wasm": "getGraphJson",
       "napi": "getGraphJson",
-      "python": "get_graph_json"
+      "python": "get_graph_json",
+      "params": [
+        [
+          "graph_id",
+          false
+        ]
+      ]
     },
     "get_graph_schema": {
       "wasm": "getGraphSchema",
       "napi": "getGraphSchema",
-      "python": "get_graph_schema"
+      "python": "get_graph_schema",
+      "params": [
+        [
+          "graph_id",
+          false
+        ]
+      ]
     },
     "get_mutation_schema": {
       "wasm": "getMutationSchema",
       "napi": "getMutationSchema",
-      "python": "get_mutation_schema"
+      "python": "get_mutation_schema",
+      "params": []
     },
     "get_rdm_namespace": {
       "wasm": "getRdmNamespace",
       "napi": "getRdmNamespace",
-      "python": "get_rdm_namespace"
+      "python": "get_rdm_namespace",
+      "params": []
     },
     "get_rdm_namespace_raw": {
       "wasm": "getRdmNamespaceRaw",
       "napi": "getRdmNamespaceRaw",
-      "python": "get_rdm_namespace_raw"
+      "python": "get_rdm_namespace_raw",
+      "params": []
     },
     "get_registered_extension_handlers": {
       "wasm": "getRegisteredExtensionHandlers",
       "napi": "getRegisteredExtensionHandlers",
-      "python": "get_registered_extension_handlers"
+      "python": "get_registered_extension_handlers",
+      "params": []
     },
     "get_registered_extension_mutations": {
       "wasm": "getRegisteredExtensionMutations",
       "napi": "getRegisteredExtensionMutations",
-      "python": "get_registered_extension_mutations"
+      "python": "get_registered_extension_mutations",
+      "params": []
     },
     "get_registered_graph_ids": {
       "wasm": "getRegisteredGraphIds",
       "napi": "getRegisteredGraphIds",
-      "python": "get_registered_graph_ids"
+      "python": "get_registered_graph_ids",
+      "params": []
     },
     "get_rscv_timings": {
       "wasm": "getRscvTimings",
@@ -3332,72 +3911,160 @@
       "why": {
         "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
         "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
-      }
+      },
+      "params": []
     },
     "get_widget_for_datatype": {
       "wasm": "getWidgetForDatatype",
       "napi": "getWidgetForDatatype",
-      "python": "get_widget_for_datatype"
+      "python": "get_widget_for_datatype",
+      "params": [
+        [
+          "datatype",
+          false
+        ]
+      ]
     },
     "global_rdm_concept_pref_label": {
       "wasm": "globalRdmConceptPrefLabel",
       "napi": "globalRdmConceptPrefLabel",
-      "python": "global_rdm_concept_pref_label"
+      "python": "global_rdm_concept_pref_label",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "concept_id",
+          false
+        ],
+        [
+          "language",
+          false
+        ]
+      ]
     },
     "global_rdm_get_collection_ids": {
       "wasm": "globalRdmGetCollectionIds",
       "napi": "globalRdmGetCollectionIds",
-      "python": "global_rdm_get_collection_ids"
+      "python": "global_rdm_get_collection_ids",
+      "params": []
     },
     "global_rdm_get_parent_id": {
       "wasm": "globalRdmGetParentId",
       "napi": "globalRdmGetParentId",
-      "python": "global_rdm_get_parent_id"
+      "python": "global_rdm_get_parent_id",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "concept_id",
+          false
+        ]
+      ]
     },
     "global_rdm_has_collection": {
       "wasm": "globalRdmHasCollection",
       "napi": "globalRdmHasCollection",
-      "python": "global_rdm_has_collection"
+      "python": "global_rdm_has_collection",
+      "params": [
+        [
+          "collection_id",
+          false
+        ]
+      ]
     },
     "global_rdm_lookup_label": {
       "wasm": "globalRdmLookupLabel",
       "napi": "globalRdmLookupLabel",
-      "python": "global_rdm_lookup_label"
+      "python": "global_rdm_lookup_label",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "concept_id",
+          false
+        ],
+        [
+          "language",
+          false
+        ]
+      ]
     },
     "global_rdm_lookup_value": {
       "wasm": "globalRdmLookupValue",
       "napi": "globalRdmLookupValue",
-      "python": "global_rdm_lookup_value"
+      "python": "global_rdm_lookup_value",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "value_id",
+          false
+        ]
+      ]
     },
     "has_derive_provider": {
       "wasm": "hasDeriveProvider",
       "napi": "hasDeriveProvider",
-      "python": "has_derive_provider"
+      "python": "has_derive_provider",
+      "params": [
+        [
+          "provider_id",
+          false
+        ]
+      ]
     },
     "has_display_renderer": {
       "wasm": "hasDisplayRenderer",
       "napi": "hasDisplayRenderer",
-      "python": "has_display_renderer"
+      "python": "has_display_renderer",
+      "params": [
+        [
+          "datatype",
+          false
+        ]
+      ]
     },
     "has_extension_handler": {
       "wasm": "hasExtensionHandler",
       "napi": "hasExtensionHandler",
-      "python": "has_extension_handler"
+      "python": "has_extension_handler",
+      "params": [
+        [
+          "datatype",
+          false
+        ]
+      ]
     },
     "has_extension_mutation": {
       "wasm": "hasExtensionMutation",
       "napi": "hasExtensionMutation",
-      "python": "has_extension_mutation"
+      "python": "has_extension_mutation",
+      "params": [
+        [
+          "name",
+          false
+        ]
+      ]
     },
     "has_global_rdm_cache": {
       "wasm": "hasGlobalRdmCache",
       "napi": "hasGlobalRdmCache",
-      "python": "has_global_rdm_cache"
+      "python": "has_global_rdm_cache",
+      "params": []
     },
     "has_rdm_namespace": {
       "wasm": "hasRdmNamespace",
       "napi": "hasRdmNamespace",
-      "python": "has_rdm_namespace"
+      "python": "has_rdm_namespace",
+      "params": []
     },
     "import_prebuild": {
       "wasm": null,
@@ -3405,7 +4072,25 @@
       "python": "import_prebuild",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
-      }
+      },
+      "params": [
+        [
+          "prebuild_dir",
+          false
+        ],
+        [
+          "base_uri",
+          true
+        ],
+        [
+          "extra_reference_data_dirs",
+          true
+        ],
+        [
+          "extra_ontology_dirs",
+          true
+        ]
+      ]
     },
     "init_sync": {
       "wasm": "initSync",
@@ -3414,27 +4099,52 @@
       "why": {
         "napi": "ecosystem: wasm-bindgen bootstrap; native modules initialise on import",
         "python": "ecosystem: wasm-bindgen bootstrap; native modules initialise on import"
-      }
+      },
+      "params": [
+        [
+          "module",
+          false
+        ]
+      ]
     },
     "is_list_datatype": {
       "wasm": "isListDatatype",
       "napi": "isListDatatype",
-      "python": "is_list_datatype"
+      "python": "is_list_datatype",
+      "params": [
+        [
+          "datatype",
+          false
+        ]
+      ]
     },
     "is_valid_uuid": {
       "wasm": "isValidUuid",
       "napi": "isValidUuid",
-      "python": "is_valid_uuid"
+      "python": "is_valid_uuid",
+      "params": [
+        [
+          "s",
+          false
+        ]
+      ]
     },
     "labels_to_deterministic_string": {
       "wasm": "labelsToDeterministicString",
       "napi": "labelsToDeterministicString",
-      "python": "labels_to_deterministic_string"
+      "python": "labels_to_deterministic_string",
+      "params": [
+        [
+          "labels",
+          false
+        ]
+      ]
     },
     "list_datatypes": {
       "wasm": "listDatatypes",
       "napi": "listDatatypes",
-      "python": "list_datatypes"
+      "python": "list_datatypes",
+      "params": []
     },
     "main": {
       "wasm": "main",
@@ -3443,12 +4153,19 @@
       "why": {
         "napi": "ecosystem: wasm-bindgen start function",
         "python": "ecosystem: wasm-bindgen start function"
-      }
+      },
+      "params": []
     },
     "merge_resources": {
       "wasm": "mergeResources",
       "napi": "mergeResources",
-      "python": "merge_resources"
+      "python": "merge_resources",
+      "params": [
+        [
+          "resources_json",
+          false
+        ]
+      ]
     },
     "new_wasmresource_instance_wrapper_for_model": {
       "wasm": "newWASMResourceInstanceWrapperForModel",
@@ -3457,7 +4174,17 @@
       "why": {
         "napi": "ecosystem: WASM factory used by js/backend.ts; NAPI constructs NapiResourceInstanceWrapper directly",
         "python": "ecosystem: WASM factory used by js/backend.ts; Python constructs its wrapper class directly"
-      }
+      },
+      "params": [
+        [
+          "model_id",
+          false
+        ],
+        [
+          "resource_id",
+          true
+        ]
+      ]
     },
     "new_wasmresource_instance_wrapper_for_resource": {
       "wasm": "newWASMResourceInstanceWrapperForResource",
@@ -3466,7 +4193,17 @@
       "why": {
         "napi": "ecosystem: WASM factory used by js/backend.ts; NAPI constructs NapiResourceInstanceWrapper directly",
         "python": "ecosystem: WASM factory used by js/backend.ts; Python constructs its wrapper class directly"
-      }
+      },
+      "params": [
+        [
+          "resource",
+          false
+        ],
+        [
+          "model_id",
+          true
+        ]
+      ]
     },
     "number_display": {
       "wasm": null,
@@ -3475,22 +4212,54 @@
       "why": {
         "wasm": "ecosystem: JavaScript's own String(n), which core's display matches",
         "napi": "ecosystem: JavaScript's own String(n), which core's display matches"
-      }
+      },
+      "params": [
+        [
+          "n",
+          false
+        ]
+      ]
     },
     "parse_rdm_namespace": {
       "wasm": "parseRdmNamespace",
       "napi": "parseRdmNamespace",
-      "python": "parse_rdm_namespace"
+      "python": "parse_rdm_namespace",
+      "params": [
+        [
+          "namespace",
+          false
+        ]
+      ]
     },
     "parse_skos_xml": {
       "wasm": "parseSkosXml",
       "napi": "parseSkosXml",
-      "python": "parse_skos_xml"
+      "python": "parse_skos_xml",
+      "params": [
+        [
+          "xml_content",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ]
+      ]
     },
     "parse_skos_xml_to_collection": {
       "wasm": "parseSkosXmlToCollection",
       "napi": "parseSkosXmlToCollection",
-      "python": "parse_skos_xml_to_collection"
+      "python": "parse_skos_xml_to_collection",
+      "params": [
+        [
+          "xml_content",
+          false
+        ],
+        [
+          "base_uri",
+          false
+        ]
+      ]
     },
     "print_rscv_timings": {
       "wasm": "printRscvTimings",
@@ -3499,57 +4268,118 @@
       "why": {
         "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
         "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
-      }
+      },
+      "params": []
     },
     "register_derive_provider": {
       "wasm": "registerDeriveProvider",
       "napi": "registerDeriveProvider",
-      "python": "register_derive_provider"
+      "python": "register_derive_provider",
+      "params_why": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule"
     },
     "register_extension_handler": {
       "wasm": "registerExtensionHandler",
       "napi": "registerExtensionHandler",
-      "python": "register_extension_handler"
+      "python": "register_extension_handler",
+      "params_why": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule"
     },
     "register_extension_mutation": {
       "wasm": "registerExtensionMutation",
       "napi": "registerExtensionMutation",
-      "python": "register_extension_mutation"
+      "python": "register_extension_mutation",
+      "params_why": "ecosystem: JS callbacks and Python callables, NAPI's pointer"
     },
     "register_graph": {
       "wasm": "registerGraph",
       "napi": "registerGraph",
-      "python": "register_graph"
+      "python": "register_graph",
+      "params": [
+        [
+          "graph_json",
+          false
+        ]
+      ]
     },
     "register_list_datatype": {
       "wasm": "registerListDatatype",
       "napi": "registerListDatatype",
-      "python": "register_list_datatype"
+      "python": "register_list_datatype",
+      "params": [
+        [
+          "datatype",
+          false
+        ]
+      ]
     },
     "register_widget": {
       "wasm": "registerWidget",
       "napi": "registerWidget",
-      "python": "register_widget"
+      "python": "register_widget",
+      "params": [
+        [
+          "widget_id",
+          false
+        ],
+        [
+          "widget_name",
+          false
+        ],
+        [
+          "datatype",
+          false
+        ],
+        [
+          "default_config_json",
+          false
+        ]
+      ]
     },
     "register_widget_for_datatype": {
       "wasm": "registerWidgetForDatatype",
       "napi": "registerWidgetForDatatype",
-      "python": "register_widget_for_datatype"
+      "python": "register_widget_for_datatype",
+      "params": [
+        [
+          "datatype",
+          false
+        ],
+        [
+          "widget_name",
+          false
+        ]
+      ]
     },
     "registered_widgets": {
       "wasm": "registeredWidgets",
       "napi": "registeredWidgets",
-      "python": "registered_widgets"
+      "python": "registered_widgets",
+      "params": []
     },
     "remove_from_global_rdm_cache": {
       "wasm": "removeFromGlobalRdmCache",
       "napi": "removeFromGlobalRdmCache",
-      "python": "remove_from_global_rdm_cache"
+      "python": "remove_from_global_rdm_cache",
+      "params": [
+        [
+          "collection_id",
+          false
+        ]
+      ]
     },
     "resource_lifecycle_state": {
       "wasm": "resourceLifecycleState",
       "napi": "resourceLifecycleState",
-      "python": "resource_lifecycle_state"
+      "python": "resource_lifecycle_state",
+      "params": [
+        [
+          "resource_json",
+          false
+        ],
+        [
+          "lifecycle_json",
+          false
+        ]
+      ]
     },
     "resources_from_business_data_json": {
       "wasm": null,
@@ -3557,27 +4387,65 @@
       "python": "resources_from_business_data_json",
       "why": {
         "wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromBusinessDataJsonString"
-      }
+      },
+      "params": [
+        [
+          "json",
+          false
+        ]
+      ]
     },
     "set_current_language": {
       "wasm": "setCurrentLanguage",
       "napi": "setCurrentLanguage",
-      "python": "set_current_language"
+      "python": "set_current_language",
+      "params": [
+        [
+          "language",
+          false
+        ]
+      ]
     },
     "set_descriptor_template": {
       "wasm": "setDescriptorTemplate",
       "napi": "setDescriptorTemplate",
-      "python": "set_descriptor_template"
+      "python": "set_descriptor_template",
+      "params": [
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "descriptor_type",
+          false
+        ],
+        [
+          "string_template",
+          false
+        ]
+      ]
     },
     "set_global_rdm_cache": {
       "wasm": "setGlobalRdmCache",
       "napi": "setGlobalRdmCache",
-      "python": "set_global_rdm_cache"
+      "python": "set_global_rdm_cache",
+      "params": [
+        [
+          "cache",
+          false
+        ]
+      ]
     },
     "set_rdm_namespace": {
       "wasm": "setRdmNamespace",
       "napi": "setRdmNamespace",
-      "python": "set_rdm_namespace"
+      "python": "set_rdm_namespace",
+      "params": [
+        [
+          "namespace",
+          false
+        ]
+      ]
     },
     "static_resource_from_summary": {
       "wasm": null,
@@ -3585,7 +4453,13 @@
       "python": "static_resource_from_summary",
       "why": {
         "wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromSummary"
-      }
+      },
+      "params": [
+        [
+          "summary",
+          false
+        ]
+      ]
     },
     "streamed_merge_from_files": {
       "wasm": null,
@@ -3593,7 +4467,29 @@
       "python": "streamed_merge_from_files",
       "why": {
         "wasm": "ecosystem: reads or writes the filesystem, which WASM has not"
-      }
+      },
+      "params": [
+        [
+          "file_paths",
+          false
+        ],
+        [
+          "chunk_size",
+          true
+        ],
+        [
+          "recompute_descriptors",
+          true
+        ],
+        [
+          "strict",
+          true
+        ],
+        [
+          "output_path",
+          true
+        ]
+      ]
     },
     "summary_to_metadata": {
       "wasm": null,
@@ -3601,57 +4497,182 @@
       "python": "summary_to_metadata",
       "why": {
         "wasm": "ecosystem: a method on WASM's summary class, StaticResourceSummary.toMetadata"
-      }
+      },
+      "params": [
+        [
+          "summary",
+          false
+        ]
+      ]
     },
     "tiles_to_tree": {
       "wasm": "tilesToTree",
       "napi": "tilesToTree",
-      "python": "tiles_to_tree"
+      "python": "tiles_to_tree",
+      "params": [
+        [
+          "resource_json",
+          false
+        ]
+      ]
     },
     "transition_resource_lifecycle": {
       "wasm": "transitionResourceLifecycle",
       "napi": "transitionResourceLifecycle",
-      "python": "transition_resource_lifecycle"
+      "python": "transition_resource_lifecycle",
+      "params": [
+        [
+          "resource_json",
+          false
+        ],
+        [
+          "lifecycle_json",
+          false
+        ],
+        [
+          "target",
+          false
+        ],
+        [
+          "strict",
+          true
+        ]
+      ]
     },
     "tree_to_tiles": {
       "wasm": "treeToTiles",
       "napi": "treeToTiles",
-      "python": "tree_to_tiles"
+      "python": "tree_to_tiles",
+      "params": [
+        [
+          "tree_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "resource_id",
+          true
+        ],
+        [
+          "id_key",
+          true
+        ],
+        [
+          "from_camel",
+          true
+        ],
+        [
+          "strict",
+          true
+        ],
+        [
+          "random_ids",
+          true
+        ],
+        [
+          "scopes",
+          true
+        ],
+        [
+          "tile_namespace",
+          true
+        ]
+      ]
     },
     "unregister_extension_handler": {
       "wasm": "unregisterExtensionHandler",
       "napi": "unregisterExtensionHandler",
-      "python": "unregister_extension_handler"
+      "python": "unregister_extension_handler",
+      "params": [
+        [
+          "datatype",
+          false
+        ]
+      ]
     },
     "unregister_extension_mutation": {
       "wasm": "unregisterExtensionMutation",
       "napi": "unregisterExtensionMutation",
-      "python": "unregister_extension_mutation"
+      "python": "unregister_extension_mutation",
+      "params": [
+        [
+          "name",
+          false
+        ]
+      ]
     },
     "update_collection_in_global_rdm_cache": {
       "wasm": "updateCollectionInGlobalRdmCache",
       "napi": "updateCollectionInGlobalRdmCache",
-      "python": "update_collection_in_global_rdm_cache"
+      "python": "update_collection_in_global_rdm_cache",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "labels",
+          false
+        ]
+      ]
     },
     "update_collection_nested_in_global_rdm_cache": {
       "wasm": "updateCollectionNestedInGlobalRdmCache",
       "napi": "updateCollectionNestedInGlobalRdmCache",
-      "python": "update_collection_nested_in_global_rdm_cache"
+      "python": "update_collection_nested_in_global_rdm_cache",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "structure",
+          false
+        ]
+      ]
     },
     "validate_concept_values": {
       "wasm": "validateConceptValues",
       "napi": "validateConceptValues",
-      "python": "validate_concept_values"
+      "python": "validate_concept_values",
+      "params": [
+        [
+          "resources_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ]
+      ]
     },
     "validate_model_csvs": {
       "wasm": "validateModelCsvs",
       "napi": "validateModelCsvs",
-      "python": "validate_model_csvs"
+      "python": "validate_model_csvs",
+      "params": [
+        [
+          "graph_csv",
+          false
+        ],
+        [
+          "nodes_csv",
+          false
+        ],
+        [
+          "collections_csv",
+          true
+        ]
+      ]
     },
     "widget_mappings": {
       "wasm": "widgetMappings",
       "napi": "widgetMappings",
-      "python": "widget_mappings"
+      "python": "widget_mappings",
+      "params": []
     }
   },
   "deprecated": {

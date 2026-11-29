@@ -49,6 +49,22 @@ def test_every_listed_function_is_exported_and_every_missing_one_explained():
     assert problems == []
 
 
+def test_every_listed_functions_parameters_are_the_manifests():
+    # [name, optional], optional with a default, as the manifest generator reads them.
+    problems = []
+    for canonical, spec in sorted(FUNCTIONS.items()):
+        name = spec["python"]
+        if name is None or "params" not in spec:
+            continue
+        params = [
+            [p.name, p.default is not inspect.Parameter.empty]
+            for p in inspect.signature(getattr(rust, name)).parameters.values()
+        ]
+        if params != spec["params"]:
+            problems.append(f"{canonical}: {params}, not {spec['params']}")
+    assert problems == []
+
+
 def test_nothing_is_exported_that_the_manifest_does_not_list():
     listed = {spec["python"] for spec in CLASSES.values()} | {spec["python"] for spec in FUNCTIONS.values()}
     # Names kept for one release (an alias, or a function going): accepted, listed apart.

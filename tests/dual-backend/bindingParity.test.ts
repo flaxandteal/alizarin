@@ -11,7 +11,10 @@
  *   npx vitest run --config vitest.napi.config.js
  */
 import { describe, expect, test } from "vitest";
+import * as fs from "fs";
+import * as path from "path";
 import { getBackend, getNapiModule } from '../../js/backend';
+import { signatures } from '../../scripts/guards/dts_signatures.mjs';
 import * as wasm from '../../pkg/alizarin';
 import manifest from '../binding-parity.json';
 
@@ -76,6 +79,22 @@ describe(`binding parity [${backend} backend]`, () => {
         return spec.why?.[backend] ? [] : [`${canonical}: missing on ${backend}, with no why`];
       }
       return typeof module[spec[backend]] === 'function' ? [] : [`${canonical}: ${spec[backend]} is not exported`];
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test("every listed function's parameters are the manifest's", () => {
+    // From the binding's own TS declarations, as the manifest generator reads them.
+    const dts = backend === 'napi'
+      ? fs.readFileSync(path.join(__dirname, '../../crates/alizarin-napi/index.d.ts'), 'utf8')
+      : fs.readFileSync(path.join(__dirname, '../../pkg/alizarin.d.ts'), 'utf8');
+    const declared = signatures(dts, backend === 'napi' ? 'export declare function' : 'export function');
+    const problems = functions.flatMap(([canonical, spec]) => {
+      if (spec[backend] === null || !spec.params) return [];
+      const params = declared[spec[backend]];
+      return JSON.stringify(params) === JSON.stringify(spec.params)
+        ? []
+        : [`${canonical}: ${JSON.stringify(params)}, not ${JSON.stringify(spec.params)}`];
     });
     expect(problems).toEqual([]);
   });
