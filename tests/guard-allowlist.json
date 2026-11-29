@@ -9,8 +9,7 @@
     "tests/dual-backend/outputParity.test.ts::-::catch-swallows::} catch (e) {": "fine: the failure is collected and reported",
     "tests/dual-backend/outputParity.test.ts::-::catch-swallows::} catch {": "fine: a missing route is reported by the byte-for-byte test",
     "tests/dual-backend/viewModels.test.ts::-::expect-under-if::if (items !== undefined) {": "fine: parametrised; checks the expectations a datatype has",
-    "tests/dual-backend/viewModels.test.ts::-::expect-under-if::if (str !== undefined) {": "fine: parametrised; checks the expectations a datatype has",
-    "tests/type-coercion.test.ts::-::expect-under-if::if (expectedDisplayValue !== undefined) {": "fine: parametrised expectation"
+    "tests/dual-backend/viewModels.test.ts::-::expect-under-if::if (str !== undefined) {": "fine: parametrised; checks the expectations a datatype has"
   },
   "skips": {},
   "typeBaselines": {

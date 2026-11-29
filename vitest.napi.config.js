@@ -18,7 +18,6 @@ const NAPI_EXCLUDED = [
   "tests/graphs.test.ts",
   "tests/resources.test.ts",
   "tests/static-types.test.ts",
-  "tests/type-coercion.test.ts",
 ];
 
 export default defineConfig({

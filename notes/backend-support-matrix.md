@@ -23,7 +23,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | CSV → business_data (`buildResourcesFromBusinessCsv`) | ✓ | ✓ | ✓ |
 | `batch_trees_to_tiles` / `batch_tiles_to_trees` | ✓ | ✓ | ✓ |
 | Batch conversion into a C-ABI row sink (`batch_trees_to_row_sink`, for alizarin-pg) | — | ✓ | — |
-| `coerce*` value family (standalone) | ✓ | ✓ | — |
+| `coerce*` value family (standalone) | — | — | — |
 | Card-display serialization (standalone fn) | ✓ | ✓ | —¹ |
 
 ¹ NAPI renders displays through the **instance-wrapper** (`forJson` /
@@ -41,10 +41,13 @@ you can call on NAPI results. Use `resourceTilesLoaded`, `summaryToMetadata` and
   ingestion (from strings; no filesystem) are all present.
 - **NAPI — Node ETL / builder.** Its consumer (e.g. starches-builder) ingests
   via **CSV → business_data** and edits through the instance-wrapper (the ORM's
-  `$commit()` over core `ResourceEdit`), then exports. It does **not** call
-  per-value `coerce*` — verified: no NAPI consumer references them. So those are
-  **intentionally not exposed**. (Batch tree conversion is exposed, as on the
-  other two.)
+  `$commit()` over core `ResourceEdit`), then exports. (Batch tree conversion
+  is exposed, as on the other two.)
+- **Standalone `coerce*`: on no binding.** Every binding coerces through core
+  as values are assigned and edits committed, and as the CSV loaders read.
+  WASM and Python had the per-value functions; nothing outside alizarin's own
+  tests called them, so they were removed rather than added to NAPI, keeping
+  the three aligned. Core's `type_coercion` keeps them, tested there.
 - **Python — notebooks / interactive ETL.** The fullest surface, because
   notebook users need every primitive directly. It alone takes a row sink,
   since alizarin-pg, its only user, ships for Python only.

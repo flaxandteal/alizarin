@@ -404,4 +404,83 @@ mod tests {
         assert!(!result.is_error());
         assert!(result.tile_data.is_null());
     }
+
+    // Moved from Python's test_type_coercion.py with the bindings' standalone
+    // coerce functions: the cases above don't cover.
+    const A: &str = "550e8400-e29b-41d4-a716-446655440000";
+    const B: &str = "660e8400-e29b-41d4-a716-446655440001";
+
+    fn options() -> Value {
+        json!({"options": [
+            {"id": A, "text": {"en": "Option A"}, "selected": false},
+            {"id": B, "text": {"en": "Option B"}, "selected": false},
+        ]})
+    }
+
+    #[test]
+    fn test_coerce_domain_value_rejects_empty_unknown_and_non_strings() {
+        assert!(coerce_domain_value(&json!(""), None).is_null());
+        assert!(coerce_domain_value(&json!(12345), None).is_error());
+        let unknown = json!({"options": [{"id": B, "text": {"en": "B"}}]});
+        assert!(coerce_domain_value(&json!(A), Some(&unknown)).is_error());
+        let invalid = coerce_domain_value(&json!("not-a-uuid"), None);
+        assert!(invalid.error.unwrap().to_lowercase().contains("uuid"));
+    }
+
+    #[test]
+    fn test_coerce_domain_value_list_cases() {
+        let with_config = coerce_domain_value_list(&json!([A, B]), Some(&options()));
+        assert_eq!(with_config.tile_data, json!([A, B]));
+        assert_eq!(with_config.display_value[1]["text"]["en"], "Option B");
+        let objects = json!([{"id": A, "text": {"en": "A"}}, {"id": B, "text": {"en": "B"}}]);
+        assert_eq!(
+            coerce_domain_value_list(&objects, None).tile_data,
+            json!([A, B])
+        );
+        assert_eq!(
+            coerce_domain_value_list(&json!([]), None).tile_data,
+            json!([])
+        );
+        assert!(coerce_domain_value_list(&json!([A, "not-a-uuid"]), None).is_error());
+        assert!(
+            coerce_domain_value_list(&json!(A), None).is_error(),
+            "a list is required"
+        );
+        let dispatched = crate::type_coercion::coerce_value("domain-value-list", &json!([A]), None);
+        assert_eq!(dispatched.tile_data, json!([A]));
+    }
+
+    #[test]
+    fn test_domain_values_round_trip_through_coercion() {
+        let config = options();
+        for (input, config) in [
+            (json!(A), None),
+            (json!(A), Some(&config)),
+            (json!({"id": A, "text": {"en": "Already resolved"}}), None),
+            (json!(null), None),
+        ] {
+            // The display is the option when a config resolves it, else the input.
+            let first = coerce_domain_value(&input, config);
+            let again = coerce_domain_value(&first.tile_data, config);
+            assert!(!again.is_error(), "{input}");
+            assert_eq!(again.tile_data, first.tile_data, "{input}");
+            if config.is_some() {
+                assert_eq!(again.display_value, first.display_value, "{input}");
+            }
+        }
+        for (input, config) in [
+            (json!([A, B]), None),
+            (json!([A, B]), Some(&config)),
+            (json!([{"id": A}, {"id": B}]), None),
+            (json!([]), None),
+        ] {
+            let first = coerce_domain_value_list(&input, config);
+            let again = coerce_domain_value_list(&first.tile_data, config);
+            assert!(!again.is_error(), "{input}");
+            assert_eq!(again.tile_data, first.tile_data, "{input}");
+            if config.is_some() {
+                assert_eq!(again.display_value, first.display_value, "{input}");
+            }
+        }
+    }
 }

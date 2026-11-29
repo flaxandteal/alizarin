@@ -44,7 +44,6 @@ CLASS_GROUPS = {
     "resourceRegistry": ("StaticResourceRegistry", "NapiStaticResourceRegistry", "ResourceRegistry"),
     "pseudoNode": ("PseudoNode", "NapiPseudoNode", "PseudoNode"),
     "staticGraph": ("StaticGraph", "NapiStaticGraph", None),
-    "coercionResult": ("WasmCoercionResult", None, "CoercionResult"),
 }
 
 # Same method, different spelling: class key -> [(canonical, {binding: name})].
@@ -83,7 +82,6 @@ FUNCTION_RENAMES = {
     "tiles_to_tree": {"wasm": "tilesToTree", "python": "tiles_to_json_tree"},
     "tree_to_tiles": {"wasm": "treeToTiles", "python": "json_tree_to_tiles"},
     "cards_to_tree": {"wasm": "cardsToTree", "python": "cards_to_json_tree"},
-    "coerce_geojson": {"wasm": "coerceGeoJson", "python": "coerce_geojson"},
     "collection_to_skos_xml": {"wasm": "collectionToSkosXml", "napi": "collectionToSkosXml", "python": "skos_collection_to_xml"},
     "collections_to_skos_xml": {"wasm": "collectionsToSkosXml", "napi": "collectionsToSkosXml", "python": "skos_collections_to_xml"},
     "find_needed_collections": {"wasm": "findNeededCollections", "napi": "findNeededCollections", "python": "get_needed_collections"},
@@ -159,8 +157,6 @@ REASONS = [
     ("class:rustRdmConcept", {"wasm": "ecosystem: JS gets RDM concepts as plain JSON", "napi": "ecosystem: JS gets RDM concepts as plain JSON"}),
     # Function families bound unevenly.
     ("fn:coerce_with_extension", {"wasm": GAP_EXTENSIONS}),
-    ("fn:coerce_*", {"napi": "gap: NAPI has no standalone coercion functions; its ORM coerces inside the instance wrapper (A-6)"}),
-    ("class:coercionResult", {"napi": "gap: NAPI has no standalone coercion functions (A-6)"}),
     ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
     ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
     ("fn:*widget*", {"wasm": "gap: core's widget registry (registry.rs) is bound only in Python",
@@ -187,7 +183,6 @@ REASONS = [
     ("class:ontologyValidator", {"wasm": "gap: core's OntologyValidator is bound only in Python",
                                  "napi": "gap: core's OntologyValidator is bound only in Python"}),
     # Methods per class.
-    ("op:coercionResult.warnings", {"python": "gap: Python's CoercionResult has no warnings (A-7)"}),
     ("op:nodeConfigManager.from_graph", {"python": "gap: Python builds only from graph JSON (load_graph_json) (A-7)"}),
     ("op:populateResult.all_values_map", {"python": "gap: not bound in Python (A-7)"}),
     ("op:staticDomainValue.display", {"python": "gap: not bound in Python (A-7)"}),

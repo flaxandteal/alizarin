@@ -65,6 +65,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `export_prebuild`.
 
 ### Removed
+- **Breaking** (WASM, Python): the standalone coercion functions
+  (`coerceValue`, `coerceString`, `coerceNumber`, `coerceDate`, `coerceEdtf`,
+  `coerceBoolean`, `coerceUrl`, `coerceGeoJson`, `coerceNonLocalizedString`,
+  `coerceDomainValue(List)`, `coerceConceptValue`, `coerceConceptList`,
+  `coerceResourceInstance(List)`; Python's `coerce_*`) and their result class
+  (`WasmCoercionResult`, Python's `CoercionResult`). NAPI never had them; every
+  binding coerces through core as values are assigned and edits committed, and
+  as the CSV loaders read. Core's `type_coercion` keeps the functions;
+  `getCurrentLanguage`/`setCurrentLanguage` stay on every binding.
 - **Breaking** (Python): the free function `nodegroup_name(graph_id,
   nodegroup_id)`. Use the model wrapper's `get_nodegroup_name(nodegroup_id)`,
   as on WASM and NAPI.
