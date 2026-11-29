@@ -158,7 +158,8 @@ result = alizarin.batch_trees_to_tiles(...)
 ### Data Migration
 ```python
 # Load existing controlled lists from API
-collection_ids = alizarin.find_needed_collections(tree_json, graph_json)
+alias_to_collection = alizarin.build_alias_to_collection_map(graph_json)
+collection_ids = alizarin.find_needed_collections(tree_json, alias_to_collection)
 
 cache = alizarin.RustRdmCache()
 for coll_id in collection_ids:
@@ -177,15 +178,11 @@ migrated = alizarin.batch_trees_to_tiles(
 ### Form Validation
 ```python
 # Pre-check if all labels are valid
-needed = alizarin.find_needed_collections(user_input, graph_json)
+alias_to_collection = alizarin.build_alias_to_collection_map(graph_json)
+needed = alizarin.find_needed_collections(user_input, alias_to_collection)
 ensure_all_loaded(needed)  # Load if missing
 
-resolved, _ = alizarin.resolve_labels(
-    tree_json=user_input,
-    graph_json=graph_json,
-    cache=cache,
-    strict=True  # Fail on unknown labels
-)
+resolved = cache.resolve_labels(user_input, alias_to_collection, strict=True)  # Fail on unknown labels
 # If this succeeds, all labels were valid
 ```
 

@@ -415,8 +415,8 @@ def test_get_needed_collections():
 
     # Get needed collections
     needed = alizarin.find_needed_collections(
-        tree_json=json.dumps(tree),
-        graph_json=json.dumps(graph_data)
+        json.dumps(tree),
+        alizarin.build_alias_to_collection_map(json.dumps(graph_data)),
     )
 
     assert collection_id in needed, \
@@ -452,7 +452,7 @@ def test_resolve_labels_function():
     alias_to_collection = alizarin.build_alias_to_collection_map(graph_json)
     assert alias_to_collection[node_alias] == collection_id
     assert list(alias_to_collection) == sorted(alias_to_collection)
-    needed_collections = alizarin.find_needed_collections(tree_json, graph_json)
+    needed_collections = alizarin.find_needed_collections(tree_json, alias_to_collection)
 
     resolved_tree = cache.resolve_labels(tree_json, alias_to_collection, strict=True)
 

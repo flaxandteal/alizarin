@@ -656,7 +656,6 @@ _DEPRECATED_NAMES = {
     "cards_to_json_tree": "cards_to_tree",
     "skos_collection_to_xml": "collection_to_skos_xml",
     "skos_collections_to_xml": "collections_to_skos_xml",
-    "get_needed_collections": "find_needed_collections",
     "register_type_handler": "register_extension_handler",
     "has_type_handler": "has_extension_handler",
     "add_collection_to_global_cache": "add_collection_to_global_rdm_cache",

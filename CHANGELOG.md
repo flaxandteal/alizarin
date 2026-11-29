@@ -107,8 +107,7 @@ entries is tracked in `PARITY-RESEARCH.md`.
   - Python (each warns with a `DeprecationWarning`): `tiles_to_json_tree`,
     `json_tree_to_tiles`, `cards_to_json_tree` → `tiles_to_tree`,
     `tree_to_tiles`, `cards_to_tree`; `skos_collection(s)_to_xml` →
-    `collection(s)_to_skos_xml`; `get_needed_collections` →
-    `find_needed_collections`; `register_type_handler`, `has_type_handler` →
+    `collection(s)_to_skos_xml`; `register_type_handler`, `has_type_handler` →
     `register_extension_handler`, `has_extension_handler`;
     `list_extension_mutations` → `get_registered_extension_mutations`;
     `coerce_with_extension`, `render_display_with_extension` →
@@ -157,8 +156,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ### Changed
 - `build_alias_to_collection_map` is core's `alias_to_collection_map_from_json`
   on every binding, its result sorted by alias (it was a hash map's order,
-  differing by binding and by run); Python's `find_needed_collections` builds
-  its map the same way.
+  differing by binding and by run). `find_needed_collections` is sorted too
+  (core returns a `BTreeSet`).
+- **Breaking** (Python): `find_needed_collections(tree_json, alias_to_collection)`
+  takes the alias map, as on WASM and NAPI (it took the graph's JSON and built
+  the map itself; `build_alias_to_collection_map` does that now). Its old name
+  `get_needed_collections`, with the old arguments, is removed rather than
+  deprecated.
+- **Breaking** (core): `resolve_labels_full`, unused since Python's free
+  `resolve_labels` went, is removed.
 - Python's `ResourceModelWrapper` takes a node's children (and their order),
   the nodegroup ids, nodegroup names and the root from core, as TypeScript's
   does, rather than working them out over its own graph: children and

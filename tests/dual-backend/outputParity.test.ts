@@ -390,6 +390,15 @@ function routes(): [string, string, () => any][] {
     () => native.buildAliasToCollectionMap(JSON.stringify(csvGraph().graph)),
   ]);
   out.push([
+    "findNeededCollections",
+    "labels:neededCollections",
+    () => {
+      const tree = { person_type: "Historical Figure", names: [{ name_value: "John Smith", name_type: "Preferred Name" }] };
+      const aliasMap = native.buildAliasToCollectionMap(JSON.stringify(csvGraph().graph));
+      return native.findNeededCollections(JSON.stringify(tree), aliasMap);
+    },
+  ]);
+  out.push([
     "buildResourcesFromBusinessCsv",
     "csv:business_data",
     () => {

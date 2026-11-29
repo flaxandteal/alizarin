@@ -9,7 +9,7 @@
 //! - UUID validation and passthrough
 
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use uuid::Uuid;
 
 /// Datatypes that support label resolution by default.
@@ -247,18 +247,19 @@ pub fn alias_to_collection_for_graph(
 
 /// Scan a JSON tree to find which collections are needed for resolution.
 ///
-/// Returns a set of collection IDs that appear in the tree for resolvable fields.
+/// Returns the collection IDs that appear in the tree for resolvable fields,
+/// sorted, so each binding lists them in one order.
 pub fn find_needed_collections(
     tree: &Value,
     alias_to_collection: &HashMap<String, String>,
-) -> HashSet<String> {
-    let mut needed: HashSet<String> = HashSet::new();
+) -> BTreeSet<String> {
+    let mut needed: BTreeSet<String> = BTreeSet::new();
 
     fn scan(
         value: &Value,
         alias: Option<&str>,
         alias_map: &HashMap<String, String>,
-        needed: &mut HashSet<String>,
+        needed: &mut BTreeSet<String>,
     ) {
         match value {
             Value::Object(obj) => {
@@ -380,55 +381,6 @@ pub fn resolve_labels<L: ConceptLookup>(
     }
 
     Ok(resolved)
-}
-
-/// High-level function to resolve labels in a JSON tree.
-///
-/// This combines all steps:
-/// 1. Parse graph and build alias mapping
-/// 2. Scan tree for needed collections (returned for lazy loading)
-/// 3. Resolve labels using the provided lookup
-///
-/// Returns (resolved_tree, needed_collection_ids)
-pub fn resolve_labels_full<L: ConceptLookup>(
-    tree_json: &str,
-    graph_json: &str,
-    lookup: &L,
-    config: &LabelResolutionConfig,
-    registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
-) -> Result<(String, HashSet<String>), LabelResolutionError> {
-    // Parse inputs
-    let tree: Value = serde_json::from_str(tree_json).map_err(|e| LabelResolutionError {
-        message: format!("Failed to parse tree JSON: {}", e),
-        errors: vec![],
-    })?;
-
-    let graph: Value = serde_json::from_str(graph_json).map_err(|e| LabelResolutionError {
-        message: format!("Failed to parse graph JSON: {}", e),
-        errors: vec![],
-    })?;
-
-    // Build alias -> collection mapping
-    let alias_to_collection = build_alias_to_collection_map(&graph, config, registry);
-
-    if alias_to_collection.is_empty() {
-        // No resolvable nodes, return tree unchanged
-        return Ok((tree_json.to_string(), HashSet::new()));
-    }
-
-    // Find which collections are needed
-    let needed_collections = find_needed_collections(&tree, &alias_to_collection);
-
-    // Resolve labels
-    let resolved = resolve_labels(tree, &alias_to_collection, lookup, config.strict)?;
-
-    // Serialize result
-    let resolved_json = serde_json::to_string(&resolved).map_err(|e| LabelResolutionError {
-        message: format!("Failed to serialize resolved tree: {}", e),
-        errors: vec![],
-    })?;
-
-    Ok((resolved_json, needed_collections))
 }
 
 /// The concept labels in `tree` resolved to ids, each alias's collection taken

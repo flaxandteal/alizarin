@@ -248,8 +248,8 @@ pub use type_serialization::{
 pub use label_resolution::{
     alias_to_collection_for_graph, alias_to_collection_map_from_json,
     build_alias_to_collection_map, find_needed_collections, is_valid_uuid, resolve_labels,
-    resolve_labels_full, resolve_labels_in_tree, ConceptLookup, LabelResolutionConfig,
-    LabelResolutionError, DEFAULT_CONFIG_KEYS, DEFAULT_RESOLVABLE_DATATYPES,
+    resolve_labels_in_tree, ConceptLookup, LabelResolutionConfig, LabelResolutionError,
+    DEFAULT_CONFIG_KEYS, DEFAULT_RESOLVABLE_DATATYPES,
 };
 
 // Card-based traversal (card hierarchy instead of node hierarchy)

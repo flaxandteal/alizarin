@@ -1567,31 +1567,20 @@ pub fn get_default_config_keys() -> Vec<String> {
 ///
 /// Args:
 ///     tree_json: JSON string of the tree to scan
-///     graph_json: JSON string of the graph definition
-///     resolvable_datatypes: List of datatypes to resolve (default: concept, concept-list)
-///     config_keys: List of config keys to check for collection IDs (default: rdmCollection).
-///         An extension datatype with a registered handler names its own collection.
+///     alias_to_collection: Dict of alias -> collection id, from
+///         `build_alias_to_collection_map`
 ///
 /// Returns:
 ///     List of collection IDs that need to be loaded
 #[pyfunction]
-#[pyo3(
-    name = "find_needed_collections",
-    signature = (tree_json, graph_json, resolvable_datatypes=None, config_keys=None)
-)]
+#[pyo3(name = "find_needed_collections")]
 pub fn get_needed_collections(
     tree_json: &str,
-    graph_json: &str,
-    resolvable_datatypes: Option<Vec<String>>,
-    config_keys: Option<Vec<String>>,
+    alias_to_collection: HashMap<String, String>,
 ) -> PyResult<Vec<String>> {
     let tree: serde_json::Value = serde_json::from_str(tree_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid tree JSON: {}", e))
     })?;
-    let alias_to_collection: HashMap<String, String> =
-        build_alias_to_collection_map(graph_json, resolvable_datatypes, config_keys)?
-            .into_iter()
-            .collect();
     let needed = find_needed_collections(&tree, &alias_to_collection);
 
     Ok(needed.into_iter().collect())

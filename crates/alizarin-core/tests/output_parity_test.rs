@@ -382,6 +382,15 @@ fn outputs() -> BTreeMap<String, String> {
             None,
         )
         .unwrap();
+        // The collections a tree's labels need, sorted.
+        let needed = alizarin_core::find_needed_collections(
+            &serde_json::json!({
+                "person_type": "Historical Figure",
+                "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}],
+            }),
+            &alias_map.clone().into_iter().collect(),
+        );
+        put("labels:neededCollections".into(), canonical(&needed));
         put("labels:aliasMap".into(), canonical(&alias_map));
     }
 
