@@ -81,14 +81,18 @@ CLASS_FLAGS = {"staticTranslatableString": {"stringLike": True}}
 # function now has one name on every binding (PARITY-RESEARCH.md A-6).
 FUNCTION_RENAMES = {}
 
-# Old names a binding still exports for one release, as deprecated aliases of
-# a canonical function: listed apart (`deprecated`), so the parity tests accept
-# them without counting them as functions. Python's live in the package's
-# __init__.py, not the native module, so none are listed for it.
+# Names a binding still exports for one release: deprecated aliases of a
+# canonical function, or (None) functions going without one. Listed apart
+# (`deprecated`), so the parity tests accept them without counting them as
+# functions. Python's renamed aliases live in the package's __init__.py, not
+# the native module, so only its going functions are listed.
 DEPRECATED_ALIASES = {
     "napi": {
         "buildGraphFromCsvs": "build_graph_from_model_csvs",
         "buildBusinessDataFromCsv": "build_resources_from_business_csv",
+    },
+    "python": {
+        "matches_semantic_child": None,
     },
 }
 
@@ -152,12 +156,6 @@ REASONS = [
     ("fn:*extension*", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS, "python": GAP_EXTENSIONS}),
     ("fn:has_display_renderer", {"wasm": GAP_EXTENSIONS, "napi": GAP_EXTENSIONS}),
     ("fn:get_default_resolvable_datatypes", {"python": "gap: label-resolution defaults not bound in Python (A-6)"}),
-    ("fn:build_tree_from_tiles", {"wasm": "gap: bare tiles to a tree (core's, against its graph registry) is bound only in Python",
-                                  "napi": "gap: bare tiles to a tree (core's, against its graph registry) is bound only in Python"}),
-    ("fn:resolve_labels_in_tree", {"wasm": "gap: resolving a tree's labels before conversion (core's) is bound only in Python",
-                                   "napi": "gap: resolving a tree's labels before conversion (core's) is bound only in Python"}),
-    ("fn:matches_semantic_child", {"wasm": "gap: core's semantic-child match is bound only in Python",
-                                   "napi": "gap: core's semantic-child match is bound only in Python"}),
     ("class:rustSemanticChildResult", {"wasm": "gap: core's semantic-child match is bound only in Python",
                                        "napi": "gap: core's semantic-child match is bound only in Python"}),
     ("fn:resolve_labels*", {"wasm": "gap: label resolution is bound with a different signature per binding (A-6)",

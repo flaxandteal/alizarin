@@ -138,7 +138,6 @@ maturin build --release
 The Python bindings maintain feature parity with both the Rust and TypeScript implementations. All tests from these implementations have been ported to Python to ensure consistent behavior.
 
 **Ported from Rust** (19 test cases):
-- `test_semantic_children.py` - Semantic child matching logic across 3 matching branches
 - `test_matching_entries.py` - PseudoList filtering by tile context (fixes registry names issue)
 - `test_prune_graph.py` - Graph pruning based on nodegroup permissions
 
@@ -158,7 +157,7 @@ pip install pytest
 pytest tests/ -v
 
 # Run specific test file
-pytest tests/test_semantic_children.py -v
+pytest tests/test_conversion.py -v
 
 # Run with coverage reporting
 pytest tests/ --cov=alizarin --cov-report=html

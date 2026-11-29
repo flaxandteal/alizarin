@@ -32,6 +32,13 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `registerListDatatype`, `isListDatatype`, `listDatatypes`, `registerWidget`,
   `registeredWidgets`, `registerWidgetForDatatype`, `getWidgetForDatatype`,
   `widgetMappings`. Core's listings are now sorted on every binding.
+- `buildTreeFromTiles(tilesJson, resourceId, graphId)` and
+  `resolveLabelsInTree(treeJson, graphId, strict)` on WASM and NAPI, as
+  Python's, over core (`resolve_labels_in_tree`, now core's, the binding's
+  logic moved there). Each binding's RDM cache has `resolve_labels_in_tree`
+  too, resolving against that cache rather than the global one (WASM can't
+  take an optional cache argument); Python's free function keeps its optional
+  `rdm_cache`.
 - Python's `PyResourceModelWrapper` has the model lookups WASM's and NAPI's
   model wrappers have: `get_child_node_aliases`, `get_node_id_from_alias`,
   `get_node_object_from_alias`, `get_node_object_from_id`, `get_nodegroup_ids`,
@@ -113,6 +120,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
     `composeCollections(FromCsv)InGlobalRdmCache`.
   - The extension packages (clm, filelist, geo) register through
     `register_extension_handler`.
+- Python's `matches_semantic_child` (and `ResourceInstanceWrapperCore`'s), with
+  a `DeprecationWarning`, going next release: no binding's ORM calls it, and
+  WASM and NAPI never had it. Core's `matches_semantic_child` stays, with its
+  tests (`semantic_children_test.rs`), which covered every case Python's did.
 
 ### Removed
 - **Breaking** (WASM, Python): the standalone coercion functions

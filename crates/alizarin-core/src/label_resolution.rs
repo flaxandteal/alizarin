@@ -409,6 +409,29 @@ pub fn resolve_labels_full<L: ConceptLookup>(
     Ok((resolved_json, needed_collections))
 }
 
+/// The concept labels in `tree` resolved to ids, each alias's collection taken
+/// from registered graph `graph_id` (extension datatypes as the registered
+/// handlers resolve them), against `cache`, else the global RDM cache; the tree
+/// as it was without either. Every binding's `resolve_labels_in_tree`.
+pub fn resolve_labels_in_tree(
+    tree: Value,
+    graph_id: &str,
+    cache: Option<&crate::rdm_cache::RdmCache>,
+    strict: bool,
+) -> Result<Value, String> {
+    let graph = crate::registry::get_graph(graph_id).ok_or_else(|| {
+        format!("Graph '{graph_id}' not registered. Call register_graph() first.")
+    })?;
+    let global = crate::registry::get_global_rdm_cache_arc();
+    let Some(cache) = cache.or(global.as_deref()) else {
+        return Ok(tree);
+    };
+    let registry = crate::registry::get_global_extension_registry();
+    let alias_map =
+        alias_to_collection_for_graph(&graph, registry.as_ref().filter(|r| !r.is_empty()));
+    resolve_labels(tree, &alias_map, cache, strict).map_err(|e| e.message)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

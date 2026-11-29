@@ -399,6 +399,18 @@ export declare function staticResourceFromSummary(summary: any): any
  */
 export declare function tilesToTree(resourceJson: string): any
 /**
+ * Bare tiles (`tilesJson`, a JSON array) of resource `resourceId` as a tree,
+ * against registered graph `graphId`: core's, as WASM's and Python's.
+ */
+export declare function buildTreeFromTiles(tilesJson: string, resourceId: string, graphId: string): any
+/**
+ * The concept labels in a tree resolved to ids (as JSON), against the global
+ * RDM cache, each alias's collection from registered graph `graphId`;
+ * `strict` fails on an unresolved label. Core's, as WASM's and Python's; a
+ * cache's own `resolveLabelsInTree` resolves against that cache.
+ */
+export declare function resolveLabelsInTree(treeJson: string, graphId: string, strict: boolean): string
+/**
  * One resource as a card tree (`{resourceinstance, cards}`), against the
  * registered graph it names.
  */
@@ -497,6 +509,12 @@ export declare class NapiRdmCache {
   removeCollection(collectionId: string): boolean
   /** Clear all collections from the cache. */
   clear(): void
+  /**
+   * The concept labels in a tree resolved to ids (as JSON) against this
+   * cache, each alias's collection from registered graph `graphId`: the
+   * free `resolveLabelsInTree`, with this cache instead of the global one.
+   */
+  resolveLabelsInTree(treeJson: string, graphId: string, strict: boolean): string
   /** Resolve labels to UUIDs using this cache for lookups. */
   resolveLabels(treeJson: string, aliasToCollection: Record<string, string>, strict: boolean): any
   /** Every loaded collection's id. */

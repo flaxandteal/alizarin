@@ -345,6 +345,37 @@ fn outputs() -> BTreeMap<String, String> {
         ),
     );
 
+    // Bare tiles as a tree, against the registered graph; a tree's concept
+    // labels resolved against the CSV graph's own collections (a cache's
+    // resolve_labels_in_tree).
+    put(
+        "tree:fromTiles".into(),
+        canonical(
+            &alizarin_core::build_tree_from_tiles(
+                &serde_json::to_string(&resource.tiles).unwrap(),
+                &resource.resourceinstance.resourceinstanceid,
+                &graph.graphid,
+            )
+            .unwrap(),
+        ),
+    );
+    {
+        let graph_id =
+            alizarin_core::register_graph_from_json(&serde_json::to_string(&built.graph).unwrap())
+                .unwrap();
+        let mut cache = alizarin_core::RdmCache::new();
+        cache
+            .add_from_skos_json(&serde_json::to_string(&built.collections).unwrap())
+            .unwrap();
+        let tree = serde_json::json!({
+            "person_type": "Historical Figure",
+            "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}],
+        });
+        let resolved =
+            alizarin_core::resolve_labels_in_tree(tree, &graph_id, Some(&cache), true).unwrap();
+        put("tree:labelsResolved".into(), canonical(&resolved));
+    }
+
     // Graphs built from instructions (CSV, and JSON), unstamped; then the CSV
     // one registered and read back through the registry: its schema, a
     // descriptor template set, its JSON and its export.

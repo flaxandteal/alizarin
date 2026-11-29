@@ -1297,6 +1297,24 @@ impl RdmCache {
             .map_err(value_error)
     }
 
+    /// The concept labels in a tree resolved to ids (as JSON) against this
+    /// cache, each alias's collection from registered graph `graph_id`: the
+    /// free `resolve_labels_in_tree` with this cache, as WASM's and NAPI's.
+    #[pyo3(signature = (tree_json, graph_id, strict=false))]
+    fn resolve_labels_in_tree(
+        &self,
+        tree_json: &str,
+        graph_id: &str,
+        strict: bool,
+    ) -> PyResult<String> {
+        let tree: serde_json::Value = serde_json::from_str(tree_json)
+            .map_err(|e| value_error(format!("Failed to parse tree: {e}")))?;
+        let resolved =
+            alizarin_core::resolve_labels_in_tree(tree, graph_id, Some(&self.inner), strict)
+                .map_err(value_error)?;
+        serde_json::to_string(&resolved).map_err(|e| value_error(e.to_string()))
+    }
+
     /// Add the SKOS collection in `json_str` (one, or an array), as NAPI's
     /// and WASM's `loadCollectionJson`.
     fn load_collection_json(&mut self, json_str: &str) -> PyResult<()> {

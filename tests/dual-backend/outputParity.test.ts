@@ -368,6 +368,23 @@ function routes(): [string, string, () => any][] {
     },
   ]);
   out.push([
+    "buildTreeFromTiles",
+    "tree:fromTiles",
+    () => native.buildTreeFromTiles(JSON.stringify(resourceFixture.tiles), RESOURCE_ID, graph.graphid),
+  ]);
+  out.push([
+    "RdmCache.resolveLabelsInTree",
+    "tree:labelsResolved",
+    () => {
+      const { graph: built, collections } = csvGraph();
+      const graphId = native.registerGraph(JSON.stringify(built));
+      const cache = backend === "napi" ? new native.NapiRdmCache() : new native.WasmRdmCache();
+      cache.loadFromSkosJson(JSON.stringify(collections));
+      const tree = { person_type: "Historical Figure", names: [{ name_value: "John Smith", name_type: "Preferred Name" }] };
+      return JSON.parse(cache.resolveLabelsInTree(JSON.stringify(tree), graphId, true));
+    },
+  ]);
+  out.push([
     "buildResourcesFromBusinessCsv",
     "csv:business_data",
     () => {

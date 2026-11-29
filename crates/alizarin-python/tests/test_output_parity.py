@@ -424,6 +424,27 @@ def routes():
         )
     )
     out.append(("graph registry", "graph:registry", graph_registry))
+    out.append(
+        (
+            "build_tree_from_tiles",
+            "tree:fromTiles",
+            lambda: alizarin.build_tree_from_tiles(
+                json.dumps(RESOURCE["tiles"]),
+                RESOURCE["resourceinstance"]["resourceinstanceid"],
+                GRAPH["graphid"],
+            ),
+        )
+    )
+
+    def labels_resolved():
+        built = csv_graph()
+        graph_id = alizarin.register_graph(json.dumps(built["graph"]))
+        cache = alizarin.RustRdmCache()
+        cache.load_from_skos_json(json.dumps(built["collections"]))
+        tree = {"person_type": "Historical Figure", "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}]}
+        return json.loads(cache.resolve_labels_in_tree(json.dumps(tree), graph_id, True))
+
+    out.append(("RustRdmCache.resolve_labels_in_tree", "tree:labelsResolved", labels_resolved))
     out.append(("build_resources_from_business_csv", "csv:business_data", csv_business_data))
     layer_text = json.dumps(LAYER)
     out.append(("merge_resources", "merged", lambda: alizarin.merge_resources(f"[{resource_text},{layer_text}]")))

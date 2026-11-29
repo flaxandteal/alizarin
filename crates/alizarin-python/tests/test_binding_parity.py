@@ -51,6 +51,8 @@ def test_every_listed_function_is_exported_and_every_missing_one_explained():
 
 def test_nothing_is_exported_that_the_manifest_does_not_list():
     listed = {spec["python"] for spec in CLASSES.values()} | {spec["python"] for spec in FUNCTIONS.values()}
+    # Names kept for one release (an alias, or a function going): accepted, listed apart.
+    listed |= set(_MANIFEST.get("deprecated", {}).get("python", {}))
     exported = {
         name
         for name in dir(rust)

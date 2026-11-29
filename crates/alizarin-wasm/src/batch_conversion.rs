@@ -71,6 +71,47 @@ pub fn tiles_to_tree_enhanced(
         .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
 }
 
+/// Bare tiles (`tilesJson`, a JSON array) of resource `resourceId` as a tree,
+/// against registered graph `graphId`: core's, as NAPI's and Python's.
+#[wasm_bindgen(js_name = buildTreeFromTiles)]
+pub fn build_tree_from_tiles(
+    tiles_json: &str,
+    resource_id: &str,
+    graph_id: &str,
+) -> Result<JsValue, JsError> {
+    let tree = alizarin_core::build_tree_from_tiles(tiles_json, resource_id, graph_id)
+        .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&tree)
+        .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
+}
+
+/// The concept labels in a tree resolved to ids (as JSON), against the global
+/// RDM cache, each alias's collection from registered graph `graphId`;
+/// `strict` fails on an unresolved label. Core's, as NAPI's and Python's; a
+/// cache's own `resolveLabelsInTree` resolves against that cache.
+#[wasm_bindgen(js_name = resolveLabelsInTree)]
+pub fn resolve_labels_in_tree(
+    tree_json: &str,
+    graph_id: &str,
+    strict: bool,
+) -> Result<String, JsError> {
+    resolve_labels_in_tree_against(tree_json, graph_id, None, strict)
+}
+
+/// [`resolve_labels_in_tree`] against `cache` (None: the global cache).
+pub(crate) fn resolve_labels_in_tree_against(
+    tree_json: &str,
+    graph_id: &str,
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    strict: bool,
+) -> Result<String, JsError> {
+    let tree: serde_json::Value = serde_json::from_str(tree_json)
+        .map_err(|e| JsError::new(&format!("Failed to parse tree: {e}")))?;
+    let resolved = alizarin_core::resolve_labels_in_tree(tree, graph_id, cache, strict)
+        .map_err(|e| JsError::new(&e))?;
+    serde_json::to_string(&resolved).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// Convert tiles to a card-structured tree.
 ///
 /// Groups data by the card/widget hierarchy (UI structure) rather than by

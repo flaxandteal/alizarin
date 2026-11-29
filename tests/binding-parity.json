@@ -1151,6 +1151,11 @@
           "python": "resolve_labels"
         },
         {
+          "wasm": "resolveLabelsInTree",
+          "napi": "resolveLabelsInTree",
+          "python": "resolve_labels_in_tree"
+        },
+        {
           "wasm": "searchAll",
           "napi": "searchAll",
           "python": "search_all"
@@ -3083,13 +3088,9 @@
       "python": "build_resources_from_business_csv"
     },
     "build_tree_from_tiles": {
-      "wasm": null,
-      "napi": null,
-      "python": "build_tree_from_tiles",
-      "why": {
-        "wasm": "gap: bare tiles to a tree (core's, against its graph registry) is bound only in Python",
-        "napi": "gap: bare tiles to a tree (core's, against its graph registry) is bound only in Python"
-      }
+      "wasm": "buildTreeFromTiles",
+      "napi": "buildTreeFromTiles",
+      "python": "build_tree_from_tiles"
     },
     "canonical_static": {
       "wasm": null,
@@ -3462,15 +3463,6 @@
         "python": "ecosystem: wasm-bindgen start function"
       }
     },
-    "matches_semantic_child": {
-      "wasm": null,
-      "napi": null,
-      "python": "matches_semantic_child",
-      "why": {
-        "wasm": "gap: core's semantic-child match is bound only in Python",
-        "napi": "gap: core's semantic-child match is bound only in Python"
-      }
-    },
     "merge_resources": {
       "wasm": "mergeResources",
       "napi": "mergeResources",
@@ -3582,13 +3574,9 @@
       }
     },
     "resolve_labels_in_tree": {
-      "wasm": null,
-      "napi": null,
-      "python": "resolve_labels_in_tree",
-      "why": {
-        "wasm": "gap: resolving a tree's labels before conversion (core's) is bound only in Python",
-        "napi": "gap: resolving a tree's labels before conversion (core's) is bound only in Python"
-      }
+      "wasm": "resolveLabelsInTree",
+      "napi": "resolveLabelsInTree",
+      "python": "resolve_labels_in_tree"
     },
     "resolve_labels_with_lookup": {
       "wasm": "resolveLabelsWithLookup",
@@ -3711,6 +3699,9 @@
     "napi": {
       "buildGraphFromCsvs": "build_graph_from_model_csvs",
       "buildBusinessDataFromCsv": "build_resources_from_business_csv"
+    },
+    "python": {
+      "matches_semantic_child": null
     }
   }
 }

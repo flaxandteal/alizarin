@@ -353,6 +353,24 @@ impl WasmRdmCache {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// The concept labels in a tree resolved to ids (as JSON) against this
+    /// cache, each alias's collection from registered graph `graphId`: the
+    /// free `resolveLabelsInTree`, with this cache instead of the global one.
+    #[wasm_bindgen(js_name = resolveLabelsInTree)]
+    pub fn resolve_labels_in_tree(
+        &self,
+        tree_json: &str,
+        graph_id: &str,
+        strict: bool,
+    ) -> Result<String, JsError> {
+        crate::batch_conversion::resolve_labels_in_tree_against(
+            tree_json,
+            graph_id,
+            Some(&self.inner),
+            strict,
+        )
+    }
+
     /// Add the SKOS collection in `jsonStr` (one, or an array), as NAPI's.
     #[wasm_bindgen(js_name = loadCollectionJson)]
     pub fn load_collection_json(&mut self, json_str: &str) -> Result<(), JsError> {

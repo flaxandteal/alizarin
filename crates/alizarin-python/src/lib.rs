@@ -18,10 +18,8 @@ mod rdm_cache_py;
 mod skos_py;
 mod type_coercion_py;
 use pyo3::types::PyCapsule;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::sync::Arc;
-
-use alizarin_core::rdm_cache::RdmCache as CoreRdmCache;
 
 use alizarin_extension_api::TypeHandlerInfo;
 
@@ -165,8 +163,6 @@ fn render_display_with_extension(
 use alizarin_core::{
     // Semantic child matching
     matches_semantic_child as core_matches_semantic_child,
-    // Label resolution
-    resolve_labels as core_resolve_labels,
     // Graph model access
     GraphModelAccess,
     MergeAccumulator,
@@ -181,17 +177,6 @@ use alizarin_core::{
     // Graph types
     StaticTile as AlizarinStaticTile,
 };
-
-/// Build alias-to-collection mapping directly from StaticGraph.
-///
-/// Includes core resolvable datatypes (concept, concept-list) plus any
-/// extension-registered datatypes that have marker resolution support.
-fn build_alias_to_collection_from_graph(
-    graph: &AlizarinCoreStaticGraph,
-    ext_registry: Option<&ExtensionTypeRegistry>,
-) -> HashMap<String, String> {
-    alizarin_core::alias_to_collection_for_graph(graph, ext_registry)
-}
 
 /// Helper to get a graph from the registry
 fn get_registered_graph(graph_id: &str) -> PyResult<std::sync::Arc<AlizarinCoreStaticGraph>> {
@@ -1788,16 +1773,27 @@ impl PyResourceModelWrapper {
 
 /// Static method: Check if a tile/node matches as a semantic child
 ///
+/// Deprecated, and goes next release: no binding's ORM calls it (each reads
+/// semantic children through core's instance wrapper), and WASM and NAPI
+/// never had it. Core's `matches_semantic_child` stays, tested there.
+///
 /// Note: `parent_nodegroup_id` was previously named `parent_node_id` - callers
 /// should pass the nodegroup ID of the parent node, not the node ID.
 #[pyfunction]
 #[pyo3(signature = (parent_tile_id, parent_nodegroup_id, child_node_json, tile_json))]
 fn matches_semantic_child(
+    py: Python,
     parent_tile_id: Option<String>,
     parent_nodegroup_id: Option<String>,
     child_node_json: String,
     tile_json: String,
 ) -> PyResult<bool> {
+    PyErr::warn_bound(
+        py,
+        &py.get_type_bound::<pyo3::exceptions::PyDeprecationWarning>(),
+        "matches_semantic_child is deprecated and goes next release; the ORM reads semantic children through core",
+        1,
+    )?;
     let child_node: AlizarinStaticNode = serde_json::from_str(&child_node_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
             "Failed to parse child node: {}",
@@ -1838,33 +1834,18 @@ fn resolve_labels_in_tree(
     rdm_cache: Option<&rdm_cache_py::RdmCache>,
     strict: bool,
 ) -> PyResult<String> {
-    // Parse tree
     let tree: serde_json::Value = serde_json::from_str(&tree_json).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to parse tree: {}", e))
     })?;
-
-    // Get graph from registry
-    let graph = get_registered_graph(&graph_id)?;
-
-    // Use explicit cache or fall back to global
-    // The global cache shared, not copied (get_global_rdm_cache copies it).
-    let global_cache = alizarin_core::get_global_rdm_cache_arc();
-    let cache_to_use: Option<&CoreRdmCache> =
-        rdm_cache.map(|c| c.inner()).or(global_cache.as_deref());
-
-    let resolved_tree = if let Some(cache) = cache_to_use {
-        let ext_registry = build_extension_registry();
-        let ext_registry_ref = if ext_registry.is_empty() {
-            None
-        } else {
-            Some(&ext_registry)
-        };
-        let alias_map = build_alias_to_collection_from_graph(&graph, ext_registry_ref);
-        core_resolve_labels(tree, &alias_map, cache, strict)
-            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.message))?
-    } else {
-        tree
-    };
+    // A KeyError for an unregistered graph, as before; the rest is core's.
+    get_registered_graph(&graph_id)?;
+    let resolved_tree = alizarin_core::resolve_labels_in_tree(
+        tree,
+        &graph_id,
+        rdm_cache.map(|c| c.inner()),
+        strict,
+    )
+    .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
     serde_json::to_string(&resolved_tree).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(

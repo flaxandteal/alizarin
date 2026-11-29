@@ -234,6 +234,19 @@ impl NapiRdmCache {
         self.inner.clear();
     }
 
+    /// The concept labels in a tree resolved to ids (as JSON) against this
+    /// cache, each alias's collection from registered graph `graphId`: the
+    /// free `resolveLabelsInTree`, with this cache instead of the global one.
+    #[napi]
+    pub fn resolve_labels_in_tree(
+        &self,
+        tree_json: String,
+        graph_id: String,
+        strict: bool,
+    ) -> Result<String> {
+        crate::resolve_labels_in_tree_against(&tree_json, &graph_id, Some(&self.inner), strict)
+    }
+
     /// Resolve labels to UUIDs using this cache for lookups.
     #[napi]
     pub fn resolve_labels(

@@ -752,6 +752,9 @@ class ResourceInstanceWrapperCore:
         """
         Check if a tile/node combination matches as a semantic child.
 
+        Deprecated, and goes next release (it warns): the ORM reads semantic
+        children through core, as on WASM and NAPI, which have no equivalent.
+
         Delegates to Rust implementation via alizarin.matches_semantic_child().
 
         Args:

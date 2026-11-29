@@ -1756,6 +1756,41 @@ pub fn tiles_to_tree(resource_json: String) -> Result<serde_json::Value> {
         .map_err(napi::Error::from_reason)
 }
 
+/// Bare tiles (`tilesJson`, a JSON array) of resource `resourceId` as a tree,
+/// against registered graph `graphId`: core's, as WASM's and Python's.
+#[napi]
+pub fn build_tree_from_tiles(
+    tiles_json: String,
+    resource_id: String,
+    graph_id: String,
+) -> Result<serde_json::Value> {
+    alizarin_core::build_tree_from_tiles(&tiles_json, &resource_id, &graph_id)
+        .map_err(napi::Error::from_reason)
+}
+
+/// The concept labels in a tree resolved to ids (as JSON), against the global
+/// RDM cache, each alias's collection from registered graph `graphId`;
+/// `strict` fails on an unresolved label. Core's, as WASM's and Python's; a
+/// cache's own `resolveLabelsInTree` resolves against that cache.
+#[napi]
+pub fn resolve_labels_in_tree(tree_json: String, graph_id: String, strict: bool) -> Result<String> {
+    resolve_labels_in_tree_against(&tree_json, &graph_id, None, strict)
+}
+
+/// [`resolve_labels_in_tree`] against `cache` (None: the global cache).
+pub(crate) fn resolve_labels_in_tree_against(
+    tree_json: &str,
+    graph_id: &str,
+    cache: Option<&alizarin_core::rdm_cache::RdmCache>,
+    strict: bool,
+) -> Result<String> {
+    let tree: serde_json::Value = serde_json::from_str(tree_json)
+        .map_err(|e| napi::Error::from_reason(format!("Failed to parse tree: {e}")))?;
+    let resolved = alizarin_core::resolve_labels_in_tree(tree, graph_id, cache, strict)
+        .map_err(napi::Error::from_reason)?;
+    serde_json::to_string(&resolved).map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
 /// One resource as a card tree (`{resourceinstance, cards}`), against the
 /// registered graph it names.
 #[napi(js_name = "cardsToTree")]
