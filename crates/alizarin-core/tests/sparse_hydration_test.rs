@@ -295,8 +295,7 @@ fn enumeration_does_not_assume_completeness() {
     );
 
     // Tiles map contains exactly what was loaded — no phantom tiles.
-    let tiles: &alizarin_core::TileStore =
-        core.tiles.as_ref().expect("tiles map exists after load");
+    let tiles: &alizarin_core::TileStore = core.tiles().expect("tiles map exists after load");
     assert_eq!(tiles.len(), 1, "exactly the one loaded tile is present");
 }
 
@@ -347,7 +346,7 @@ fn permitted_loads_drop_tiles_the_model_forbids() {
         tile.nodegroup_id.clone(),
         alizarin_core::PermissionRule::Boolean(false),
     )]));
-    let count = |core: &ResourceInstanceWrapperCore| core.tiles.as_ref().map_or(0, |t| t.len());
+    let count = |core: &ResourceInstanceWrapperCore| core.tiles().map_or(0, |t| t.len());
 
     let mut core = make_core(&graph);
     core.load_permitted_tiles(vec![tile.clone()], &model);

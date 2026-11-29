@@ -248,25 +248,6 @@ impl PseudoValueLike for PseudoValueInner {
 impl PseudoListLike for PseudoListInner {
     type Value = PseudoValueInner;
 
-    fn matching_entries(
-        &self,
-        parent_tile_id: Option<String>,
-        nodegroup_id: Option<String>,
-        parent_nodegroup_id: Option<String>,
-    ) -> Vec<&Self::Value> {
-        self.matching_entries(parent_tile_id, nodegroup_id, parent_nodegroup_id)
-    }
-
-    fn matching_entries_at(
-        &self,
-        positions: &[usize],
-        parent_tile_id: Option<&String>,
-        nodegroup_id: Option<&String>,
-        parent_nodegroup_id: Option<&String>,
-    ) -> Vec<&Self::Value> {
-        self.matching_entries_at(positions, parent_tile_id, nodegroup_id, parent_nodegroup_id)
-    }
-
     fn values(&self) -> &[Self::Value] {
         &self.values
     }
@@ -284,55 +265,6 @@ impl PseudoListInner {
     /// Get all values across
     pub fn all_values(&self) -> Vec<&PseudoValueInner> {
         self.values.iter().collect()
-    }
-
-    pub fn matching_entries(
-        &self,
-        parent_tile_id: Option<String>,
-        nodegroup_id: Option<String>,
-        parent_nodegroup_id: Option<String>,
-    ) -> Vec<&PseudoValueInner> {
-        let all: Vec<usize> = (0..self.values.len()).collect();
-        self.matching_entries_at(
-            &all,
-            parent_tile_id.as_ref(),
-            nodegroup_id.as_ref(),
-            parent_nodegroup_id.as_ref(),
-        )
-    }
-
-    /// [`matching_entries`](Self::matching_entries) among the values at
-    /// `positions` (ascending): the same rule, in the same order.
-    pub fn matching_entries_at(
-        &self,
-        positions: &[usize],
-        parent_tile_id: Option<&String>,
-        nodegroup_id: Option<&String>,
-        parent_nodegroup_id: Option<&String>,
-    ) -> Vec<&PseudoValueInner> {
-        let mut entries: Vec<&PseudoValueInner> = positions
-            .iter()
-            .filter_map(|&p| self.values.get(p))
-            .filter(|v| {
-                alizarin_core::pseudo_value_core::entry_matches(
-                    v.core.tile.as_ref(),
-                    parent_tile_id,
-                    nodegroup_id,
-                    parent_nodegroup_id,
-                )
-            })
-            .collect();
-
-        // Sort by sortorder to ensure consistent ordering (lowest first = primary)
-        entries.sort_by_key(|v| {
-            v.core
-                .tile
-                .as_ref()
-                .and_then(|t| t.sortorder)
-                .unwrap_or(i32::MAX)
-        });
-
-        entries
     }
 }
 

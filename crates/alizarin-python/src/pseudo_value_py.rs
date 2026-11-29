@@ -11,6 +11,7 @@ use crate::python_json::json_to_python;
 use pyo3::prelude::*;
 use std::sync::Arc;
 
+use alizarin_core::pseudo_value_core::PseudoListLike;
 use alizarin_core::{
     PseudoListCore, PseudoValueCore, StaticNode as CoreStaticNode, StaticTile as CoreStaticTile,
 };
@@ -327,7 +328,12 @@ impl PyPseudoList {
         parent_nodegroup_id: Option<String>,
     ) -> Vec<PyPseudoValue> {
         self.inner
-            .matching_entries(parent_tile_id, nodegroup_id, parent_nodegroup_id)
+            .matching_entries(
+                None,
+                parent_tile_id.as_ref(),
+                nodegroup_id.as_ref(),
+                parent_nodegroup_id.as_ref(),
+            )
             .into_iter()
             .map(|v| PyPseudoValue { inner: v.clone() })
             .collect()

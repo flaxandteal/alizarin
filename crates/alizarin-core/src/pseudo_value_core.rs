@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::node_config::NodeConfigManager;
+use crate::tile_positions::{merged, TilePositions};
 use crate::type_serialization::{
     serialize_value, ExternalResolver, ResourceDisplayResolver, SerializationContext,
     SerializationMode, SerializationOptions,
@@ -57,24 +58,35 @@ pub trait PseudoListLike {
     /// The value type this list contains
     type Value: PseudoValueLike;
 
-    /// Get matching entries based on tile filtering
+    /// The values matching the given parent ([`entry_matches`]), among those
+    /// at `positions` (ascending) when a caller has narrowed the candidates
+    /// ([`ChildMatchIndex`]), else among them all: the same rule and order
+    /// either way, the list's (tile sortorder: lowest first = primary).
     fn matching_entries(
         &self,
-        parent_tile_id: Option<String>,
-        nodegroup_id: Option<String>,
-        parent_nodegroup_id: Option<String>,
-    ) -> Vec<&Self::Value>;
-
-    /// [`matching_entries`](Self::matching_entries) among the values at
-    /// `positions` (ascending) only: the same rule and order, for a caller
-    /// that has narrowed the candidates ([`ChildMatchIndex`]).
-    fn matching_entries_at(
-        &self,
-        positions: &[usize],
+        positions: Option<&[usize]>,
         parent_tile_id: Option<&String>,
         nodegroup_id: Option<&String>,
         parent_nodegroup_id: Option<&String>,
-    ) -> Vec<&Self::Value>;
+    ) -> Vec<&Self::Value> {
+        let values = self.values();
+        let matches = |v: &&Self::Value| {
+            entry_matches(
+                v.tile().as_ref(),
+                parent_tile_id,
+                nodegroup_id,
+                parent_nodegroup_id,
+            )
+        };
+        match positions {
+            Some(positions) => positions
+                .iter()
+                .filter_map(|&p| values.get(p))
+                .filter(matches)
+                .collect(),
+            None => values.iter().filter(matches).collect(),
+        }
+    }
 
     /// The values, in the list's order.
     fn values(&self) -> &[Self::Value];
@@ -623,58 +635,6 @@ impl PseudoListCore {
         self.values.insert(at, value);
     }
 
-    /// Get matching entries based on tile relationship
-    ///
-    /// Entries match if:
-    /// 1. They have a tile that passes the tile filter, OR
-    /// 2. They have no tile (synthetic entries) and parent_tile_id is None
-    ///    (root-level match for synthetic parent collectors)
-    ///
-    /// The parent_nodegroup_id is used to determine if the child is in the same
-    /// nodegroup as the parent, which affects fallback matching behavior.
-    pub fn matching_entries(
-        &self,
-        parent_tile_id: Option<String>,
-        nodegroup_id: Option<String>,
-        parent_nodegroup_id: Option<String>,
-    ) -> Vec<&PseudoValueCore> {
-        // In the list's (tile sortorder) order: lowest first = primary.
-        self.values
-            .iter()
-            .filter(|v| {
-                entry_matches(
-                    v.tile.as_ref(),
-                    parent_tile_id.as_ref(),
-                    nodegroup_id.as_ref(),
-                    parent_nodegroup_id.as_ref(),
-                )
-            })
-            .collect()
-    }
-
-    /// [`matching_entries`](Self::matching_entries) among the values at
-    /// `positions` (ascending): the same rule, in the same order.
-    pub fn matching_entries_at(
-        &self,
-        positions: &[usize],
-        parent_tile_id: Option<&String>,
-        nodegroup_id: Option<&String>,
-        parent_nodegroup_id: Option<&String>,
-    ) -> Vec<&PseudoValueCore> {
-        positions
-            .iter()
-            .filter_map(|&p| self.values.get(p))
-            .filter(|v| {
-                entry_matches(
-                    v.tile.as_ref(),
-                    parent_tile_id,
-                    nodegroup_id,
-                    parent_nodegroup_id,
-                )
-            })
-            .collect()
-    }
-
     /// Convert to JSON
     pub fn to_json(&self, ctx: &VisitorContext<PseudoListCore>) -> Value {
         if self.values.is_empty() {
@@ -756,25 +716,6 @@ impl PseudoValueLike for PseudoValueCore {
 impl PseudoListLike for PseudoListCore {
     type Value = PseudoValueCore;
 
-    fn matching_entries(
-        &self,
-        parent_tile_id: Option<String>,
-        nodegroup_id: Option<String>,
-        parent_nodegroup_id: Option<String>,
-    ) -> Vec<&Self::Value> {
-        self.matching_entries(parent_tile_id, nodegroup_id, parent_nodegroup_id)
-    }
-
-    fn matching_entries_at(
-        &self,
-        positions: &[usize],
-        parent_tile_id: Option<&String>,
-        nodegroup_id: Option<&String>,
-        parent_nodegroup_id: Option<&String>,
-    ) -> Vec<&Self::Value> {
-        self.matching_entries_at(positions, parent_tile_id, nodegroup_id, parent_nodegroup_id)
-    }
-
     fn values(&self) -> &[Self::Value] {
         &self.values
     }
@@ -830,82 +771,36 @@ pub fn entry_matches(
     }
 }
 
-/// A list's entries by the tile relationships [`entry_matches`] tests, so a
-/// parent's matches are looked up rather than every entry tested: positions
-/// (ascending) by parent tile id (`None`: no parent tile), by the entry's own
-/// tile id, and those with no tile or no tile id.
-#[derive(Debug, Default)]
-struct EntryIndex {
-    by_parent: HashMap<Option<String>, Vec<usize>>,
-    by_tileid: HashMap<String, Vec<usize>>,
-    without_tileid: Vec<usize>,
-}
-
-impl EntryIndex {
-    fn of<V: PseudoValueLike>(values: &[V]) -> Self {
-        let mut index = EntryIndex::default();
-        for (position, value) in values.iter().enumerate() {
-            match value.tile() {
-                Some(tile) => {
-                    index
-                        .by_parent
-                        .entry(tile.parenttile_id.clone())
-                        .or_default()
-                        .push(position);
-                    match &tile.tileid {
-                        Some(id) => index
-                            .by_tileid
-                            .entry(id.clone())
-                            .or_default()
-                            .push(position),
-                        None => index.without_tileid.push(position),
-                    }
-                }
-                None => index.without_tileid.push(position),
-            }
-        }
-        index
-    }
-
-    /// The positions [`entry_matches`] can accept under `parent_tile_id`: the
-    /// entry's tile is the parent, or under it; under the root, those under
-    /// no tile, or with no tile or tile id. Tiles under no tile also match a
-    /// parent tile in another nodegroup (`matches_tile_filter`'s fallback,
-    /// which needs the parent's nodegroup given and different), so they are
-    /// candidates only then: in the parent's own nodegroup they would make
-    /// every read test them all.
-    fn candidates(
-        &self,
-        parent_tile_id: Option<&String>,
-        nodegroup_id: Option<&String>,
-        parent_nodegroup_id: Option<&String>,
-    ) -> Vec<usize> {
-        fn list(positions: Option<&Vec<usize>>) -> &[usize] {
-            positions.map(Vec::as_slice).unwrap_or_default()
-        }
-        let under_none = list(self.by_parent.get(&None));
-        let fallback = parent_nodegroup_id.is_some_and(|p| nodegroup_id != Some(p));
-        let mut positions = match parent_tile_id {
-            Some(parent) => [
-                list(self.by_tileid.get(parent)),
-                list(self.by_parent.get(&Some(parent.clone()))),
-                if fallback { under_none } else { &[] },
-            ]
-            .concat(),
-            None => [under_none, &self.without_tileid].concat(),
-        };
-        positions.sort_unstable();
-        positions.dedup();
-        positions
+/// The positions [`entry_matches`] can accept under `parent_tile_id`, from a
+/// list's [`TilePositions`]: the entry's tile is the parent, or under it;
+/// under the root, those under no tile, or with no tile or tile id. Tiles
+/// under no tile also match a parent tile in another nodegroup
+/// (`matches_tile_filter`'s fallback, which needs the parent's nodegroup
+/// given and different), so they are candidates only then: in the parent's
+/// own nodegroup they would make every read test them all.
+fn entry_candidates(
+    index: &TilePositions,
+    parent_tile_id: Option<&String>,
+    nodegroup_id: Option<&String>,
+    parent_nodegroup_id: Option<&String>,
+) -> Vec<usize> {
+    let fallback = parent_nodegroup_id.is_some_and(|p| nodegroup_id != Some(p));
+    match parent_tile_id {
+        Some(parent) => merged(&[
+            index.with_id(parent),
+            index.under(Some(parent)),
+            if fallback { index.under(None) } else { &[] },
+        ]),
+        None => merged(&[index.under(None), index.without_id()]),
     }
 }
 
-/// Each list's [`EntryIndex`], by alias, for one tree conversion: built the
+/// Each list's [`TilePositions`], by alias, for one tree conversion: built the
 /// first time a list is matched, shared by a [`VisitorContext`] and its
 /// children. The pseudo cache must not change while it is in use (it lives
 /// as long as the context that reads it).
 #[derive(Clone, Default)]
-pub struct ChildMatchIndex(crate::shared_mut::SharedMut<HashMap<String, Arc<EntryIndex>>>);
+pub struct ChildMatchIndex(crate::shared_mut::SharedMut<HashMap<String, Arc<TilePositions>>>);
 
 impl std::fmt::Debug for ChildMatchIndex {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -914,11 +809,13 @@ impl std::fmt::Debug for ChildMatchIndex {
 }
 
 impl ChildMatchIndex {
-    /// Lists up to this long are matched by testing every entry.
+    /// Lists up to this long are matched by testing every entry: indexing
+    /// them costs more (~10% of a 200-tile resource's conversion, measured
+    /// with `child_nodes_bench`).
     const SCAN_BELOW: usize = 32;
 
     /// `list`'s (alias `alias`) entries matching the given parent: its own
-    /// `matching_entries`, over the indexed candidates only.
+    /// `matching_entries`, over the indexed candidates if the list is long.
     pub fn matching<'l, L: PseudoListLike>(
         &self,
         alias: &str,
@@ -927,48 +824,48 @@ impl ChildMatchIndex {
         nodegroup_id: Option<&String>,
         parent_nodegroup_id: Option<&String>,
     ) -> Vec<&'l L::Value> {
-        // A short list is cheaper to test whole than to index.
         if list.values().len() <= Self::SCAN_BELOW {
-            return list.matching_entries(
-                parent_tile_id.cloned(),
-                nodegroup_id.cloned(),
-                parent_nodegroup_id.cloned(),
-            );
+            return list.matching_entries(None, parent_tile_id, nodegroup_id, parent_nodegroup_id);
         }
+        self.indexed(
+            alias,
+            list,
+            parent_tile_id,
+            nodegroup_id,
+            parent_nodegroup_id,
+        )
+    }
+
+    /// [`matching`](Self::matching) over the indexed candidates, whatever the
+    /// list's length.
+    pub fn indexed<'l, L: PseudoListLike>(
+        &self,
+        alias: &str,
+        list: &'l L,
+        parent_tile_id: Option<&String>,
+        nodegroup_id: Option<&String>,
+        parent_nodegroup_id: Option<&String>,
+    ) -> Vec<&'l L::Value> {
         let cached = self.0.read().ok().and_then(|m| m.get(alias).cloned());
         let index = match cached {
             Some(index) => index,
             None => {
-                let index = Arc::new(EntryIndex::of(list.values()));
+                let tiles = list.values().iter().map(|v| v.tile().as_deref());
+                let index = Arc::new(TilePositions::of(tiles));
                 if let Ok(mut by_alias) = self.0.write() {
                     by_alias.insert(alias.to_string(), Arc::clone(&index));
                 }
                 index
             }
         };
-        let found = list.matching_entries_at(
-            &index.candidates(parent_tile_id, nodegroup_id, parent_nodegroup_id),
+        let candidates =
+            entry_candidates(&index, parent_tile_id, nodegroup_id, parent_nodegroup_id);
+        list.matching_entries(
+            Some(&candidates),
             parent_tile_id,
             nodegroup_id,
             parent_nodegroup_id,
-        );
-        #[cfg(debug_assertions)]
-        {
-            let scanned = list.matching_entries(
-                parent_tile_id.cloned(),
-                nodegroup_id.cloned(),
-                parent_nodegroup_id.cloned(),
-            );
-            debug_assert!(
-                found.len() == scanned.len()
-                    && found
-                        .iter()
-                        .zip(&scanned)
-                        .all(|(a, b)| std::ptr::eq(*a, *b)),
-                "child match index disagrees with a scan of {alias}"
-            );
-        }
-        found
+        )
     }
 }
 

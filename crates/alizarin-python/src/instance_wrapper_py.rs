@@ -888,7 +888,7 @@ impl PyResourceInstanceWrapperCore {
         format!(
             "RustResourceInstanceWrapperCore(graph_id={}, tiles={}, cached={})",
             self.graph_id,
-            self.inner.tiles.as_ref().map_or(0, |t| t.len()),
+            self.inner.tiles().map_or(0, |t| t.len()),
             self.inner.pseudo_cache.read().map_or(0, |c| c.len())
         )
     }

@@ -144,8 +144,7 @@ fn data<'a>(
 ) -> Vec<&'a Value> {
     let ng = ng(graph, alias);
     let node = node_id(graph, alias);
-    core.tiles
-        .as_ref()
+    core.tiles()
         .unwrap()
         .values()
         .filter(|t| t.nodegroup_id == ng)

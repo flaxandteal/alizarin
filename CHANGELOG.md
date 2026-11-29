@@ -5,6 +5,22 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- **Breaking** (Rust only; no binding changes): `ResourceInstanceWrapperCore`'s
+  `tiles` and `nodegroup_index` are private, so the child tile index can't go
+  stale: read them with `tiles()` and `nodegroup_index()`, and remove tiles
+  with `remove_tiles(ids)`.
+- **Breaking** (Rust only): `PseudoListLike::matching_entries` takes the
+  candidate positions (`None`: all) and borrowed ids, and is the one method
+  for every list type; `matching_entries_at` and `PseudoListCore`'s own
+  `matching_entries` are gone (import the trait). WASM's lists no longer
+  re-sort their matches, which come in list (tile sortorder) order as core's.
+- Both child reads, a wrapper's and tree conversion's, narrow candidates with
+  one index (`tile_positions::TilePositions`); the debug-build cross-checks
+  against a full scan are replaced by tests.
+
 ## 2.0.0-alpha.150
 
 ### Fixed

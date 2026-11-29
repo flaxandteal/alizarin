@@ -3,7 +3,8 @@
 Status: **steps 1, 2, 3, 4, 7, 9 and 10 done**: a full traversal ~4.5×
 faster on one tile per nodegroup (~1 ms → 0.21–0.24 ms per resource), and
 linear rather than quadratic in tiles per nodegroup (1,540 tiles: 90 ms →
-10.6 ms). Step 5 done too. Planned: 8.
+10.6 ms). Step 5 done too, and step 11's match, then the rationalisation
+(2026-11-29). Planned: 8, and step 11's cache build.
 
 ## What was measured
 
@@ -236,9 +237,27 @@ first.
 
 ## Rationalisation needed before more of this (2026-11-27)
 
-Stop adding micro-optimisations here; the next step in this area is to
-simplify what the steps above added, which made the code harder to follow.
-Candidates:
+**Done (2026-11-29)**, except one matching rule (below):
+- One index: `tile_positions::TilePositions` (positions by parent tile, by
+  own id, and without an id), which the wrapper builds per nodegroup and
+  `ChildMatchIndex` per pseudo list. The two reads still apply their own
+  rules (`matches_semantic_child`; `entry_matches`) to its candidates:
+  unifying those changes which values a read returns, so is a behaviour
+  change of its own, not a refactor.
+- The debug cross-checks are gone; `matching_entries_test` runs every case
+  through both the scan and `ChildMatchIndex::indexed` and asserts the same
+  entries in the same order.
+- `SCAN_BELOW` **stays**: interleaved runs against HEAD (a separate
+  worktree, to rule out drift) put the k = 10 conversion ~10% slower without
+  it (27.5–29.1 against 24.6–25.7 µs a tile), within noise with it; larger
+  k and the wrapper's reads were within noise either way.
+- One `PseudoListLike::matching_entries(positions: Option<&[usize]>, …)`,
+  a default method over `values()`, so no list type implements matching;
+  WASM's re-sort went (its lists come from core's, already in order).
+- `tiles` and `nodegroup_index` are private, behind `tiles()`,
+  `nodegroup_index()` and `remove_tiles`, so `tiles_changed` is private too.
+
+Original candidates:
 
 - **Two indices for one question.** The wrapper's `child_tile_index`
   (`ResourceInstanceWrapperCore`, step 10) and the visitor's

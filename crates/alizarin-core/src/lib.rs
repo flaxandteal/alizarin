@@ -50,6 +50,7 @@ pub mod skos;
 pub mod slice_source;
 pub use alizarin_extension_api::sorted_serde;
 pub mod string_utils;
+pub mod tile_positions;
 pub mod tile_source;
 pub mod type_coercion;
 pub mod type_serialization;

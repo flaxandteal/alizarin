@@ -232,7 +232,7 @@ impl WASMResourceInstanceWrapper {
     pub fn has_nodegroup_tiles(&self, nodegroup_id: &str) -> bool {
         self.core
             .borrow()
-            .nodegroup_index
+            .nodegroup_index()
             .contains_key(nodegroup_id)
     }
 
@@ -522,8 +522,7 @@ impl WASMResourceInstanceWrapper {
         let tile_id = tile_id.ok_or_else(|| JsValue::from_str("tile_id is null or undefined"))?;
         self.core
             .borrow()
-            .tiles
-            .as_ref()
+            .tiles()
             .ok_or_else(|| JsValue::from_str(&format!("No tiles loaded: {}", tile_id)))?
             .get(&tile_id)
             .map(|tile| WasmStaticTile((**tile).clone()))

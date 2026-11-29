@@ -564,14 +564,7 @@ impl ResourceInstanceWrapperCore {
     /// cached value (the ORMs rebuild theirs from these tiles), and rerun the
     /// on-load Derive functions.
     pub fn apply_tile_delta(&mut self, delta: &TileDelta, model: &GraphModelAccess) {
-        for id in &delta.removed {
-            if let Some(tile) = self.tiles.as_mut().and_then(|t| t.shift_remove(id)) {
-                if let Some(ids) = self.nodegroup_index.get_mut(&tile.nodegroup_id) {
-                    ids.retain(|i| i != id);
-                }
-            }
-        }
-        // Also drops the child tile index, removals or not.
+        self.remove_tiles(&delta.removed);
         self.merge_tiles(delta.upserted.clone());
         if let Ok(mut cache) = self.pseudo_cache.write() {
             cache.clear();

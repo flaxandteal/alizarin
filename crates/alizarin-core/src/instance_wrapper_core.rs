@@ -8,6 +8,7 @@
 /// The WASM and Python bindings wrap these types with platform-specific
 /// concerns (RefCell for WASM async, PyO3 for Python).
 use crate::shared_mut::SharedMut;
+use crate::tile_positions::{merged, TilePositions};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -694,14 +695,15 @@ pub struct ResourceInstanceWrapperCore {
     /// Resource metadata
     pub resource_instance: Option<StaticResourceMetadata>,
 
-    /// Tile storage (tileid -> tile). Change it through this type's methods
-    /// (`load_tiles`, `merge_tiles`, `release`, …), which keep the child tile
-    /// index in step; a direct write must call `tiles_changed`.
-    pub tiles: Option<TileStore>,
+    /// Tile storage (tileid -> tile), read with [`tiles`](Self::tiles). Private
+    /// so it changes only through this type's methods (`load_tiles`,
+    /// `merge_tiles`, `remove_tiles`, `release`, …), which keep the child tile
+    /// index in step by calling `tiles_changed`.
+    tiles: Option<TileStore>,
 
-    /// Index: nodegroup_id -> list of tile_ids, in load order. Changed with
-    /// `tiles`, under the same rule.
-    pub nodegroup_index: IndexMap<String, Vec<String>>,
+    /// Index: nodegroup_id -> list of tile_ids, in load order, read with
+    /// [`nodegroup_index`](Self::nodegroup_index). Changed with `tiles`.
+    nodegroup_index: IndexMap<String, Vec<String>>,
 
     /// Track which nodegroups have been loaded/loading
     pub loaded_nodegroups: SharedMut<HashMap<String, LoadState>>,
@@ -731,9 +733,8 @@ pub struct ResourceInstanceWrapperCore {
     child_tile_index: SharedMut<Option<Arc<ChildTileIndex>>>,
 }
 
-/// Nodegroup id → parent tile id (`None`: no parent tile) → positions, in
-/// order, in that nodegroup's `nodegroup_index` list.
-type ChildTileIndex = HashMap<String, HashMap<Option<String>, Vec<usize>>>;
+/// Nodegroup id → [`TilePositions`] of that nodegroup's `nodegroup_index` list.
+type ChildTileIndex = HashMap<String, TilePositions>;
 
 impl ResourceInstanceWrapperCore {
     /// Create a new empty core with just a graph ID
@@ -753,9 +754,34 @@ impl ResourceInstanceWrapperCore {
         }
     }
 
+    /// The tiles, by id (`None` until loaded).
+    pub fn tiles(&self) -> Option<&TileStore> {
+        self.tiles.as_ref()
+    }
+
+    /// Each nodegroup's tile ids, in load order.
+    pub fn nodegroup_index(&self) -> &IndexMap<String, Vec<String>> {
+        &self.nodegroup_index
+    }
+
+    /// Remove the tiles with these ids (any not held are skipped).
+    pub fn remove_tiles<'i>(&mut self, ids: impl IntoIterator<Item = &'i String>) {
+        let Some(tiles) = self.tiles.as_mut() else {
+            return;
+        };
+        for id in ids {
+            if let Some(tile) = tiles.shift_remove(id) {
+                if let Some(ids) = self.nodegroup_index.get_mut(&tile.nodegroup_id) {
+                    ids.retain(|i| i != id);
+                }
+            }
+        }
+        self.tiles_changed();
+    }
+
     /// Record that the tiles (or their `nodegroup_index`) changed: every write
     /// to them calls this.
-    pub(crate) fn tiles_changed(&self) {
+    fn tiles_changed(&self) {
         if let Ok(mut index) = self.child_tile_index.write() {
             *index = None;
         }
@@ -767,20 +793,17 @@ impl ResourceInstanceWrapperCore {
         if let Some(index) = cached {
             return index;
         }
-        let mut index = ChildTileIndex::new();
-        if let Some(tiles) = &self.tiles {
-            for (nodegroup_id, ids) in &self.nodegroup_index {
-                let by_parent = index.entry(nodegroup_id.clone()).or_default();
-                for (position, id) in ids.iter().enumerate() {
-                    if let Some(tile) = tiles.get(id) {
-                        by_parent
-                            .entry(tile.parenttile_id.clone())
-                            .or_default()
-                            .push(position);
-                    }
-                }
-            }
-        }
+        let index: ChildTileIndex = match &self.tiles {
+            Some(tiles) => self
+                .nodegroup_index
+                .iter()
+                .map(|(nodegroup_id, ids)| {
+                    let tiles = ids.iter().map(|id| tiles.get(id).map(Arc::as_ref));
+                    (nodegroup_id.clone(), TilePositions::of(tiles))
+                })
+                .collect(),
+            None => ChildTileIndex::new(),
+        };
         let index = Arc::new(index);
         if let Ok(mut cached) = self.child_tile_index.write() {
             *cached = Some(Arc::clone(&index));
@@ -1604,22 +1627,6 @@ impl ResourceInstanceWrapperCore {
                 .collect(),
             None => tiles.iter().filter(|(_, tile)| matches(tile)).collect(),
         };
-        // The index only narrows the scan: the same tiles, in the same order.
-        #[cfg(debug_assertions)]
-        if let Some(nodegroup_id) = &child_node.nodegroup_id {
-            let scanned: Vec<&String> = self
-                .nodegroup_index
-                .get(nodegroup_id)
-                .into_iter()
-                .flatten()
-                .filter(|id| tiles.get(*id).is_some_and(|tile| matches(tile)))
-                .collect();
-            debug_assert_eq!(
-                found.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
-                scanned,
-                "child tile index disagrees with a scan of {nodegroup_id}"
-            );
-        }
         // Stable, so equal keys keep load order.
         found.sort_by_key(|(_, tile)| sortorder_key(tile.sortorder));
         Ok(found)
@@ -1653,22 +1660,14 @@ impl ResourceInstanceWrapperCore {
             return ids.iter().collect();
         }
         let index = self.child_tile_index();
-        let Some(by_parent) = index.get(nodegroup_id) else {
+        let Some(positions) = index.get(nodegroup_id) else {
             return Vec::new();
         };
-        let list = |parent: Option<&String>| {
-            by_parent
-                .get(&parent.cloned())
-                .map(Vec::as_slice)
-                .unwrap_or_default()
+        let candidates = match parent_tile_id {
+            Some(parent) => merged(&[positions.under(Some(parent)), positions.under(None)]),
+            None => positions.under(None).to_vec(),
         };
-        let under_none = list(None);
-        let mut positions: Vec<usize> = match parent_tile_id {
-            Some(parent) => [list(Some(parent)), under_none].concat(),
-            None => under_none.to_vec(),
-        };
-        positions.sort_unstable();
-        positions.into_iter().filter_map(|p| ids.get(p)).collect()
+        candidates.into_iter().filter_map(|p| ids.get(p)).collect()
     }
 
     /// For every child of `parent_node_id`, by alias: the ids of its tiles that

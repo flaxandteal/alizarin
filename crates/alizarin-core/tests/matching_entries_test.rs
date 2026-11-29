@@ -17,9 +17,44 @@
 ///
 /// Without proper filtering, accessing names[0].name_use_type might return
 /// both "Primary" AND "Alternative", causing "is_single=true but has 2 values" errors.
+use alizarin_core::pseudo_value_core::{ChildMatchIndex, PseudoListLike};
 use alizarin_core::{PseudoListCore, PseudoValueCore, StaticNode, StaticTile};
 use serde_json::json;
 use std::sync::Arc;
+
+/// `list`'s entries matching the given parent, asserting the child match
+/// index finds the same ones, in the same order, as a scan of the list.
+fn matching<'l>(
+    list: &'l PseudoListCore,
+    parent_tile_id: Option<&str>,
+    nodegroup_id: Option<&str>,
+    parent_nodegroup_id: Option<&str>,
+) -> Vec<&'l PseudoValueCore> {
+    let [parent, nodegroup, parent_nodegroup] =
+        [parent_tile_id, nodegroup_id, parent_nodegroup_id].map(|id| id.map(String::from));
+    let scanned = list.matching_entries(
+        None,
+        parent.as_ref(),
+        nodegroup.as_ref(),
+        parent_nodegroup.as_ref(),
+    );
+    let indexed = ChildMatchIndex::default().indexed(
+        &list.node_alias,
+        list,
+        parent.as_ref(),
+        nodegroup.as_ref(),
+        parent_nodegroup.as_ref(),
+    );
+    assert!(
+        scanned.len() == indexed.len()
+            && scanned
+                .iter()
+                .zip(&indexed)
+                .all(|(a, b)| std::ptr::eq(*a, *b)),
+        "the child match index disagrees with a scan"
+    );
+    scanned
+}
 
 /// Create a test node
 fn create_node(nodeid: &str, alias: &str, nodegroup_id: &str) -> Arc<StaticNode> {
@@ -85,9 +120,10 @@ fn test_matching_entries_filters_by_parent_tile() {
     );
 
     // Query for tile A - should only get value from tile A
-    let matches_a = list.matching_entries(
-        Some("tile-outer-a".to_string()),
-        Some(nodegroup_id.to_string()),
+    let matches_a = matching(
+        &list,
+        Some("tile-outer-a"),
+        Some(nodegroup_id),
         None, // parent_nodegroup_id
     );
     assert_eq!(matches_a.len(), 1, "Should only match one value for tile A");
@@ -98,11 +134,7 @@ fn test_matching_entries_filters_by_parent_tile() {
     );
 
     // Query for tile B - should only get value from tile B
-    let matches_b = list.matching_entries(
-        Some("tile-outer-b".to_string()),
-        Some(nodegroup_id.to_string()),
-        None,
-    );
+    let matches_b = matching(&list, Some("tile-outer-b"), Some(nodegroup_id), None);
     assert_eq!(matches_b.len(), 1, "Should only match one value for tile B");
     assert_eq!(
         matches_b[0].tile.as_ref().unwrap().tileid,
@@ -141,10 +173,11 @@ fn test_matching_entries_handles_child_tiles() {
     );
 
     // Query for outer tile - should get child tiles A and B, not unrelated
-    let matches = list.matching_entries(
-        Some("tile-outer".to_string()),
-        Some(inner_nodegroup.to_string()),
-        Some(outer_nodegroup.to_string()), // parent_nodegroup_id
+    let matches = matching(
+        &list,
+        Some("tile-outer"),
+        Some(inner_nodegroup),
+        Some(outer_nodegroup), // parent_nodegroup_id
     );
 
     assert_eq!(
@@ -191,9 +224,10 @@ fn test_matching_entries_handles_root_level() {
     );
 
     // Query at root level (no parent tile) - should get only root tiles
-    let matches = list.matching_entries(
+    let matches = matching(
+        &list,
         None, // No parent tile = root query
-        Some(nodegroup_id.to_string()),
+        Some(nodegroup_id),
         None,
     );
 
@@ -233,7 +267,7 @@ fn test_matching_entries_requires_nodegroup_match() {
     );
 
     // Query for nodegroup A - should only get value from nodegroup A
-    let matches = list.matching_entries(None, Some(nodegroup_a.to_string()), None);
+    let matches = matching(&list, None, Some(nodegroup_a), None);
 
     assert_eq!(
         matches.len(),
@@ -280,11 +314,7 @@ fn test_registry_names_regression() {
     );
 
     // Query for names[0]'s tile - should get exactly 1 value
-    let matches_0 = list.matching_entries(
-        Some("name-tile-0".to_string()),
-        Some(names_nodegroup.to_string()),
-        None,
-    );
+    let matches_0 = matching(&list, Some("name-tile-0"), Some(names_nodegroup), None);
 
     assert_eq!(
         matches_0.len(),
@@ -299,11 +329,7 @@ fn test_registry_names_regression() {
     );
 
     // Query for names[1]'s tile - should get exactly 1 value
-    let matches_1 = list.matching_entries(
-        Some("name-tile-1".to_string()),
-        Some(names_nodegroup.to_string()),
-        None,
-    );
+    let matches_1 = matching(&list, Some("name-tile-1"), Some(names_nodegroup), None);
 
     assert_eq!(
         matches_1.len(),

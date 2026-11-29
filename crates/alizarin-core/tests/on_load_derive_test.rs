@@ -138,8 +138,7 @@ fn forms(graph: &StaticGraph, core: &ResourceInstanceWrapperCore) -> Vec<String>
     let ng = nodegroup(graph, "form");
     let form = node_id(graph, "form");
     let mut forms: Vec<String> = core
-        .tiles
-        .as_ref()
+        .tiles()
         .map(|t| {
             t.values()
                 .filter(|t| t.nodegroup_id == ng)
