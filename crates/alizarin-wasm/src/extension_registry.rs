@@ -111,6 +111,17 @@ fn js_to_json(value: &JsValue) -> Option<Value> {
     serde_json::from_str(&js_sys::JSON::stringify(value).ok()?.as_string()?).ok()
 }
 
+/// What a JS callback threw, as the native handlers' errors carry it: an
+/// `Error`'s message, or a thrown string; otherwise `<callback> failed`.
+fn callback_error(thrown: &JsValue, callback: &str) -> ExtensionError {
+    let message = thrown
+        .dyn_ref::<js_sys::Error>()
+        .map(|e| String::from(e.message()))
+        .or_else(|| thrown.as_string())
+        .unwrap_or_else(|| format!("JS {callback} callback failed"));
+    ExtensionError::new(message)
+}
+
 // =============================================================================
 // New Unified Extension Handler API
 // =============================================================================
@@ -521,12 +532,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
 
                             Ok(CoercionResult::success(tile_data, display_value))
                         }
-                        Err(e) => {
-                            let msg = e
-                                .as_string()
-                                .unwrap_or_else(|| "JS coerce callback failed".to_string());
-                            Err(ExtensionError::new(msg))
-                        }
+                        Err(e) => Err(callback_error(&e, "coerce")),
                     }
                 } else {
                     Ok(CoercionResult::success(value.clone(), value.clone()))
@@ -575,12 +581,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                                 ))
                             }
                         }
-                        Err(e) => {
-                            let msg = e
-                                .as_string()
-                                .unwrap_or_else(|| "JS renderDisplay callback failed".to_string());
-                            Err(ExtensionError::new(msg))
-                        }
+                        Err(e) => Err(callback_error(&e, "renderDisplay")),
                     }
                 } else {
                     Ok(None)
@@ -630,12 +631,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                                 ExtensionError::new(format!("Failed to parse resolved data: {}", e))
                             })
                         }
-                        Err(e) => {
-                            let msg = e
-                                .as_string()
-                                .unwrap_or_else(|| "JS resolveMarkers callback failed".to_string());
-                            Err(ExtensionError::new(msg))
-                        }
+                        Err(e) => Err(callback_error(&e, "resolveMarkers")),
                     }
                 } else {
                     Ok(tile_data.clone())
@@ -674,12 +670,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
 
             let result = validate_fn
                 .call2(&JsValue::NULL, &js_value, &js_config)
-                .map_err(|e| {
-                    ExtensionError::new(
-                        e.as_string()
-                            .unwrap_or_else(|| "JS validate callback failed".to_string()),
-                    )
-                })?;
+                .map_err(|e| callback_error(&e, "validate"))?;
             // The callback returns a ValidationResult-shaped object; parse it back.
             let json: String = js_sys::JSON::stringify(&result)
                 .ok()

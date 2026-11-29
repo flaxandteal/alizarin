@@ -6,6 +6,7 @@ import {
   referenceNodeConfig,
   referenceDisplayAsList,
   referenceDeclarations,
+  coerceReference,
   buildItemUri,
   referenceChangeCollection,
   setClmBaseUri as setWasmClmBaseUri,
@@ -141,6 +142,9 @@ wasmReady.then(() => {
   // to alizarin-clm-core (WASM) — one source of truth shared with the napi/python
   // backends, including tolerance of unresolved __needs_rdm_label_lookup markers.
   registerExtensionHandler('reference', {
+    // Coercion is the native handlers' own (alizarin_clm_core), so WASM takes
+    // and refuses the same values NAPI and Python do.
+    coerce: (value: unknown, config: unknown) => coerceReference(value, config),
     renderDisplay: (tileData: unknown, language: string) =>
       renderReferenceDisplay(tileData, language) ?? null,
     // The reference node config, supplied to core at runtime (core models only

@@ -1,11 +1,10 @@
 //! WASM bindings for alizarin-clm-core.
 //!
-//! Exposes `reference` (CLM) display rendering and node config to JavaScript,
-//! delegating to the shared Rust implementation. The `@alizarin/clm` JS package
-//! uses these in a handler registered via `registerExtensionHandler`, so the
-//! display logic lives once in `alizarin-clm-core` rather than reimplemented in
-//! TypeScript. (Coercion for the browser still happens in the view-model layer;
-//! marker resolution is lazy in JS against the runtime RDM cache.)
+//! Exposes `reference` (CLM) coercion, display rendering and node config to
+//! JavaScript, delegating to the shared Rust implementation. The `@alizarin/clm`
+//! JS package uses these in a handler registered via `registerExtensionHandler`,
+//! so the logic lives once in `alizarin-clm-core` rather than reimplemented in
+//! TypeScript. (Marker resolution is lazy in JS against the runtime RDM cache.)
 
 use wasm_bindgen::prelude::*;
 
@@ -82,6 +81,32 @@ pub fn reference_change_collection(graph: JsValue, params: JsValue) -> Result<Js
         .map_err(|e| JsError::new(&e))?;
     alizarin_extension_api::js_json::to_value(&graph)
         .map_err(|e| JsError::new(&format!("Failed to serialize graph: {}", e)))
+}
+
+/// Coerce a `reference` value (a label, a list item id, or an array of them)
+/// to its tile data, as the native handlers' `coerce` does: the same Rust, so
+/// a pre-formed reference object is refused on every binding.
+///
+/// @param value - A label string, list item UUID, or an array of them
+/// @param config - The node's config (`controlledList`, `multiValue`), or null
+/// @returns `{ tileData, displayValue }`
+#[wasm_bindgen(js_name = coerceReference)]
+pub fn coerce_reference(value: JsValue, config: JsValue) -> Result<JsValue, JsError> {
+    let value: serde_json::Value = alizarin_extension_api::js_json::from_value(value)
+        .map_err(|e| JsError::new(&format!("Failed to parse value: {e}")))?;
+    let config: alizarin_clm_core::ReferenceNodeConfig =
+        if config.is_null() || config.is_undefined() {
+            Default::default()
+        } else {
+            alizarin_extension_api::js_json::from_value(config).unwrap_or_default()
+        };
+    let (tile_data, display_value) =
+        alizarin_clm_core::coerce_reference_value(&value, &config).map_err(|e| JsError::new(&e))?;
+    alizarin_extension_api::js_json::to_value(&serde_json::json!({
+        "tileData": tile_data,
+        "displayValue": display_value,
+    }))
+    .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
 }
 
 /// What the `reference` datatype brings with it (its value is a list; its

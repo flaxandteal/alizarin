@@ -176,11 +176,23 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     // References go in as clm takes them (list item ids; the native handlers
     // refuse pre-formed reference objects as input).
     tree.kind = [REFERENCE[0].labels[0].list_item_id, second.labels[0].list_item_id];
-    const tiles = treeToTiles(JSON.stringify(tree), graph, false, true).business_data.resources[0].tiles;    const kind = asset.__.getNodeObjectsByAlias().get("kind");
+    const tiles = treeToTiles(JSON.stringify(tree), graph, false, true).business_data.resources[0].tiles;
+    const kind = asset.__.getNodeObjectsByAlias().get("kind");
     const files = asset.__.getNodeObjectsByAlias().get("attachments");
     const valuesOf = (node: any) => tiles.filter((t: any) => node.nodeid in t.data).map((t: any) => t.data[node.nodeid]);
     expect(valuesOf(kind).map((v: any) => v.length)).toEqual([2]);
     expect(valuesOf(files).map((v: any) => v.length)).toEqual([2]);
+  });
+
+  test("clm refuses a pre-formed reference object as tree input on every binding", async () => {
+    // WASM's handler had no coerce, so took one as it was; the native
+    // handlers refused it. All three now coerce through alizarin_clm_core.
+    const asset = await record();
+    const graph = asset.__.graph;
+    const tree = { kind: [REFERENCE[0]] };
+    expect(() => treeToTiles(JSON.stringify(tree), graph, false, true)).toThrow(
+      /Pre-formed reference objects are not valid input/,
+    );
   });
 
   test("the extensions' declarations are core's registries on every binding", () => {

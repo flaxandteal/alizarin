@@ -8,6 +8,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Fixed
+- `@alizarin/clm`'s WASM handler coerces, through `alizarin_clm_core` as the
+  native handlers do (`coerceReference`): before, WASM took a pre-formed
+  reference object as tree input unchecked, where NAPI and Python refuse it.
+- An `Error` thrown by a JS extension callback (coerce, renderDisplay,
+  resolveMarkers, validate) keeps its message on WASM, rather than becoming
+  `JS <callback> callback failed`.
 - A `reference` (clm) or `file-list` (filelist) value of several items
   converted from a tree to tiles as one value holding them all, as
   arches-controlled-lists and Arches store it, only on Python: WASM and NAPI
