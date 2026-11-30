@@ -271,22 +271,22 @@ impl WasmNodeConfigManager {
         self.inner.build_from_graph(&graph.0);
     }
 
-    /// Get boolean config for a node (returns None if nodeid is null)
+    /// Get boolean config for a node, or null
     #[wasm_bindgen(js_name = getBoolean, unchecked_return_type = "WasmNodeConfigBoolean | null")]
-    pub fn get_boolean(&self, nodeid: Option<String>) -> JsValue {
+    pub fn get_boolean(&self, nodeid: &str) -> JsValue {
         crate::js_json::or_null(
-            nodeid
-                .and_then(|id| self.inner.get_boolean(&id))
+            self.inner
+                .get_boolean(nodeid)
                 .map(WasmNodeConfigBoolean::from),
         )
     }
 
-    /// Get concept config for a node (returns None if nodeid is null)
+    /// Get concept config for a node, or null
     #[wasm_bindgen(js_name = getConcept, unchecked_return_type = "WasmNodeConfigConcept | null")]
-    pub fn get_concept(&self, nodeid: Option<String>) -> JsValue {
+    pub fn get_concept(&self, nodeid: &str) -> JsValue {
         crate::js_json::or_null(
-            nodeid
-                .and_then(|id| self.inner.get_concept(&id))
+            self.inner
+                .get_concept(nodeid)
                 .map(WasmNodeConfigConcept::from),
         )
     }
@@ -295,53 +295,47 @@ impl WasmNodeConfigManager {
     /// it (a plain object; its shape is the extension's). `null` if the
     /// node has none, or no handler for its datatype is registered.
     #[wasm_bindgen(js_name = getExtensionConfig)]
-    pub fn get_extension_config(&self, nodeid: Option<String>) -> JsValue {
+    pub fn get_extension_config(&self, nodeid: &str) -> JsValue {
         let registry = crate::extension_registry::build_extension_registry();
-        nodeid
-            .and_then(|id| self.inner.get_extension_config(&id, Some(&registry)))
+        self.inner
+            .get_extension_config(nodeid, Some(&registry))
             .and_then(|config| crate::js_json::to_value(&config).ok())
             .unwrap_or(JsValue::NULL)
     }
 
-    /// Get domain config for a node (returns None if nodeid is null)
+    /// Get domain config for a node, or null
     #[wasm_bindgen(js_name = getDomain, unchecked_return_type = "WasmNodeConfigDomain | null")]
-    pub fn get_domain(&self, nodeid: Option<String>) -> JsValue {
+    pub fn get_domain(&self, nodeid: &str) -> JsValue {
         crate::js_json::or_null(
-            nodeid
-                .and_then(|id| self.inner.get_domain(&id))
+            self.inner
+                .get_domain(nodeid)
                 .map(WasmNodeConfigDomain::from),
         )
     }
 
-    /// Look up domain value by ID (returns None if any param is null)
+    /// Look up domain value by ID, or null
     #[wasm_bindgen(
         js_name = lookupDomainValue,
         unchecked_return_type = "WasmStaticDomainValue | null"
     )]
-    pub fn lookup_domain_value(&self, nodeid: Option<String>, value_id: Option<String>) -> JsValue {
+    pub fn lookup_domain_value(&self, nodeid: &str, value_id: &str) -> JsValue {
         crate::js_json::or_null(
-            nodeid
-                .zip(value_id)
-                .and_then(|(node, value)| self.inner.lookup_domain_value(&node, &value))
+            self.inner
+                .lookup_domain_value(nodeid, value_id)
                 .map(WasmStaticDomainValue::from),
         )
     }
 
-    /// Check if a node has config (returns false if nodeid is null)
+    /// Check if a node has config
     #[wasm_bindgen(js_name = hasConfig)]
-    pub fn has_config(&self, nodeid: Option<String>) -> bool {
-        match nodeid {
-            Some(id) => self.inner.has_config(&id),
-            None => false,
-        }
+    pub fn has_config(&self, nodeid: &str) -> bool {
+        self.inner.has_config(nodeid)
     }
 
-    /// Get the config type for a node (returns None if nodeid is null)
+    /// Get the config type for a node, or null
     #[wasm_bindgen(js_name = getConfigType, unchecked_return_type = "string | null")]
-    pub fn get_config_type(&self, nodeid: Option<String>) -> JsValue {
-        crate::js_json::or_null(
-            nodeid.and_then(|id| self.inner.get_config_type(&id).map(|s| s.to_string())),
-        )
+    pub fn get_config_type(&self, nodeid: &str) -> JsValue {
+        crate::js_json::or_null(self.inner.get_config_type(nodeid).map(|s| s.to_string()))
     }
 
     /// Clear all cached configs

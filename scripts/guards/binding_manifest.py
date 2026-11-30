@@ -194,7 +194,20 @@ SIGNATURE_REASONS = {
 # Methods whose parameters differ by binding by design, as SIGNATURE_REASONS
 # for functions: "<class key>.<canonical>" -> reason. Any other difference is
 # written as a `gap:` naming each binding's parameters, until they agree.
-METHOD_SIGNATURE_REASONS = {}
+_NO_OPTIONAL_OBJECTS = (
+    "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's "
+    "caches and registry are required, and every argument before them; NAPI takes "
+    "the caches required; Python uses the global RDM cache (tidyup-plan 4)"
+)
+METHOD_SIGNATURE_REASONS = {
+    "instanceWrapper.serialize_card_display": _NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.serialize_root_cards_display": _NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.to_display_json": _NO_OPTIONAL_OBJECTS,
+    "resourceRegistry.get_value_to_resources_index": (
+        "gap: NAPI alone takes an optional rdm_cache to resolve concept labels; "
+        "wasm-bindgen can't take an optional object (no Option<&T>) (tidyup-plan 4)"
+    ),
+}
 
 
 def python_params(name, cls=None):

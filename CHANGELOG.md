@@ -5,6 +5,57 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- The binding parity guard checks every class method's parameters, as it
+  does free functions': `params` in `tests/binding-parity.json`, or a
+  `params_why` saying why a method's differ by binding.
+- **Breaking** (JS): ids are required on every binding. WASM took null for
+  these and returned null, false or an empty array. NAPI and Python required
+  them, except NAPI's nodeConfigManager readers, which took null as WASM's
+  do. The affected methods:
+  - rdmCache: `hasCollection`, `lookupLabel`, `lookupConcept`, `lookupValue`,
+    `getParentId`, `getConceptIdForValue` and `validateValue`.
+  - nodeConfigManager (WASM and NAPI): `getBoolean`, `getConcept`,
+    `getDomain`, `getExtensionConfig`, `lookupDomainValue`, `hasConfig` and
+    `getConfigType`.
+  - The model wrapper: `getNodeObjectFromAlias`, `getNodeObjectFromId`,
+    `getNodeIdFromAlias`, `getChildNodes`, `getChildNodeAliases` and
+    `getNodegroupName`. WASM threw on null for these already.
+  - The instance wrapper: `getTile`, `getCachedPseudo` and
+    `isNodegroupLoaded`, and `getValue` on populate results.
+  - The resource registry: `contains`, `getFull`, `hasFull`, `getSummary`,
+    `getGraphId`, `getAllFullForGraph` and `getFullIdsForGraph`.
+- **Breaking** (JS): the resource registry's `getNodeValuesIndex`,
+  `getValueToResourcesIndex`, `getFilteredTileValues` and
+  `populateCachesFromJson` take a registered graph's id, as Python's do and
+  as tree↔tiles does, not a graph object. Pass `graph.graphid`. A graph that
+  isn't registered is an error.
+- **Breaking** (NAPI): `mergeFromResourcesJson` stores summaries unless
+  `storeFull`, as WASM's and Python's do. It stored full resources by
+  default. It also takes `includeCaches`, defaulting to true.
+- **Breaking** (WASM): `isNodegroupPermitted` drops its unused tile argument.
+- WASM's `loadTiles` and `appendTiles` take
+  `assumeTilesComprehensiveForNodegroup`, as NAPI's and Python's do. It
+  defaults to true. `getDescriptors`' `recompute` is optional on JS, as on
+  Python, defaulting to false.
+- Python's `get_all_semantic_child_values` takes `parent_nodegroup_id`
+  optionally, as JS does.
+- **Breaking** (Python keyword callers): one parameter name per argument.
+  Python takes JS's names:
+  - instance wrapper: `tiles` (was `tiles_json`) for `load_tiles`,
+    `append_tiles` and `append_fetched_tiles`; `resource` (was
+    `resource_json`) for `load_tiles_from_resource`; `ops` (was `ops_json`)
+    for `apply_edits`; `root_node_alias` (was `root_alias`) for `populate`.
+  - resource registry: `summary` (was `summary_json`) for `insert`; `bytes`
+    (was `data`) for `load_from_business_data_bytes`.
+
+  The JS declarations' names change too, which only affects the TS types:
+  `tiles` (was `tiles_js`/`tiles_json`) and `resource`; WASM's
+  `createPseudoNode(alias)` and `createPseudoNodeChild(child, parent)`; NAPI's
+  `addCollectionFromJson(collectionId, conceptsJson)`.
+
 ## 2.0.0-alpha.152
 
 ### Changed

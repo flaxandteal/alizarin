@@ -37,13 +37,13 @@ impl WasmPopulateResult {
 
     /// PORT: js/graphManager.ts:670 - accessing value by alias
     #[wasm_bindgen(js_name = getValue, unchecked_return_type = "PseudoList | null")]
-    pub fn get_value(&self, alias: Option<String>) -> JsValue {
-        crate::js_json::or_null(alias.and_then(|alias| {
+    pub fn get_value(&self, alias: &str) -> JsValue {
+        crate::js_json::or_null(
             self.inner
                 .values
-                .get(&alias)
-                .map(|v| PseudoList::from_rust(PseudoListInner::from_core(v.clone())))
-        }))
+                .get(alias)
+                .map(|v| PseudoList::from_rust(PseudoListInner::from_core(v.clone()))),
+        )
     }
 
     /// Every value list by alias in a single boundary crossing: a plain object
@@ -394,21 +394,37 @@ impl WASMResourceInstanceWrapper {
 
     /// Load tiles from plain JS objects (JSON deserialization)
     /// Use this for initial loading from JSON files
+    /// Unless `assumeTilesComprehensiveForNodegroup` is false, they are the
+    /// resource's complete set, so every nodegroup counts as loaded.
     #[wasm_bindgen(js_name = loadTiles)]
-    pub fn load_tiles_js(&self, tiles_js: JsValue) -> Result<(), JsValue> {
-        let tiles: Vec<StaticTile> = crate::js_json::from_value(tiles_js)
+    pub fn load_tiles_js(
+        &self,
+        tiles: JsValue,
+        assume_tiles_comprehensive_for_nodegroup: Option<bool>,
+    ) -> Result<(), JsValue> {
+        let tiles: Vec<StaticTile> = crate::js_json::from_value(tiles)
             .map_err(|e| JsValue::from_str(&format!("Failed to deserialize tiles: {:?}", e)))?;
-        self.load_tiles(tiles, true)
+        self.load_tiles(
+            tiles,
+            assume_tiles_comprehensive_for_nodegroup.unwrap_or(true),
+        )
     }
 
     /// Append tiles from plain JS objects (JSON deserialization)
     /// Use this for incremental loading (e.g., loading tiles for specific nodegroups)
     /// Unlike loadTiles, this adds to existing tiles without clearing them
     #[wasm_bindgen(js_name = appendTiles)]
-    pub fn append_tiles_js(&self, tiles_js: JsValue) -> Result<(), JsValue> {
-        let tiles: Vec<StaticTile> = crate::js_json::from_value(tiles_js)
+    pub fn append_tiles_js(
+        &self,
+        tiles: JsValue,
+        assume_tiles_comprehensive_for_nodegroup: Option<bool>,
+    ) -> Result<(), JsValue> {
+        let tiles: Vec<StaticTile> = crate::js_json::from_value(tiles)
             .map_err(|e| JsValue::from_str(&format!("Failed to deserialize tiles: {:?}", e)))?;
-        self.append_tiles(tiles, true)
+        self.append_tiles(
+            tiles,
+            assume_tiles_comprehensive_for_nodegroup.unwrap_or(true),
+        )
     }
 
     /// Append the tiles a lazy fetch returned for `nodegroupId` (null: the
@@ -418,10 +434,10 @@ impl WASMResourceInstanceWrapper {
     #[wasm_bindgen(js_name = appendFetchedTiles)]
     pub fn append_fetched_tiles_js(
         &self,
-        tiles_js: JsValue,
+        tiles: JsValue,
         nodegroup_id: Option<String>,
     ) -> Result<(), JsValue> {
-        let tiles: Vec<StaticTile> = crate::js_json::from_value(tiles_js)
+        let tiles: Vec<StaticTile> = crate::js_json::from_value(tiles)
             .map_err(|e| JsValue::from_str(&format!("Failed to deserialize tiles: {:?}", e)))?;
         self.append_fetched_tiles(tiles, nodegroup_id.as_deref())
     }
@@ -484,16 +500,19 @@ impl WASMResourceInstanceWrapper {
     /// Get resource descriptors, optionally recomputing from tiles.
     /// PORT: js/graphManager.ts:127-186 (getDescriptors method)
     ///
-    /// If `recompute` is false, returns cached descriptors.
+    /// If `recompute` is false (the default), returns cached descriptors.
     /// If `recompute` is true, computes fresh descriptors from tiles using
     /// graph configuration templates, updates the cache, and returns them.
     #[wasm_bindgen(js_name = getDescriptors)]
-    pub fn get_descriptors(&self, recompute: bool) -> Result<StaticResourceDescriptors, JsValue> {
+    pub fn get_descriptors(
+        &self,
+        recompute: Option<bool>,
+    ) -> Result<StaticResourceDescriptors, JsValue> {
         // Core's, as NAPI uses; the graph and registry only when building.
         let graph_id = self.core.borrow().model_id.clone();
         self.core
             .borrow_mut()
-            .descriptors(recompute, || {
+            .descriptors(recompute.unwrap_or(false), || {
                 let graph = with_registry_model::<_, _, String>(&graph_id, |model| {
                     Ok(model.model_access.get_graph_arc())
                 })?;
@@ -516,29 +535,26 @@ impl WASMResourceInstanceWrapper {
 
     /// Get full tile data by tile ID
     /// Returns StaticTile WASM object or error if not found
-    /// Returns error with clear message if tile_id is null/undefined
     #[wasm_bindgen(js_name = getTile)]
-    pub fn get_tile(&self, tile_id: Option<String>) -> Result<WasmStaticTile, JsValue> {
-        let tile_id = tile_id.ok_or_else(|| JsValue::from_str("tile_id is null or undefined"))?;
+    pub fn get_tile(&self, tile_id: &str) -> Result<WasmStaticTile, JsValue> {
         self.core
             .borrow()
             .tiles()
             .ok_or_else(|| JsValue::from_str(&format!("No tiles loaded: {}", tile_id)))?
-            .get(&tile_id)
+            .get(tile_id)
             .map(|tile| WasmStaticTile((**tile).clone()))
             .ok_or_else(|| JsValue::from_str(&format!("Tile not found: {}", tile_id)))
     }
 
     /// Phase 4g: Get cached PseudoValue from Rust cache
     /// Returns PseudoList if found, null otherwise
-    /// Handles null/undefined alias gracefully by returning None
     #[wasm_bindgen(js_name = getCachedPseudo, unchecked_return_type = "PseudoList | null")]
-    pub fn get_cached_pseudo(&self, alias: Option<String>) -> JsValue {
+    pub fn get_cached_pseudo(&self, alias: &str) -> JsValue {
         let core_ref = self.core.borrow();
         let cache = core_ref.pseudo_cache.read().unwrap();
         crate::js_json::or_null(
-            alias
-                .and_then(|alias| cache.get(&alias))
+            cache
+                .get(alias)
                 .map(|list| PseudoList::from_rust(PseudoListInner::from_core(list.clone()))),
         )
     }
@@ -981,14 +997,10 @@ impl WASMResourceInstanceWrapper {
     /// Check if a nodegroup has been loaded
     /// Phase 4g: Updated to use Mutex
     #[wasm_bindgen(js_name = isNodegroupLoaded)]
-    pub fn is_nodegroup_loaded(&self, nodegroup_id: Option<String>) -> bool {
-        let nodegroup_id = match nodegroup_id {
-            Some(id) => id,
-            None => return false,
-        };
+    pub fn is_nodegroup_loaded(&self, nodegroup_id: &str) -> bool {
         let core_ref = self.core.borrow();
         let loaded = core_ref.loaded_nodegroups.read().unwrap();
-        matches!(loaded.get(&nodegroup_id), Some(LoadState::Loaded))
+        matches!(loaded.get(nodegroup_id), Some(LoadState::Loaded))
     }
 
     /// Complete populate implementation in Rust

@@ -10,19 +10,42 @@
           "wasm": "appendFetchedTiles",
           "napi": "appendFetchedTiles",
           "python": "append_fetched_tiles",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tiles_js', 'nodegroup_id?']; napi ['tiles_js', 'nodegroup_id?']; python ['tiles_json', 'nodegroup_id?']"
+          "params": [
+            [
+              "tiles",
+              false
+            ],
+            [
+              "nodegroup_id",
+              true
+            ]
+          ]
         },
         {
           "wasm": "appendTiles",
           "napi": "appendTiles",
           "python": "append_tiles",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tiles_js']; napi ['tiles_js', 'assume_tiles_comprehensive_for_nodegroup?']; python ['tiles_json', 'assume_tiles_comprehensive_for_nodegroup?']"
+          "params": [
+            [
+              "tiles",
+              false
+            ],
+            [
+              "assume_tiles_comprehensive_for_nodegroup",
+              true
+            ]
+          ]
         },
         {
           "wasm": "applyEdits",
           "napi": "applyEdits",
           "python": "apply_edits",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['ops']; napi ['ops']; python ['ops_json']"
+          "params": [
+            [
+              "ops",
+              false
+            ]
+          ]
         },
         {
           "wasm": "checkEditable",
@@ -56,19 +79,42 @@
           "wasm": "getAllSemanticChildValues",
           "napi": "getAllSemanticChildValues",
           "python": "get_all_semantic_child_values",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['parent_tile_id', 'parent_node_id', 'parent_nodegroup_id?']; napi ['parent_tile_id', 'parent_node_id', 'parent_nodegroup_id?']; python ['parent_tile_id', 'parent_node_id', 'parent_nodegroup_id']"
+          "params": [
+            [
+              "parent_tile_id",
+              false
+            ],
+            [
+              "parent_node_id",
+              false
+            ],
+            [
+              "parent_nodegroup_id",
+              true
+            ]
+          ]
         },
         {
           "wasm": "getCachedPseudo",
           "napi": "getCachedPseudo",
           "python": "get_cached_pseudo",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias?']; python ['alias']"
+          "params": [
+            [
+              "alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getDescriptors",
           "napi": "getDescriptors",
           "python": "get_descriptors",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['recompute']; napi ['recompute']; python ['recompute?']"
+          "params": [
+            [
+              "recompute",
+              true
+            ]
+          ]
         },
         {
           "wasm": "getMissingNodegroupsForChildren",
@@ -126,7 +172,12 @@
           "wasm": "getTile",
           "napi": "getTile",
           "python": "get_tile",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tile_id?']; napi ['tile_id']; python ['tile_id']"
+          "params": [
+            [
+              "tile_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getTileLoader",
@@ -172,7 +223,12 @@
           "wasm": "isNodegroupLoaded",
           "napi": "isNodegroupLoaded",
           "python": "is_nodegroup_loaded",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodegroup_id?']; napi ['nodegroup_id?']; python ['nodegroup_id']"
+          "params": [
+            [
+              "nodegroup_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -200,13 +256,31 @@
           "wasm": "loadTiles",
           "napi": "loadTiles",
           "python": "load_tiles",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tiles_js']; napi ['tiles_json', 'assume_tiles_comprehensive_for_nodegroup?']; python ['tiles_json', 'assume_tiles_comprehensive_for_nodegroup?']"
+          "params": [
+            [
+              "tiles",
+              false
+            ],
+            [
+              "assume_tiles_comprehensive_for_nodegroup",
+              true
+            ]
+          ]
         },
         {
           "wasm": "loadTilesFromResource",
           "napi": "loadTilesFromResource",
           "python": "load_tiles_from_resource",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource', 'assume_tiles_comprehensive_for_nodegroup?']; napi ['resource_json', 'assume_tiles_comprehensive_for_nodegroup?']; python ['resource_json', 'assume_tiles_comprehensive_for_nodegroup?']"
+          "params": [
+            [
+              "resource",
+              false
+            ],
+            [
+              "assume_tiles_comprehensive_for_nodegroup",
+              true
+            ]
+          ]
         },
         {
           "wasm": "loadTilesWasm",
@@ -280,7 +354,20 @@
           "wasm": "populate",
           "napi": "populate",
           "python": "populate",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['lazy', 'nodegroup_ids', 'root_node_alias']; napi ['lazy', 'nodegroup_ids', 'root_node_alias']; python ['lazy', 'nodegroup_ids', 'root_alias']"
+          "params": [
+            [
+              "lazy",
+              false
+            ],
+            [
+              "nodegroup_ids",
+              false
+            ],
+            [
+              "root_node_alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "pruneResourceTiles",
@@ -332,7 +419,7 @@
           "wasm": "serializeCardDisplay",
           "napi": "serializeCardDisplay",
           "python": "serialize_card_display",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['card_id', 'rdm_cache', 'node_config_manager', 'parent_tile_id', 'parent_nodegroup_id', 'max_depth', 'language', 'resource_registry']; napi ['card_id', 'rdm_cache', 'node_config_manager', 'parent_tile_id?', 'parent_nodegroup_id?', 'max_depth?', 'language?', 'resource_registry?']; python ['card_id', 'node_config_manager?', 'parent_tile_id?', 'parent_nodegroup_id?', 'max_depth?', 'language?', 'resource_registry?']"
+          "params_why": "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache (tidyup-plan 4)"
         },
         {
           "wasm": "serializeRootCards",
@@ -349,7 +436,7 @@
           "wasm": "serializeRootCardsDisplay",
           "napi": "serializeRootCardsDisplay",
           "python": "serialize_root_cards_display",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['rdm_cache', 'node_config_manager', 'max_depth', 'language', 'resource_registry']; napi ['rdm_cache', 'node_config_manager', 'max_depth?', 'language?', 'resource_registry?']; python ['node_config_manager?', 'max_depth?', 'language?', 'resource_registry?']"
+          "params_why": "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache (tidyup-plan 4)"
         },
         {
           "wasm": "setLazy",
@@ -372,7 +459,7 @@
           "wasm": "toDisplayJson",
           "napi": "toDisplayJson",
           "python": "to_display_json",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['rdm_cache', 'node_config_manager', 'language', 'resource_registry']; napi ['rdm_cache', 'node_config_manager', 'language?', 'resource_registry?']; python ['node_config_manager?', 'language?', 'resource_registry?']"
+          "params_why": "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache (tidyup-plan 4)"
         },
         {
           "wasm": "toJson",
@@ -446,13 +533,27 @@
           "wasm": "createPseudoNode",
           "napi": "createPseudoNode",
           "python": "create_pseudo_node",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['child_node?']; napi ['alias?']; python ['alias?']"
+          "params": [
+            [
+              "alias",
+              true
+            ]
+          ]
         },
         {
           "wasm": "createPseudoNodeChild",
           "napi": "createPseudoNodeChild",
           "python": "create_pseudo_node_child",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['child_node', 'parent_pseudo']; napi ['child', 'parent']; python ['child', 'parent']"
+          "params": [
+            [
+              "child",
+              false
+            ],
+            [
+              "parent",
+              false
+            ]
+          ]
         },
         {
           "wasm": "edges",
@@ -463,13 +564,23 @@
           "wasm": "getChildNodeAliases",
           "napi": "getChildNodeAliases",
           "python": "get_child_node_aliases",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['node_id?']; napi ['node_id']; python ['node_id']"
+          "params": [
+            [
+              "node_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getChildNodes",
           "napi": "getChildNodes",
           "python": "get_child_nodes",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['node_id?']; napi ['node_id']; python ['node_id']"
+          "params": [
+            [
+              "node_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getEdges",
@@ -481,19 +592,34 @@
           "wasm": "getNodeIdFromAlias",
           "napi": "getNodeIdFromAlias",
           "python": "get_node_id_from_alias",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias']; python ['alias']"
+          "params": [
+            [
+              "alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getNodeObjectFromAlias",
           "napi": "getNodeObjectFromAlias",
           "python": "get_node_object_from_alias",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias']; python ['alias']"
+          "params": [
+            [
+              "alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getNodeObjectFromId",
           "napi": "getNodeObjectFromId",
           "python": "get_node_object_from_id",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['id?']; napi ['id']; python ['id']"
+          "params": [
+            [
+              "id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getNodeObjects",
@@ -517,7 +643,12 @@
           "wasm": "getNodegroupName",
           "napi": "getNodegroupName",
           "python": "get_nodegroup_name",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodegroup_id?']; napi ['nodegroup_id']; python ['nodegroup_id']"
+          "params": [
+            [
+              "nodegroup_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getNodegroupObjects",
@@ -546,7 +677,12 @@
           "wasm": "isNodegroupPermitted",
           "napi": "isNodegroupPermitted",
           "python": "is_nodegroup_permitted",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodegroup_id', '_tile?']; napi ['nodegroup_id']; python ['nodegroup_id']"
+          "params": [
+            [
+              "nodegroup_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "nodegroups",
@@ -849,37 +985,67 @@
           "wasm": "getBoolean",
           "napi": "getBoolean",
           "python": "get_boolean",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getConcept",
           "napi": "getConcept",
           "python": "get_concept",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getConfigType",
           "napi": "getConfigType",
           "python": "get_config_type",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getDomain",
           "napi": "getDomain",
           "python": "get_domain",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getExtensionConfig",
           "napi": "getExtensionConfig",
           "python": "get_extension_config",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ]
+          ]
         },
         {
           "wasm": "hasConfig",
           "napi": "hasConfig",
           "python": "has_config",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ]
+          ]
         },
         {
           "wasm": "length",
@@ -893,7 +1059,16 @@
           "wasm": "lookupDomainValue",
           "napi": "lookupDomainValue",
           "python": "lookup_domain_value",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?', 'value_id?']; napi ['nodeid?', 'value_id?']; python ['nodeid', 'value_id']"
+          "params": [
+            [
+              "nodeid",
+              false
+            ],
+            [
+              "value_id",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -973,7 +1148,12 @@
           "wasm": "getValue",
           "napi": "getValue",
           "python": "get_value",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias']; python ['alias']"
+          "params": [
+            [
+              "alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getValueAliases",
@@ -1429,7 +1609,16 @@
           "wasm": "addCollectionFromJson",
           "napi": "addCollectionFromJson",
           "python": "add_collection_from_json",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id', 'concepts_json']; napi ['collection_id', 'json_str']; python ['collection_id', 'concepts_json']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "concepts_json",
+              false
+            ]
+          ]
         },
         {
           "wasm": "addCollectionsFromSkosXml",
@@ -1546,19 +1735,42 @@
           "wasm": "getConceptIdForValue",
           "napi": "getConceptIdForValue",
           "python": "get_concept_id_for_value",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'value_id?']; napi ['collection_id', 'value_id']; python ['collection_id', 'value_id']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "value_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getParentId",
           "napi": "getParentId",
           "python": "get_parent_id",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'concept_id?']; napi ['collection_id', 'concept_id']; python ['collection_id', 'concept_id']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "concept_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "hasCollection",
           "napi": "hasCollection",
           "python": "has_collection",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?']; napi ['collection_id']; python ['collection_id']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "length",
@@ -1633,19 +1845,50 @@
           "wasm": "lookupConcept",
           "napi": "lookupConcept",
           "python": "lookup_concept",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'concept_id?']; napi ['collection_id', 'concept_id']; python ['collection_id', 'concept_id']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "concept_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "lookupLabel",
           "napi": "lookupLabel",
           "python": "lookup_label",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'concept_id?', 'language?']; napi ['collection_id', 'concept_id', 'language']; python ['collection_id', 'concept_id', 'language']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "concept_id",
+              false
+            ],
+            [
+              "language",
+              false
+            ]
+          ]
         },
         {
           "wasm": "lookupValue",
           "napi": "lookupValue",
           "python": "lookup_value",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'value_id?']; napi ['collection_id', 'value_id']; python ['collection_id', 'value_id']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "value_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "removeCollection",
@@ -1780,7 +2023,16 @@
           "wasm": "validateValue",
           "napi": "validateValue",
           "python": "validate_value",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'value_id?']; napi ['collection_id', 'value_id']; python ['collection_id', 'value_id']"
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "value_id",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -1823,7 +2075,12 @@
           "why": {
             "python": "ecosystem: `resource_id in registry`"
           },
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']"
+          "params": [
+            [
+              "resource_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getAllFull",
@@ -1835,61 +2092,130 @@
           "wasm": "getAllFullForGraph",
           "napi": "getAllFullForGraph",
           "python": "get_all_full_for_graph",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph_id?']; napi ['graph_id?']; python ['graph_id']"
+          "params": [
+            [
+              "graph_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getFilteredTileValues",
           "napi": "getFilteredTileValues",
           "python": "get_filtered_tile_values",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph', 'filter_node', 'filter_values', 'extract_node', 'flatten_localized?', 'required_scope?']; napi ['graph', 'filter_node', 'filter_values', 'extract_node', 'flatten_localized?', 'required_scope?']; python ['graph_id', 'filter_node', 'filter_values', 'extract_node', 'flatten_localized?', 'required_scope?']"
+          "params": [
+            [
+              "graph_id",
+              false
+            ],
+            [
+              "filter_node",
+              false
+            ],
+            [
+              "filter_values",
+              false
+            ],
+            [
+              "extract_node",
+              false
+            ],
+            [
+              "flatten_localized",
+              true
+            ],
+            [
+              "required_scope",
+              true
+            ]
+          ]
         },
         {
           "wasm": "getFull",
           "napi": "getFull",
           "python": "get_full",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
+          "params": [
+            [
+              "resource_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getFullIdsForGraph",
           "napi": "getFullIdsForGraph",
           "python": "get_full_ids_for_graph",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph_id?']; napi ['graph_id?']; python ['graph_id']"
+          "params": [
+            [
+              "graph_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getGraphId",
           "napi": "getGraphId",
           "python": "get_graph_id",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
+          "params": [
+            [
+              "resource_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getNodeValuesIndex",
           "napi": "getNodeValuesIndex",
           "python": "get_node_values_index",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph', 'node_identifier']; napi ['graph', 'node_identifier']; python ['graph_id', 'node_identifier']"
+          "params": [
+            [
+              "graph_id",
+              false
+            ],
+            [
+              "node_identifier",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getSummary",
           "napi": "getSummary",
           "python": "get_summary",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
+          "params": [
+            [
+              "resource_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getValueToResourcesIndex",
           "napi": "getValueToResourcesIndex",
           "python": "get_value_to_resources_index",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph', 'node_identifier', 'flatten_localized?']; napi ['graph', 'node_identifier', 'flatten_localized?', 'rdm_cache?']; python ['graph_id', 'node_identifier', 'flatten_localized?']"
+          "params_why": "gap: NAPI alone takes an optional rdm_cache to resolve concept labels; wasm-bindgen can't take an optional object (no Option<&T>) (tidyup-plan 4)"
         },
         {
           "wasm": "hasFull",
           "napi": "hasFull",
           "python": "has_full",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
+          "params": [
+            [
+              "resource_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "insert",
           "napi": "insert",
           "python": "insert",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['summary']; napi ['summary']; python ['summary_json']"
+          "params": [
+            [
+              "summary",
+              false
+            ]
+          ]
         },
         {
           "wasm": "insertFromJson",
@@ -1923,7 +2249,20 @@
           "wasm": "loadFromBusinessDataBytes",
           "napi": "loadFromBusinessDataBytes",
           "python": "load_from_business_data_bytes",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['bytes', 'store_full?', 'include_caches?']; napi ['bytes', 'store_full?', 'include_caches?']; python ['data', 'store_full?', 'include_caches?']"
+          "params": [
+            [
+              "bytes",
+              false
+            ],
+            [
+              "store_full",
+              true
+            ],
+            [
+              "include_caches",
+              true
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -2019,7 +2358,20 @@
           "wasm": "mergeFromResourcesJson",
           "napi": "mergeFromResourcesJson",
           "python": "merge_from_resources",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resources_json', 'store_full?', 'include_caches?']; napi ['resources_json', 'store_full?']; python ['resources_json', 'store_full?', 'include_caches?']"
+          "params": [
+            [
+              "resources_json",
+              false
+            ],
+            [
+              "store_full",
+              true
+            ],
+            [
+              "include_caches",
+              true
+            ]
+          ]
         },
         {
           "wasm": "populateCaches",
@@ -2056,7 +2408,28 @@
           "wasm": "populateCachesFromJson",
           "napi": "populateCachesFromJson",
           "python": "populate_caches",
-          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resources_json', 'graph', 'enrich_relationships?', 'strict?', 'recompute_descriptors?']; napi ['resources_json', 'graph', 'enrich_relationships?', 'strict?', 'recompute_descriptors?']; python ['resources_json', 'graph_id', 'enrich_relationships?', 'strict?', 'recompute_descriptors?']"
+          "params": [
+            [
+              "resources_json",
+              false
+            ],
+            [
+              "graph_id",
+              false
+            ],
+            [
+              "enrich_relationships",
+              true
+            ],
+            [
+              "strict",
+              true
+            ],
+            [
+              "recompute_descriptors",
+              true
+            ]
+          ]
         }
       ]
     },

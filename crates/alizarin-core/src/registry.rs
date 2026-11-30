@@ -172,7 +172,8 @@ pub fn get_registered_graph_ids() -> Vec<String> {
 
 // The bindings' graph registry functions: each a one-liner over these.
 
-fn registered_graph(graph_id: &str) -> Result<Arc<StaticGraph>, String> {
+/// A registered graph, or the error every binding gives for one that isn't.
+pub fn registered_graph(graph_id: &str) -> Result<Arc<StaticGraph>, String> {
     get_graph(graph_id)
         .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
 }

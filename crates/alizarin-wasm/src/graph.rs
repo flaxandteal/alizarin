@@ -2362,37 +2362,33 @@ impl StaticResourceRegistry {
     }
 
     /// Check if a resource ID is known
-    /// Returns false if resource_id is null/undefined
-    pub fn contains(&self, resource_id: Option<String>) -> bool {
-        match resource_id {
-            Some(id) => self.0.contains(&id),
-            None => false,
-        }
+    pub fn contains(&self, resource_id: &str) -> bool {
+        self.0.contains(resource_id)
     }
 
-    /// Get the graph_id for a resource (or null if not known or resource_id is null)
+    /// Get the graph_id for a resource (or null if not known)
     #[wasm_bindgen(js_name = getGraphId, unchecked_return_type = "string | null")]
-    pub fn get_graph_id(&self, resource_id: Option<String>) -> JsValue {
+    pub fn get_graph_id(&self, resource_id: &str) -> JsValue {
+        crate::js_json::or_null(self.0.get_graph_id(resource_id).map(|s| s.to_string()))
+    }
+
+    /// Get the full summary for a resource (or null if not known)
+    #[wasm_bindgen(js_name = getSummary, unchecked_return_type = "StaticResourceSummary | null")]
+    pub fn get_summary(&self, resource_id: &str) -> JsValue {
         crate::js_json::or_null(
-            resource_id.and_then(|id| self.0.get_graph_id(&id).map(|s| s.to_string())),
+            self.0
+                .get_summary(resource_id)
+                .map(|s| StaticResourceSummary(s.clone())),
         )
     }
 
-    /// Get the full summary for a resource (or null if not known or resource_id is null)
-    #[wasm_bindgen(js_name = getSummary, unchecked_return_type = "StaticResourceSummary | null")]
-    pub fn get_summary(&self, resource_id: Option<String>) -> JsValue {
-        crate::js_json::or_null(resource_id.and_then(|id| {
-            self.0
-                .get_summary(&id)
-                .map(|s| StaticResourceSummary(s.clone()))
-        }))
-    }
-
-    /// Get the full resource if stored (or null if only summary, not known, or resource_id is null)
+    /// Get the full resource if stored (or null if only summary, or not known)
     #[wasm_bindgen(js_name = getFull, unchecked_return_type = "StaticResource | null")]
-    pub fn get_full(&self, resource_id: Option<String>) -> JsValue {
+    pub fn get_full(&self, resource_id: &str) -> JsValue {
         crate::js_json::or_null(
-            resource_id.and_then(|id| self.0.get_full(&id).map(|r| StaticResource(r.clone()))),
+            self.0
+                .get_full(resource_id)
+                .map(|r| StaticResource(r.clone())),
         )
     }
 
@@ -2460,13 +2456,9 @@ impl StaticResourceRegistry {
     }
 
     /// Check if a resource has full data stored (not just summary)
-    /// Returns false if resource_id is null/undefined
     #[wasm_bindgen(js_name = hasFull)]
-    pub fn has_full(&self, resource_id: Option<String>) -> bool {
-        match resource_id {
-            Some(id) => self.0.has_full(&id),
-            None => false,
-        }
+    pub fn has_full(&self, resource_id: &str) -> bool {
+        self.0.has_full(resource_id)
     }
 
     /// Get all full resources as an array (for iteration)
@@ -2479,33 +2471,23 @@ impl StaticResourceRegistry {
     }
 
     /// Get all full resources for a specific graph
-    /// Returns empty array if graph_id is null/undefined
     #[wasm_bindgen(js_name = getAllFullForGraph)]
-    pub fn get_all_full_for_graph(&self, graph_id: Option<String>) -> Vec<StaticResource> {
-        match graph_id {
-            Some(gid) => self
-                .0
-                .iter_full_for_graph(&gid)
-                .map(|(_, r)| StaticResource(r.clone()))
-                .collect(),
-            None => Vec::new(),
-        }
+    pub fn get_all_full_for_graph(&self, graph_id: &str) -> Vec<StaticResource> {
+        self.0
+            .iter_full_for_graph(graph_id)
+            .map(|(_, r)| StaticResource(r.clone()))
+            .collect()
     }
 
     /// The ids of a graph's full resources, in registration order, for a
     /// caller to load each from the registry (`loadFromRegistry`) rather than
-    /// copy them all out. Empty if graph_id is null/undefined. As NAPI's and
-    /// Python's.
+    /// copy them all out. As NAPI's and Python's.
     #[wasm_bindgen(js_name = getFullIdsForGraph)]
-    pub fn get_full_ids_for_graph(&self, graph_id: Option<String>) -> Vec<String> {
-        graph_id
-            .map(|gid| {
-                self.0
-                    .iter_full_for_graph(&gid)
-                    .map(|(id, _)| id.clone())
-                    .collect()
-            })
-            .unwrap_or_default()
+    pub fn get_full_ids_for_graph(&self, graph_id: &str) -> Vec<String> {
+        self.0
+            .iter_full_for_graph(graph_id)
+            .map(|(id, _)| id.clone())
+            .collect()
     }
 
     /// Add a single resource summary to the registry
@@ -2614,23 +2596,24 @@ impl StaticResourceRegistry {
     /// to tile data based on node config and the target resource's graph.
     ///
     /// @param resourcesJson - JSON string containing array of StaticResource objects
-    /// @param graph - StaticGraph to use for node lookup
+    /// @param graphId - The registered graph to use for node lookup
     /// @param enrichRelationships - If true, add ontologyProperty to tile data
     /// @returns Object with resources (updated), unknownReferences, and hasUnknown flag
     #[wasm_bindgen(js_name = populateCachesFromJson)]
     pub fn populate_caches_from_json(
         &self,
         resources_json: &str,
-        graph: &StaticGraph,
+        graph_id: &str,
         enrich_relationships: Option<bool>,
         strict: Option<bool>,
         recompute_descriptors: Option<bool>,
     ) -> Result<JsValue, JsValue> {
+        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
         let output = self
             .0
             .populate_caches_from_json(
                 resources_json,
-                &graph.0,
+                &graph,
                 enrich_relationships.unwrap_or(true),
                 strict.unwrap_or(false),
                 recompute_descriptors.unwrap_or(false),
@@ -2683,24 +2666,25 @@ impl StaticResourceRegistry {
     /// Iterates through all full resources in the registry that match the graph,
     /// filtering tiles by the node's nodegroup_id, and collecting values for the node.
     ///
-    /// @param graph - The graph definition containing the node
+    /// @param graphId - The registered graph containing the node
     /// @param nodeIdentifier - Node alias or node ID to look up
     /// @returns Object mapping resource IDs to arrays of values found in tiles
     ///
     /// @example
     /// ```typescript
-    /// const index = registry.getNodeValuesIndex(graph, 'forename');
+    /// const index = registry.getNodeValuesIndex(graphId, 'forename');
     /// // Returns: { "resource-uuid-1": ["Alice"], "resource-uuid-2": ["Bob", "Robert"] }
     /// ```
     #[wasm_bindgen(js_name = getNodeValuesIndex)]
     pub fn get_node_values_index(
         &self,
-        graph: &StaticGraph,
+        graph_id: &str,
         node_identifier: &str,
     ) -> Result<JsValue, JsValue> {
+        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
         let index = self
             .0
-            .get_node_values_index(&graph.0, node_identifier)
+            .get_node_values_index(&graph, node_identifier)
             .map_err(|e| JsValue::from_str(&e))?;
 
         crate::js_json::to_value(&index)
@@ -2712,23 +2696,24 @@ impl StaticResourceRegistry {
     /// Iterates through all full resources in the registry that match the graph,
     /// collecting which resources have each value for the specified node.
     ///
-    /// @param graph - The graph definition containing the node
+    /// @param graphId - The registered graph containing the node
     /// @param nodeIdentifier - Node alias or node ID to look up
     /// @param flattenLocalized - If true (default), extracts string from localized format {"en": "value"}
     /// @returns Object mapping string values to arrays of resource IDs
     ///
     /// @example
     /// ```typescript
-    /// const index = registry.getValueToResourcesIndex(graph, 'forename', true);
+    /// const index = registry.getValueToResourcesIndex(graphId, 'forename', true);
     /// // Returns: { "Alice": ["resource-uuid-1"], "Bob": ["resource-uuid-2", "resource-uuid-3"] }
     /// ```
     #[wasm_bindgen(js_name = getValueToResourcesIndex)]
     pub fn get_value_to_resources_index(
         &self,
-        graph: &StaticGraph,
+        graph_id: &str,
         node_identifier: &str,
         flatten_localized: Option<bool>,
     ) -> Result<JsValue, JsValue> {
+        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
         // Extension datatypes render through the JS-registered handlers, as
         // NAPI's through its registered ones.
         let ext_registry = crate::extension_registry::build_extension_registry();
@@ -2739,7 +2724,7 @@ impl StaticResourceRegistry {
         let index = self
             .0
             .get_value_to_resources_index_with_context(
-                &graph.0,
+                &graph,
                 node_identifier,
                 flatten_localized.unwrap_or(true),
                 Some(&ctx),
@@ -2757,13 +2742,14 @@ impl StaticResourceRegistry {
     #[wasm_bindgen(js_name = getFilteredTileValues)]
     pub fn get_filtered_tile_values(
         &self,
-        graph: &StaticGraph,
+        graph_id: &str,
         filter_node: &str,
         filter_values: Vec<String>,
         extract_node: &str,
         flatten_localized: Option<bool>,
         required_scope: Option<String>,
     ) -> Result<JsValue, JsValue> {
+        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = crate::extension_registry::build_extension_registry();
         let ctx = alizarin_core::type_serialization::SerializationContext {
@@ -2773,7 +2759,7 @@ impl StaticResourceRegistry {
         let values = self
             .0
             .get_filtered_tile_values(
-                &graph.0,
+                &graph,
                 filter_node,
                 &filter_refs,
                 extract_node,

@@ -471,7 +471,7 @@ function routes(): [string, string, () => any][] {
   out.push([
     "registry.populateCachesFromJson",
     "populate_caches",
-    () => (globalThis as any).__parityRegistry.populateCachesFromJson(`[${resourceText}]`, graph, true, false, false),
+    () => (globalThis as any).__parityRegistry.populateCachesFromJson(`[${resourceText}]`, graph.graphid, true, false, false),
   ]);
   out.push(["resolvePath", "resolve_path:part", () => createInstanceWrapperForModel(graph.graphid).resolvePath("part")]);
   out.push([
@@ -526,14 +526,14 @@ function routes(): [string, string, () => any][] {
       return {
         allFull: registry.getAllFull().map((r: any) => r.resourceinstance.resourceinstanceid).sort(),
         contains: [registry.contains(PUBLIC), registry.contains("nope")],
-        filtered: registry.getFilteredTileValues(graph, "name", ["Fort"], "name", true, null),
-        filteredPublic: registry.getFilteredTileValues(graph, "name", ["Fort"], "name", true, "public"),
+        filtered: registry.getFilteredTileValues(graph.graphid, "name", ["Fort"], "name", true, null),
+        filteredPublic: registry.getFilteredTileValues(graph.graphid, "name", ["Fort"], "name", true, "public"),
         fullIdsForGraph: registry.getFullIdsForGraph(graph.graphid),
         graphId: registry.getGraphId(PUBLIC),
         isEmpty: registry.isEmpty,
         length: registry.length,
         memoryStats: registry.memoryStats(),
-        valueIndex: registry.getValueToResourcesIndex(graph, "name", true),
+        valueIndex: registry.getValueToResourcesIndex(graph.graphid, "name", true),
       };
     },
   ]);

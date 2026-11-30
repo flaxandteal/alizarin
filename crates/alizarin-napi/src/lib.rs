@@ -495,17 +495,23 @@ impl NapiStaticResourceRegistry {
         }
     }
 
-    /// Insert full resources (with tiles) from a JSON array of StaticResource.
+    /// Merge resources from a JSON array of StaticResource, as
+    /// `mergeFromResources` merges JS objects (same defaults, as WASM's and
+    /// Python's).
     #[napi]
     pub fn merge_from_resources_json(
         &mut self,
         resources_json: String,
         store_full: Option<bool>,
+        include_caches: Option<bool>,
     ) -> Result<()> {
         let resources: Vec<StaticResource> = serde_json::from_str(&resources_json)
             .map_err(|e| napi::Error::from_reason(e.to_string()))?;
-        self.inner
-            .merge_from_resources(&resources, store_full.unwrap_or(true), true);
+        self.inner.merge_from_resources(
+            &resources,
+            store_full.unwrap_or(false),
+            include_caches.unwrap_or(true),
+        );
         Ok(())
     }
 
@@ -616,11 +622,12 @@ impl NapiStaticResourceRegistry {
     #[napi]
     pub fn get_value_to_resources_index(
         &self,
-        graph: &NapiStaticGraph,
+        graph_id: String,
         node_identifier: String,
         flatten_localized: Option<bool>,
         rdm_cache: Option<&NapiRdmCache>,
     ) -> Result<HashMap<String, Vec<String>>> {
+        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let ext_registry = extension_registry();
         let ctx = SerializationContext {
             extension_registry: Some(&ext_registry),
@@ -630,7 +637,7 @@ impl NapiStaticResourceRegistry {
         };
         self.inner
             .get_value_to_resources_index_with_context(
-                &graph.inner,
+                &graph,
                 &node_identifier,
                 flatten_localized.unwrap_or(true),
                 Some(&ctx),
@@ -646,13 +653,14 @@ impl NapiStaticResourceRegistry {
     #[napi]
     pub fn get_filtered_tile_values(
         &self,
-        graph: &NapiStaticGraph,
+        graph_id: String,
         filter_node: String,
         filter_values: Vec<String>,
         extract_node: String,
         flatten_localized: Option<bool>,
         required_scope: Option<String>,
     ) -> Result<serde_json::Value> {
+        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = extension_registry();
         let ctx = SerializationContext {
@@ -662,7 +670,7 @@ impl NapiStaticResourceRegistry {
         let results = self
             .inner
             .get_filtered_tile_values(
-                &graph.inner,
+                &graph,
                 &filter_node,
                 &filter_refs,
                 &extract_node,
@@ -678,12 +686,13 @@ impl NapiStaticResourceRegistry {
     #[napi]
     pub fn get_node_values_index(
         &self,
-        graph: &NapiStaticGraph,
+        graph_id: String,
         node_identifier: String,
     ) -> Result<serde_json::Value> {
+        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let index = self
             .inner
-            .get_node_values_index(&graph.inner, &node_identifier)
+            .get_node_values_index(&graph, &node_identifier)
             .map_err(napi::Error::from_reason)?;
         serde_json::to_value(&index).map_err(|e| napi::Error::from_reason(e.to_string()))
     }
@@ -777,15 +786,9 @@ impl NapiStaticResourceRegistry {
     }
 
     /// Get all full resources for a graph as JSON objects. Summary-only entries are
-    /// skipped; a null, undefined or unknown graph id gives an empty array.
+    /// skipped; an unknown graph id gives an empty array.
     #[napi]
-    pub fn get_all_full_for_graph(
-        &self,
-        graph_id: Option<String>,
-    ) -> Result<Vec<serde_json::Value>> {
-        let Some(graph_id) = graph_id else {
-            return Ok(Vec::new());
-        };
+    pub fn get_all_full_for_graph(&self, graph_id: String) -> Result<Vec<serde_json::Value>> {
         self.inner
             .iter_full_for_graph(&graph_id)
             .map(|(_, r)| {
@@ -797,17 +800,13 @@ impl NapiStaticResourceRegistry {
 
     /// The ids of a graph's full resources, in registration order, for a
     /// caller to load each with `loadFromRegistry` rather than copy them all
-    /// out. Empty for a null or undefined graph id. As WASM's and Python's.
+    /// out. As WASM's and Python's.
     #[napi]
-    pub fn get_full_ids_for_graph(&self, graph_id: Option<String>) -> Vec<String> {
-        graph_id
-            .map(|gid| {
-                self.inner
-                    .iter_full_for_graph(&gid)
-                    .map(|(id, _)| id.clone())
-                    .collect()
-            })
-            .unwrap_or_default()
+    pub fn get_full_ids_for_graph(&self, graph_id: String) -> Vec<String> {
+        self.inner
+            .iter_full_for_graph(&graph_id)
+            .map(|(id, _)| id.clone())
+            .collect()
     }
 
     /// Every full resource as JSON objects (summary-only entries skipped), as
@@ -876,16 +875,17 @@ impl NapiStaticResourceRegistry {
     pub fn populate_caches_from_json(
         &self,
         resources_json: String,
-        graph: &NapiStaticGraph,
+        graph_id: String,
         enrich_relationships: Option<bool>,
         strict: Option<bool>,
         recompute_descriptors: Option<bool>,
     ) -> Result<serde_json::Value> {
+        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let output = self
             .inner
             .populate_caches_from_json(
                 &resources_json,
-                &graph.inner,
+                &graph,
                 enrich_relationships.unwrap_or(true),
                 strict.unwrap_or(false),
                 recompute_descriptors.unwrap_or(false),

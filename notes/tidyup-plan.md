@@ -26,10 +26,11 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
       the manifest (`params`: 208 agree), and checked against each binding's
       declarations (153 WASM, 93 NAPI, 113 Python compared); the rest are
       properties.
-- [ ] The 53 methods whose parameters differ, each a `params_why` `gap:`
-      naming every binding's: instanceWrapper 14, resourceRegistry 14,
-      modelWrapper 9, rdmCache 8, nodeConfigManager 7, populateResult 1.
-      Mostly Python's `_json` argument names and defaults that differ.
+- [x] The 53 methods whose parameters differed: 49 agree. Ids are required
+      on every binding, the registry's graph methods take a registered
+      graph's id, and Python takes JS's names. 4 remain gaps, all waiting on
+      WASM taking an optional object (item 4): instanceWrapper's three display
+      methods, and NAPI's extra `rdm_cache` on `getValueToResourcesIndex`.
 - [ ] The 42 method gaps: StaticGraph 18, PseudoNode 13, modelWrapper 4,
       staticDomainValue 3, pseudoList 2, nodeConfigManager 1, populateResult 1.
 - [ ] The Python-only classes: `OntologyValidator`, the semantic-child result.
@@ -62,7 +63,9 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 - [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'
       lazy loading went).
 - [ ] WASM's cache methods can't take the global cache (no `Option<&T>` in
-      wasm-bindgen): document, or design around it.
+      wasm-bindgen): document, or design around it. That would close the
+      last 4 signature gaps from 2 (`serializeCardDisplay`,
+      `serializeRootCardsDisplay`, `toDisplayJson`, `getValueToResourcesIndex`).
 - [ ] B-7: NAPI `parseStaticResources` ~10× `JSON.parse`.
 
 ## 5. Tests and guards

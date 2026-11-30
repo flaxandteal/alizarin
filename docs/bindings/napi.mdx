@@ -68,10 +68,10 @@ registry.mergeFromResourcesJson(resourcesJson, true);
 // Or load from business data bytes (Buffer)
 const refs = registry.loadFromBusinessDataBytes(buffer, true);
 
-// Build indexes for fast lookups
-const index = registry.getValueToResourcesIndex(graph, nodeId, true);
+// Build indexes for fast lookups (against a registered graph)
+const index = registry.getValueToResourcesIndex(graph.graphId, nodeId, true);
 const filtered = registry.getFilteredTileValues(
-  graph, filterNodeId, filterValues, extractNodeId, true, null
+  graph.graphId, filterNodeId, filterValues, extractNodeId, true, null
 );
 
 // Direct access

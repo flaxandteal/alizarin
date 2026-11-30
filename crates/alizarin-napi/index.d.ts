@@ -525,7 +525,7 @@ export declare class NapiRdmCache {
   /** Check if a collection is already in the cache. */
   hasCollection(collectionId: string): boolean
   /** Add a collection from a JSON string of concepts. */
-  addCollectionFromJson(collectionId: string, jsonStr: string): void
+  addCollectionFromJson(collectionId: string, conceptsJson: string): void
   /** Get the parent concept ID for a concept within a collection. */
   getParentId(collectionId: string, conceptId: string): string | null
   /** Remove a collection from the cache. */
@@ -570,23 +570,23 @@ export declare class NapiNodeConfigManager {
   /** Build node configs from a NapiStaticGraph. */
   buildFromGraph(graph: NapiStaticGraph): void
   /** Boolean config for a node, or null. */
-  getBoolean(nodeid?: string | undefined | null): NapiNodeConfigBoolean | null
+  getBoolean(nodeid: string): NapiNodeConfigBoolean | null
   /** Concept config for a node, or null. */
-  getConcept(nodeid?: string | undefined | null): NapiNodeConfigConcept | null
+  getConcept(nodeid: string): NapiNodeConfigConcept | null
   /**
    * An extension datatype's node config, as its registered handler supplies
    * it (a plain object; its shape is the extension's), or null if the node
    * has none or no handler for its datatype is registered.
    */
-  getExtensionConfig(nodeid?: string | undefined | null): any | null
+  getExtensionConfig(nodeid: string): any | null
   /** Domain config for a node, or null. */
-  getDomain(nodeid?: string | undefined | null): NapiNodeConfigDomain | null
+  getDomain(nodeid: string): NapiNodeConfigDomain | null
   /** A domain value by id, or null. */
-  lookupDomainValue(nodeid?: string | undefined | null, valueId?: string | undefined | null): NapiStaticDomainValue | null
-  /** Whether a node has config (false for a null id). */
-  hasConfig(nodeid?: string | undefined | null): boolean
+  lookupDomainValue(nodeid: string, valueId: string): NapiStaticDomainValue | null
+  /** Whether a node has config. */
+  hasConfig(nodeid: string): boolean
   /** The config type for a node, or null. */
-  getConfigType(nodeid?: string | undefined | null): string | null
+  getConfigType(nodeid: string): string | null
   /** Clear all cached configs. */
   clear(): void
   /** Number of cached configs. */
@@ -690,12 +690,12 @@ export declare class NapiResourceInstanceWrapper {
    * `assumeTilesComprehensiveForNodegroup` is false, they are the resource's
    * complete set, so every nodegroup counts as loaded (as on WASM).
    */
-  loadTiles(tilesJson: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
+  loadTiles(tiles: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
    * Load tiles directly from a StaticResource JSON string (single-pass
    * deserialization); comprehensive unless told otherwise, as `loadTiles`.
    */
-  loadTilesFromResource(resourceJson: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
+  loadTilesFromResource(resource: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
    * Load tiles directly from a NapiStaticResourceRegistry by resource ID.
    * This avoids the JS round-trip of serializing tiles to JS and back.
@@ -705,13 +705,13 @@ export declare class NapiResourceInstanceWrapper {
    * Append tiles incrementally (for lazy loading); comprehensive unless
    * told otherwise, as WASM's `appendTiles` is.
    */
-  appendTiles(tilesJs: any, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
+  appendTiles(tiles: any, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
    * Append the tiles a lazy fetch returned for `nodegroupId` (null: the
    * whole resource), marking just that nodegroup loaded, even if it had no
    * tiles. Core's, as WASM and Python use.
    */
-  appendFetchedTiles(tilesJs: any, nodegroupId?: string | undefined | null): void
+  appendFetchedTiles(tiles: any, nodegroupId?: string | undefined | null): void
   /**
    * Export all tiles as a JSON string.
    * Returns the wrapper's stored tiles as they now stand (edits committed by
@@ -729,7 +729,7 @@ export declare class NapiResourceInstanceWrapper {
    * WASM and Python.
    */
   isLazy(): boolean
-  isNodegroupLoaded(nodegroupId?: string | undefined | null): boolean
+  isNodegroupLoaded(nodegroupId: string): boolean
   getMissingNodegroupsForChildren(parentNodeId: string): Array<string>
   /**
    * The nodegroups to fetch before `nodegroupId` can be read (in lazy mode;
@@ -759,9 +759,9 @@ export declare class NapiResourceInstanceWrapper {
   getName(): string
   /**
    * The cached descriptors, built from the tiles (and cached) if `recompute`
-   * or none are cached: core's, as WASM uses.
+   * (default false) or none are cached: core's, as WASM uses.
    */
-  getDescriptors(recompute: boolean): any
+  getDescriptors(recompute?: boolean | undefined | null): any
   /** Populate the pseudo cache for the given nodegroups. */
   populate(lazy: boolean, nodegroupIds: Array<string>, rootNodeAlias: string): NapiPopulateResult
   /**
@@ -784,7 +784,7 @@ export declare class NapiResourceInstanceWrapper {
    * none). Errors propagate: in lazy mode, `TILES_NOT_LOADED:<nodegroup>`.
    */
   getAllSemanticChildValues(parentTileId: string | undefined | null, parentNodeId: string, parentNodegroupId?: string | undefined | null): any
-  getCachedPseudo(alias?: string | undefined | null): NapiPseudoList | null
+  getCachedPseudo(alias: string): NapiPseudoList | null
   getRootPseudo(): NapiPseudoValue | null
   /**
    * Construct the pseudo for `alias` (for the TS wrapper): core's, as WASM
@@ -1033,8 +1033,12 @@ export declare class NapiStaticGraph {
 }
 export declare class NapiStaticResourceRegistry {
   constructor()
-  /** Insert full resources (with tiles) from a JSON array of StaticResource. */
-  mergeFromResourcesJson(resourcesJson: string, storeFull?: boolean | undefined | null): void
+  /**
+   * Merge resources from a JSON array of StaticResource, as
+   * `mergeFromResources` merges JS objects (same defaults, as WASM's and
+   * Python's).
+   */
+  mergeFromResourcesJson(resourcesJson: string, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
   /**
    * Merge full resources given as JS objects. Same semantics and defaults as the
    * WASM `mergeFromResources`: summaries only unless `storeFull`, and related
@@ -1064,7 +1068,7 @@ export declare class NapiStaticResourceRegistry {
    */
   mergeFromBusinessDataJson(businessDataJson: string, storeFull?: boolean | undefined | null): void
   /** Build an inverted index: visibility value -> [resource IDs]. */
-  getValueToResourcesIndex(graph: NapiStaticGraph, nodeIdentifier: string, flattenLocalized?: boolean | undefined | null, rdmCache?: NapiRdmCache | undefined | null): Record<string, Array<string>>
+  getValueToResourcesIndex(graphId: string, nodeIdentifier: string, flattenLocalized?: boolean | undefined | null, rdmCache?: NapiRdmCache | undefined | null): Record<string, Array<string>>
   /**
    * Extract values from one node in tiles where another node matches a filter.
    *
@@ -1072,9 +1076,9 @@ export declare class NapiStaticResourceRegistry {
    * the extract node for each tile where the filter node's display value
    * contains any of the filter values.
    */
-  getFilteredTileValues(graph: NapiStaticGraph, filterNode: string, filterValues: Array<string>, extractNode: string, flattenLocalized?: boolean | undefined | null, requiredScope?: string | undefined | null): any
+  getFilteredTileValues(graphId: string, filterNode: string, filterValues: Array<string>, extractNode: string, flattenLocalized?: boolean | undefined | null, requiredScope?: string | undefined | null): any
   /** Build a forward index: resource ID -> [node values]. */
-  getNodeValuesIndex(graph: NapiStaticGraph, nodeIdentifier: string): any
+  getNodeValuesIndex(graphId: string, nodeIdentifier: string): any
   get length(): number
   contains(resourceId: string): boolean
   hasFull(resourceId: string): boolean
@@ -1111,15 +1115,15 @@ export declare class NapiStaticResourceRegistry {
   getFull(resourceId: string): any | null
   /**
    * Get all full resources for a graph as JSON objects. Summary-only entries are
-   * skipped; a null, undefined or unknown graph id gives an empty array.
+   * skipped; an unknown graph id gives an empty array.
    */
-  getAllFullForGraph(graphId?: string | undefined | null): Array<any>
+  getAllFullForGraph(graphId: string): Array<any>
   /**
    * The ids of a graph's full resources, in registration order, for a
    * caller to load each with `loadFromRegistry` rather than copy them all
-   * out. Empty for a null or undefined graph id. As WASM's and Python's.
+   * out. As WASM's and Python's.
    */
-  getFullIdsForGraph(graphId?: string | undefined | null): Array<string>
+  getFullIdsForGraph(graphId: string): Array<string>
   /**
    * Every full resource as JSON objects (summary-only entries skipped), as
    * WASM's and Python's getAllFull.
@@ -1147,5 +1151,5 @@ export declare class NapiStaticResourceRegistry {
    *
    * Returns `{ resources, unknownReferences, hasUnknown }`.
    */
-  populateCachesFromJson(resourcesJson: string, graph: NapiStaticGraph, enrichRelationships?: boolean | undefined | null, strict?: boolean | undefined | null, recomputeDescriptors?: boolean | undefined | null): any
+  populateCachesFromJson(resourcesJson: string, graphId: string, enrichRelationships?: boolean | undefined | null, strict?: boolean | undefined | null, recomputeDescriptors?: boolean | undefined | null): any
 }

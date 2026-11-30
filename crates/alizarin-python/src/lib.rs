@@ -985,15 +985,14 @@ impl ResourceRegistry {
     /// Add a single resource summary to the registry
     ///
     /// Args:
-    ///     summary_json: JSON string with {resourceinstanceid, graph_id, name, ...}
-    fn insert(&mut self, summary_json: &str) -> PyResult<()> {
-        let summary: CoreStaticResourceSummary =
-            serde_json::from_str(summary_json).map_err(|e| {
-                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                    "Failed to parse summary: {}",
-                    e
-                ))
-            })?;
+    ///     summary: JSON string with {resourceinstanceid, graph_id, name, ...}
+    fn insert(&mut self, summary: &str) -> PyResult<()> {
+        let summary: CoreStaticResourceSummary = serde_json::from_str(summary).map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to parse summary: {}",
+                e
+            ))
+        })?;
         self.inner.insert(summary);
         Ok(())
     }
@@ -1032,7 +1031,7 @@ impl ResourceRegistry {
     /// return a ref for each, in file order.
     ///
     /// Args:
-    ///     data: The file's bytes (a `{"business_data": {"resources": [...]}}`
+    ///     bytes: The file's bytes (a `{"business_data": {"resources": [...]}}`
     ///         wrapper, or one bare resource)
     ///     store_full: If True (default), store full resources; else summaries
     ///     include_caches: If True (default), also merge related resources from __cache
@@ -1059,17 +1058,17 @@ impl ResourceRegistry {
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
-    #[pyo3(signature = (data, store_full=true, include_caches=true))]
+    #[pyo3(signature = (bytes, store_full=true, include_caches=true))]
     fn load_from_business_data_bytes(
         &mut self,
         py: Python,
-        data: &[u8],
+        bytes: &[u8],
         store_full: bool,
         include_caches: bool,
     ) -> PyResult<PyObject> {
         let refs = self
             .inner
-            .load_from_business_data_bytes(data, store_full, include_caches)
+            .load_from_business_data_bytes(bytes, store_full, include_caches)
             .map_err(|e| {
                 PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
                     "Failed to parse business data: {}",

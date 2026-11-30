@@ -84,11 +84,12 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
       expect(resources[0].tiles).toHaveLength(TILE_COUNT);
     });
 
-    test("getAllFullForGraph is empty for an unknown or missing id", () => {
+    test("getAllFullForGraph is empty for an unknown id, and requires one", () => {
       const registry = loadedRegistry();
       expect(registry.getAllFullForGraph('no-such-graph')).toEqual([]);
-      expect(registry.getAllFullForGraph()).toEqual([]);
-      expect(registry.getAllFullForGraph(null)).toEqual([]);
+      // Ids are required on every binding, as on Python.
+      expect(() => (registry as any).getAllFullForGraph()).toThrow();
+      expect(() => (registry as any).getAllFullForGraph(null)).toThrow();
     });
 
     test("getAllFullForGraph skips summary-only entries", () => {

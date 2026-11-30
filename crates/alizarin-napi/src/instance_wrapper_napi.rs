@@ -209,10 +209,10 @@ impl NapiRdmCache {
     pub fn add_collection_from_json(
         &mut self,
         collection_id: String,
-        json_str: String,
+        concepts_json: String,
     ) -> Result<()> {
         self.inner
-            .add_collection_from_json(&collection_id, &json_str)
+            .add_collection_from_json(&collection_id, &concepts_json)
             .map_err(|e| napi::Error::from_reason(format!("Failed to add collection: {e}")))
     }
 
@@ -584,68 +584,67 @@ impl NapiNodeConfigManager {
         Ok(())
     }
 
-    // The readers below mirror `WasmNodeConfigManager` name for name (and its
-    // null-id handling), so the shared TypeScript `NodeConfigManager` works on
-    // both backends.
+    // The readers below mirror `WasmNodeConfigManager` name for name, so the
+    // shared TypeScript `NodeConfigManager` works on both backends.
 
     /// Boolean config for a node, or null.
     #[napi(js_name = "getBoolean")]
     pub fn get_boolean(
         &self,
-        nodeid: Option<String>,
+        nodeid: String,
     ) -> Option<crate::node_config_napi::NapiNodeConfigBoolean> {
-        self.inner.get_boolean(&nodeid?).map(Into::into)
+        self.inner.get_boolean(&nodeid).map(Into::into)
     }
 
     /// Concept config for a node, or null.
     #[napi(js_name = "getConcept")]
     pub fn get_concept(
         &self,
-        nodeid: Option<String>,
+        nodeid: String,
     ) -> Option<crate::node_config_napi::NapiNodeConfigConcept> {
-        self.inner.get_concept(&nodeid?).map(Into::into)
+        self.inner.get_concept(&nodeid).map(Into::into)
     }
 
     /// An extension datatype's node config, as its registered handler supplies
     /// it (a plain object; its shape is the extension's), or null if the node
     /// has none or no handler for its datatype is registered.
     #[napi(js_name = "getExtensionConfig")]
-    pub fn get_extension_config(&self, nodeid: Option<String>) -> Option<serde_json::Value> {
+    pub fn get_extension_config(&self, nodeid: String) -> Option<serde_json::Value> {
         let registry = alizarin_core::build_extension_registry_from_registered();
-        self.inner.get_extension_config(&nodeid?, Some(&registry))
+        self.inner.get_extension_config(&nodeid, Some(&registry))
     }
 
     /// Domain config for a node, or null.
     #[napi(js_name = "getDomain")]
     pub fn get_domain(
         &self,
-        nodeid: Option<String>,
+        nodeid: String,
     ) -> Option<crate::node_config_napi::NapiNodeConfigDomain> {
-        self.inner.get_domain(&nodeid?).map(Into::into)
+        self.inner.get_domain(&nodeid).map(Into::into)
     }
 
     /// A domain value by id, or null.
     #[napi(js_name = "lookupDomainValue")]
     pub fn lookup_domain_value(
         &self,
-        nodeid: Option<String>,
-        value_id: Option<String>,
+        nodeid: String,
+        value_id: String,
     ) -> Option<crate::node_config_napi::NapiStaticDomainValue> {
         self.inner
-            .lookup_domain_value(&nodeid?, &value_id?)
+            .lookup_domain_value(&nodeid, &value_id)
             .map(Into::into)
     }
 
-    /// Whether a node has config (false for a null id).
+    /// Whether a node has config.
     #[napi(js_name = "hasConfig")]
-    pub fn has_config(&self, nodeid: Option<String>) -> bool {
-        nodeid.is_some_and(|id| self.inner.has_config(&id))
+    pub fn has_config(&self, nodeid: String) -> bool {
+        self.inner.has_config(&nodeid)
     }
 
     /// The config type for a node, or null.
     #[napi(js_name = "getConfigType")]
-    pub fn get_config_type(&self, nodeid: Option<String>) -> Option<String> {
-        self.inner.get_config_type(&nodeid?).map(str::to_string)
+    pub fn get_config_type(&self, nodeid: String) -> Option<String> {
+        self.inner.get_config_type(&nodeid).map(str::to_string)
     }
 
     /// Clear all cached configs.
@@ -1168,10 +1167,10 @@ impl NapiResourceInstanceWrapper {
     #[napi]
     pub fn load_tiles(
         &mut self,
-        tiles_json: String,
+        tiles: String,
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
     ) -> Result<()> {
-        let tiles: Vec<StaticTile> = serde_json::from_str(&tiles_json)
+        let tiles: Vec<StaticTile> = serde_json::from_str(&tiles)
             .map_err(|e| napi::Error::from_reason(format!("Invalid tiles JSON: {e}")))?;
         let model = self.model()?;
         self.inner.load_permitted_tiles(tiles, &model);
@@ -1186,10 +1185,10 @@ impl NapiResourceInstanceWrapper {
     #[napi]
     pub fn load_tiles_from_resource(
         &mut self,
-        resource_json: String,
+        resource: String,
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
     ) -> Result<()> {
-        let resource: StaticResource = serde_json::from_str(&resource_json)
+        let resource: StaticResource = serde_json::from_str(&resource)
             .map_err(|e| napi::Error::from_reason(format!("Invalid resource JSON: {e}")))?;
         let model = self.model()?;
         self.inner.load_resource(
@@ -1227,10 +1226,10 @@ impl NapiResourceInstanceWrapper {
     #[napi]
     pub fn append_tiles(
         &mut self,
-        #[napi(ts_arg_type = "any")] tiles_js: crate::JsonArg,
+        #[napi(ts_arg_type = "any")] tiles: crate::JsonArg,
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
     ) -> Result<()> {
-        let tiles: Vec<StaticTile> = serde_json::from_value(tiles_js.0)
+        let tiles: Vec<StaticTile> = serde_json::from_value(tiles.0)
             .map_err(|e| napi::Error::from_reason(format!("Invalid tiles JSON: {e}")))?;
         let model = self.model()?;
         self.inner.merge_permitted_tiles(tiles, &model);
@@ -1246,10 +1245,10 @@ impl NapiResourceInstanceWrapper {
     #[napi]
     pub fn append_fetched_tiles(
         &mut self,
-        #[napi(ts_arg_type = "any")] tiles_js: crate::JsonArg,
+        #[napi(ts_arg_type = "any")] tiles: crate::JsonArg,
         nodegroup_id: Option<String>,
     ) -> Result<()> {
-        let tiles: Vec<StaticTile> = serde_json::from_value(tiles_js.0)
+        let tiles: Vec<StaticTile> = serde_json::from_value(tiles.0)
             .map_err(|e| napi::Error::from_reason(format!("Invalid tiles JSON: {e}")))?;
         let model = self.model()?;
         self.inner
@@ -1309,11 +1308,8 @@ impl NapiResourceInstanceWrapper {
     }
 
     #[napi]
-    pub fn is_nodegroup_loaded(&self, nodegroup_id: Option<String>) -> bool {
-        match nodegroup_id {
-            Some(id) => self.inner.is_nodegroup_loaded(&id),
-            None => false,
-        }
+    pub fn is_nodegroup_loaded(&self, nodegroup_id: String) -> bool {
+        self.inner.is_nodegroup_loaded(&nodegroup_id)
     }
 
     #[napi]
@@ -1392,13 +1388,13 @@ impl NapiResourceInstanceWrapper {
     }
 
     /// The cached descriptors, built from the tiles (and cached) if `recompute`
-    /// or none are cached: core's, as WASM uses.
+    /// (default false) or none are cached: core's, as WASM uses.
     #[napi]
-    pub fn get_descriptors(&mut self, recompute: bool) -> Result<serde_json::Value> {
+    pub fn get_descriptors(&mut self, recompute: Option<bool>) -> Result<serde_json::Value> {
         let model_id = self.inner.model_id.clone();
         let descriptors = self
             .inner
-            .descriptors(recompute, || {
+            .descriptors(recompute.unwrap_or(false), || {
                 let graph = model_for(&model_id).map_err(|e| e.reason)?.get_graph_arc();
                 Ok((graph, ext_registry()))
             })
@@ -1552,8 +1548,7 @@ impl NapiResourceInstanceWrapper {
     // =========================================================================
 
     #[napi]
-    pub fn get_cached_pseudo(&self, alias: Option<String>) -> Option<NapiPseudoList> {
-        let alias = alias?;
+    pub fn get_cached_pseudo(&self, alias: String) -> Option<NapiPseudoList> {
         self.inner
             .get_cached_pseudo(&alias)
             .map(|l| NapiPseudoList { inner: l })

@@ -5,7 +5,6 @@ use wasm_bindgen::prelude::*;
 use crate::graph::StaticGraph as WasmStaticGraph;
 use crate::graph::StaticNode as WasmStaticNode;
 use crate::graph::StaticNodegroup as WasmStaticNodegroup;
-use crate::graph::StaticTile as WasmStaticTile;
 // Use core types for internal storage
 use alizarin_core::{StaticGraph, StaticNode, StaticNodegroup, StaticTile};
 // Permission rules from core
@@ -284,21 +283,18 @@ impl WASMResourceModelWrapper {
 
     /// Create a root PseudoNode (no parent)
     #[wasm_bindgen(js_name = createPseudoNode)]
-    pub fn create_pseudo_node(
-        &mut self,
-        child_node: Option<String>,
-    ) -> Result<PseudoNode, JsValue> {
-        self._create_pseudo_node(child_node, None)
+    pub fn create_pseudo_node(&mut self, alias: Option<String>) -> Result<PseudoNode, JsValue> {
+        self._create_pseudo_node(alias, None)
     }
 
     /// Create a child PseudoNode by borrowing the parent (doesn't consume it)
     #[wasm_bindgen(js_name = createPseudoNodeChild)]
     pub fn create_pseudo_node_child(
         &mut self,
-        child_node: String,
-        parent_pseudo: &PseudoNode,
+        child: String,
+        parent: &PseudoNode,
     ) -> Result<PseudoNode, JsValue> {
-        self._create_pseudo_node(Some(child_node), Some(parent_pseudo))
+        self._create_pseudo_node(Some(child), Some(parent))
     }
 
     fn _create_pseudo_node(
@@ -366,43 +362,34 @@ impl WASMResourceModelWrapper {
     }
 
     #[wasm_bindgen(js_name = getNodeObjectFromAlias)]
-    pub fn get_node_object_from_alias(
-        &mut self,
-        alias: Option<String>,
-    ) -> Result<WasmStaticNode, JsValue> {
-        let alias = alias.ok_or_else(|| JsValue::from_str("alias is null or undefined"))?;
+    pub fn get_node_object_from_alias(&mut self, alias: &str) -> Result<WasmStaticNode, JsValue> {
         self.with_core(|core| {
             let nodes_by_alias = core
                 .get_node_objects_by_alias()
                 .map_err(|e| JsValue::from_str(&e))?;
             let node = nodes_by_alias
-                .get(&alias)
+                .get(alias)
                 .ok_or_else(|| JsValue::from_str(&format!("Node not found in model: {}", alias)))?;
             Ok(WasmStaticNode((**node).clone()))
         })
     }
 
     #[wasm_bindgen(js_name = getNodeObjectFromId)]
-    pub fn get_node_object_from_id(
-        &mut self,
-        id: Option<String>,
-    ) -> Result<WasmStaticNode, JsValue> {
-        let id = id.ok_or_else(|| JsValue::from_str("id is null or undefined"))?;
+    pub fn get_node_object_from_id(&mut self, id: &str) -> Result<WasmStaticNode, JsValue> {
         self.with_core(|core| {
             let nodes = core.get_node_objects().map_err(|e| JsValue::from_str(&e))?;
             let node = nodes
-                .get(&id)
+                .get(id)
                 .ok_or_else(|| JsValue::from_str(&format!("Node not found in model: {}", id)))?;
             Ok(WasmStaticNode((**node).clone()))
         })
     }
 
     #[wasm_bindgen(js_name = getChildNodes)]
-    pub fn get_child_nodes(&self, node_id: Option<String>) -> Result<JsValue, JsValue> {
-        let node_id = node_id.ok_or_else(|| JsValue::from_str("node_id is null or undefined"))?;
+    pub fn get_child_nodes(&self, node_id: &str) -> Result<JsValue, JsValue> {
         self.with_core(|core| {
             let child_nodes = core
-                .get_child_nodes(&node_id)
+                .get_child_nodes(node_id)
                 .map_err(|e| JsValue::from_str(&e))?;
             let map = js_sys::Map::new();
             for (alias, node) in child_nodes.iter() {
@@ -453,11 +440,10 @@ impl WASMResourceModelWrapper {
     /// Get child node aliases for a given node ID
     /// Returns array of alias strings instead of full node objects
     #[wasm_bindgen(js_name = getChildNodeAliases)]
-    pub fn get_child_node_aliases(&self, node_id: Option<String>) -> Result<Vec<String>, JsValue> {
-        let node_id = node_id.ok_or_else(|| JsValue::from_str("node_id is null or undefined"))?;
+    pub fn get_child_node_aliases(&self, node_id: &str) -> Result<Vec<String>, JsValue> {
         self.with_core(|core| {
             let child_nodes = core
-                .get_child_nodes(&node_id)
+                .get_child_nodes(node_id)
                 .map_err(|e| JsValue::from_str(&e))?;
             Ok(alizarin_core::sorted_serde::sorted_keys(child_nodes.keys()))
         })
@@ -479,12 +465,10 @@ impl WASMResourceModelWrapper {
     /// Returns just the name string instead of full node object
     /// Note: nodegroup_id is actually a node ID (the root node of the nodegroup)
     #[wasm_bindgen(js_name = getNodegroupName)]
-    pub fn get_nodegroup_name(&mut self, nodegroup_id: Option<String>) -> Result<String, JsValue> {
-        let nodegroup_id =
-            nodegroup_id.ok_or_else(|| JsValue::from_str("nodegroup_id is null or undefined"))?;
+    pub fn get_nodegroup_name(&mut self, nodegroup_id: &str) -> Result<String, JsValue> {
         self.with_core(|core| {
             core.model_access
-                .nodegroup_name(&nodegroup_id)
+                .nodegroup_name(nodegroup_id)
                 .map_err(|e| JsValue::from_str(&e))
         })
     }
@@ -492,13 +476,12 @@ impl WASMResourceModelWrapper {
     /// Get node ID from alias
     /// Returns just the node ID string instead of full node map
     #[wasm_bindgen(js_name = getNodeIdFromAlias)]
-    pub fn get_node_id_from_alias(&mut self, alias: Option<String>) -> Result<String, JsValue> {
-        let alias = alias.ok_or_else(|| JsValue::from_str("alias is null or undefined"))?;
+    pub fn get_node_id_from_alias(&mut self, alias: &str) -> Result<String, JsValue> {
         self.with_core(|core| {
             let nodes_by_alias = core
                 .get_node_objects_by_alias()
                 .map_err(|e| JsValue::from_str(&e))?;
-            let node = nodes_by_alias.get(&alias).ok_or_else(|| {
+            let node = nodes_by_alias.get(alias).ok_or_else(|| {
                 JsValue::from_str(&format!("Node not found for alias: {}", alias))
             })?;
             Ok(node.nodeid.clone())
@@ -516,11 +499,7 @@ impl WASMResourceModelWrapper {
     }
 
     #[wasm_bindgen(js_name = isNodegroupPermitted)]
-    pub fn is_nodegroup_permitted(
-        &self,
-        nodegroup_id: &str,
-        _tile: Option<WasmStaticTile>,
-    ) -> Result<bool, JsValue> {
+    pub fn is_nodegroup_permitted(&self, nodegroup_id: &str) -> Result<bool, JsValue> {
         Ok(self.with_core(|core| core.is_nodegroup_permitted(nodegroup_id)))
     }
 

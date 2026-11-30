@@ -285,16 +285,16 @@ impl PyResourceInstanceWrapperCore {
     /// Load tiles into the wrapper
     ///
     /// Args:
-    ///     tiles_json: JSON string of tiles array
+    ///     tiles: JSON string of tiles array
     ///     assume_tiles_comprehensive_for_nodegroup: the resource's complete
     ///         set, so every nodegroup counts as loaded (as on NAPI/WASM)
-    #[pyo3(signature = (tiles_json, assume_tiles_comprehensive_for_nodegroup=true))]
+    #[pyo3(signature = (tiles, assume_tiles_comprehensive_for_nodegroup=true))]
     fn load_tiles(
         &mut self,
-        tiles_json: &str,
+        tiles: &str,
         assume_tiles_comprehensive_for_nodegroup: bool,
     ) -> PyResult<()> {
-        let tiles: Vec<StaticTile> = serde_json::from_str(tiles_json).map_err(|e| {
+        let tiles: Vec<StaticTile> = serde_json::from_str(tiles).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
                 "Failed to parse tiles JSON: {}",
                 e
@@ -312,13 +312,9 @@ impl PyResourceInstanceWrapperCore {
     /// Append the tiles a lazy fetch returned for `nodegroup_id` (None: the
     /// whole resource), marking just that nodegroup loaded, even if it had no
     /// tiles (as on NAPI/WASM).
-    #[pyo3(signature = (tiles_json, nodegroup_id=None))]
-    fn append_fetched_tiles(
-        &mut self,
-        tiles_json: &str,
-        nodegroup_id: Option<&str>,
-    ) -> PyResult<()> {
-        let tiles: Vec<StaticTile> = serde_json::from_str(tiles_json).map_err(|e| {
+    #[pyo3(signature = (tiles, nodegroup_id=None))]
+    fn append_fetched_tiles(&mut self, tiles: &str, nodegroup_id: Option<&str>) -> PyResult<()> {
+        let tiles: Vec<StaticTile> = serde_json::from_str(tiles).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
                 "Failed to parse tiles JSON: {}",
                 e
@@ -336,14 +332,14 @@ impl PyResourceInstanceWrapperCore {
     /// `appendTiles`.
     ///
     /// Args:
-    ///     tiles_json: JSON string of tiles array
-    #[pyo3(signature = (tiles_json, assume_tiles_comprehensive_for_nodegroup=true))]
+    ///     tiles: JSON string of tiles array
+    #[pyo3(signature = (tiles, assume_tiles_comprehensive_for_nodegroup=true))]
     fn append_tiles(
         &mut self,
-        tiles_json: &str,
+        tiles: &str,
         assume_tiles_comprehensive_for_nodegroup: bool,
     ) -> PyResult<()> {
-        let tiles: Vec<StaticTile> = serde_json::from_str(tiles_json).map_err(|e| {
+        let tiles: Vec<StaticTile> = serde_json::from_str(tiles).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
                 "Failed to parse tiles JSON: {}",
                 e
@@ -363,7 +359,7 @@ impl PyResourceInstanceWrapperCore {
     /// Args:
     ///     lazy: If True, only populate on-demand
     ///     nodegroup_ids: List of nodegroup IDs to process
-    ///     root_alias: Alias of the root node
+    ///     root_node_alias: Alias of the root node
     ///
     /// Returns:
     ///     Dict with 'values' (dict of alias -> RustPseudoList)
@@ -371,14 +367,14 @@ impl PyResourceInstanceWrapperCore {
         &mut self,
         lazy: bool,
         nodegroup_ids: Vec<String>,
-        root_alias: String,
+        root_node_alias: String,
     ) -> PyResult<PyPopulateResult> {
         let model = self.model()?;
         let model = &*model;
 
         let result = self
             .inner
-            .populate(lazy, &nodegroup_ids, &root_alias, model)
+            .populate(lazy, &nodegroup_ids, &root_node_alias, model)
             .map_err(|e| {
                 PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("Populate failed: {}", e))
             })?;
@@ -452,8 +448,8 @@ impl PyResourceInstanceWrapperCore {
     /// list of `{"op": "set" | "add" | "remove", ...}`), all or nothing,
     /// returning `{"upserted", "removed"}` as JSON. Core's, as on NAPI and
     /// WASM.
-    fn apply_edits(&mut self, ops_json: &str) -> PyResult<String> {
-        let ops: Vec<alizarin_core::EditOp> = serde_json::from_str(ops_json).map_err(|e| {
+    fn apply_edits(&mut self, ops: &str) -> PyResult<String> {
+        let ops: Vec<alizarin_core::EditOp> = serde_json::from_str(ops).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("invalid edits: {e}"))
         })?;
         let model = self.model()?;
@@ -565,14 +561,14 @@ impl PyResourceInstanceWrapperCore {
     /// Load a whole StaticResource (`{resourceinstance, tiles}`) as a JSON
     /// string: its metadata and permitted tiles, comprehensive unless told
     /// otherwise. As NAPI's and WASM's `loadTilesFromResource`.
-    #[pyo3(signature = (resource_json, assume_tiles_comprehensive_for_nodegroup=true))]
+    #[pyo3(signature = (resource, assume_tiles_comprehensive_for_nodegroup=true))]
     fn load_tiles_from_resource(
         &mut self,
-        resource_json: &str,
+        resource: &str,
         assume_tiles_comprehensive_for_nodegroup: bool,
     ) -> PyResult<()> {
         let resource: alizarin_core::StaticResource =
-            serde_json::from_str(resource_json).map_err(|e| {
+            serde_json::from_str(resource).map_err(|e| {
                 PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
                     "Invalid resource JSON: {e}"
                 ))
@@ -672,7 +668,7 @@ impl PyResourceInstanceWrapperCore {
     /// Every semantic child of a parent node, by alias. Errors propagate: in
     /// lazy mode, `TILES_NOT_LOADED:<nodegroups>`. As NAPI's and WASM's
     /// `getAllSemanticChildValues`.
-    #[pyo3(signature = (parent_tile_id, parent_node_id, parent_nodegroup_id))]
+    #[pyo3(signature = (parent_tile_id, parent_node_id, parent_nodegroup_id=None))]
     fn get_all_semantic_child_values(
         &self,
         parent_tile_id: Option<String>,

@@ -70,13 +70,10 @@ impl WasmRdmCache {
             .map_err(|e| JsError::new(&e))
     }
 
-    /// Check if a collection is loaded (returns false if collection_id is null)
+    /// Check if a collection is loaded
     #[wasm_bindgen(js_name = hasCollection)]
-    pub fn has_collection(&self, collection_id: Option<String>) -> bool {
-        match collection_id {
-            Some(id) => self.inner.has_collection(&id),
-            None => false,
-        }
+    pub fn has_collection(&self, collection_id: &str) -> bool {
+        self.inner.has_collection(collection_id)
     }
 
     /// Get all loaded collection IDs
@@ -90,41 +87,24 @@ impl WasmRdmCache {
     /// @param collectionId - The collection to search in
     /// @param conceptId - The concept UUID
     /// @param language - The language code (e.g., "en")
-    /// @returns The label string, or undefined if not found or any param is null
+    /// @returns The label string, or null if not found
     #[wasm_bindgen(js_name = lookupLabel, unchecked_return_type = "string | null")]
-    pub fn lookup_label(
-        &self,
-        collection_id: Option<String>,
-        concept_id: Option<String>,
-        language: Option<String>,
-    ) -> JsValue {
-        crate::js_json::or_null(collection_id.zip(concept_id).zip(language).and_then(
-            |((collection, concept), language)| {
-                self.inner.lookup_label(&collection, &concept, &language)
-            },
-        ))
+    pub fn lookup_label(&self, collection_id: &str, concept_id: &str, language: &str) -> JsValue {
+        crate::js_json::or_null(self.inner.lookup_label(collection_id, concept_id, language))
     }
 
     /// Look up full concept info
     ///
     /// @param collectionId - The collection to search in
     /// @param conceptId - The concept UUID
-    /// @returns JSON object with concept info, or undefined if not found or any param is null
+    /// @returns JSON object with concept info, or null if not found
     #[wasm_bindgen(js_name = lookupConcept)]
     pub fn lookup_concept(
         &self,
-        collection_id: Option<String>,
-        concept_id: Option<String>,
+        collection_id: &str,
+        concept_id: &str,
     ) -> Result<JsValue, JsError> {
-        let collection_id = match collection_id {
-            Some(id) => id,
-            None => return Ok(JsValue::NULL),
-        };
-        let concept_id = match concept_id {
-            Some(id) => id,
-            None => return Ok(JsValue::NULL),
-        };
-        match self.inner.lookup_concept(&collection_id, &concept_id) {
+        match self.inner.lookup_concept(collection_id, concept_id) {
             Some(concept) => crate::js_json::to_value(concept)
                 .map_err(|e| JsError::new(&format!("Serialization error: {}", e))),
             None => Ok(JsValue::NULL),
@@ -135,18 +115,10 @@ impl WasmRdmCache {
     ///
     /// @param collectionId - The collection to search in
     /// @param conceptId - The concept UUID
-    /// @returns The parent concept ID, or undefined if no parent (top-level concept) or any param is null
+    /// @returns The parent concept ID, or null if no parent (top-level concept)
     #[wasm_bindgen(js_name = getParentId, unchecked_return_type = "string | null")]
-    pub fn get_parent_id(
-        &self,
-        collection_id: Option<String>,
-        concept_id: Option<String>,
-    ) -> JsValue {
-        crate::js_json::or_null(
-            collection_id
-                .zip(concept_id)
-                .and_then(|(collection, concept)| self.inner.get_parent_id(&collection, &concept)),
-        )
+    pub fn get_parent_id(&self, collection_id: &str, concept_id: &str) -> JsValue {
+        crate::js_json::or_null(self.inner.get_parent_id(collection_id, concept_id))
     }
 
     // =========================================================================
@@ -160,22 +132,10 @@ impl WasmRdmCache {
     ///
     /// @param collectionId - The collection to search in
     /// @param valueId - The value UUID (not concept UUID)
-    /// @returns RdmValueInfo object, or undefined if not found or any param is null
+    /// @returns RdmValueInfo object, or null if not found
     #[wasm_bindgen(js_name = lookupValue)]
-    pub fn lookup_value(
-        &self,
-        collection_id: Option<String>,
-        value_id: Option<String>,
-    ) -> Result<JsValue, JsError> {
-        let collection_id = match collection_id {
-            Some(id) => id,
-            None => return Ok(JsValue::NULL),
-        };
-        let value_id = match value_id {
-            Some(id) => id,
-            None => return Ok(JsValue::NULL),
-        };
-        match self.inner.lookup_value_info(&collection_id, &value_id) {
+    pub fn lookup_value(&self, collection_id: &str, value_id: &str) -> Result<JsValue, JsError> {
+        match self.inner.lookup_value_info(collection_id, value_id) {
             Some(info) => crate::js_json::to_value(&info)
                 .map_err(|e| JsError::new(&format!("Serialization error: {}", e))),
             None => Ok(JsValue::NULL),
@@ -188,31 +148,24 @@ impl WasmRdmCache {
     ///
     /// @param collectionId - The collection to search in
     /// @param valueId - The value UUID
-    /// @returns The concept ID, or undefined if not found or any param is null
+    /// @returns The concept ID, or null if not found
     #[wasm_bindgen(js_name = getConceptIdForValue, unchecked_return_type = "string | null")]
-    pub fn get_concept_id_for_value(
-        &self,
-        collection_id: Option<String>,
-        value_id: Option<String>,
-    ) -> JsValue {
-        crate::js_json::or_null(collection_id.zip(value_id).and_then(|(collection, value)| {
+    pub fn get_concept_id_for_value(&self, collection_id: &str, value_id: &str) -> JsValue {
+        crate::js_json::or_null(
             self.inner
-                .get_concept_id_for_value(&collection, &value)
-                .map(|s| s.to_string())
-        }))
+                .get_concept_id_for_value(collection_id, value_id)
+                .map(|s| s.to_string()),
+        )
     }
 
     /// Validate that a value exists in a collection
     ///
     /// @param collectionId - The collection to check
     /// @param valueId - The value UUID to validate
-    /// @returns true if the value exists (returns false if any param is null)
+    /// @returns true if the value exists
     #[wasm_bindgen(js_name = validateValue)]
-    pub fn validate_value(&self, collection_id: Option<String>, value_id: Option<String>) -> bool {
-        match (collection_id, value_id) {
-            (Some(cid), Some(vid)) => self.inner.validate_value(&cid, &vid),
-            _ => false,
-        }
+    pub fn validate_value(&self, collection_id: &str, value_id: &str) -> bool {
+        self.inner.validate_value(collection_id, value_id)
     }
 
     /// Add collection(s) from SKOS RDF/XML.
