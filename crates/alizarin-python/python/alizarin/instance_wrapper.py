@@ -138,6 +138,11 @@ class ResourceInstanceWrapper(Generic[RIVM]):
     def resource(self, resource: Optional[StaticResource]) -> None:
         self._resource = resource
 
+    @property
+    def scopes(self) -> Optional[Any]:
+        """The resource's scopes (its `__scopes`), as TypeScript's."""
+        return self.resource.scopes if self.resource is not None else None
+
     def use_registry(self, registry: Any, resource_id: str) -> None:
         """
         Take the resource from core's `registry` (it must hold it in full):
@@ -837,62 +842,7 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         }
 
 
-class ResourceInstanceWrapperCore:
-    """
-    Core functionality for ResourceInstanceWrapper.
-
-    Provides static methods that delegate to Rust implementations.
-    """
-
-    @staticmethod
-    def matches_semantic_child(
-        parent_tile_id: Optional[str],
-        parent_nodegroup_id: Optional[str],
-        child_node: StaticNode,
-        tile: StaticTile,
-    ) -> bool:
-        """
-        Check if a tile/node combination matches as a semantic child.
-
-        Deprecated, and goes next release (it warns): the ORM reads semantic
-        children through core, as on WASM and NAPI, which have no equivalent.
-
-        Delegates to Rust implementation via alizarin.matches_semantic_child().
-
-        Args:
-            parent_tile_id: Parent tile ID (may be None for root)
-            parent_nodegroup_id: Parent nodegroup ID
-            child_node: The child node to check
-            tile: The tile to check
-
-        Returns:
-            True if this is a matching semantic child
-        """
-        from alizarin import alizarin as alizarin_rust
-        import json
-
-        # Serialize node and tile to JSON for Rust binding
-        child_node_json = json.dumps(child_node.to_dict())
-        tile_json = json.dumps({
-            "tileid": tile.tileid,
-            "nodegroup_id": tile.nodegroup_id,
-            "resourceinstance_id": tile.resourceinstance_id,
-            "data": tile.data or {},
-            "parenttile_id": tile.parenttile_id,
-            "sortorder": tile.sortorder,
-            "provisionaledits": getattr(tile, 'provisionaledits', None),
-        })
-
-        return alizarin_rust.matches_semantic_child(
-            parent_tile_id,
-            parent_nodegroup_id,
-            child_node_json,
-            tile_json,
-        )
-
-
 __all__ = [
     "ResourceInstanceWrapper",
-    "ResourceInstanceWrapperCore",
     "GetMeta",
 ]

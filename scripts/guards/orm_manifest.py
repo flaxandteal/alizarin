@@ -59,11 +59,15 @@ ECO_BACKEND = (
 )
 ECO_FROM_DICT = "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
 ECO_PRUNE = "ecosystem: TS's tile-pruning flag; Python's core loads only the tiles the model permits"
-GAP_CARDS = "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
-GAP_RENDERERS = "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
-GAP_NO_PROXY_METHOD = (
-    "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
+GAP_CARDS = (
+    "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs "
+    "over core's CardIndex (tidyup-plan 2)"
 )
+GAP_RENDERERS = (
+    "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring "
+    "through core (tidyup-plan 2)"
+)
+ECO_INTERNAL_TS = "ecosystem: internal to the TS ORM, not exported from js/main.ts"
 
 # Reasons for one-sided items: ("class:<TS or Python name>" or
 # "op:<class>.<member>", fnmatch) -> {side lacking it: reason}.
@@ -74,15 +78,12 @@ REASONS = [
     ("class:StaticStore", {"python": ECO_STORE_TS}),
     ("class:*Renderer", {"python": GAP_RENDERERS}),
     ("class:Cleanable", {"python": GAP_RENDERERS}),
-    ("class:CardComponent", {"python": "gap: TS's card components (js/cards.ts) have no Python counterpart"}),
-    ("class:Widget", {"python": "gap: TS's card components (js/cards.ts) have no Python counterpart"}),
-    ("class:CollectionMutator", {"python": "gap: TS's collection editor (js/collectionMutator.ts); Python edits "
-                                           "collections on core's RustRdmCollection"}),
-    ("class:ConfigurationOptions", {"python": "gap: TS's GraphManager options class; no Python counterpart"}),
+    ("class:CardComponent", {"python": ECO_INTERNAL_TS}),
+    ("class:Widget", {"python": ECO_INTERNAL_TS}),
+    ("class:ConfigurationOptions", {"python": ECO_INTERNAL_TS}),
     ("class:GraphLoadingValidator", {"python": "ecosystem: TS's validation entry point (alizarin/validation, "
                                                "JSON Schema with ajv)"}),
-    ("class:PseudoUnavailable", {"python": "gap: TS's placeholder for a value that can't be read; no Python "
-                                           "counterpart"}),
+    ("class:PseudoUnavailable", {"python": ECO_INTERNAL_TS}),
     ("class:Span*", {"python": ECO_TRACING}),
     ("class:Tracer*", {"python": ECO_TRACING}),
     ("class:SummaryExporter", {"python": ECO_TRACING}),
@@ -95,8 +96,6 @@ REASONS = [
                                     "StaticCollection reads that cache itself"}),
     ("class:EditableList", {"ts": "ecosystem: Python's editable list of a child's values (append, del, ...); "
                                   "TS's PseudoList edits with push and splice"}),
-    ("class:ResourceInstanceWrapperCore", {"ts": "gap: a Python helper beside ResourceInstanceWrapper; no TS "
-                                                 "counterpart"}),
     ("class:Static*", {"ts": ECO_STATIC}),
     # GraphManager: TS's loads through its client; Python's is a store (A-3).
     ("op:GraphManager.archesClient", {"python": ECO_CLIENT}),
@@ -110,11 +109,6 @@ REASONS = [
                                              "through its client (A-3)"}),
     ("op:GraphManager.all_for_model", {"ts": "ecosystem: Python's store behind ResourceModelWrapper.all; TS's is "
                                              "staticStore.loadAll"}),
-    ("op:GraphManager.get", {"python": "gap: a model wrapper by model class name; Python's GraphManager looks "
-                                       "models up by graph id (load_graph)"}),
-    ("op:GraphManager.getGraph", {"python": "gap: a loaded graph by id; no Python counterpart"}),
-    ("op:GraphManager.graphs", {"python": "gap: TS's loaded models by graph id, public; Python's are private"}),
-    ("op:GraphManager.wkrms", {"python": "gap: TS's models' metadata by graph id, public; Python's are private"}),
     ("op:*.getPruneTiles", {"python": ECO_PRUNE}),
     ("op:*.pruneTiles", {"python": ECO_PRUNE}),
     # NodeConfigManager: TS's fills the backend's manager per graph.
@@ -132,46 +126,16 @@ REASONS = [
     ("op:PseudoList.splice", {"python": "ecosystem: Python's list protocol on EditableList (del, pop, remove), "
                                         "recording the same edits (A-2)"}),
     ("op:PseudoList.toString", {"python": "ecosystem: Python's list's own str()"}),
-    ("op:PseudoList.flattened", {"python": "gap: a nested list's values, resolved and flattened; no Python "
-                                           "counterpart"}),
-    ("op:PseudoList.initialize", {"python": "ecosystem: TS sets a list's node and parent after constructing it; "
-                                            "Python's constructor takes them"}),
-    ("op:PseudoList.*", {"python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's "
-                                   "reads them through core's list"}),
     ("op:PseudoList.alias", {"ts": "ecosystem: TS keeps the alias private (__alias)"}),
     ("op:PseudoList.from_rust", {"ts": "ecosystem: TS builds its list from the backend's in its constructor"}),
-    ("op:PseudoList.matching_entries", {"ts": "gap: core's matching_entries, on every binding's list, is "
-                                              "wrapped by Python's ORM list only"}),
     ("op:PseudoValue.updateValue", {"python": "ecosystem: TS's loader behind getValue, which Python's get_value "
                                               "does itself (A-2)"}),
-    ("op:PseudoValue.accessed", {"python": "gap: runtime state from core's snapshot; Python's ORM value lacks it "
-                                           "(the native value has it, to_snapshot)"}),
-    ("op:PseudoValue.valueLoaded", {"python": "gap: runtime state from core's snapshot; Python's ORM value lacks "
-                                              "it (the native value has it, to_snapshot)"}),
-    ("op:PseudoValue.nodeid", {"python": "gap: a shortcut for node.nodeid; Python reads node.nodeid"}),
-    ("op:PseudoValue.originalTile", {"python": "gap: the tile as constructed; no Python counterpart"}),
-    ("op:PseudoValue.parent", {"python": "gap: the resource view model holding the value; Python's is private "
-                                         "(_parent_wkri)"}),
-    ("op:PseudoValue.is_collector", {"ts": "gap: a shortcut for node.is_collector; TS reads node.is_collector"}),
     # ReferenceDataManager.
     ("op:ReferenceDataManager.archesClient", {"python": ECO_CLIENT}),
-    ("op:ReferenceDataManager.collections", {"python": "gap: TS's loaded collections, public; no Python "
-                                                       "counterpart"}),
-    ("op:ReferenceDataManager.clearCollection", {"python": "gap: drop a loaded collection; no Python "
-                                                           "counterpart"}),
     # The resource view model and its wrapper.
     ("op:ResourceInstanceViewModel.$", {"python": "ecosystem: TS's instance wrapper is `$`; Python's is `_i`"}),
-    ("op:ResourceInstanceViewModel.describeField*", {"ts": GAP_NO_PROXY_METHOD}),
-    ("op:ResourceInstanceWrapper.keys", {"python": "gap: can't work in TS (the root's Proxy reads `keys` as a "
-                                                   "child); to fix or remove there (A-2)"}),
-    ("op:ResourceInstanceWrapper.values", {"python": "gap: can't work in TS (the root's Proxy reads `values` as "
-                                                     "a child); to fix or remove there (A-2)"}),
-    ("op:ResourceInstanceWrapper.entries", {"python": "gap: can't work in TS (the root's Proxy reads `entries` "
-                                                      "as a child); to fix or remove there (A-2)"}),
     ("op:ResourceInstanceWrapper.*OrmAttribute", {"python": "ecosystem: Python's view model's __getattr__ and "
                                                             "__setattr__ (A-2)"}),
-    ("op:ResourceInstanceWrapper.metadata", {"python": "gap: TS keeps the resource's metadata; Python doesn't"}),
-    ("op:ResourceInstanceWrapper.scopes", {"python": "gap: TS keeps the resource's scopes; Python doesn't"}),
     ("op:ResourceInstanceWrapper.wasmWrapper", {"python": "ecosystem: TS's backend wrapper; Python's is private "
                                                           "(_rust_core)"}),
     ("op:ResourceInstanceWrapper.clear_caches", {"ts": "ecosystem: Python's own wrapped-object and JSON caches; "
@@ -192,33 +156,19 @@ REASONS = [
     ("op:ResourceModelWrapper.*Generator", {"python": "ecosystem: TS's async generators behind all and "
                                                       "allSummaries; Python's return lists"}),
     ("op:ResourceModelWrapper.nodesByAlias", {"python": "ecosystem: Python's is get_node_objects_by_alias()"}),
-    ("op:ResourceModelWrapper.getGraphId", {"python": "gap: a shortcut; Python reads graph.graphid"}),
     ("op:ResourceModelWrapper.viewModelClass", {"python": "ecosystem: TS's per-model view model class, which "
                                                           "makeInstance builds; Python's is "
                                                           "ResourceInstanceViewModel"}),
-    ("op:ResourceModelWrapper.create_pseudo_value", {"ts": "gap: TS makes pseudo values inside its instance "
-                                                           "wrapper; no model-level counterpart"}),
-    ("op:ResourceModelWrapper.export_graph", {"ts": "gap: the model's graph as pruned; TS reads `graph`"}),
     ("op:ResourceModelWrapper.from_graph_id", {"ts": "ecosystem: Python's constructor from a registered graph; "
                                                      "TS's model wrappers come from GraphManager.get"}),
     # View models.
     ("op:BooleanViewModel.__str__", {"ts": "ecosystem: TS's BooleanViewModel is a Boolean, whose own toString it "
                                            "keeps"}),
-    ("op:SemanticViewModel.*", {"ts": GAP_NO_PROXY_METHOD}),
     # The model's metadata.
     ("op:TSWkrm.from_meta", {"ts": "ecosystem: Python's constructor from a StaticGraphMeta; TS's constructor "
                                    "takes one"}),
     ("op:TSWkrm.*", {"ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"}),
     # Static types.
-    ("op:StaticCollection.ensureInCache", {"python": "ecosystem: TS puts its collection into core's cache on "
-                                                     "demand; Python's CoreCollection reads it there"}),
-    ("op:StaticCollection.getParent*", {"python": "gap: concept hierarchy on TS's collection; Python's is core's "
-                                                  "(RustRdmCache.get_parent_id)"}),
-    ("op:StaticCollection.getAncestors", {"python": "gap: concept hierarchy on TS's collection; Python's is "
-                                                    "core's (RustRdmCache.get_parent_id)"}),
-    ("op:StaticCollection.*", {"python": "gap: a SKOS field TS's collection carries and Python's doesn't"}),
-    ("op:StaticNodeConfigBoolean.getLabel", {"python": "gap: a boolean's label in a language; no Python "
-                                                       "counterpart"}),
     ("op:Static*.from_dict", {"ts": ECO_FROM_DICT}),
 ]
 

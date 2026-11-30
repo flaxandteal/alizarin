@@ -97,6 +97,46 @@ async def test_the_model_wrappers_lookups(manager):
     assert [edge.edgeid for edge in model.get_edge_objects()] == [edge["edgeid"] for edge in GRAPH["edges"]]
 
 
+async def test_the_graph_managers_get_and_wkrms(manager):
+    model = await manager.get(GRAPH["graphid"])
+    assert model is manager.load_graph(GRAPH["graphid"])
+    [(name, wkrm)] = manager.wkrms.items()
+    assert wkrm.graph_id == GRAPH["graphid"] and name == wkrm.model_class_name
+    assert await manager.get(name) is model
+
+
+async def test_scopes_and_flattened(manager):
+    scoped_id = "0b0b0b0b-0000-4000-8000-0000000000ff"
+    scoped = {
+        **RESOURCE,
+        "resourceinstance": {**RESOURCE["resourceinstance"], "resourceinstanceid": scoped_id},
+        "tiles": [{**tile, "resourceinstance_id": scoped_id} for tile in RESOURCE["tiles"]],
+        "__scopes": ["public"],
+    }
+    manager.register_resource(scoped)
+    resource = await manager.getResource(scoped_id, lazy=False)
+    assert resource._i.scopes == ["public"]
+    names = resource._i.get_values_at_path("name")
+    assert [str(vm) for vm in await names.flattened()] == [str(vm) for vm in await names.get_value()]
+
+
+def test_a_static_collections_parent_and_skos_fields():
+    from alizarin.static_types import StaticCollection, StaticConcept
+
+    child = StaticConcept.from_value(None, "Child")
+    parent = StaticConcept.from_value(None, "Parent")
+    parent.children = [child]
+    collection = StaticCollection.create("Things", [parent])
+    assert collection.get_parent_id(child.id) == parent.id
+    assert collection.get_parent_id(parent.id) is None
+    assert (collection.uri, collection.altLabels, collection.scopeNotes, collection.nodeType) == (
+        None,
+        {},
+        {},
+        "ConceptScheme",
+    )
+
+
 async def test_the_model_wrappers_loaders(manager):
     model = manager.load_graph(GRAPH["graphid"])
     assert model.find_static(RESOURCE_ID).resourceinstance.resourceinstanceid == RESOURCE_ID

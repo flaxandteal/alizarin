@@ -38,10 +38,6 @@ class StaticNodeConfigBoolean implements INodeConfig {
   get trueLabel(): {[key: string]: string} {
     return this._wasm.trueLabel as {[key: string]: string};
   }
-
-  getLabel(value: boolean, language: string): string | undefined {
-    return this._wasm.getLabel(value, language) ?? undefined;
-  }
 }
 
 class StaticNodeConfigConcept implements INodeConfig {

@@ -38,7 +38,7 @@
       "ts": "BaseRenderer",
       "python": null,
       "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
       }
     },
     "BooleanViewModel": {
@@ -74,42 +74,35 @@
       "ts": "CardComponent",
       "python": null,
       "why": {
-        "python": "gap: TS's card components (js/cards.ts) have no Python counterpart"
+        "python": "ecosystem: internal to the TS ORM, not exported from js/main.ts"
       }
     },
     "CardInstanceViewModel": {
       "ts": null,
       "python": "CardInstanceViewModel",
       "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
       }
     },
     "CardListViewModel": {
       "ts": null,
       "python": "CardListViewModel",
       "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
       }
     },
     "CardViewModel": {
       "ts": null,
       "python": "CardViewModel",
       "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
       }
     },
     "Cleanable": {
       "ts": "Cleanable",
       "python": null,
       "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
-      }
-    },
-    "CollectionMutator": {
-      "ts": "CollectionMutator",
-      "python": null,
-      "why": {
-        "python": "gap: TS's collection editor (js/collectionMutator.ts); Python edits collections on core's RustRdmCollection"
+        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
       }
     },
     "ConceptListCacheEntry": {
@@ -211,7 +204,7 @@
       "ts": "ConfigurationOptions",
       "python": null,
       "why": {
-        "python": "gap: TS's GraphManager options class; no Python counterpart"
+        "python": "ecosystem: internal to the TS ORM, not exported from js/main.ts"
       }
     },
     "CoreCollection": {
@@ -316,7 +309,7 @@
       "ts": "FlatMarkdownRenderer",
       "python": null,
       "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
       }
     },
     "GeoJSONViewModel": {
@@ -369,17 +362,7 @@
         },
         {
           "ts": "get",
-          "python": null,
-          "why": {
-            "python": "gap: a model wrapper by model class name; Python's GraphManager looks models up by graph id (load_graph)"
-          }
-        },
-        {
-          "ts": "getGraph",
-          "python": null,
-          "why": {
-            "python": "gap: a loaded graph by id; no Python counterpart"
-          }
+          "python": "get"
         },
         {
           "ts": "getPruneTiles",
@@ -391,13 +374,6 @@
         {
           "ts": "getResource",
           "python": "getResource"
-        },
-        {
-          "ts": "graphs",
-          "python": null,
-          "why": {
-            "python": "gap: TS's loaded models by graph id, public; Python's are private"
-          }
         },
         {
           "ts": "initialize",
@@ -419,10 +395,7 @@
         },
         {
           "ts": "wkrms",
-          "python": null,
-          "why": {
-            "python": "gap: TS's models' metadata by graph id, public; Python's are private"
-          }
+          "python": "wkrms"
         },
         {
           "ts": null,
@@ -568,7 +541,7 @@
       "ts": "MarkdownRenderer",
       "python": null,
       "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
       }
     },
     "NodeConfigManager": {
@@ -681,10 +654,7 @@
         },
         {
           "ts": "flattened",
-          "python": null,
-          "why": {
-            "python": "gap: a nested list's values, resolved and flattened; no Python counterpart"
-          }
+          "python": "flattened"
         },
         {
           "ts": "forJson",
@@ -695,61 +665,12 @@
           "python": "get_value"
         },
         {
-          "ts": "ghostChildren",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
-          }
-        },
-        {
-          "ts": "initialize",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS sets a list's node and parent after constructing it; Python's constructor takes them"
-          }
-        },
-        {
           "ts": "isIterable",
           "python": "is_iterable"
         },
         {
-          "ts": "isOuter",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
-          }
-        },
-        {
           "ts": "isSingle",
           "python": "is_single"
-        },
-        {
-          "ts": "node",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
-          }
-        },
-        {
-          "ts": "parent",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
-          }
-        },
-        {
-          "ts": "parentValue",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
-          }
-        },
-        {
-          "ts": "parenttileId",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
-          }
         },
         {
           "ts": "push",
@@ -767,13 +688,6 @@
           "python": null,
           "why": {
             "python": "ecosystem: Python's list protocol on EditableList (del, pop, remove), recording the same edits (A-2)"
-          }
-        },
-        {
-          "ts": "tile",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
           }
         },
         {
@@ -796,13 +710,6 @@
           "why": {
             "ts": "ecosystem: TS builds its list from the backend's in its constructor"
           }
-        },
-        {
-          "ts": null,
-          "python": "matching_entries",
-          "why": {
-            "ts": "gap: core's matching_entries, on every binding's list, is wrapped by Python's ORM list only"
-          }
         }
       ]
     },
@@ -810,20 +717,13 @@
       "ts": "PseudoUnavailable",
       "python": null,
       "why": {
-        "python": "gap: TS's placeholder for a value that can't be read; no Python counterpart"
+        "python": "ecosystem: internal to the TS ORM, not exported from js/main.ts"
       }
     },
     "PseudoValue": {
       "ts": "PseudoValue",
       "python": "PseudoValue",
       "members": [
-        {
-          "ts": "accessed",
-          "python": null,
-          "why": {
-            "python": "gap: runtime state from core's snapshot; Python's ORM value lacks it (the native value has it, to_snapshot)"
-          }
-        },
         {
           "ts": "clear",
           "python": "clear"
@@ -897,27 +797,6 @@
           "python": "node"
         },
         {
-          "ts": "nodeid",
-          "python": null,
-          "why": {
-            "python": "gap: a shortcut for node.nodeid; Python reads node.nodeid"
-          }
-        },
-        {
-          "ts": "originalTile",
-          "python": null,
-          "why": {
-            "python": "gap: the tile as constructed; no Python counterpart"
-          }
-        },
-        {
-          "ts": "parent",
-          "python": null,
-          "why": {
-            "python": "gap: the resource view model holding the value; Python's is private (_parent_wkri)"
-          }
-        },
-        {
           "ts": "parentValue",
           "python": "parent_value"
         },
@@ -930,20 +809,6 @@
           "python": null,
           "why": {
             "python": "ecosystem: TS's loader behind getValue, which Python's get_value does itself (A-2)"
-          }
-        },
-        {
-          "ts": "valueLoaded",
-          "python": null,
-          "why": {
-            "python": "gap: runtime state from core's snapshot; Python's ORM value lacks it (the native value has it, to_snapshot)"
-          }
-        },
-        {
-          "ts": null,
-          "python": "is_collector",
-          "why": {
-            "ts": "gap: a shortcut for node.is_collector; TS reads node.is_collector"
           }
         }
       ]
@@ -968,20 +833,6 @@
           "python": "clear"
         },
         {
-          "ts": "clearCollection",
-          "python": null,
-          "why": {
-            "python": "gap: drop a loaded collection; no Python counterpart"
-          }
-        },
-        {
-          "ts": "collections",
-          "python": null,
-          "why": {
-            "python": "gap: TS's loaded collections, public; no Python counterpart"
-          }
-        },
-        {
           "ts": "hasCollection",
           "python": "has_collection"
         },
@@ -995,7 +846,7 @@
       "ts": "Renderer",
       "python": null,
       "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
       }
     },
     "ResourceInstanceCacheEntry": {
@@ -1084,6 +935,14 @@
           "python": "discard"
         },
         {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
           "ts": "forDisplayJson",
           "python": "for_display_json"
         },
@@ -1130,20 +989,6 @@
         {
           "ts": "toString",
           "python": "__str__"
-        },
-        {
-          "ts": null,
-          "python": "describeField",
-          "why": {
-            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
-          }
-        },
-        {
-          "ts": null,
-          "python": "describeFieldGroup",
-          "why": {
-            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
-          }
         }
       ]
     },
@@ -1182,13 +1027,6 @@
         {
           "ts": "ensureTilesLoaded",
           "python": "ensure_tiles_loaded"
-        },
-        {
-          "ts": "entries",
-          "python": null,
-          "why": {
-            "python": "gap: can't work in TS (the root's Proxy reads `entries` as a child); to fix or remove there (A-2)"
-          }
         },
         {
           "ts": "fetchNodegroupTiles",
@@ -1242,22 +1080,8 @@
           "python": "has_pseudo"
         },
         {
-          "ts": "keys",
-          "python": null,
-          "why": {
-            "python": "gap: can't work in TS (the root's Proxy reads `keys` as a child); to fix or remove there (A-2)"
-          }
-        },
-        {
           "ts": "loadNodes",
           "python": "load_nodes"
-        },
-        {
-          "ts": "metadata",
-          "python": null,
-          "why": {
-            "python": "gap: TS keeps the resource's metadata; Python doesn't"
-          }
         },
         {
           "ts": "model",
@@ -1293,10 +1117,7 @@
         },
         {
           "ts": "scopes",
-          "python": null,
-          "why": {
-            "python": "gap: TS keeps the resource's scopes; Python doesn't"
-          }
+          "python": "scopes"
         },
         {
           "ts": "setDefaultPseudo",
@@ -1316,13 +1137,6 @@
         {
           "ts": "setPseudo",
           "python": "set_pseudo"
-        },
-        {
-          "ts": "values",
-          "python": null,
-          "why": {
-            "python": "gap: can't work in TS (the root's Proxy reads `values` as a child); to fix or remove there (A-2)"
-          }
         },
         {
           "ts": "wasmWrapper",
@@ -1388,7 +1202,7 @@
           "ts": null,
           "python": "traversal_mode",
           "why": {
-            "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+            "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
           }
         },
         {
@@ -1399,13 +1213,6 @@
           }
         }
       ]
-    },
-    "ResourceInstanceWrapperCore": {
-      "ts": null,
-      "python": "ResourceInstanceWrapperCore",
-      "why": {
-        "ts": "gap: a Python helper beside ResourceInstanceWrapper; no TS counterpart"
-      }
     },
     "ResourceModelWrapper": {
       "ts": "ResourceModelWrapper",
@@ -1474,13 +1281,6 @@
         {
           "ts": "getEdges",
           "python": "get_edges"
-        },
-        {
-          "ts": "getGraphId",
-          "python": null,
-          "why": {
-            "python": "gap: a shortcut; Python reads graph.graphid"
-          }
         },
         {
           "ts": "getNodeIdFromAlias",
@@ -1635,20 +1435,6 @@
         },
         {
           "ts": null,
-          "python": "create_pseudo_value",
-          "why": {
-            "ts": "gap: TS makes pseudo values inside its instance wrapper; no model-level counterpart"
-          }
-        },
-        {
-          "ts": null,
-          "python": "export_graph",
-          "why": {
-            "ts": "gap: the model's graph as pruned; TS reads `graph`"
-          }
-        },
-        {
-          "ts": null,
           "python": "from_graph_id",
           "why": {
             "ts": "ecosystem: Python's constructor from a registered graph; TS's model wrappers come from GraphManager.get"
@@ -1660,13 +1446,25 @@
       "ts": null,
       "python": "RootCardViewModel",
       "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
       }
     },
     "SemanticViewModel": {
       "ts": "SemanticViewModel",
       "python": "SemanticViewModel",
       "members": [
+        {
+          "ts": "describeField",
+          "python": "describe_field"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describe_field_group"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
         {
           "ts": "then",
           "python": "then"
@@ -1678,27 +1476,6 @@
         {
           "ts": "toString",
           "python": "__str__"
-        },
-        {
-          "ts": null,
-          "python": "describe_field",
-          "why": {
-            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
-          }
-        },
-        {
-          "ts": null,
-          "python": "describe_field_group",
-          "why": {
-            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
-          }
-        },
-        {
-          "ts": null,
-          "python": "for_json",
-          "why": {
-            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
-          }
         }
       ]
     },
@@ -1736,10 +1513,7 @@
       "members": [
         {
           "ts": "altLabels",
-          "python": null,
-          "why": {
-            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
-          }
+          "python": "altLabels"
         },
         {
           "ts": "concepts",
@@ -1750,22 +1524,8 @@
           "python": "create"
         },
         {
-          "ts": "ensureInCache",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS puts its collection into core's cache on demand; Python's CoreCollection reads it there"
-          }
-        },
-        {
           "ts": "fromConceptScheme",
           "python": "from_concept_scheme"
-        },
-        {
-          "ts": "getAncestors",
-          "python": null,
-          "why": {
-            "python": "gap: concept hierarchy on TS's collection; Python's is core's (RustRdmCache.get_parent_id)"
-          }
         },
         {
           "ts": "getConceptByValue",
@@ -1776,18 +1536,8 @@
           "python": "get_concept_value"
         },
         {
-          "ts": "getParent",
-          "python": null,
-          "why": {
-            "python": "gap: concept hierarchy on TS's collection; Python's is core's (RustRdmCache.get_parent_id)"
-          }
-        },
-        {
           "ts": "getParentId",
-          "python": null,
-          "why": {
-            "python": "gap: concept hierarchy on TS's collection; Python's is core's (RustRdmCache.get_parent_id)"
-          }
+          "python": "get_parent_id"
         },
         {
           "ts": "id",
@@ -1795,10 +1545,7 @@
         },
         {
           "ts": "nodeType",
-          "python": null,
-          "why": {
-            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
-          }
+          "python": "nodeType"
         },
         {
           "ts": "prefLabels",
@@ -1806,10 +1553,7 @@
         },
         {
           "ts": "scopeNotes",
-          "python": null,
-          "why": {
-            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
-          }
+          "python": "scopeNotes"
         },
         {
           "ts": "toString",
@@ -1817,10 +1561,7 @@
         },
         {
           "ts": "uri",
-          "python": null,
-          "why": {
-            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
-          }
+          "python": "uri"
         }
       ]
     },
@@ -1948,13 +1689,6 @@
         {
           "ts": "falseLabel",
           "python": "falseLabel"
-        },
-        {
-          "ts": "getLabel",
-          "python": null,
-          "why": {
-            "python": "gap: a boolean's label in a language; no Python counterpart"
-          }
         },
         {
           "ts": "i18n_properties",
@@ -2279,7 +2013,7 @@
       "ts": "Widget",
       "python": null,
       "why": {
-        "python": "gap: TS's card components (js/cards.ts) have no Python counterpart"
+        "python": "ecosystem: internal to the TS ORM, not exported from js/main.ts"
       }
     }
   }

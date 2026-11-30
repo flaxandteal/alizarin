@@ -3,7 +3,6 @@ import * as interfaces from "./interfaces";
 import { RDM } from "./rdm";
 import { ResourceModelWrapper, createWKRM, getWKRMClass, graphManager, staticStore, StaticStore, GraphManager, GraphMutator, getWasmTimings } from "./graphManager";
 import * as staticTypes from "./static-types";
-import { CollectionMutator } from "./collectionMutator";
 import { buildGraphFromModelCsvs, validateModelCsvs, buildResourcesFromBusinessCsv, composeResourceLayers } from "./csvModelLoader";
 import type { CsvModelDiagnostic, CsvModelBuildResult, BusinessDataResult, ComposedResourceResult } from "./csvModelLoader";
 import { resourceLifecycleState, transitionResourceLifecycle } from "./lifecycle";
@@ -105,8 +104,6 @@ export {
   parseSkosXmlToCollection,
   collectionToSkosXml,
   collectionsToSkosXml,
-  // Collection mutator
-  CollectionMutator,
   // CSV model loader
   buildGraphFromModelCsvs,
   validateModelCsvs,

@@ -238,13 +238,6 @@ class PseudoValue(Generic[VM]):
         return False
 
     @property
-    def is_collector(self) -> bool:
-        """Check if this is a collector node."""
-        if self._rust:
-            return self._rust.is_collector
-        return False
-
-    @property
     def independent(self) -> bool:
         """Check if this tile is independent (not inherited from parent)."""
         if self._rust:
@@ -572,39 +565,19 @@ class PseudoList(List[PseudoValue[VM]], Generic[VM]):
         """How the ORM names this list field's group, in brackets: as TypeScript's."""
         return _describe_field_group(self._parent_model, self._node(), True)
 
-    def matching_entries(
-        self,
-        parent_tile_id: Optional[str],
-        nodegroup_id: Optional[str],
-        parent_nodegroup_id: Optional[str] = None,
-    ) -> List[PseudoValue[VM]]:
+    async def flattened(self) -> List[Any]:
         """
-        Filter entries matching the given tile and nodegroup context.
-
-        This is critical for the inner/outer value filtering pattern.
-        NOW CALLS RUST - single source of truth.
-
-        Args:
-            parent_tile_id: The parent tile ID to match against
-            nodegroup_id: The nodegroup ID to match against
-            parent_nodegroup_id: The parent's nodegroup ID (used to distinguish same vs different nodegroup children)
-
-        Returns:
-            List of matching PseudoValue objects
+        Every value, resolved and flattened one level: a list-valued node's
+        per-tile lists (`[[a, b], [c]]`) become `[a, b, c]`; None dropped. As
+        TypeScript's flattened (C6).
         """
-        # Rust is the single source of truth for matching_entries
-        if self._rust is None:
-            raise RuntimeError(
-                "matching_entries requires Rust backing. "
-                "PseudoList must be created via from_rust() or have a valid _rust attribute."
-            )
-
-        rust_matches = self._rust.matching_entries(parent_tile_id, nodegroup_id, parent_nodegroup_id)
-        # Wrap the results
-        return [
-            PseudoValue.from_rust(rv, parent_wkri=self._parent_wkri, model=self._parent_model)
-            for rv in rust_matches
-        ]
+        out: List[Any] = []
+        for entry in await self.get_value():
+            if isinstance(entry, list):
+                out.extend(item for item in entry if item is not None)
+            elif entry is not None:
+                out.append(entry)
+        return out
 
     async def sorted(self) -> List[Any]:
         """

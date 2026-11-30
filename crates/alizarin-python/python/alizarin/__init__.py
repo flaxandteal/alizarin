@@ -265,7 +265,6 @@ def load_model(graph_id: str, default_allow: bool) -> ResourceModelWrapper:
 
 from .instance_wrapper import (
     ResourceInstanceWrapper,
-    ResourceInstanceWrapperCore,
     GetMeta,
 )
 
@@ -547,7 +546,6 @@ __all__ = [
     "load_model",
     # Instance Wrapper
     "ResourceInstanceWrapper",
-    "ResourceInstanceWrapperCore",
     "GetMeta",
     # Node Config
     "INodeConfig",

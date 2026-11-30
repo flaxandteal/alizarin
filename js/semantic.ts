@@ -58,6 +58,15 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     return null;
   }
 
+  // As every view model, and Python's SemanticViewModel.
+  describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null);
+  describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
+
+  /** The children's values, as toObject gives them. */
+  async forJson() {
+    return this.toObject();
+  }
+
   constructor(
     parentWkri: IRIVM<any> | null,
     tile: StaticTile | null,

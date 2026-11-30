@@ -474,17 +474,6 @@ class StaticCollection {
   private _syncedToRustCache: boolean = false;
 
   /**
-   * Ensure this collection is synced to the Rust RDM cache.
-   * This is called automatically by hierarchy methods, but can be called
-   * explicitly to pre-sync collections before label resolution.
-   * @throws Error if WASM is not initialized
-   */
-  ensureInCache?(): void {
-    getRdmCache(); // Ensures WASM is initialized and cache exists
-    this._ensureInRustCache();
-  }
-
-  /**
    * Get the parent concept ID for a given concept.
    * Uses the Rust RDM cache for hierarchy lookups.
    * @returns The parent concept ID, or null if no parent (top-level concept)
@@ -494,36 +483,6 @@ class StaticCollection {
     const cache = getRdmCache();
     this._ensureInRustCache();
     return cache.getParentId(this.id, conceptId) ?? null;
-  }
-
-  /**
-   * Get the parent concept for a given concept.
-   * @returns The parent concept, or null if no parent
-   */
-  getParent?(conceptId: string): StaticConcept | null {
-    const parentId = this.getParentId?.(conceptId);
-    return parentId ? this.__allConcepts[parentId] ?? null : null;
-  }
-
-  /**
-   * Get all ancestor concepts for a given concept (parent, grandparent, etc).
-   * Returns in order from immediate parent to root.
-   */
-  getAncestors?(conceptId: string): StaticConcept[] {
-    const ancestors: StaticConcept[] = [];
-    let currentId: string | null = conceptId;
-
-    while (currentId) {
-      const parentId = this.getParentId?.(currentId);
-      if (!parentId) break;
-      const parent = this.__allConcepts[parentId];
-      if (parent) {
-        ancestors.push(parent);
-      }
-      currentId = parentId;
-    }
-
-    return ancestors;
   }
 
   /**

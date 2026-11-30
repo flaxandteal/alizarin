@@ -7,6 +7,7 @@ export { isValidUuid };
 
 class ReferenceDataManager {
   archesClient: ArchesClient;
+  /** @internal Each collection retrieved or added, by id. */
   collections: Map<string, Promise<StaticCollection>>;
 
   constructor(archesClient: ArchesClient) {
@@ -38,20 +39,6 @@ class ReferenceDataManager {
    */
   hasCollection(id: string): boolean {
     return this.collections.has(id);
-  }
-
-  /**
-   * Clear a specific collection from cache.
-   * Also clears from the Rust RDM cache if available.
-   */
-  clearCollection(id: string): void {
-    this.collections.delete(id);
-    // Also clear from Rust cache
-    try {
-      getRdmCache().removeCollection(id);
-    } catch {
-      // Ignore errors - cache may not be initialized yet
-    }
   }
 
   /**

@@ -51,7 +51,7 @@ function createTestWrapper(graph: StaticGraph): ResourceModelWrapper<any> {
 // loaded, so the value is independent.
 function makePseudo(node: StaticNode, tile: StaticTile | null, _value: any, parent: any): PseudoValue<any> {
   const model: ResourceModelWrapper<any> = parent.__;
-  const instance = createInstanceWrapperForModel(model.getGraphId());
+  const instance = createInstanceWrapperForModel(model.wkrm.graphId);
   const loadable = tile && model.getNodegroupObjects().has(tile.nodegroup_id);
   loadTiles(instance, loadable ? [JSON.parse(JSON.stringify(tile))] : []);
   const value = instance.makePseudoValue(node.alias, tile?.tileid ?? null, true, true);
@@ -211,7 +211,6 @@ describe('Pseudos', () => {
       // tile comes from WasmPseudoValue now, may not be identical object
       expect(pseudo.tile).toBeTruthy();
       expect(pseudo.parent).toBe(parent);
-      expect(pseudo.accessed).toBe(false);
       expect(pseudo.datatype).toBe('string');
       expect(pseudo.independent).toBe(false);
     });
@@ -791,7 +790,6 @@ describe('Pseudos', () => {
       expect(list.parent).toBe(parent);
       expect(list.tile).toBeUndefined();
       expect(list.parenttileId).toBeUndefined();
-      expect(list.ghostChildren).toBeInstanceOf(Set);
     });
 
     it('should throw error when trying to initialize with array node', () => {

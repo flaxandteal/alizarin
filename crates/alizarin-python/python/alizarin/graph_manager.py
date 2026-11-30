@@ -437,6 +437,20 @@ class GraphManager:
             self._models[graph_id] = ResourceModelWrapper.from_graph_id(graph_id, default_allow)
         return self._models[graph_id]
 
+    async def get(self, model: str, default_allow: Optional[bool] = None) -> Any:
+        """The ResourceModelWrapper for a model class name or graph id, as
+        load_graph gives it: TypeScript's graphManager.get."""
+        return self.load_graph(model, default_allow)
+
+    @property
+    def wkrms(self) -> Dict[str, WKRM]:
+        """Each registered model's metadata, by model class name, as
+        TypeScript's graphManager.wkrms."""
+        return {
+            self._model_class_name(graph_id): WKRM.from_meta(self._graphs[graph_id].meta)
+            for graph_id in self._graph_ids
+        }
+
     def _model_class_name(self, graph_id: str) -> str:
         """A registered graph's model class name, as WKRM gives it."""
         from . import get_graph_json

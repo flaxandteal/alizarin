@@ -1,10 +1,12 @@
 """
-Tests for PseudoList.matching_entries
+Tests for the native list's matching_entries (RustPseudoList, core's), on
+lists the ORM builds
 
 Ports tests from tests/matching_entries_test.rs
 Tests the fix for the registry names issue where inner values need to be filtered
 by their parent tile context.
 """
+import json
 from typing import Optional
 
 import pytest
@@ -81,20 +83,20 @@ def test_matching_entries_filters_by_parent_tile():
     )
 
     # Query for tile A - should only get value from tile A
-    matches_a = pseudo_list.matching_entries(
+    matches_a = pseudo_list._rust.matching_entries(
         parent_tile_id="tile-outer-a",
         nodegroup_id=nodegroup_id
     )
     assert len(matches_a) == 1, "Should only match one value for tile A"
-    assert matches_a[0].tile.tileid == "tile-outer-a", "Should match value from tile A"
+    assert matches_a[0].tile_id == "tile-outer-a", "Should match value from tile A"
 
     # Query for tile B - should only get value from tile B
-    matches_b = pseudo_list.matching_entries(
+    matches_b = pseudo_list._rust.matching_entries(
         parent_tile_id="tile-outer-b",
         nodegroup_id=nodegroup_id
     )
     assert len(matches_b) == 1, "Should only match one value for tile B"
-    assert matches_b[0].tile.tileid == "tile-outer-b", "Should match value from tile B"
+    assert matches_b[0].tile_id == "tile-outer-b", "Should match value from tile B"
 
 
 def test_matching_entries_handles_child_tiles():
@@ -128,7 +130,7 @@ def test_matching_entries_handles_child_tiles():
     )
 
     # Query for outer tile - should get child tiles A and B, not unrelated
-    matches = pseudo_list.matching_entries(
+    matches = pseudo_list._rust.matching_entries(
         parent_tile_id="tile-outer",
         nodegroup_id=inner_nodegroup
     )
@@ -136,7 +138,7 @@ def test_matching_entries_handles_child_tiles():
     assert len(matches) == 2, "Should match both child tiles pointing to outer tile"
 
     # Verify we got the right tiles
-    tile_ids = [m.tile.tileid for m in matches]
+    tile_ids = [m.tile_id for m in matches]
     assert "tile-child-a" in tile_ids
     assert "tile-child-b" in tile_ids
     assert "tile-unrelated" not in tile_ids
@@ -171,14 +173,14 @@ def test_matching_entries_handles_root_level():
     )
 
     # Query at root level (no parent tile) - should get only root tiles
-    matches = pseudo_list.matching_entries(
+    matches = pseudo_list._rust.matching_entries(
         parent_tile_id=None,  # No parent tile = root query
         nodegroup_id=nodegroup_id
     )
 
     assert len(matches) == 2, "Should match only root-level tiles"
 
-    tile_ids = [m.tile.tileid for m in matches]
+    tile_ids = [m.tile_id for m in matches]
     assert "tile-root-a" in tile_ids
     assert "tile-root-b" in tile_ids
     assert "tile-child" not in tile_ids
@@ -210,13 +212,13 @@ def test_matching_entries_requires_nodegroup_match():
     )
 
     # Query for nodegroup A - should only get value from nodegroup A
-    matches = pseudo_list.matching_entries(
+    matches = pseudo_list._rust.matching_entries(
         parent_tile_id=None,
         nodegroup_id=nodegroup_a
     )
 
     assert len(matches) == 1, "Should only match values in requested nodegroup"
-    assert matches[0].tile.nodegroup_id == nodegroup_a, "Should match value from nodegroup A"
+    assert json.loads(matches[0].get_tile_json())["nodegroup_id"] == nodegroup_a, "Should match value from nodegroup A"
 
 
 def test_registry_names_regression():
@@ -251,24 +253,24 @@ def test_registry_names_regression():
     )
 
     # Query for names[0]'s tile - should get exactly 1 value
-    matches_0 = pseudo_list.matching_entries(
+    matches_0 = pseudo_list._rust.matching_entries(
         parent_tile_id="name-tile-0",
         nodegroup_id=names_nodegroup
     )
 
     assert len(matches_0) == 1, \
         f"REGRESSION: names[0].name_use_type should return exactly 1 value, not {len(matches_0)}"
-    assert matches_0[0]._value == "Primary", "names[0].name_use_type should be 'Primary'"
+    assert matches_0[0].tile_id == "name-tile-0", "names[0].name_use_type should be its own ('Primary')"
 
     # Query for names[1]'s tile - should get exactly 1 value
-    matches_1 = pseudo_list.matching_entries(
+    matches_1 = pseudo_list._rust.matching_entries(
         parent_tile_id="name-tile-1",
         nodegroup_id=names_nodegroup
     )
 
     assert len(matches_1) == 1, \
         f"REGRESSION: names[1].name_use_type should return exactly 1 value, not {len(matches_1)}"
-    assert matches_1[0]._value == "Alternative", "names[1].name_use_type should be 'Alternative'"
+    assert matches_1[0].tile_id == "name-tile-1", "names[1].name_use_type should be its own ('Alternative')"
 
 
 if __name__ == '__main__':

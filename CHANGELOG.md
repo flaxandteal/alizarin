@@ -42,8 +42,41 @@ entries is tracked in `PARITY-RESEARCH.md`.
     `get_node_id_from_alias`, `get_node_object_from_id`, `get_edge_objects`
     and `as_tree`.
   - On a pseudo value: `get_parent_tile_id`.
+- The two ORMs' kept members are now on both:
+  - Python's GraphManager has `get` (a model by class name or graph id, as
+    TS's) and `wkrms`.
+  - Python's instance wrapper has `scopes`.
+  - Python's `PseudoList` has `flattened()`.
+  - Python's `StaticCollection` has `get_parent_id`, and core's SKOS fields
+    (`uri`, `altLabels`, `scopeNotes`, `nodeType`), as TS's.
+  - TS's semantic and resource view models have `describeField` and
+    `describeFieldGroup`, and the semantic one has `forJson` (its children,
+    as `toObject`), as Python's and every other view model do.
 - `asTree` is core's (`GraphModelAccess::alias_tree`), on every binding's
   model wrapper; the TS ORM's `asTree` calls it, with unchanged output.
+
+### Removed
+ORM members that nothing used: no consumer we know of, nothing in alizarin
+but their own tests. Each can come back, on both ORMs, if anyone needs it.
+- **Breaking** (TS): `CollectionMutator`. Collections are edited through
+  core's RDM editing on every binding.
+- **Breaking** (TS):
+  - `PseudoValue.accessed`, `valueLoaded`, `originalTile` and `nodeid`
+    (`node.nodeid` remains).
+  - `GraphManager.getGraph`, `ReferenceDataManager.clearCollection`, and
+    `ResourceModelWrapper.getGraphId` (`wkrm.graphId` remains).
+  - The instance wrapper's `metadata`, `keys`, `values` and `entries`. The
+    last three couldn't work.
+  - `PseudoList.ghostChildren`, `StaticNodeConfigBoolean.getLabel`, and
+    `StaticCollection.getParent`, `getAncestors` and `ensureInCache`.
+- **Breaking** (Python):
+  - `ResourceModelWrapper.create_pseudo_value` and `export_graph`.
+  - `PseudoValue.is_collector` (`node.is_collector` remains).
+  - The ORM list's `matching_entries`: the native list's remains.
+  - The `ResourceInstanceWrapperCore` class (`matches_semantic_child`).
+- Internal, not API: TS `PseudoValue.parent`, the PseudoList's node, parent
+  and tile fields, `GraphManager.graphs` and `ReferenceDataManager.collections`
+  are marked `@internal`. They remain, for the ORM's own classes.
 
 ### Fixed
 - Python: `str(resource)` and `for_json()` on a retrieved resource raised,

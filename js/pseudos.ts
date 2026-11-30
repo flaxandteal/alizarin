@@ -57,7 +57,7 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
   // The Rust backing - all state lives here
   private _wasm: WasmPseudoValue;
 
-  // JS-specific: parent IRIVM reference (needed for getViewModel)
+  /** @internal The resource view model holding this value (needed for getViewModel). */
   parent: IRIVM<any> | null;
 
   // JS-specific: parent PseudoValue for traversal
@@ -122,23 +122,8 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     this._snapshot = null;
   }
 
-  get valueLoaded(): boolean | undefined {
-    const v = this.getSnapshot().valueLoaded;
-    if (v === undefined) return undefined;
-    return v;
-  }
-
-  get accessed(): boolean {
-    return this.getSnapshot().accessed;
-  }
-
   get independent(): boolean {
     return this.getSnapshot().independent;
-  }
-
-  get originalTile(): StaticTile | null {
-    // Original tile is same as tile at construction - Rust tracks this
-    return this._wasm.tile;
   }
 
   // The node itself (StaticNode fields: nodeid, alias, config...), on every
@@ -148,10 +133,6 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
       this._node = this._wasm.node;
     }
     return this._node!;
-  }
-
-  get nodeid(): string {
-    return this.getSnapshot().nodeId;
   }
 
   // Inner/outer pattern
@@ -376,12 +357,18 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
 }
 
 class PseudoList extends Array implements IPseudo {
+  // Set by initialize and read by the ORM's own classes; not API.
+  /** @internal */
   node: StaticNode | undefined = undefined;
+  /** @internal */
   parent: IRIVM<any> | null | undefined = undefined;
+  /** @internal */
   parentValue: PseudoValue<any> | null = null;
+  /** @internal */
   tile: StaticTile | undefined;
+  /** @internal */
   parenttileId: string | undefined;
-  ghostChildren: Set<PseudoValue<any>> | null = null;
+  /** @internal */
   isOuter: boolean = false;
   /** Whether this list represents a cardinality-1 node (should unwrap to single value in forJson) */
   isSingle: boolean = false;
@@ -496,6 +483,7 @@ class PseudoList extends Array implements IPseudo {
   }
 
   // Otherwise interferes with Array methods;
+  /** @internal */
   initialize(node: StaticNode, parent: IRIVM<any> | null) {
     this.node = node;
     if (Array.isArray(this.node)) {
@@ -507,7 +495,6 @@ class PseudoList extends Array implements IPseudo {
     this.parent = parent;
     this.tile = undefined;
     this.parenttileId = undefined;
-    this.ghostChildren = new Set();
   }
 
   async forJson(): Promise<{[key: string]: any}[] | {[key: string]: any} | null> {

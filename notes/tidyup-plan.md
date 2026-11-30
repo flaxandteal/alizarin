@@ -43,8 +43,12 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
       `keys`/`values`/`entries` can't work (fix or remove, with the removals).
 - [x] A-5 (guard the ORM classes): `tests/orm-parity.json`, every ORM class
       and member on both sides, 51 gaps recorded with reasons.
-- [ ] The ORM manifest's 51 gaps: decide each (wrap, or remove from the
-      side that has it).
+- [x] The ORM manifest's 51 gaps, by the rule: anything kept is on both
+      ORMs; anything no consumer or ORM uses is removed (to restore if
+      needed); alizarin-only plumbing is `@internal`. 10 remain:
+- [ ] Card traversal on both ORMs, over core's `CardIndex` (Python's card
+      mode is a JSON snapshot today; TS has none).
+- [ ] TS's renderers (used by starches, coral-hav) to Python, through core.
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does
       (`set_inner`, `add_value` gaps from 1).
 - [ ] Scheduled removals: NAPI `buildGraphFromCsvs`,

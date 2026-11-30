@@ -56,6 +56,10 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     this.$?.discardEdits();
   }
 
+  // As every view model, and Python's ResourceInstanceViewModel.
+  describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null);
+  describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
+
   // Each is null when there is none (not retrieved, or not computed), on
   // either backend: WASM's descriptors give null, NAPI's omit the key.
   async getName(retrieveIfNeeded: boolean=false): Promise<string | null> {

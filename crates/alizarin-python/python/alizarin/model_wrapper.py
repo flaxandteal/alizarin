@@ -328,40 +328,6 @@ class ResourceModelWrapper(Generic[RIVM]):
         """
         return self._rust_model.get_nodegroup_name(nodegroup_id)
 
-    def create_pseudo_value(
-        self,
-        alias: Optional[str],
-        tile: Any,
-        parent: Any,
-    ) -> Any:
-        """
-        Create a pseudo value for a node.
-
-        Args:
-            alias: Node alias
-            tile: Tile data
-            parent: Parent pseudo
-
-        Returns:
-            New PseudoValue instance
-        """
-        from .pseudos import create_pseudo_value
-
-        node = None
-        if alias:
-            node = self.get_node_object_from_alias(alias)
-
-        if node is None:
-            raise ValueError(f"Node not found for alias: {alias}")
-
-        return create_pseudo_value(
-            node=node,
-            tile=tile,
-            value=None,
-            parent_pseudo=parent,
-            model=self,
-        )
-
     def get_collections(self, accessible_only: bool = False) -> List[str]:
         """
         Get all unique collection IDs from concept nodes.
@@ -481,15 +447,6 @@ class ResourceModelWrapper(Generic[RIVM]):
         self.nodegroups = None
         self._nodes_by_alias = None
         self.build_nodes()
-
-    def export_graph(self) -> StaticGraph:
-        """
-        Export the current graph (after pruning, etc.).
-
-        Returns:
-            The current StaticGraph
-        """
-        return self.graph
 
     def get_root(self) -> Any:
         """

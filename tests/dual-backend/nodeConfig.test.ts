@@ -26,8 +26,6 @@ describe(`Node configs [${getBackend()} backend]`, () => {
   test("boolean config gives its labels", () => {
     const config: any = loadedManager().retrieve(BOOLEAN);
     expect(config).not.toBeNull();
-    expect(config.getLabel(true, 'en')).toBe('Yes');
-    expect(config.getLabel(false, 'ga')).toBe('No');
     expect(config.trueLabel).toEqual({ en: 'Yes' });
     expect(config.falseLabel).toEqual({ en: 'No' });
   });

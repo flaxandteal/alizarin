@@ -1,7 +1,7 @@
 /**
  * The TypeScript ORM's surface: each class in js/ and its public members
- * (methods, accessors and fields; not private, protected, `#` or
- * `_`-prefixed), read from the source with the TypeScript compiler, as the
+ * (methods, accessors and fields; not private, protected, `#`, `_`-prefixed
+ * or `@internal`), read from the source with the TypeScript compiler, as the
  * Python side's are (orm_surface.py).
  *
  * Used by tests/ormParity.test.ts and, through this file's output, by
@@ -27,6 +27,8 @@ function members(node, file) {
       continue;
     }
     if (ts.getCombinedModifierFlags(member) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
+    // Shared between the ORM's own classes, so not `private`, but not API.
+    if (ts.getJSDocTags(member).some((tag) => tag.tagName.text === "internal")) continue;
     const name = member.name.getText(file).replace(/^["']|["']$/g, "");
     if (!name.startsWith("_")) out.add(name);
   }

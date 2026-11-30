@@ -68,7 +68,6 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   private _pseudoCache: Map<string, any> = new Map();
   cache: {[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined;
   scopes?: string[];
-  metadata?: {[key: string]: string};
   private tilesLoaded: boolean = false;
   private pruneTiles: boolean = true;
 
@@ -100,7 +99,6 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     this._pseudoCache = new Map();
     this.cache = resource ? resource.__cache : undefined;
     this.scopes = resource ? resource.__scopes : undefined;
-    this.metadata = resource ? resource.metadata : undefined;
 
     // Set lazy mode (NAPI instance wrapper manages tiles internally)
     if (typeof this.wasmWrapper.setLazy === 'function') {
@@ -493,18 +491,6 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     return this._pseudoCache.entries()
   }
 
-  async keys() {
-    return (await this.getRootViewModel()).keys();
-  }
-
-  async values() {
-    return (await this.getRootViewModel()).values();
-  }
-
-  async entries() {
-    return (await this.getRootViewModel()).entries();
-  }
-
   async getRootViewModel(): Promise<SemanticViewModel> {
     const root = await this.getRoot();
     let value: IViewModel | null = null;
@@ -690,7 +676,6 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     this._pseudoCache.clear();
     this.cache = undefined;
     this.scopes = undefined;
-    this.metadata = undefined;
 
     // Release WASM-side memory
     this.wasmWrapper.release();
@@ -960,10 +945,6 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
 
   getChildNodeAliases(nodeId: string): string[] {
     return this._backend.getChildNodeAliases(nodeId);
-  }
-
-  getGraphId(): string {
-    return this._backend.getGraphId?.() ?? this.wkrm.graphId;
   }
 
   /** This model's own core model id. Its instances read through it, so two
@@ -1287,6 +1268,7 @@ class GraphManager {
   archesClient: ArchesClient;
   // These are hydrated graphs - for metadata-only versions
   // of graphs, using wkrms[*].meta
+  /** @internal Each loaded model, by graph id. */
   graphs: Map<string, ResourceModelWrapper<any>>;
   wkrms: Map<string, IWKRM>;
   defaultAllow: boolean = false;
@@ -1461,14 +1443,6 @@ class GraphManager {
       }
     }
     return graph.fromStaticResource(rivm, lazy, pruneTiles);
-  }
-
-  getGraph(graphId: string): StaticGraph {
-    const wrapper = this.graphs.get(graphId);
-    if (wrapper === undefined) {
-      throw Error(`Cannot find graph requested: ${graphId}`);
-    }
-    return wrapper.graph;
   }
 }
 

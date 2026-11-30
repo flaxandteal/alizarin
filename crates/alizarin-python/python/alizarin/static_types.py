@@ -1075,25 +1075,39 @@ class StaticCollection:
     id: str
     prefLabels: Dict[str, StaticValue]
     concepts: Dict[str, StaticConcept]
+    # As core's SkosCollection and TypeScript's StaticCollection.
+    uri: Optional[str] = None
+    altLabels: Dict[str, List[StaticValue]] = field(default_factory=dict)
+    scopeNotes: Dict[str, StaticValue] = field(default_factory=dict)
+    nodeType: str = "ConceptScheme"
     _all_concepts: Dict[str, StaticConcept] = field(default_factory=dict, repr=False)
     _values: Dict[str, StaticValue] = field(default_factory=dict, repr=False)
+    _parents: Dict[str, str] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         """Build value lookup cache."""
         self._all_concepts = {}
         self._values = {}
+        self._parents = {}
         self._index_concepts(self.concepts.values())
 
-    def _index_concepts(self, concepts: Any) -> None:
-        """Recursively index concepts and their values."""
+    def _index_concepts(self, concepts: Any, parent_id: Optional[str] = None) -> None:
+        """Recursively index concepts, their values and their parents."""
         for concept in concepts:
             self._all_concepts[concept.id] = concept
+            if parent_id is not None:
+                self._parents[concept.id] = parent_id
             for value in concept.prefLabels.values():
                 self._values[value.id] = value
                 value._concept = concept
                 value._concept_id = concept.id
             if concept.children:
-                self._index_concepts(concept.children)
+                self._index_concepts(concept.children, concept.id)
+
+    def get_parent_id(self, concept_id: str) -> Optional[str]:
+        """The concept's parent's id, or None at the top. As TypeScript's
+        getParentId."""
+        return self._parents.get(concept_id)
 
     def get_concept_value(self, value_id: str) -> Optional[StaticValue]:
         """Get a value by its ID."""
