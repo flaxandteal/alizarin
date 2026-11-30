@@ -474,6 +474,7 @@ function routes(): [string, string, () => any][] {
     () => (globalThis as any).__parityRegistry.populateCachesFromJson(`[${resourceText}]`, graph.graphid, true, false, false),
   ]);
   out.push(["resolvePath", "resolve_path:part", () => createInstanceWrapperForModel(graph.graphid).resolvePath("part")]);
+  out.push(["ResourceModelWrapper.asTree", "model:asTree", () => model.asTree()]);
   out.push([
     "populate maps",
     "populate:maps",

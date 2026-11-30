@@ -407,6 +407,49 @@ impl GraphModelAccess {
         ModelAccess::get_child_nodes(self, node_id).unwrap_or_default()
     }
 
+    /// The model's tree of aliases from the root: each node's children by
+    /// alias, a leaf as its datatype, a branch that isn't semantic with its
+    /// datatype under `_`, and a list-valued child (a collector of a
+    /// cardinality-n nodegroup of its own, or a `-list` datatype) in an
+    /// array. Every binding's model wrapper `asTree`.
+    pub fn alias_tree(&self) -> Result<serde_json::Value, String> {
+        let root = ModelAccess::get_root_node(self)?;
+        Ok(self
+            .alias_branch(&root)?
+            .unwrap_or_else(|| serde_json::Value::Object(Default::default())))
+    }
+
+    fn alias_branch(&self, node: &StaticNode) -> Result<Option<serde_json::Value>, String> {
+        let children = ModelAccess::get_child_nodes(self, &node.nodeid)?;
+        if children.is_empty() {
+            return Ok(None);
+        }
+        let mut branch = serde_json::Map::new();
+        for child in children.values() {
+            let own_list_nodegroup = child.is_collector
+                && child.nodegroup_id != node.nodegroup_id
+                && child
+                    .nodegroup_id
+                    .as_ref()
+                    .and_then(|id| self.get_nodegroups()?.get(id))
+                    .is_some_and(|ng| ng.cardinality.as_deref() == Some("n"));
+            let mut value = match self.alias_branch(child)? {
+                None => serde_json::Value::String(child.datatype.clone()),
+                Some(mut sub) => {
+                    if child.datatype != "semantic" {
+                        sub["_"] = serde_json::Value::String(child.datatype.clone());
+                    }
+                    sub
+                }
+            };
+            if own_list_nodegroup || child.datatype.ends_with("-list") {
+                value = serde_json::Value::Array(vec![value]);
+            }
+            branch.insert(child.alias.clone().unwrap_or_default(), value);
+        }
+        Ok(Some(serde_json::Value::Object(branch)))
+    }
+
     /// `node_id`'s children from the index built with the others: `None` if
     /// the caches aren't built.
     pub fn child_nodes_internal(&self, node_id: &str) -> Option<Arc<ChildNodes>> {

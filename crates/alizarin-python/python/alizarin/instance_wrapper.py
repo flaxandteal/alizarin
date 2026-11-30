@@ -19,6 +19,7 @@ from typing import (
     Tuple,
     TYPE_CHECKING,
     TypeVar,
+    Union,
 )
 
 if TYPE_CHECKING:
@@ -712,6 +713,108 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         (Layer 1) needs no clearing: core keeps it in step with its tiles."""
         self._pseudo_cache = {}
         self.value_cache = None
+
+    # =========================================================================
+    # Core's reads and lifecycle, as TypeScript's ResourceInstanceWrapper
+    # =========================================================================
+
+    def get_descriptors(self, update: bool = False) -> Dict[str, Any]:
+        """The resource's descriptors, computed from its tiles if `update` or
+        none are cached. As TypeScript's getDescriptors."""
+        return self._rust_core.get_descriptors(update)
+
+    def get_name(self, update: bool = False) -> str:
+        """The resource's name, from its descriptors (computed if none are
+        cached). As TypeScript's getName."""
+        self.get_descriptors(update)
+        return self._rust_core.get_name()
+
+    def get_values_at_path(
+        self, path: str, filter_tile_id: Optional[str] = None
+    ) -> Optional[Union[PseudoValue[Any], PseudoList[Any]]]:
+        """The values at a dot-separated alias path, from the loaded tiles
+        (`filter_tile_id`: only those under that parent tile). As
+        TypeScript's getValuesAtPath."""
+        rust_value = self._rust_core.get_values_at_path(path, filter_tile_id)
+        return wrap_rust_pseudo(rust_value, self.wkri, self.model)
+
+    async def get_view_models_at_path(self, path: str, filter_tile_id: Optional[str] = None) -> Any:
+        """The view models at a dot-separated alias path, fetching the
+        nodegroup's tiles first if they aren't loaded (and, for an on-load
+        derived target, its sources). None for a resource that has no id to
+        fetch by. As TypeScript's getViewModelsAtPath."""
+        nodegroup_id = self._rust_core.resolve_path(path)["nodegroupId"]
+        if not self._rust_core.is_nodegroup_loaded(nodegroup_id):
+            if not self._rust_core.get_resource_id():
+                return None
+            await self.fetch_nodegroups(self._rust_core.nodegroups_to_fetch(nodegroup_id) or [nodegroup_id])
+        pseudo = self.get_values_at_path(path, filter_tile_id)
+        if pseudo is None:
+            return None
+        return await pseudo.get_value()
+
+    async def ensure_tiles_loaded(self) -> None:
+        """Load the resource's tiles if none are: from the resource itself,
+        else the tile loader (alone, with no fallback), else core's resource
+        registry. As TypeScript's ensureTilesLoaded."""
+        if self._rust_core.tiles_loaded():
+            return
+        if self._resource is None and self._registry is not None:
+            self._rust_core.load_from_registry(self.resource_id, self._registry)
+            return
+        resource = self.resource
+        if resource is not None and resource.tiles:
+            self._rust_core.load_tiles_from_resource(
+                json.dumps(
+                    {
+                        "resourceinstance": resource.resourceinstance.to_dict(),
+                        "tiles": [self._tile_to_dict(tile) for tile in resource.tiles],
+                    }
+                )
+            )
+            return
+        if self._tile_loader is not None:
+            tiles = await self._tile_loader(None) or []
+            if tiles:
+                self._rust_core.append_tiles(
+                    json.dumps([tile if isinstance(tile, dict) else self._tile_to_dict(tile) for tile in tiles])
+                )
+            return
+        from .view_models import viewContext
+
+        resource_id = self._rust_core.get_resource_id() or self.resource_id
+        registry = viewContext.graphManager.registry if viewContext.graphManager else None
+        if resource_id and registry is not None and registry.has_full(resource_id):
+            self._rust_core.load_from_registry(resource_id, registry)
+
+    def to_display_json(self, language: Optional[str] = None) -> Any:
+        """The resource's tree with display strings in `language` (default:
+        the current language): core's, with the model's node configs and the
+        resource registry for related resources' names, as TypeScript's
+        forDisplayJson passes them."""
+        from . import get_current_language, get_graph_json
+        from .view_models import viewContext
+
+        node_configs = _alizarin_rust.RustNodeConfigManager()
+        node_configs.load_graph_json(get_graph_json(self.model.graph.graphid))
+        registry = self._registry
+        if registry is None and viewContext.graphManager:
+            registry = viewContext.graphManager.registry
+        return self._rust_core.to_display_json(node_configs, language or get_current_language(), registry)
+
+    def prune_resource_tiles(self) -> None:
+        """Drop the tiles of nodegroups the model doesn't permit. As
+        TypeScript's pruneResourceTiles."""
+        self._rust_core.prune_resource_tiles()
+
+    def release(self) -> None:
+        """Free everything loaded for this resource; the wrapper isn't to be
+        used after. As TypeScript's release."""
+        self.clear_caches()
+        self._pending_edits = []
+        self._pending_values = {}
+        self._rust_core.release()
+        self._resource = None
 
     def _tile_to_dict(self, tile: StaticTile) -> Dict[str, Any]:
         """

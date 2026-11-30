@@ -661,6 +661,12 @@
           "params": []
         },
         {
+          "wasm": "asTree",
+          "napi": "asTree",
+          "python": "as_tree",
+          "params": []
+        },
+        {
           "wasm": "graph",
           "napi": "graph",
           "python": "graph"

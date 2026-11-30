@@ -38,8 +38,10 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 - [x] The Python-only classes: `OntologyValidator` on every binding (JS's
       validated build is `buildGraphFromCsvWithOntology`); the semantic-child
       result removed, Python returning the child itself as JS does.
-- [ ] A-1, A-2 (Python ORM: wrap or give a reason), then A-5 (guard the ORM
-      classes).
+- [x] A-1, A-2 (Python ORM: wrap or give a reason): wrapped, `asTree` moved
+      into core, the rest recorded in PARITY-RESEARCH. Found: TS's
+      `keys`/`values`/`entries` can't work (fix or remove, with the removals).
+- [ ] A-5 (guard the ORM classes).
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does
       (`set_inner`, `add_value` gaps from 1).
 - [ ] Scheduled removals: NAPI `buildGraphFromCsvs`,

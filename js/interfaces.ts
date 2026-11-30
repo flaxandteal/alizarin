@@ -122,6 +122,8 @@ interface IModelWrapperBackend {
   getChildNodes(nodeId: string): Map<string, StaticNode> | Record<string, StaticNode>;
   getChildNodeAliases(nodeId: string): string[];
   getNodeIdFromAlias(alias: string): string;
+  /** The model's tree of aliases: core's. */
+  asTree(): {[key: string]: any};
 
   // Edge/nodegroup accessors
   getEdges(): Map<string, string[]> | Record<string, string[]>;

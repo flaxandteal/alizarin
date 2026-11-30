@@ -659,6 +659,10 @@ fn outputs() -> BTreeMap<String, String> {
             "rootNode": model.get_root_node().unwrap().nodeid,
         });
         put("model:lookups".into(), canonical(&lookups));
+        put(
+            "model:asTree".into(),
+            canonical(&model.alias_tree().unwrap()),
+        );
     }
 
     // A deny-by-default model's effective permissions after rules keyed by a

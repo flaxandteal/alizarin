@@ -31,6 +31,23 @@ entries is tracked in `PARITY-RESEARCH.md`.
   options, validator)` builds a graph validated against it, as Python's
   `build_graph_from_csv(..., ontology_validator=...)`. It's a separate
   function because wasm-bindgen can't take an optional object.
+- Python's ORM has TypeScript's reads and loaders, each over core:
+  - On the instance wrapper: `get_descriptors`, `get_name`,
+    `get_values_at_path`, `get_view_models_at_path`, `ensure_tiles_loaded`,
+    `prune_resource_tiles` and `release`.
+  - On the resource view model: `get_descriptors`, `get_name`, `get_slug`,
+    `get_description`, `get_map_popup` and `for_display_json`.
+  - On the model wrapper: `make_instance`, `from_static_resource`, `find`,
+    `find_static`, `load_full_resource`, `all_summaries`,
+    `get_node_id_from_alias`, `get_node_object_from_id`, `get_edge_objects`
+    and `as_tree`.
+  - On a pseudo value: `get_parent_tile_id`.
+- `asTree` is core's (`GraphModelAccess::alias_tree`), on every binding's
+  model wrapper; the TS ORM's `asTree` calls it, with unchanged output.
+
+### Fixed
+- Python: `str(resource)` and `for_json()` on a retrieved resource raised,
+  reading the model's class name and graph id with TypeScript's spelling.
 
 ### Deprecated
 - WASM's graph builders `pushNode`, `pushEdge`, `pushNodegroup`, `pushCard`

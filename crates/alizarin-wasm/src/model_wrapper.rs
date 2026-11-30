@@ -327,6 +327,19 @@ impl WASMResourceModelWrapper {
         })
     }
 
+    /// The model's tree of aliases (core's `alias_tree`), as NAPI's and
+    /// Python's.
+    #[wasm_bindgen(js_name = asTree)]
+    pub fn as_tree(&self) -> Result<JsValue, JsValue> {
+        self.with_core(|core| {
+            let tree = core
+                .model_access
+                .alias_tree()
+                .map_err(|e| JsValue::from_str(&e))?;
+            crate::js_json::to_value(&tree).map_err(|e| JsValue::from_str(&e.to_string()))
+        })
+    }
+
     #[wasm_bindgen(js_name = getNodeObjects)]
     pub fn get_node_objects(&mut self) -> Result<JsValue, JsValue> {
         self.with_core(|core| {

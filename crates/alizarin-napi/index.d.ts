@@ -904,6 +904,11 @@ export declare class NapiResourceModelWrapper {
   /** Get the root node of the graph. */
   getRootNode(): any
   /**
+   * The model's tree of aliases (core's `alias_tree`), as WASM's and
+   * Python's.
+   */
+  asTree(): any
+  /**
    * A pseudo node to navigate from: the root, or the node with `alias`.
    * Core's, as WASM and Python use.
    */

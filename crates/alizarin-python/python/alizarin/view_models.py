@@ -794,7 +794,7 @@ class ResourceInstanceViewModel:
     def __str__(self) -> str:
         if not self.__:
             return f"[Resource:{self.id}]"
-        return f"[{self.__.wkrm.modelClassName}:{self.id or '-'}]"
+        return f"[{self.__.wkrm.model_class_name}:{self.id or '-'}]"
 
     def __setattr__(self, key: str, value: Any) -> None:
         """
@@ -829,6 +829,51 @@ class ResourceInstanceViewModel:
         instance_wrapper = self.__dict__.get("_i")
         if instance_wrapper is not None:
             instance_wrapper.discard_edits()
+
+    # Each is None when there is none (not retrieved, or not computed), as
+    # TypeScript's.
+
+    async def get_descriptors(self, retrieve_if_needed: bool = False) -> Optional[Dict[str, Any]]:
+        """The resource's descriptors: its cache entry's, else core's, retrieving
+        the resource first if `retrieve_if_needed`. As TypeScript's getDescriptors."""
+        if self.__cacheEntry and self.__cacheEntry.descriptors:
+            return self.__cacheEntry.descriptors
+        if not self._i and retrieve_if_needed:
+            await self.retrieve()
+        if self._i:
+            return self._i.get_descriptors()
+        return None
+
+    async def get_name(self, retrieve_if_needed: bool = False) -> Optional[str]:
+        """As TypeScript's getName."""
+        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("name")
+
+    async def get_slug(self, retrieve_if_needed: bool = False) -> Optional[str]:
+        """As TypeScript's getSlug."""
+        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("slug")
+
+    async def get_description(self, retrieve_if_needed: bool = False) -> Optional[str]:
+        """As TypeScript's getDescription."""
+        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("description")
+
+    async def get_map_popup(self, retrieve_if_needed: bool = False) -> Optional[str]:
+        """As TypeScript's getMapPopup."""
+        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("map_popup")
+
+    async def for_display_json(self, cascade: bool = False, language: Optional[str] = None) -> Any:
+        """
+        As for_json, with display strings (labels, not tile data) in `language`
+        (default: the current language). As TypeScript's forDisplayJson.
+        """
+        result = await self.for_json()
+        if cascade:
+            if not self._i:
+                await self.retrieve()
+                if not self._i:
+                    raise ValueError("Could not retrieve resource")
+            await self._i.ensure_tiles_loaded()
+            result["root"] = self._i.to_display_json(language)
+        return result
 
     def describeField(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
@@ -900,8 +945,8 @@ class ResourceInstanceViewModel:
         meta = await getMeta(self) if getMeta else None
         self.__cacheEntry = ResourceInstanceCacheEntry(
             id=self.id,
-            type=wrapper.wkrm.modelClassName,
-            graphId=wrapper.wkrm.graphId,
+            type=wrapper.wkrm.model_class_name,
+            graphId=wrapper.wkrm.graph_id,
             title=None,
             meta=meta
         )
@@ -926,8 +971,8 @@ class ResourceInstanceViewModel:
             }
         elif self.__:
             jsonData = {
-                'type': self.__.wkrm.modelClassName,
-                'graphId': self.__.wkrm.graphId,
+                'type': self.__.wkrm.model_class_name,
+                'graphId': self.__.wkrm.graph_id,
                 'id': self.id,
                 'title': None,
                 'meta': None,

@@ -183,6 +183,13 @@ def routes():
 
     out.append(("ResourceModelWrapper lookups", "model:lookups", model_lookups))
 
+    def model_as_tree():
+        from alizarin.model_wrapper import ResourceModelWrapper
+
+        return ResourceModelWrapper.from_graph_id(GRAPH["graphid"], True).as_tree()
+
+    out.append(("ResourceModelWrapper.as_tree", "model:asTree", model_as_tree))
+
     def model_permissions():
         # Deny by default, a grouping node's alias and the root, as core's;
         # then back to allow-all for the routes after.

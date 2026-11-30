@@ -311,6 +311,10 @@ class PseudoValue(Generic[VM]):
             return result
         return value
 
+    def get_parent_tile_id(self) -> Optional[str]:
+        """The tile's parent tile id, or None. As TypeScript's getParentTileId."""
+        return self.tile.parenttile_id if self.tile else None
+
     def get_tile(self) -> Tuple[Optional[Any], List[Any]]:
         """
         Get tile data for saving.

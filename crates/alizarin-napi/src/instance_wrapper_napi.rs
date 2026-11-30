@@ -2221,6 +2221,13 @@ impl NapiResourceModelWrapper {
         serde_json::to_value(&*root).map_err(|e| napi::Error::from_reason(e.to_string()))
     }
 
+    /// The model's tree of aliases (core's `alias_tree`), as WASM's and
+    /// Python's.
+    #[napi(js_name = "asTree")]
+    pub fn as_tree(&self) -> Result<serde_json::Value> {
+        self.model()?.alias_tree().map_err(napi::Error::from_reason)
+    }
+
     /// A pseudo node to navigate from: the root, or the node with `alias`.
     /// Core's, as WASM and Python use.
     #[napi(js_name = "createPseudoNode")]

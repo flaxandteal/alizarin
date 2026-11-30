@@ -1763,6 +1763,16 @@ impl PyResourceModelWrapper {
         Self::to_py(py, root.as_ref())
     }
 
+    /// The model's tree of aliases (core's `alias_tree`), as WASM's and
+    /// NAPI's `asTree`.
+    fn as_tree(&self, py: Python) -> PyResult<PyObject> {
+        let tree = self
+            .model()?
+            .alias_tree()
+            .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+        Self::to_py(py, &tree)
+    }
+
     /// The nodegroups, as {id: nodegroup}. As WASM's and NAPI's
     /// `getNodegroupObjects`.
     fn get_nodegroup_objects(&self, py: Python) -> PyResult<PyObject> {

@@ -1,0 +1,115 @@
+"""
+The Python ORM's counterparts of TypeScript's (PARITY-RESEARCH A-1, A-2), each
+over core: the instance wrapper's reads and lifecycle, the resource view
+model's descriptors and display JSON, the model wrapper's lookups and loaders,
+and a pseudo value's parent tile.
+"""
+
+import json
+import os
+
+import pytest
+
+from alizarin.graph_manager import GraphManager
+from alizarin.view_models import viewContext
+
+DATA = os.path.join(os.path.dirname(__file__), "../../../tests/data/output-parity")
+
+
+def load(name):
+    with open(os.path.join(DATA, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+GRAPH = load("graph.json")["graph"][0]
+RESOURCE = load("resource.json")
+RESOURCE_ID = RESOURCE["resourceinstance"]["resourceinstanceid"]
+NAME_TILE = next(t for t in RESOURCE["tiles"] if t["nodegroup_id"] == "0a0a0a0a-0000-4000-8000-000000000011")
+
+
+@pytest.fixture
+def manager():
+    gm = GraphManager(default_allow_all_nodegroups=True)
+    gm.register_graph(GRAPH)
+    gm.register_resource(RESOURCE)
+    viewContext.graphManager = gm
+    try:
+        yield gm
+    finally:
+        viewContext.graphManager = None
+
+
+async def test_the_instance_wrappers_reads_are_cores(manager):
+    resource = await manager.getResource(RESOURCE_ID, lazy=False)
+    wrapper = resource._i
+    assert wrapper.get_descriptors()["name"] == "Parity one"
+    assert wrapper.get_name() == "Parity one"
+
+    names = wrapper.get_values_at_path("name")
+    assert [value.tile.tileid for value in names] == [NAME_TILE["tileid"]]
+    assert [str(vm) for vm in await wrapper.get_view_models_at_path("name")] == [str(vm) for vm in await names.get_value()]
+    assert names[0].get_parent_tile_id() is None
+
+    wrapper.prune_resource_tiles()
+    wrapper.release()
+    assert not wrapper._rust_core.tiles_loaded()
+
+
+async def test_a_lazy_wrapper_fetches_a_paths_nodegroup(manager):
+    resource = await manager.getResource(RESOURCE_ID, lazy=True)
+    names = await resource._i.get_view_models_at_path("name")
+    assert len(names) == 1
+
+
+async def test_tiles_load_when_there_are_none(manager):
+    model = manager.load_graph(GRAPH["graphid"])
+    resource = model.make_instance(RESOURCE_ID, model.find_static(RESOURCE_ID))
+    assert not resource._i._rust_core.tiles_loaded()
+    await resource._i.ensure_tiles_loaded()
+    assert resource._i._rust_core.tiles_loaded()
+
+
+async def test_the_view_models_descriptors_and_display_json(manager):
+    resource = await manager.getResource(RESOURCE_ID, lazy=False)
+    assert await resource.get_descriptors() == resource._i.get_descriptors()
+    assert await resource.get_name() == "Parity one"
+    assert await resource.get_slug() == ""
+    assert await resource.get_description() == ""
+    assert await resource.get_map_popup() == ""
+
+    # The model's class name and graph id, as the WKRM spells them (read as
+    # TypeScript's camelCase, these raised).
+    assert str(resource).endswith(f":{RESOURCE_ID}]")
+    assert (await resource.for_json())["graphId"] == GRAPH["graphid"]
+
+    display = await resource.for_display_json(cascade=True)
+    assert display["id"] == RESOURCE_ID
+    assert display["root"] == resource._i.to_display_json()
+    assert (await resource.for_display_json())["root"] is None
+
+
+async def test_the_model_wrappers_lookups(manager):
+    model = manager.load_graph(GRAPH["graphid"])
+    for node in GRAPH["nodes"]:
+        assert model.get_node_id_from_alias(node["alias"]) == node["nodeid"]
+        assert model.get_node_object_from_id(node["nodeid"]).alias == node["alias"]
+    assert model.get_node_object_from_id("nope") is None
+    assert [edge.edgeid for edge in model.get_edge_objects()] == [edge["edgeid"] for edge in GRAPH["edges"]]
+
+
+async def test_the_model_wrappers_loaders(manager):
+    model = manager.load_graph(GRAPH["graphid"])
+    assert model.find_static(RESOURCE_ID).resourceinstance.resourceinstanceid == RESOURCE_ID
+    with pytest.raises(ValueError, match="Resource not found"):
+        model.find_static("nope")
+
+    for loaded in (
+        await model.find(RESOURCE_ID),
+        await model.load_full_resource(RESOURCE_ID),
+        await model.from_static_resource(model.find_static(RESOURCE_ID)),
+    ):
+        assert loaded._i.get_name() == "Parity one"
+
+    [summary] = await model.all_summaries()
+    assert not summary._i._rust_core.tiles_loaded()
+    assert len(await summary._i.get_view_models_at_path("name")) == 1

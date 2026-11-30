@@ -10,6 +10,8 @@ import json
 import logging
 from typing import (
     Any,
+    Awaitable,
+    Callable,
     Dict,
     Generic,
     List,
@@ -24,7 +26,7 @@ from typing import (
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from .static_types import StaticGraph, StaticNode, StaticEdge, StaticNodegroup, StaticTile
+    from .static_types import StaticGraph, StaticNode, StaticEdge, StaticNodegroup, StaticResource, StaticTile
     from .graph_manager import IRIVM, IWKRM
 
 # Type Variables
@@ -283,6 +285,24 @@ class ResourceModelWrapper(Generic[RIVM]):
         nodes_by_alias = self.get_node_objects_by_alias()
         return nodes_by_alias.get(alias)
 
+    def get_node_object_from_id(self, node_id: str) -> Optional[StaticNode]:
+        """A node by its id, or None (as get_node_object_from_alias). As
+        TypeScript's getNodeObjectFromId."""
+        return self.get_node_objects().get(node_id)
+
+    def get_node_id_from_alias(self, alias: str) -> str:
+        """A node's id from its alias: core's, as TypeScript's
+        getNodeIdFromAlias."""
+        return self._rust_model.get_node_id_from_alias(alias)
+
+    def get_edge_objects(self) -> List[StaticEdge]:
+        """The graph's edges, as a list. As TypeScript's getEdgeObjects."""
+        return list(self.graph.edges)
+
+    def as_tree(self) -> Dict[str, Any]:
+        """The model's tree of aliases: core's, as TypeScript's asTree."""
+        return self._rust_model.as_tree()
+
     def get_root_node(self) -> StaticNode:
         """
         Get the root node of the graph: core's, as this wrapper's StaticNode.
@@ -514,6 +534,111 @@ class ResourceModelWrapper(Generic[RIVM]):
         return await manager.all_for_model(
             self, limit=params.get("limit"), lazy=bool(params.get("lazy", False))
         )
+
+    # Instances, as TypeScript's: its staticStore is the current GraphManager's
+    # resource registry here. prune_tiles is accepted and, as in all, unused:
+    # core loads only the tiles the model permits.
+
+    def make_instance(
+        self,
+        id: str,
+        resource: Optional[StaticResource] = None,
+        prune_tiles: Optional[bool] = None,
+        lazy: bool = False,
+    ) -> Any:
+        """A view model of this model for resource `id`, holding `resource`
+        (None: none yet), not populated. As TypeScript's makeInstance."""
+        from .instance_wrapper import ResourceInstanceWrapper
+        from .view_models import ResourceInstanceViewModel
+
+        rivm = ResourceInstanceViewModel(id=id, modelWrapper=self)
+        wrapper = ResourceInstanceWrapper(wkri=rivm, model=self)
+        wrapper.resource_id = id
+        wrapper.resource = resource
+        wrapper._rust_core.set_lazy(lazy)
+        rivm._i = wrapper
+        return rivm
+
+    async def from_static_resource(
+        self,
+        resource: StaticResource,
+        lazy: bool = False,
+        prune_tiles: Optional[bool] = None,
+    ) -> Any:
+        """A view model of this model populated from `resource`. As
+        TypeScript's fromStaticResource."""
+        rivm = self.make_instance(resource.resourceinstance.resourceinstanceid, resource, prune_tiles, lazy)
+        await rivm._i.populate(lazy=lazy)
+        return rivm
+
+    def find_static(self, id: str) -> StaticResource:
+        """Resource `id` from the registry, in full. As TypeScript's findStatic."""
+        from .static_types import StaticResource, from_core
+
+        found = self._registry().get_full(id)
+        if found is None:
+            raise ValueError(f"Resource not found: {id}")
+        return from_core(StaticResource, found)
+
+    async def find(self, id: str, lazy: bool = True, prune_tiles: Optional[bool] = None) -> Any:
+        """Resource `id` as a view model of this model, loaded from the
+        registry. As TypeScript's find."""
+        from .view_models import viewContext
+
+        if not self._registry().has_full(id):
+            raise ValueError(f"Resource not found: {id}")
+        return await viewContext.graphManager._wrap_resource(id, self, lazy)
+
+    async def load_full_resource(self, id: str) -> Any:
+        """Resource `id` in full, not lazily. As TypeScript's loadFullResource."""
+        return await self.find(id, lazy=False)
+
+    async def all_summaries(self, params: Optional[Dict[str, Any]] = None) -> List[Any]:
+        """
+        Every registered resource of this model's graph from its summary
+        alone, lazily: a nodegroup's tiles come from the registry when a read
+        needs them. As TypeScript's allSummaries (its archesClient's summaries
+        aside: Python has no remote client).
+        """
+        from . import static_resource_from_summary
+        from .static_types import StaticResource, from_core
+
+        registry = self._registry()
+        resource_ids = registry.get_full_ids_for_graph(self.graph.graphid)
+        limit = (params or {}).get("limit")
+        if limit:
+            resource_ids = resource_ids[:limit]
+        instances = []
+        for resource_id in resource_ids:
+            summary = from_core(StaticResource, static_resource_from_summary(registry.get_summary(resource_id)))
+            rivm = self.make_instance(resource_id, summary, False, True)
+            rivm._i.set_tile_loader(_registry_tile_loader(registry, resource_id))
+            await rivm._i.populate(lazy=True)
+            instances.append(rivm)
+        return instances
+
+    def _registry(self) -> Any:
+        """The current GraphManager's resource registry."""
+        from .view_models import viewContext
+
+        if viewContext.graphManager is None:
+            raise ValueError("Loading resources needs a GraphManager (viewContext.graphManager)")
+        return viewContext.graphManager.registry
+
+
+def _registry_tile_loader(registry: Any, resource_id: str) -> Callable[[Optional[str]], Awaitable[List[Any]]]:
+    """A tile loader reading resource_id's tiles (one nodegroup's, or all for
+    None) from registry, as TypeScript's staticStore fetches a summary's."""
+
+    async def load(nodegroup_id: Optional[str]) -> List[Any]:
+        resource = registry.get_full(resource_id) or {}
+        return [
+            tile
+            for tile in resource.get("tiles") or []
+            if nodegroup_id is None or tile["nodegroup_id"] == nodegroup_id
+        ]
+
+    return load
 
 
 __all__ = [
