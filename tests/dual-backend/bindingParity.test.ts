@@ -14,7 +14,7 @@ import { describe, expect, test } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import { getBackend, getNapiModule } from '../../js/backend';
-import { signatures } from '../../scripts/guards/dts_signatures.mjs';
+import { methodSignatures, signatures } from '../../scripts/guards/dts_signatures.mjs';
 import * as wasm from '../../pkg/alizarin';
 import manifest from '../binding-parity.json';
 
@@ -83,11 +83,28 @@ describe(`binding parity [${backend} backend]`, () => {
     expect(problems).toEqual([]);
   });
 
+  // The binding's own TS declarations, as the manifest generator reads them.
+  const dts = backend === 'napi'
+    ? fs.readFileSync(path.join(__dirname, '../../crates/alizarin-napi/index.d.ts'), 'utf8')
+    : fs.readFileSync(path.join(__dirname, '../../pkg/alizarin.d.ts'), 'utf8');
+
+  test("every method's parameters are the manifest's, or its params_why says why they differ", () => {
+    const declared = methodSignatures(dts);
+    const problems = Object.entries((manifest as any).classes).flatMap(([key, spec]: [string, any]) => {
+      if (spec[backend] === null) return [];
+      return spec.operations.flatMap((op: any) => {
+        const params = op[backend] ? declared[spec[backend]]?.[op[backend]] : undefined;
+        if (params === undefined || op.params_why) return [];
+        if (!op.params) return [`${key}.${op[backend]}: ${JSON.stringify(params)}, not listed`];
+        return JSON.stringify(params) === JSON.stringify(op.params)
+          ? []
+          : [`${key}.${op[backend]}: ${JSON.stringify(params)}, not ${JSON.stringify(op.params)}`];
+      });
+    });
+    expect(problems).toEqual([]);
+  });
+
   test("every listed function's parameters are the manifest's", () => {
-    // From the binding's own TS declarations, as the manifest generator reads them.
-    const dts = backend === 'napi'
-      ? fs.readFileSync(path.join(__dirname, '../../crates/alizarin-napi/index.d.ts'), 'utf8')
-      : fs.readFileSync(path.join(__dirname, '../../pkg/alizarin.d.ts'), 'utf8');
     const declared = signatures(dts, backend === 'napi' ? 'export declare function' : 'export function');
     const problems = functions.flatMap(([canonical, spec]) => {
       if (spec[backend] === null || !spec.params) return [];

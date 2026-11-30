@@ -1,5 +1,5 @@
 {
-  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, optional only with a default or a TS `?`), which the same tests check; `params_why` says why a function's differ by binding instead. `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
+  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, optional only with a default or a TS `?`), which the same tests check; `params_why` says why a function's differ by binding instead. A method's `params` and `params_why` are the same, per operation (none for a property). `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
   "classes": {
     "instanceWrapper": {
       "wasm": "WASMResourceInstanceWrapper",
@@ -9,77 +9,124 @@
         {
           "wasm": "appendFetchedTiles",
           "napi": "appendFetchedTiles",
-          "python": "append_fetched_tiles"
+          "python": "append_fetched_tiles",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tiles_js', 'nodegroup_id?']; napi ['tiles_js', 'nodegroup_id?']; python ['tiles_json', 'nodegroup_id?']"
         },
         {
           "wasm": "appendTiles",
           "napi": "appendTiles",
-          "python": "append_tiles"
+          "python": "append_tiles",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tiles_js']; napi ['tiles_js', 'assume_tiles_comprehensive_for_nodegroup?']; python ['tiles_json', 'assume_tiles_comprehensive_for_nodegroup?']"
         },
         {
           "wasm": "applyEdits",
           "napi": "applyEdits",
-          "python": "apply_edits"
+          "python": "apply_edits",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['ops']; napi ['ops']; python ['ops_json']"
         },
         {
           "wasm": "checkEditable",
           "napi": "checkEditable",
-          "python": "check_editable"
+          "python": "check_editable",
+          "params": [
+            [
+              "alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "exportTilesJson",
           "napi": "exportTilesJson",
-          "python": "export_tiles_json"
+          "python": "export_tiles_json",
+          "params": []
         },
         {
           "wasm": "fetchFromTileSource",
           "napi": "fetchFromTileSource",
-          "python": "fetch_from_tile_source"
+          "python": "fetch_from_tile_source",
+          "params": [
+            [
+              "nodegroup_ids",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getAllSemanticChildValues",
           "napi": "getAllSemanticChildValues",
-          "python": "get_all_semantic_child_values"
+          "python": "get_all_semantic_child_values",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['parent_tile_id', 'parent_node_id', 'parent_nodegroup_id?']; napi ['parent_tile_id', 'parent_node_id', 'parent_nodegroup_id?']; python ['parent_tile_id', 'parent_node_id', 'parent_nodegroup_id']"
         },
         {
           "wasm": "getCachedPseudo",
           "napi": "getCachedPseudo",
-          "python": "get_cached_pseudo"
+          "python": "get_cached_pseudo",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias?']; python ['alias']"
         },
         {
           "wasm": "getDescriptors",
           "napi": "getDescriptors",
-          "python": "get_descriptors"
+          "python": "get_descriptors",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['recompute']; napi ['recompute']; python ['recompute?']"
         },
         {
           "wasm": "getMissingNodegroupsForChildren",
           "napi": "getMissingNodegroupsForChildren",
-          "python": "get_missing_nodegroups_for_children"
+          "python": "get_missing_nodegroups_for_children",
+          "params": [
+            [
+              "parent_node_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getName",
           "napi": "getName",
-          "python": "get_name"
+          "python": "get_name",
+          "params": []
         },
         {
           "wasm": "getResourceId",
           "napi": "getResourceId",
-          "python": "get_resource_id"
+          "python": "get_resource_id",
+          "params": []
         },
         {
           "wasm": "getRootPseudo",
           "napi": "getRootPseudo",
-          "python": "get_root_pseudo"
+          "python": "get_root_pseudo",
+          "params": []
         },
         {
           "wasm": "getSemanticChildValue",
           "napi": "getSemanticChildValue",
-          "python": "get_semantic_child_value"
+          "python": "get_semantic_child_value",
+          "params": [
+            [
+              "parent_tile_id",
+              false
+            ],
+            [
+              "parent_node_id",
+              false
+            ],
+            [
+              "parent_nodegroup_id",
+              false
+            ],
+            [
+              "child_alias",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getTile",
           "napi": "getTile",
-          "python": "get_tile"
+          "python": "get_tile",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tile_id?']; napi ['tile_id']; python ['tile_id']"
         },
         {
           "wasm": "getTileLoader",
@@ -88,7 +135,8 @@
           "why": {
             "napi": "ecosystem: host-language tile loading; the TS wrapper holds NAPI's loader",
             "python": "ecosystem: host-language tile loading; the Python wrapper holds its loader"
-          }
+          },
+          "params": []
         },
         {
           "wasm": "setTileLoader",
@@ -97,17 +145,34 @@
           "why": {
             "napi": "ecosystem: host-language tile loading; the TS wrapper holds NAPI's loader",
             "python": "ecosystem: host-language tile loading; the Python wrapper holds its loader"
-          }
+          },
+          "params": [
+            [
+              "loader",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getValuesAtPath",
           "napi": "getValuesAtPath",
-          "python": "get_values_at_path"
+          "python": "get_values_at_path",
+          "params": [
+            [
+              "path",
+              false
+            ],
+            [
+              "filter_tile_id",
+              true
+            ]
+          ]
         },
         {
           "wasm": "isNodegroupLoaded",
           "napi": "isNodegroupLoaded",
-          "python": "is_nodegroup_loaded"
+          "python": "is_nodegroup_loaded",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodegroup_id?']; napi ['nodegroup_id?']; python ['nodegroup_id']"
         },
         {
           "wasm": null,
@@ -115,17 +180,33 @@
           "python": "load_from_registry",
           "why": {
             "wasm": "ecosystem: takes the WASM StaticResource directly, so there is no JSON round trip to avoid"
-          }
+          },
+          "params": [
+            [
+              "resource_id",
+              false
+            ],
+            [
+              "registry",
+              false
+            ],
+            [
+              "assume_tiles_comprehensive_for_nodegroup",
+              true
+            ]
+          ]
         },
         {
           "wasm": "loadTiles",
           "napi": "loadTiles",
-          "python": "load_tiles"
+          "python": "load_tiles",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['tiles_js']; napi ['tiles_json', 'assume_tiles_comprehensive_for_nodegroup?']; python ['tiles_json', 'assume_tiles_comprehensive_for_nodegroup?']"
         },
         {
           "wasm": "loadTilesFromResource",
           "napi": "loadTilesFromResource",
-          "python": "load_tiles_from_resource"
+          "python": "load_tiles_from_resource",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource', 'assume_tiles_comprehensive_for_nodegroup?']; napi ['resource_json', 'assume_tiles_comprehensive_for_nodegroup?']; python ['resource_json', 'assume_tiles_comprehensive_for_nodegroup?']"
         },
         {
           "wasm": "loadTilesWasm",
@@ -134,87 +215,176 @@
           "why": {
             "napi": "ecosystem: takes WASM-native StaticTile objects",
             "python": "ecosystem: takes WASM-native StaticTile objects"
-          }
+          },
+          "params": [
+            [
+              "tiles",
+              false
+            ],
+            [
+              "assume_tiles_comprehensive_for_nodegroup",
+              true
+            ]
+          ]
         },
         {
           "wasm": "makePseudoValue",
           "napi": "makePseudoValue",
-          "python": "make_pseudo_value"
+          "python": "make_pseudo_value",
+          "params": [
+            [
+              "alias",
+              false
+            ],
+            [
+              "tile_id",
+              false
+            ],
+            [
+              "is_permitted",
+              false
+            ],
+            [
+              "is_single",
+              false
+            ]
+          ]
         },
         {
           "wasm": "nodegroupIdsForCard",
           "napi": "nodegroupIdsForCard",
-          "python": "nodegroup_ids_for_card"
+          "python": "nodegroup_ids_for_card",
+          "params": [
+            [
+              "card_id",
+              false
+            ],
+            [
+              "max_depth",
+              true
+            ]
+          ]
         },
         {
           "wasm": "nodegroupsToFetch",
           "napi": "nodegroupsToFetch",
-          "python": "nodegroups_to_fetch"
+          "python": "nodegroups_to_fetch",
+          "params": [
+            [
+              "nodegroup_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "populate",
           "napi": "populate",
-          "python": "populate"
+          "python": "populate",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['lazy', 'nodegroup_ids', 'root_node_alias']; napi ['lazy', 'nodegroup_ids', 'root_node_alias']; python ['lazy', 'nodegroup_ids', 'root_alias']"
         },
         {
           "wasm": "pruneResourceTiles",
           "napi": "pruneResourceTiles",
-          "python": "prune_resource_tiles"
+          "python": "prune_resource_tiles",
+          "params": []
         },
         {
           "wasm": "release",
           "napi": "release",
-          "python": "release"
+          "python": "release",
+          "params": []
         },
         {
           "wasm": "resolvePath",
           "napi": "resolvePath",
-          "python": "resolve_path"
+          "python": "resolve_path",
+          "params": [
+            [
+              "path",
+              false
+            ]
+          ]
         },
         {
           "wasm": "serializeCard",
           "napi": "serializeCard",
-          "python": "serialize_card"
+          "python": "serialize_card",
+          "params": [
+            [
+              "card_id",
+              false
+            ],
+            [
+              "parent_tile_id",
+              true
+            ],
+            [
+              "parent_nodegroup_id",
+              true
+            ],
+            [
+              "max_depth",
+              true
+            ]
+          ]
         },
         {
           "wasm": "serializeCardDisplay",
           "napi": "serializeCardDisplay",
-          "python": "serialize_card_display"
+          "python": "serialize_card_display",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['card_id', 'rdm_cache', 'node_config_manager', 'parent_tile_id', 'parent_nodegroup_id', 'max_depth', 'language', 'resource_registry']; napi ['card_id', 'rdm_cache', 'node_config_manager', 'parent_tile_id?', 'parent_nodegroup_id?', 'max_depth?', 'language?', 'resource_registry?']; python ['card_id', 'node_config_manager?', 'parent_tile_id?', 'parent_nodegroup_id?', 'max_depth?', 'language?', 'resource_registry?']"
         },
         {
           "wasm": "serializeRootCards",
           "napi": "serializeRootCards",
-          "python": "serialize_root_cards"
+          "python": "serialize_root_cards",
+          "params": [
+            [
+              "max_depth",
+              true
+            ]
+          ]
         },
         {
           "wasm": "serializeRootCardsDisplay",
           "napi": "serializeRootCardsDisplay",
-          "python": "serialize_root_cards_display"
+          "python": "serialize_root_cards_display",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['rdm_cache', 'node_config_manager', 'max_depth', 'language', 'resource_registry']; napi ['rdm_cache', 'node_config_manager', 'max_depth?', 'language?', 'resource_registry?']; python ['node_config_manager?', 'max_depth?', 'language?', 'resource_registry?']"
         },
         {
           "wasm": "setLazy",
           "napi": "setLazy",
-          "python": "set_lazy"
+          "python": "set_lazy",
+          "params": [
+            [
+              "lazy",
+              false
+            ]
+          ]
         },
         {
           "wasm": "tilesLoaded",
           "napi": "tilesLoaded",
-          "python": "tiles_loaded"
+          "python": "tiles_loaded",
+          "params": []
         },
         {
           "wasm": "toDisplayJson",
           "napi": "toDisplayJson",
-          "python": "to_display_json"
+          "python": "to_display_json",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['rdm_cache', 'node_config_manager', 'language', 'resource_registry']; napi ['rdm_cache', 'node_config_manager', 'language?', 'resource_registry?']; python ['node_config_manager?', 'language?', 'resource_registry?']"
         },
         {
           "wasm": "toJson",
           "napi": "toJson",
-          "python": "to_json"
+          "python": "to_json",
+          "params": []
         },
         {
           "wasm": "isLazy",
           "napi": "isLazy",
-          "python": "is_lazy"
+          "python": "is_lazy",
+          "params": []
         }
       ]
     },
@@ -230,7 +400,17 @@
           "why": {
             "wasm": "ecosystem: WASM's constructor takes the StaticGraph object, as fromGraph takes a NapiStaticGraph",
             "python": "ecosystem: Python's constructor takes a registered graph's id"
-          }
+          },
+          "params": [
+            [
+              "graph",
+              false
+            ],
+            [
+              "default_allow",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getModelByGraphId",
@@ -239,7 +419,13 @@
           "why": {
             "napi": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)",
             "python": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)"
-          }
+          },
+          "params": [
+            [
+              "graph_id",
+              true
+            ]
+          ]
         },
         {
           "wasm": "isModelRegistered",
@@ -248,17 +434,25 @@
           "why": {
             "napi": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)",
             "python": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)"
-          }
+          },
+          "params": [
+            [
+              "graph_id",
+              true
+            ]
+          ]
         },
         {
           "wasm": "createPseudoNode",
           "napi": "createPseudoNode",
-          "python": "create_pseudo_node"
+          "python": "create_pseudo_node",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['child_node?']; napi ['alias?']; python ['alias?']"
         },
         {
           "wasm": "createPseudoNodeChild",
           "napi": "createPseudoNodeChild",
-          "python": "create_pseudo_node_child"
+          "python": "create_pseudo_node_child",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['child_node', 'parent_pseudo']; napi ['child', 'parent']; python ['child', 'parent']"
         },
         {
           "wasm": "edges",
@@ -268,67 +462,80 @@
         {
           "wasm": "getChildNodeAliases",
           "napi": "getChildNodeAliases",
-          "python": "get_child_node_aliases"
+          "python": "get_child_node_aliases",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['node_id?']; napi ['node_id']; python ['node_id']"
         },
         {
           "wasm": "getChildNodes",
           "napi": "getChildNodes",
-          "python": "get_child_nodes"
+          "python": "get_child_nodes",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['node_id?']; napi ['node_id']; python ['node_id']"
         },
         {
           "wasm": "getEdges",
           "napi": "getEdges",
-          "python": "get_edges"
+          "python": "get_edges",
+          "params": []
         },
         {
           "wasm": "getNodeIdFromAlias",
           "napi": "getNodeIdFromAlias",
-          "python": "get_node_id_from_alias"
+          "python": "get_node_id_from_alias",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias']; python ['alias']"
         },
         {
           "wasm": "getNodeObjectFromAlias",
           "napi": "getNodeObjectFromAlias",
-          "python": "get_node_object_from_alias"
+          "python": "get_node_object_from_alias",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias']; python ['alias']"
         },
         {
           "wasm": "getNodeObjectFromId",
           "napi": "getNodeObjectFromId",
-          "python": "get_node_object_from_id"
+          "python": "get_node_object_from_id",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['id?']; napi ['id']; python ['id']"
         },
         {
           "wasm": "getNodeObjects",
           "napi": "getNodeObjects",
-          "python": "get_node_objects"
+          "python": "get_node_objects",
+          "params": []
         },
         {
           "wasm": "getNodeObjectsByAlias",
           "napi": "getNodeObjectsByAlias",
-          "python": "get_node_objects_by_alias"
+          "python": "get_node_objects_by_alias",
+          "params": []
         },
         {
           "wasm": "getNodegroupIds",
           "napi": "getNodegroupIds",
-          "python": "get_nodegroup_ids"
+          "python": "get_nodegroup_ids",
+          "params": []
         },
         {
           "wasm": "getNodegroupName",
           "napi": "getNodegroupName",
-          "python": "get_nodegroup_name"
+          "python": "get_nodegroup_name",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodegroup_id?']; napi ['nodegroup_id']; python ['nodegroup_id']"
         },
         {
           "wasm": "getNodegroupObjects",
           "napi": "getNodegroupObjects",
-          "python": "get_nodegroup_objects"
+          "python": "get_nodegroup_objects",
+          "params": []
         },
         {
           "wasm": "getPermittedNodegroups",
           "napi": "getPermittedNodegroups",
-          "python": "get_permitted_nodegroups"
+          "python": "get_permitted_nodegroups",
+          "params": []
         },
         {
           "wasm": "getRootNode",
           "napi": "getRootNode",
-          "python": "get_root_node"
+          "python": "get_root_node",
+          "params": []
         },
         {
           "wasm": "graph",
@@ -338,7 +545,8 @@
         {
           "wasm": "isNodegroupPermitted",
           "napi": "isNodegroupPermitted",
-          "python": "is_nodegroup_permitted"
+          "python": "is_nodegroup_permitted",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodegroup_id', '_tile?']; napi ['nodegroup_id']; python ['nodegroup_id']"
         },
         {
           "wasm": "nodegroups",
@@ -363,17 +571,35 @@
         {
           "wasm": "pruneGraph",
           "napi": "pruneGraph",
-          "python": "prune_graph"
+          "python": "prune_graph",
+          "params": [
+            [
+              "keep_functions",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setDefaultAllowAllNodegroups",
           "napi": "setDefaultAllowAllNodegroups",
-          "python": "set_default_allow_all_nodegroups"
+          "python": "set_default_allow_all_nodegroups",
+          "params": [
+            [
+              "default_allow",
+              false
+            ]
+          ]
         },
         {
           "wasm": "setPermittedNodegroups",
           "napi": "setPermittedNodegroups",
-          "python": "set_permitted_nodegroups"
+          "python": "set_permitted_nodegroups",
+          "params": [
+            [
+              "permissions",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -389,22 +615,49 @@
         {
           "wasm": null,
           "napi": "buildExportData",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "graph_ids",
+              false
+            ],
+            [
+              "base_uri",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": "exportAllGraphs",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "out_dir",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": "exportGraphs",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "graph_ids",
+              false
+            ],
+            [
+              "out_dir",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": "getRegisteredGraphIds",
-          "python": null
+          "python": null,
+          "params": []
         }
       ]
     },
@@ -420,27 +673,56 @@
         {
           "wasm": null,
           "napi": "delete",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": "get",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": "has",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": "keys",
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": null,
           "napi": "set",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ],
+            [
+              "value",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -458,7 +740,17 @@
         {
           "wasm": "getLabel",
           "napi": "getLabel",
-          "python": "get_label"
+          "python": "get_label",
+          "params": [
+            [
+              "value",
+              false
+            ],
+            [
+              "language",
+              false
+            ]
+          ]
         },
         {
           "wasm": "trueLabel",
@@ -489,12 +781,14 @@
         {
           "wasm": "getOptionIds",
           "napi": "getOptionIds",
-          "python": "get_option_ids"
+          "python": "get_option_ids",
+          "params": []
         },
         {
           "wasm": "getSelected",
           "napi": "getSelected",
-          "python": "get_selected"
+          "python": "get_selected",
+          "params": []
         },
         {
           "wasm": "options",
@@ -504,7 +798,13 @@
         {
           "wasm": "valueFromId",
           "napi": "valueFromId",
-          "python": "value_from_id"
+          "python": "value_from_id",
+          "params": [
+            [
+              "id",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -517,7 +817,8 @@
         {
           "wasm": "clear",
           "napi": "clear",
-          "python": "clear"
+          "python": "clear",
+          "params": []
         },
         {
           "wasm": "fromGraph",
@@ -525,42 +826,60 @@
           "python": null,
           "why": {
             "python": "gap: Python builds only from graph JSON (load_graph_json) (A-7)"
-          }
+          },
+          "params": [
+            [
+              "graph",
+              false
+            ]
+          ]
         },
         {
           "wasm": "fromGraphJson",
           "napi": "buildFromGraphJson",
-          "python": "load_graph_json"
+          "python": "load_graph_json",
+          "params": [
+            [
+              "graph_json",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getBoolean",
           "napi": "getBoolean",
-          "python": "get_boolean"
+          "python": "get_boolean",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
         },
         {
           "wasm": "getConcept",
           "napi": "getConcept",
-          "python": "get_concept"
+          "python": "get_concept",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
         },
         {
           "wasm": "getConfigType",
           "napi": "getConfigType",
-          "python": "get_config_type"
+          "python": "get_config_type",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
         },
         {
           "wasm": "getDomain",
           "napi": "getDomain",
-          "python": "get_domain"
+          "python": "get_domain",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
         },
         {
           "wasm": "getExtensionConfig",
           "napi": "getExtensionConfig",
-          "python": "get_extension_config"
+          "python": "get_extension_config",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
         },
         {
           "wasm": "hasConfig",
           "napi": "hasConfig",
-          "python": "has_config"
+          "python": "has_config",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?']; napi ['nodeid?']; python ['nodeid']"
         },
         {
           "wasm": "length",
@@ -573,7 +892,8 @@
         {
           "wasm": "lookupDomainValue",
           "napi": "lookupDomainValue",
-          "python": "lookup_domain_value"
+          "python": "lookup_domain_value",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['nodeid?', 'value_id?']; napi ['nodeid?', 'value_id?']; python ['nodeid', 'value_id']"
         }
       ]
     },
@@ -594,12 +914,32 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "is_valid_class"
+          "python": "is_valid_class",
+          "params": [
+            [
+              "class_uri",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "validate_edge"
+          "python": "validate_edge",
+          "params": [
+            [
+              "domain_class",
+              false
+            ],
+            [
+              "property",
+              false
+            ],
+            [
+              "range_class",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -612,7 +952,8 @@
         {
           "wasm": "allNodegroupsMap",
           "napi": "allNodegroupsMap",
-          "python": "get_nodegroups_map"
+          "python": "get_nodegroups_map",
+          "params": []
         },
         {
           "wasm": "allValuesMap",
@@ -625,17 +966,20 @@
         {
           "wasm": "getAllValues",
           "napi": "getAllValues",
-          "python": "get_values"
+          "python": "get_values",
+          "params": []
         },
         {
           "wasm": "getValue",
           "napi": "getValue",
-          "python": "get_value"
+          "python": "get_value",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['alias?']; napi ['alias']; python ['alias']"
         },
         {
           "wasm": "getValueAliases",
           "napi": "getValueAliases",
-          "python": "aliases"
+          "python": "aliases",
+          "params": []
         }
       ]
     },
@@ -647,7 +991,8 @@
         {
           "wasm": "getAllValues",
           "napi": "getAllValues",
-          "python": "get_all_values"
+          "python": "get_all_values",
+          "params": []
         },
         {
           "wasm": "getValue",
@@ -655,7 +1000,13 @@
           "python": null,
           "why": {
             "python": "ecosystem: Python indexes the list (list[i])"
-          }
+          },
+          "params": [
+            [
+              "value_index",
+              false
+            ]
+          ]
         },
         {
           "wasm": "isIterable",
@@ -663,7 +1014,8 @@
           "python": null,
           "why": {
             "python": "ecosystem: a Python list is iterable"
-          }
+          },
+          "params": []
         },
         {
           "wasm": "isLoaded",
@@ -695,7 +1047,13 @@
           "why": {
             "wasm": "gap: Python's ORM builds its lists, where TS takes core's (tidyup-plan 1)",
             "napi": "gap: Python's ORM builds its lists, where TS takes core's (tidyup-plan 1)"
-          }
+          },
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -704,7 +1062,21 @@
           "why": {
             "wasm": "gap: Python-only and unused by its ORM, which reads semantic children through core's get_semantic_child_value as TS does",
             "napi": "gap: Python-only and unused by its ORM, which reads semantic children through core's get_semantic_child_value as TS does"
-          }
+          },
+          "params": [
+            [
+              "parent_tile_id",
+              true
+            ],
+            [
+              "nodegroup_id",
+              true
+            ],
+            [
+              "parent_nodegroup_id",
+              true
+            ]
+          ]
         }
       ]
     },
@@ -769,7 +1141,8 @@
         {
           "wasm": "getNodePlaceholder",
           "napi": "getNodePlaceholder",
-          "python": "get_node_placeholder"
+          "python": "get_node_placeholder",
+          "params": []
         },
         {
           "wasm": "graphId",
@@ -805,7 +1178,8 @@
         {
           "wasm": "isIterable",
           "napi": "isIterable",
-          "python": "is_iterable"
+          "python": "is_iterable",
+          "params": []
         },
         {
           "wasm": "isOuter",
@@ -900,7 +1274,8 @@
           "why": {
             "wasm": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)",
             "napi": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)"
-          }
+          },
+          "params": []
         }
       ]
     },
@@ -912,7 +1287,8 @@
         {
           "wasm": "clear",
           "napi": "clear",
-          "python": "clear"
+          "python": "clear",
+          "params": []
         },
         {
           "wasm": "datatype",
@@ -932,7 +1308,8 @@
         {
           "wasm": "inner",
           "napi": "inner",
-          "python": "get_inner"
+          "python": "get_inner",
+          "params": []
         },
         {
           "wasm": "isCollector",
@@ -947,7 +1324,8 @@
         {
           "wasm": "isIterable",
           "napi": "isIterable",
-          "python": "is_iterable"
+          "python": "is_iterable",
+          "params": []
         },
         {
           "wasm": "isOuter",
@@ -962,7 +1340,8 @@
         {
           "wasm": "node",
           "napi": "node",
-          "python": "get_node_json"
+          "python": "get_node_json",
+          "params": []
         },
         {
           "wasm": "nodeAlias",
@@ -982,12 +1361,14 @@
         {
           "wasm": "tile",
           "napi": "tile",
-          "python": "get_tile_json"
+          "python": "get_tile_json",
+          "params": []
         },
         {
           "wasm": "tileData",
           "napi": "tileData",
-          "python": "get_tile_data"
+          "python": "get_tile_data",
+          "params": []
         },
         {
           "wasm": "tileId",
@@ -997,7 +1378,8 @@
         {
           "wasm": "toSnapshot",
           "napi": "toSnapshot",
-          "python": "to_snapshot"
+          "python": "to_snapshot",
+          "params": []
         },
         {
           "wasm": null,
@@ -1006,7 +1388,13 @@
           "why": {
             "wasm": "gap: Python's ORM sets the inner of the pseudo it wraps, where TS reads core's (tidyup-plan 1)",
             "napi": "gap: Python's ORM sets the inner of the pseudo it wraps, where TS reads core's (tidyup-plan 1)"
-          }
+          },
+          "params": [
+            [
+              "inner",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -1029,32 +1417,98 @@
         {
           "wasm": "addCollection",
           "napi": "addCollection",
-          "python": "add_collection"
+          "python": "add_collection",
+          "params": [
+            [
+              "collection",
+              false
+            ]
+          ]
         },
         {
           "wasm": "addCollectionFromJson",
           "napi": "addCollectionFromJson",
-          "python": "add_collection_from_json"
+          "python": "add_collection_from_json",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id', 'concepts_json']; napi ['collection_id', 'json_str']; python ['collection_id', 'concepts_json']"
         },
         {
           "wasm": "addCollectionsFromSkosXml",
           "napi": "addCollectionsFromSkosXml",
-          "python": "add_from_skos_xml"
+          "python": "add_from_skos_xml",
+          "params": [
+            [
+              "xml_content",
+              false
+            ],
+            [
+              "base_uri",
+              false
+            ]
+          ]
         },
         {
           "wasm": "batchTreesToTiles",
           "napi": "batchTreesToTiles",
-          "python": "batch_trees_to_tiles"
+          "python": "batch_trees_to_tiles",
+          "params": [
+            [
+              "trees_json",
+              false
+            ],
+            [
+              "graph_id",
+              false
+            ],
+            [
+              "id_keys",
+              true
+            ],
+            [
+              "from_camel",
+              true
+            ],
+            [
+              "strict",
+              true
+            ],
+            [
+              "random_ids",
+              true
+            ],
+            [
+              "resolve_markers",
+              true
+            ],
+            [
+              "scopes",
+              true
+            ],
+            [
+              "skip_extensions",
+              true
+            ],
+            [
+              "tile_namespace",
+              true
+            ]
+          ]
         },
         {
           "wasm": "clear",
           "napi": "clear",
-          "python": "clear"
+          "python": "clear",
+          "params": []
         },
         {
           "wasm": "clearCollection",
           "napi": "clearCollection",
-          "python": "clear_collection"
+          "python": "clear_collection",
+          "params": [
+            [
+              "collection_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -1063,32 +1517,48 @@
           "why": {
             "wasm": "ecosystem: Python's async loader callback (an awaitable per missing collection); JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection",
             "napi": "ecosystem: Python's async loader callback (an awaitable per missing collection); JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection"
-          }
+          },
+          "params": [
+            [
+              "collection_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getCollection",
           "napi": "getCollection",
-          "python": "get_collection"
+          "python": "get_collection",
+          "params": [
+            [
+              "collection_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "getCollectionIds",
           "napi": "getCollectionIds",
-          "python": "get_collection_ids"
+          "python": "get_collection_ids",
+          "params": []
         },
         {
           "wasm": "getConceptIdForValue",
           "napi": "getConceptIdForValue",
-          "python": "get_concept_id_for_value"
+          "python": "get_concept_id_for_value",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'value_id?']; napi ['collection_id', 'value_id']; python ['collection_id', 'value_id']"
         },
         {
           "wasm": "getParentId",
           "napi": "getParentId",
-          "python": "get_parent_id"
+          "python": "get_parent_id",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'concept_id?']; napi ['collection_id', 'concept_id']; python ['collection_id', 'concept_id']"
         },
         {
           "wasm": "hasCollection",
           "napi": "hasCollection",
-          "python": "has_collection"
+          "python": "has_collection",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?']; napi ['collection_id']; python ['collection_id']"
         },
         {
           "wasm": "length",
@@ -1101,12 +1571,24 @@
         {
           "wasm": "loadCollectionJson",
           "napi": "loadCollectionJson",
-          "python": "load_collection_json"
+          "python": "load_collection_json",
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": "loadFromSkosJson",
           "napi": "loadFromSkosJson",
-          "python": "load_from_skos_json"
+          "python": "load_from_skos_json",
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -1120,67 +1602,185 @@
         {
           "wasm": "lookupAllByLabel",
           "napi": "lookupAllByLabel",
-          "python": "lookup_all_by_label"
+          "python": "lookup_all_by_label",
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "label",
+              false
+            ]
+          ]
         },
         {
           "wasm": "lookupByLabel",
           "napi": "lookupByLabel",
-          "python": "lookup_by_label"
+          "python": "lookup_by_label",
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "label",
+              false
+            ]
+          ]
         },
         {
           "wasm": "lookupConcept",
           "napi": "lookupConcept",
-          "python": "lookup_concept"
+          "python": "lookup_concept",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'concept_id?']; napi ['collection_id', 'concept_id']; python ['collection_id', 'concept_id']"
         },
         {
           "wasm": "lookupLabel",
           "napi": "lookupLabel",
-          "python": "lookup_label"
+          "python": "lookup_label",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'concept_id?', 'language?']; napi ['collection_id', 'concept_id', 'language']; python ['collection_id', 'concept_id', 'language']"
         },
         {
           "wasm": "lookupValue",
           "napi": "lookupValue",
-          "python": "lookup_value"
+          "python": "lookup_value",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'value_id?']; napi ['collection_id', 'value_id']; python ['collection_id', 'value_id']"
         },
         {
           "wasm": "removeCollection",
           "napi": "removeCollection",
-          "python": "remove_collection"
+          "python": "remove_collection",
+          "params": [
+            [
+              "collection_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "searchAll",
           "napi": "searchAll",
-          "python": "search_all"
+          "python": "search_all",
+          "params": [
+            [
+              "query",
+              false
+            ],
+            [
+              "language",
+              true
+            ]
+          ]
         },
         {
           "wasm": "treeToTiles",
           "napi": "treeToTiles",
-          "python": "tree_to_tiles"
+          "python": "tree_to_tiles",
+          "params": [
+            [
+              "tree_json",
+              false
+            ],
+            [
+              "graph_id",
+              false
+            ],
+            [
+              "resource_id",
+              true
+            ],
+            [
+              "id_key",
+              true
+            ],
+            [
+              "from_camel",
+              true
+            ],
+            [
+              "strict",
+              true
+            ],
+            [
+              "random_ids",
+              true
+            ],
+            [
+              "scopes",
+              true
+            ],
+            [
+              "tile_namespace",
+              true
+            ]
+          ]
         },
         {
           "wasm": "updateCollection",
           "napi": "updateCollection",
-          "python": "update_collection"
+          "python": "update_collection",
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "labels",
+              false
+            ]
+          ]
         },
         {
           "wasm": "updateCollectionNested",
           "napi": "updateCollectionNested",
-          "python": "update_collection_nested"
+          "python": "update_collection_nested",
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "structure",
+              false
+            ]
+          ]
         },
         {
           "wasm": "validateConcept",
           "napi": "validateConcept",
-          "python": "validate_concept"
+          "python": "validate_concept",
+          "params": [
+            [
+              "collection_id",
+              false
+            ],
+            [
+              "concept_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "validateConceptValues",
           "napi": "validateConceptValues",
-          "python": "validate_concept_values"
+          "python": "validate_concept_values",
+          "params": [
+            [
+              "resources_json",
+              false
+            ],
+            [
+              "graph_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "validateValue",
           "napi": "validateValue",
-          "python": "validate_value"
+          "python": "validate_value",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['collection_id?', 'value_id?']; napi ['collection_id', 'value_id']; python ['collection_id', 'value_id']"
         }
       ]
     },
@@ -1193,12 +1793,28 @@
         {
           "wasm": "applyAggregateAdditions",
           "napi": "applyAggregateAdditions",
-          "python": "apply_aggregate_additions"
+          "python": "apply_aggregate_additions",
+          "params": [
+            [
+              "target_id",
+              false
+            ],
+            [
+              "added_ids",
+              false
+            ]
+          ]
         },
         {
           "wasm": "applyAggregateFunctions",
           "napi": "applyAggregateFunctions",
-          "python": "apply_aggregate_functions"
+          "python": "apply_aggregate_functions",
+          "params": [
+            [
+              "target_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "contains",
@@ -1206,62 +1822,74 @@
           "python": null,
           "why": {
             "python": "ecosystem: `resource_id in registry`"
-          }
+          },
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']"
         },
         {
           "wasm": "getAllFull",
           "napi": "getAllFull",
-          "python": "get_all_full"
+          "python": "get_all_full",
+          "params": []
         },
         {
           "wasm": "getAllFullForGraph",
           "napi": "getAllFullForGraph",
-          "python": "get_all_full_for_graph"
+          "python": "get_all_full_for_graph",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph_id?']; napi ['graph_id?']; python ['graph_id']"
         },
         {
           "wasm": "getFilteredTileValues",
           "napi": "getFilteredTileValues",
-          "python": "get_filtered_tile_values"
+          "python": "get_filtered_tile_values",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph', 'filter_node', 'filter_values', 'extract_node', 'flatten_localized?', 'required_scope?']; napi ['graph', 'filter_node', 'filter_values', 'extract_node', 'flatten_localized?', 'required_scope?']; python ['graph_id', 'filter_node', 'filter_values', 'extract_node', 'flatten_localized?', 'required_scope?']"
         },
         {
           "wasm": "getFull",
           "napi": "getFull",
-          "python": "get_full"
+          "python": "get_full",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
         },
         {
           "wasm": "getFullIdsForGraph",
           "napi": "getFullIdsForGraph",
-          "python": "get_full_ids_for_graph"
+          "python": "get_full_ids_for_graph",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph_id?']; napi ['graph_id?']; python ['graph_id']"
         },
         {
           "wasm": "getGraphId",
           "napi": "getGraphId",
-          "python": "get_graph_id"
+          "python": "get_graph_id",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
         },
         {
           "wasm": "getNodeValuesIndex",
           "napi": "getNodeValuesIndex",
-          "python": "get_node_values_index"
+          "python": "get_node_values_index",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph', 'node_identifier']; napi ['graph', 'node_identifier']; python ['graph_id', 'node_identifier']"
         },
         {
           "wasm": "getSummary",
           "napi": "getSummary",
-          "python": "get_summary"
+          "python": "get_summary",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
         },
         {
           "wasm": "getValueToResourcesIndex",
           "napi": "getValueToResourcesIndex",
-          "python": "get_value_to_resources_index"
+          "python": "get_value_to_resources_index",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['graph', 'node_identifier', 'flatten_localized?']; napi ['graph', 'node_identifier', 'flatten_localized?', 'rdm_cache?']; python ['graph_id', 'node_identifier', 'flatten_localized?']"
         },
         {
           "wasm": "hasFull",
           "napi": "hasFull",
-          "python": "has_full"
+          "python": "has_full",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resource_id?']; napi ['resource_id']; python ['resource_id']"
         },
         {
           "wasm": "insert",
           "napi": "insert",
-          "python": "insert"
+          "python": "insert",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['summary']; napi ['summary']; python ['summary_json']"
         },
         {
           "wasm": "insertFromJson",
@@ -1270,7 +1898,13 @@
           "why": {
             "napi": "ecosystem: NAPI's insert takes JSON already",
             "python": "ecosystem: Python's insert takes the JSON string already"
-          }
+          },
+          "params": [
+            [
+              "summary_json",
+              false
+            ]
+          ]
         },
         {
           "wasm": "isEmpty",
@@ -1288,7 +1922,8 @@
         {
           "wasm": "loadFromBusinessDataBytes",
           "napi": "loadFromBusinessDataBytes",
-          "python": "load_from_business_data_bytes"
+          "python": "load_from_business_data_bytes",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['bytes', 'store_full?', 'include_caches?']; napi ['bytes', 'store_full?', 'include_caches?']; python ['data', 'store_full?', 'include_caches?']"
         },
         {
           "wasm": null,
@@ -1296,22 +1931,48 @@
           "python": "load_prebuild_business_data",
           "why": {
             "wasm": "ecosystem: WASM has no filesystem"
-          }
+          },
+          "params": [
+            [
+              "prebuild_dir",
+              false
+            ],
+            [
+              "store_full",
+              true
+            ],
+            [
+              "include_caches",
+              true
+            ]
+          ]
         },
         {
           "wasm": "markAggregatePending",
           "napi": "markAggregatePending",
-          "python": "mark_aggregate_pending"
+          "python": "mark_aggregate_pending",
+          "params": [
+            [
+              "target_id",
+              false
+            ],
+            [
+              "count",
+              false
+            ]
+          ]
         },
         {
           "wasm": "memoryStats",
           "napi": "memoryStats",
-          "python": "memory_stats"
+          "python": "memory_stats",
+          "params": []
         },
         {
           "wasm": "memoryStatsDetailed",
           "napi": "memoryStatsDetailed",
-          "python": "memory_stats_detailed"
+          "python": "memory_stats_detailed",
+          "params": []
         },
         {
           "wasm": null,
@@ -1320,7 +1981,17 @@
           "why": {
             "wasm": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)",
             "python": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)"
-          }
+          },
+          "params": [
+            [
+              "business_data_json",
+              false
+            ],
+            [
+              "store_full",
+              true
+            ]
+          ]
         },
         {
           "wasm": "mergeFromResources",
@@ -1328,12 +1999,27 @@
           "python": null,
           "why": {
             "python": "ecosystem: takes resource objects; Python takes the JSON string (merge_from_resources_json)"
-          }
+          },
+          "params": [
+            [
+              "resources",
+              false
+            ],
+            [
+              "store_full",
+              true
+            ],
+            [
+              "include_caches",
+              true
+            ]
+          ]
         },
         {
           "wasm": "mergeFromResourcesJson",
           "napi": "mergeFromResourcesJson",
-          "python": "merge_from_resources"
+          "python": "merge_from_resources",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resources_json', 'store_full?', 'include_caches?']; napi ['resources_json', 'store_full?']; python ['resources_json', 'store_full?', 'include_caches?']"
         },
         {
           "wasm": "populateCaches",
@@ -1342,12 +2028,35 @@
           "why": {
             "napi": "ecosystem: takes WASM StaticResource objects; NAPI takes JSON (populate_caches_from_json)",
             "python": "ecosystem: takes WASM StaticResource objects; Python takes JSON (populate_caches_from_json)"
-          }
+          },
+          "params": [
+            [
+              "resources",
+              false
+            ],
+            [
+              "graph",
+              false
+            ],
+            [
+              "enrich_relationships",
+              true
+            ],
+            [
+              "strict",
+              true
+            ],
+            [
+              "recompute_descriptors",
+              true
+            ]
+          ]
         },
         {
           "wasm": "populateCachesFromJson",
           "napi": "populateCachesFromJson",
-          "python": "populate_caches"
+          "python": "populate_caches",
+          "params_why": "gap: parameters differ by binding (tidyup-plan 2): wasm ['resources_json', 'graph', 'enrich_relationships?', 'strict?', 'recompute_descriptors?']; napi ['resources_json', 'graph', 'enrich_relationships?', 'strict?', 'recompute_descriptors?']; python ['resources_json', 'graph_id', 'enrich_relationships?', 'strict?', 'recompute_descriptors?']"
         }
       ]
     },
@@ -1363,82 +2072,199 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "add_child_from_label"
+          "python": "add_child_from_label",
+          "params": [
+            [
+              "parent_id",
+              false
+            ],
+            [
+              "label",
+              false
+            ],
+            [
+              "id",
+              true
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "add_concept"
+          "python": "add_concept",
+          "params": [
+            [
+              "concept",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "add_from_label"
+          "python": "add_from_label",
+          "params": [
+            [
+              "label",
+              false
+            ],
+            [
+              "id",
+              true
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "find_all_by_label"
+          "python": "find_all_by_label",
+          "params": [
+            [
+              "label",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "find_by_label"
+          "python": "find_by_label",
+          "params": [
+            [
+              "label",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "from_labels"
+          "python": "from_labels",
+          "params": [
+            [
+              "name",
+              false
+            ],
+            [
+              "labels",
+              false
+            ],
+            [
+              "id",
+              true
+            ],
+            [
+              "node_type",
+              true
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "from_nested_labels"
+          "python": "from_nested_labels",
+          "params": [
+            [
+              "name",
+              false
+            ],
+            [
+              "structure",
+              false
+            ],
+            [
+              "id",
+              true
+            ],
+            [
+              "node_type",
+              true
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_concept"
+          "python": "get_concept",
+          "params": [
+            [
+              "concept_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_concept_id_for_value"
+          "python": "get_concept_id_for_value",
+          "params": [
+            [
+              "value_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_concept_ids"
+          "python": "get_concept_ids",
+          "params": []
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_parent_id"
+          "python": "get_parent_id",
+          "params": [
+            [
+              "concept_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_top_concepts"
+          "python": "get_top_concepts",
+          "params": []
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_value_by_id"
+          "python": "get_value_by_id",
+          "params": [
+            [
+              "value_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_value_ids"
+          "python": "get_value_ids",
+          "params": []
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "has_concept"
+          "python": "has_concept",
+          "params": [
+            [
+              "concept_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "has_value"
+          "python": "has_value",
+          "params": [
+            [
+              "value_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -1458,32 +2284,62 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "search"
+          "python": "search",
+          "params": [
+            [
+              "query",
+              false
+            ],
+            [
+              "language",
+              true
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "to_dict"
+          "python": "to_dict",
+          "params": []
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "to_simplified_json"
+          "python": "to_simplified_json",
+          "params": []
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "to_skos_xml"
+          "python": "to_skos_xml",
+          "params": [
+            [
+              "base_uri",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "update_from_labels"
+          "python": "update_from_labels",
+          "params": [
+            [
+              "labels",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "update_from_nested_labels"
+          "python": "update_from_nested_labels",
+          "params": [
+            [
+              "structure",
+              false
+            ]
+          ]
         }
       ]
     },
@@ -1509,12 +2365,28 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "from_label"
+          "python": "from_label",
+          "params": [
+            [
+              "id",
+              false
+            ],
+            [
+              "label",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "get_label"
+          "python": "get_label",
+          "params": [
+            [
+              "language",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -1534,7 +2406,8 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "to_dict"
+          "python": "to_dict",
+          "params": []
         },
         {
           "wasm": null,
@@ -1555,12 +2428,14 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "as_list"
+          "python": "as_list",
+          "params": []
         },
         {
           "wasm": null,
           "napi": null,
-          "python": "as_single"
+          "python": "as_single",
+          "params": []
         },
         {
           "wasm": null,
@@ -1575,7 +2450,8 @@
         {
           "wasm": null,
           "napi": null,
-          "python": "to_list"
+          "python": "to_list",
+          "params": []
         }
       ]
     },
@@ -1769,7 +2645,8 @@
           "python": null,
           "why": {
             "python": "gap: not bound in Python (A-7)"
-          }
+          },
+          "params": []
         },
         {
           "wasm": "id",
@@ -1779,7 +2656,13 @@
         {
           "wasm": "lang",
           "napi": "lang",
-          "python": "lang"
+          "python": "lang",
+          "params": [
+            [
+              "language",
+              false
+            ]
+          ]
         },
         {
           "wasm": "selected",
@@ -1798,7 +2681,8 @@
           "why": {
             "wasm": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)",
             "napi": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)"
-          }
+          },
+          "params": []
         }
       ]
     },
@@ -1814,7 +2698,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "description",
@@ -1870,7 +2755,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "function_id",
@@ -1928,7 +2814,8 @@
         {
           "wasm": "copy",
           "napi": "copy",
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "deploymentdate",
@@ -1959,7 +2846,13 @@
         {
           "wasm": "fromJsonString",
           "napi": "fromJsonString",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": "functions_x_graphs",
@@ -1972,7 +2865,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "alias",
+              true
+            ]
+          ]
         },
         {
           "wasm": "getNodeById",
@@ -1980,7 +2879,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "id",
+              true
+            ]
+          ]
         },
         {
           "wasm": "getSchema",
@@ -1988,7 +2893,8 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": []
         },
         {
           "wasm": null,
@@ -2058,7 +2964,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "card",
+              false
+            ]
+          ]
         },
         {
           "wasm": "pushCardXNodeXWidget",
@@ -2066,7 +2978,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "cxnxw",
+              false
+            ]
+          ]
         },
         {
           "wasm": "pushEdge",
@@ -2074,7 +2992,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "edge",
+              false
+            ]
+          ]
         },
         {
           "wasm": "pushNode",
@@ -2082,7 +3006,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "node",
+              false
+            ]
+          ]
         },
         {
           "wasm": "pushNodegroup",
@@ -2090,7 +3020,13 @@
           "python": null,
           "why": {
             "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": [
+            [
+              "nodegroup",
+              false
+            ]
+          ]
         },
         {
           "wasm": null,
@@ -2098,7 +3034,8 @@
           "python": null,
           "why": {
             "wasm": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          },
+          "params": []
         },
         {
           "wasm": "relatable_resource_model_ids",
@@ -2124,7 +3061,17 @@
         {
           "wasm": "setDescriptorTemplate",
           "napi": "setDescriptorTemplate",
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "descriptor_type",
+              false
+            ],
+            [
+              "string_template",
+              false
+            ]
+          ]
         },
         {
           "wasm": "slug",
@@ -2170,87 +3117,104 @@
         {
           "wasm": "getAuthor",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getCards",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getCardsXNodesXWidgets",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getColor",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getEdges",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getIconClass",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getIsEditable",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getIsResource",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getJsonLdContext",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getNodeGroups",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getNodes",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getOntologyId",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getPublication",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getRelatableResourceModelIds",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getResource2ResourceConstraints",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getRoot",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "getVersion",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "graphid",
@@ -2270,87 +3234,189 @@
         {
           "wasm": "setAuthor",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setCards",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setCardsXNodesXWidgets",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setColor",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setEdges",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setIconClass",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setIsEditable",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setIsResource",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setJsonLdContext",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "setNodeGroups",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setNodes",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setOntologyId",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "setPublication",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "setRelatableResourceModelIds",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "setResource2ResourceConstraints",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "setRoot",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "setVersion",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              true
+            ]
+          ]
         },
         {
           "wasm": "slug",
@@ -2381,7 +3447,17 @@
         {
           "wasm": "compare",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "node_a",
+              false
+            ],
+            [
+              "node_b",
+              false
+            ]
+          ]
         },
         {
           "wasm": "config",
@@ -2391,7 +3467,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "datatype",
@@ -2416,7 +3493,8 @@
         {
           "wasm": "getConfig",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "graph_id",
@@ -2476,7 +3554,13 @@
         {
           "wasm": "setConfig",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "sortorder",
@@ -2507,7 +3591,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "legacygroupid",
@@ -2538,7 +3623,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "graph_id",
@@ -2584,22 +3670,41 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "fromBusinessDataJsonString",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": "fromJsonString",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": "fromSummary",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "summary",
+              false
+            ]
+          ]
         },
         {
           "wasm": "metadata",
@@ -2635,7 +3740,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "description",
@@ -2645,12 +3751,14 @@
         {
           "wasm": "empty",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "isEmpty",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "mapPopup",
@@ -2681,7 +3789,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "createdtime",
@@ -2747,7 +3856,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "graph_id",
@@ -2793,7 +3903,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "descriptors",
@@ -2803,12 +3914,24 @@
         {
           "wasm": "fromJsonString",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": "fromResource",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "resource",
+              false
+            ]
+          ]
         },
         {
           "wasm": "graph_id",
@@ -2833,12 +3956,19 @@
         {
           "wasm": "summariesFromBusinessDataJsonString",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "json_str",
+              false
+            ]
+          ]
         },
         {
           "wasm": "toMetadata",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         }
       ]
     },
@@ -2858,7 +3988,8 @@
         {
           "wasm": "ensureId",
           "napi": "ensureId",
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "nodegroup_id",
@@ -2905,7 +4036,8 @@
         {
           "wasm": "copy",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "lang",
@@ -2983,12 +4115,23 @@
         {
           "wasm": "end",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": []
         },
         {
           "wasm": "setAttribute",
           "napi": null,
-          "python": null
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ],
+            [
+              "value",
+              false
+            ]
+          ]
         }
       ]
     }

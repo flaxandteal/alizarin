@@ -191,13 +191,50 @@ SIGNATURE_REASONS = {
 }
 
 
-def python_params(name):
-    """A Python function's `[name, optional]` pairs, as dts_signatures.mjs gives JS's."""
+# Methods whose parameters differ by binding by design, as SIGNATURE_REASONS
+# for functions: "<class key>.<canonical>" -> reason. Any other difference is
+# written as a `gap:` naming each binding's parameters, until they agree.
+METHOD_SIGNATURE_REASONS = {}
+
+
+def python_params(name, cls=None):
+    """A Python function's (or, given `cls`, method's) `[name, optional]`
+    pairs, as dts_signatures.mjs gives JS's; a method's `self`/`cls` left out."""
     try:
-        params = inspect.signature(getattr(py, name)).parameters.values()
-    except (TypeError, ValueError):
+        target = getattr(getattr(py, cls), name) if cls else getattr(py, name)
+        params = list(inspect.signature(target).parameters.values())
+    except (TypeError, ValueError, AttributeError):
         return None
+    if cls and params and params[0].name in ("self", "cls"):
+        params = params[1:]
     return [[p.name, p.default is not inspect.Parameter.empty] for p in params]
+
+
+def method_signature_entry(key, names, op, surfaces):
+    """An operation's `{"params": [...]}` when every binding with the method
+    agrees, else `{"params_why": reason}`: METHOD_SIGNATURE_REASONS', or a
+    `gap:` naming each binding's parameters."""
+    per = {}
+    for b in BINDINGS:
+        if not op.get(b) or not names.get(b):
+            continue
+        if b == "python":
+            params = python_params(op[b], names[b])
+        else:
+            params = surfaces[b]["method_signatures"].get(names[b], {}).get(op[b])
+        if params is not None:
+            per[b] = [list(p) for p in params]
+    if not per:
+        return {}
+    first = next(iter(per.values()))
+    if all(p == first for p in per.values()):
+        return {"params": first}
+    canonical = next(snake(op[b]) for b in BINDINGS if op.get(b))
+    why = METHOD_SIGNATURE_REASONS.get(f"{key}.{canonical}")
+    if why is None:
+        detail = "; ".join(f"{b} {[n + ('?' if o else '') for n, o in per[b]]}" for b in per)
+        why = f"gap: parameters differ by binding (tidyup-plan 2): {detail}"
+    return {"params_why": why}
 
 
 def signature_entry(canonical, entry, surfaces):
@@ -329,6 +366,14 @@ def main():
             "Align these, or give each a reason in SIGNATURE_REASONS:\n  " + "\n  ".join(differ)
         )
 
+    # Every method's parameters, curated classes' too.
+    for key, spec in classes.items():
+        names = {b: spec.get(b) for b in BINDINGS}
+        for op in spec.get("operations", []):
+            op.pop("params", None)
+            op.pop("params_why", None)
+            op.update(method_signature_entry(key, names, op, surfaces))
+
     manifest["classes"] = dict(sorted(classes.items()))
     manifest["functions"] = dict(sorted(functions.items()))
     manifest["deprecated"] = DEPRECATED_ALIASES
@@ -341,7 +386,8 @@ def main():
         "check each binding exports exactly what is listed here, so anything added to one binding only fails until "
         "it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, "
         "optional only with a default or a TS `?`), which the same tests check; `params_why` says why a "
-        "function's differ by binding instead. `deprecated` lists the old names a binding keeps for one release, "
+        "function's differ by binding instead. A method's `params` and `params_why` are the same, per operation "
+        "(none for a property). `deprecated` lists the old names a binding keeps for one release, "
         "each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py."
     )
     print(json.dumps(manifest, indent=2, ensure_ascii=False))

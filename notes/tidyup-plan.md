@@ -22,7 +22,14 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 
 ## 2. API surface (before more consumers upgrade)
 
-- [ ] Signature guard for class methods (480 operations, none checked).
+- [x] Signature guard for class methods: every method's parameters are in
+      the manifest (`params`: 208 agree), and checked against each binding's
+      declarations (153 WASM, 93 NAPI, 113 Python compared); the rest are
+      properties.
+- [ ] The 53 methods whose parameters differ, each a `params_why` `gap:`
+      naming every binding's: instanceWrapper 14, resourceRegistry 14,
+      modelWrapper 9, rdmCache 8, nodeConfigManager 7, populateResult 1.
+      Mostly Python's `_json` argument names and defaults that differ.
 - [ ] The 42 method gaps: StaticGraph 18, PseudoNode 13, modelWrapper 4,
       staticDomainValue 3, pseudoList 2, nodeConfigManager 1, populateResult 1.
 - [ ] The Python-only classes: `OntologyValidator`, the semantic-child result.

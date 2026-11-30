@@ -65,6 +65,30 @@ def test_every_listed_functions_parameters_are_the_manifests():
     assert problems == []
 
 
+def test_every_methods_parameters_are_the_manifests_or_its_params_why_says_why():
+    # As the manifest generator reads them: `self`/`cls` left out; properties have none.
+    problems = []
+    for key, spec in sorted(CLASSES.items()):
+        if spec["python"] is None:
+            continue
+        cls = getattr(rust, spec["python"])
+        for op in spec["operations"]:
+            name = op["python"]
+            if name is None or "params_why" in op:
+                continue
+            if inspect.isgetsetdescriptor(inspect.getattr_static(cls, name)):
+                continue
+            params = list(inspect.signature(getattr(cls, name)).parameters.values())
+            if params and params[0].name in ("self", "cls"):
+                params = params[1:]
+            params = [[p.name, p.default is not inspect.Parameter.empty] for p in params]
+            if "params" not in op:
+                problems.append(f"{key}.{name}: {params}, not listed")
+            elif params != op["params"]:
+                problems.append(f"{key}.{name}: {params}, not {op['params']}")
+    assert problems == []
+
+
 def test_nothing_is_exported_that_the_manifest_does_not_list():
     listed = {spec["python"] for spec in CLASSES.values()} | {spec["python"] for spec in FUNCTIONS.values()}
     # Names kept for one release (an alias, or a function going): accepted, listed apart.
