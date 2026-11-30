@@ -4,7 +4,8 @@ Status: **steps 1, 2, 3, 4, 7, 9 and 10 done**: a full traversal ~4.5×
 faster on one tile per nodegroup (~1 ms → 0.21–0.24 ms per resource), and
 linear rather than quadratic in tiles per nodegroup (1,540 tiles: 90 ms →
 10.6 ms). Step 5 done too, and step 11's match, then the rationalisation
-(2026-11-29). Planned: 8, and step 11's cache build.
+(2026-11-29), and step 12 with 8 (2026-11-30): tiles to tree ~24–33 → 11–15
+µs a tile. Nothing planned.
 
 ## What was measured
 
@@ -140,8 +141,8 @@ first.
    **0.45–0.51 ms** per resource, from 0.92–1.08 ms: about 2×, more than the
    copy's 23% share, since the allocation churn of making and freeing the
    copies went with it. All suites unchanged.
-8. **No per-value edge-list copies**: `PseudoValueCore`'s child node ids as
-   a shared slice (`Arc<[String]>`, or the model's own, borrowed).
+8. **Done (2026-11-30, step 12): no per-value edge-list copies**:
+   `PseudoValueCore`'s child node ids are a shared `Arc<[String]>`.
 
    Order by measured size: 7, then 3 (with 2), then 8. Re-run the benchmark,
    and the profile, after each.
