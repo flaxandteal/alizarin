@@ -1,0 +1,88 @@
+# Tidy-up plan (from 2026-11-30, after alpha.152)
+
+Every known tidy-up across the bindings, in the order to do them. Tick items
+off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
+
+## 1. Bookkeeping
+
+- [x] Reclassify the `ecosystem:` reasons that don't hold (115 read; these 5
+      didn't):
+  - [x] Python `pseudoValue.toSnapshot`: bound (`to_snapshot`, core's
+        snapshot with NAPI's runtime state; `test_pseudo_snapshot.py`).
+  - [x] Python-only `pseudoValue.set_inner`, `pseudoList.add_value`: now
+        `gap:` (Python's ORM builds its pseudo structures, `pseudos.py:273`,
+        `:796`, where TS takes core's). Fix in 2.
+  - [x] NAPI-only `mergeFromBusinessDataJson` and `NapiPrebuildExporter`:
+        now `gap: … to deprecate and remove` (no callers found in `js/` or
+        Rós Madair). The `deprecated` list takes free functions only, so
+        their removal goes with 2's.
+  - [x] `rscv` timings, `wasmSpan`: reworded as WASM-only diagnostics.
+- [x] Mark findings fixed but not recorded: D-3, F-5, B-1..B-3 (by B-5,
+      each checked on its cited fixture), C-1 (`_set_parent_pseudo`, tested).
+
+## 2. API surface (before more consumers upgrade)
+
+- [ ] Signature guard for class methods (480 operations, none checked).
+- [ ] The 42 method gaps: StaticGraph 18, PseudoNode 13, modelWrapper 4,
+      staticDomainValue 3, pseudoList 2, nodeConfigManager 1, populateResult 1.
+- [ ] The Python-only classes: `OntologyValidator`, the semantic-child result.
+- [ ] A-1, A-2 (Python ORM: wrap or give a reason), then A-5 (guard the ORM
+      classes).
+- [ ] Python's ORM to take core's pseudo lists and inners, as TS does
+      (`set_inner`, `add_value` gaps from 1).
+- [ ] Scheduled removals: NAPI `buildGraphFromCsvs`,
+      `buildBusinessDataFromCsv`; Python `matches_semantic_child`; Rust's
+      `#[deprecated]` aliases in `graph/computed_tiles.rs`; NAPI's
+      `mergeFromBusinessDataJson` and `NapiPrebuildExporter`.
+
+## 3. Decisions needed
+
+- [ ] G-7: list view models' string form (recommended: core's display join,
+      `, `, on every binding).
+- [ ] A-4: `getChildren(direct)` is a stub on both sides: implement in core,
+      or remove the parameter.
+- [ ] One child-matching rule (`matches_semantic_child` vs `entry_matches`):
+      a behaviour change, which reads return what.
+- [ ] Which release the removals land in.
+- [ ] J-1: what npm `latest` means while 2.0 is in alpha.
+
+## 4. Correctness gaps
+
+- [ ] The domain-value CSV cell lookup (kept its old lookup in the concept
+      rework; flawed).
+- [ ] G-15: clm's bare-UUID reference displays differently across the C ABI
+      (no resolver passed).
+- [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'
+      lazy loading went).
+- [ ] WASM's cache methods can't take the global cache (no `Option<&T>` in
+      wasm-bindgen): document, or design around it.
+- [ ] B-7: NAPI `parseStaticResources` ~10× `JSON.parse`.
+
+## 5. Tests and guards
+
+- [ ] D-2 (assert presence first), D-5 (geo Python tests), G-2 (7 test files
+      the NAPI config excludes), G-3 (geo validation and folding).
+- [ ] C-5: tsc and mypy in CI against baselines; with C-2 (`.pyi` stubs),
+      C-3/C-4 (duplicate TS interfaces), C-6.
+- [ ] B-6: more real fixtures.
+- [ ] Lint: 27 clippy errors in test code (`--tests` only), 46 allowed eslint
+      warnings, `scripts/` unlinted.
+
+## 6. Docs
+
+- [ ] H-1, H-2 (stale comments); G-5 (extension rows in the support matrix).
+
+## 7. Release and infrastructure
+
+- [ ] J-2 (Python extension sdists), J-3 (release-time check of docs' pins).
+- [ ] Dependabot: 122 open alerts on `main` (3 critical, 57 high). Urgent;
+      can run alongside.
+- [ ] Delete the `CARGO_REGISTRY_TOKEN` secret, revoke the old token.
+- [ ] Local: `target/` 13G, F-8 (stale venv), the untracked handoffs.
+
+## 8. Rós Madair
+
+- [ ] Take tiles by value in `hydrate_tiles_with_labels` (~10%).
+- [ ] A handoff for alpha.152.
+
+Not here: spans bindings and rollups (`notes/spans-scope.md`), feature work.

@@ -205,6 +205,19 @@ impl PyPseudoValue {
         alizarin_core::is_iterable_datatype(&self.inner.node.datatype)
     }
 
+    /// Every structural property in one call: core's snapshot, as WASM's and
+    /// NAPI's `toSnapshot`, with NAPI's runtime state (not accessed; loaded
+    /// when it has a tile).
+    fn to_snapshot(&self, py: Python<'_>) -> PyResult<PyObject> {
+        let mut map = self.inner.snapshot();
+        map.insert("accessed".to_string(), serde_json::Value::Bool(false));
+        map.insert(
+            "valueLoaded".to_string(),
+            serde_json::Value::Bool(self.inner.has_tile()),
+        );
+        json_to_python(py, &serde_json::Value::Object(map))
+    }
+
     fn __repr__(&self) -> String {
         format!(
             "RustPseudoValue(alias={:?}, datatype={}, has_tile={})",

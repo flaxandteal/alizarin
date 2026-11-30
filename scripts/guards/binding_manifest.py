@@ -113,10 +113,10 @@ REASONS = [
     ("fn:batch_trees_to_row_sink", {
         "wasm": "ecosystem: a C-ABI row sink, for alizarin-pg, which ships for Python only (G-4)",
         "napi": "ecosystem: a C-ABI row sink, for alizarin-pg, which ships for Python only (G-4)"}),
-    ("fn:*rscv_timings", {"napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
-                          "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"}),
-    ("class:wasmSpan", {"napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
-                        "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"}),
+    ("fn:*rscv_timings", {"napi": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)",
+                          "python": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)"}),
+    ("class:wasmSpan", {"napi": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)",
+                        "python": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)"}),
     ("fn:new_wasmresource_instance_wrapper_for_*", {
         "napi": "ecosystem: WASM factory used by js/backend.ts; NAPI constructs NapiResourceInstanceWrapper directly",
         "python": "ecosystem: WASM factory used by js/backend.ts; Python constructs its wrapper class directly"}),
@@ -153,8 +153,8 @@ REASONS = [
     ("class:rustSemanticChildResult", {"wasm": "gap: core's semantic-child match is bound only in Python",
                                        "napi": "gap: core's semantic-child match is bound only in Python"}),
     ("class:napiPrebuildExporter", {
-        "wasm": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers",
-        "python": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers"}),
+        "wasm": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)",
+        "python": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)"}),
     ("class:ontologyValidator", {"wasm": "gap: core's OntologyValidator is bound only in Python",
                                  "napi": "gap: core's OntologyValidator is bound only in Python"}),
     # Methods per class.
@@ -172,8 +172,8 @@ REASONS = [
     ("op:resourceRegistry.insert_from_json", {"napi": "ecosystem: NAPI's insert takes JSON already",
                                               "python": "ecosystem: Python's insert takes the JSON string already"}),
     ("op:resourceRegistry.merge_from_business_data_json", {
-        "wasm": "ecosystem: NAPI's string form of loadFromBusinessDataBytes (the same core reader), kept for its callers",
-        "python": "ecosystem: NAPI's string form of loadFromBusinessDataBytes (the same core reader), kept for its callers"}),
+        "wasm": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)",
+        "python": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)"}),
     ("op:resourceRegistry.populate_caches", {"napi": "ecosystem: takes WASM StaticResource objects; NAPI takes JSON (populate_caches_from_json)",
                                              "python": "ecosystem: takes WASM StaticResource objects; Python takes JSON (populate_caches_from_json)"}),
     ("op:resourceRegistry.merge_from_resources", {"python": "ecosystem: takes resource objects; Python takes the JSON string (merge_from_resources_json)"}),

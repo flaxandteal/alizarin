@@ -382,8 +382,8 @@
       "napi": "NapiPrebuildExporter",
       "python": null,
       "why": {
-        "wasm": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers",
-        "python": "ecosystem: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...), kept for its callers"
+        "wasm": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)",
+        "python": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)"
       },
       "operations": [
         {
@@ -693,8 +693,8 @@
           "napi": null,
           "python": "add_value",
           "why": {
-            "wasm": "ecosystem: Python's ORM builds its lists; TS takes core's",
-            "napi": "ecosystem: Python's ORM builds its lists; TS takes core's"
+            "wasm": "gap: Python's ORM builds its lists, where TS takes core's (tidyup-plan 1)",
+            "napi": "gap: Python's ORM builds its lists, where TS takes core's (tidyup-plan 1)"
           }
         },
         {
@@ -997,18 +997,15 @@
         {
           "wasm": "toSnapshot",
           "napi": "toSnapshot",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS caches a snapshot to save boundary crossings; Python reads the properties"
-          }
+          "python": "to_snapshot"
         },
         {
           "wasm": null,
           "napi": null,
           "python": "set_inner",
           "why": {
-            "wasm": "ecosystem: Python's ORM sets the inner of the pseudo it wraps; TS reads core's",
-            "napi": "ecosystem: Python's ORM sets the inner of the pseudo it wraps; TS reads core's"
+            "wasm": "gap: Python's ORM sets the inner of the pseudo it wraps, where TS reads core's (tidyup-plan 1)",
+            "napi": "gap: Python's ORM sets the inner of the pseudo it wraps, where TS reads core's (tidyup-plan 1)"
           }
         }
       ]
@@ -1321,8 +1318,8 @@
           "napi": "mergeFromBusinessDataJson",
           "python": null,
           "why": {
-            "wasm": "ecosystem: NAPI's string form of loadFromBusinessDataBytes (the same core reader), kept for its callers",
-            "python": "ecosystem: NAPI's string form of loadFromBusinessDataBytes (the same core reader), kept for its callers"
+            "wasm": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)",
+            "python": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)"
           }
         },
         {
@@ -2979,8 +2976,8 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
-        "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
+        "napi": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)",
+        "python": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)"
       },
       "operations": [
         {
@@ -3408,8 +3405,8 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
-        "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
+        "napi": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)",
+        "python": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)"
       },
       "params": []
     },
@@ -3909,8 +3906,8 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
-        "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
+        "napi": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)",
+        "python": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)"
       },
       "params": []
     },
@@ -4266,8 +4263,8 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: WASM-build timing instrumentation (js/tracing)",
-        "python": "ecosystem: WASM-build timing instrumentation (js/tracing)"
+        "napi": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)",
+        "python": "ecosystem: WASM-only diagnostics: the WASM crate's timing instrumentation (js/tracing)"
       },
       "params": []
     },
