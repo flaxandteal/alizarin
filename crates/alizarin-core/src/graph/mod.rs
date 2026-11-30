@@ -54,9 +54,6 @@ pub use cards::{
 pub use computed_tiles::{
     derive_functions, resolve_derive_nodes, DeriveConfig, DeriveMode, ResolvedNode,
 };
-// The former names, kept for existing callers.
-#[allow(deprecated)]
-pub use computed_tiles::{compute_tiles_functions, ComputeTilesConfig};
 pub use descriptors::{
     DescriptorConfig, DescriptorTypeConfig, StaticResourceDescriptors, AGGREGATE_FUNCTION_ID,
     COMPUTE_TILES_FUNCTION_ID, DESCRIPTOR_FUNCTION_ID,

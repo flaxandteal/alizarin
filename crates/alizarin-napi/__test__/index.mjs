@@ -49,7 +49,7 @@ describe('NapiStaticResourceRegistry', () => {
     };
 
     const registry = new NapiStaticResourceRegistry();
-    registry.mergeFromBusinessDataJson(JSON.stringify(businessData), true);
+    registry.loadFromBusinessDataBytes(Buffer.from(JSON.stringify(businessData)), true);
     assert.ok(registry.length > 0, 'registry should have resources after merge');
   });
 

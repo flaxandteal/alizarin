@@ -45,17 +45,6 @@ pub fn resolve_derive_nodes(
     })
 }
 
-/// The former name of [`DeriveConfig`], from before the Derive interface
-/// replaced compute-tiles providers.
-#[deprecated(note = "renamed DeriveConfig")]
-pub type ComputeTilesConfig = DeriveConfig;
-
-/// The former name of [`derive_functions`].
-#[deprecated(note = "renamed derive_functions")]
-pub fn compute_tiles_functions(graph: &dyn GraphLookup) -> Vec<DeriveConfig> {
-    derive_functions(graph)
-}
-
 /// The Derive declarations (compute-tiles functions) of every
 /// `functions_x_graphs` entry visible through the lookup, with their [`nodes`]
 /// (DeriveConfig::nodes) resolved. For a [`LayeredGraph`] this includes

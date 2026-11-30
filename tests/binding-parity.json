@@ -737,64 +737,6 @@
         }
       ]
     },
-    "napiPrebuildExporter": {
-      "wasm": null,
-      "napi": "NapiPrebuildExporter",
-      "python": null,
-      "why": {
-        "wasm": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)",
-        "python": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)"
-      },
-      "operations": [
-        {
-          "wasm": null,
-          "napi": "buildExportData",
-          "python": null,
-          "params": [
-            [
-              "graph_ids",
-              false
-            ],
-            [
-              "base_uri",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": null,
-          "napi": "exportAllGraphs",
-          "python": null,
-          "params": [
-            [
-              "out_dir",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": null,
-          "napi": "exportGraphs",
-          "python": null,
-          "params": [
-            [
-              "graph_ids",
-              false
-            ],
-            [
-              "out_dir",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": null,
-          "napi": "getRegisteredGraphIds",
-          "python": null,
-          "params": []
-        }
-      ]
-    },
     "napiTileData": {
       "wasm": null,
       "napi": "NapiTileData",
@@ -2263,25 +2205,6 @@
           "params": []
         },
         {
-          "wasm": null,
-          "napi": "mergeFromBusinessDataJson",
-          "python": null,
-          "why": {
-            "wasm": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)",
-            "python": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)"
-          },
-          "params": [
-            [
-              "business_data_json",
-              false
-            ],
-            [
-              "store_full",
-              true
-            ]
-          ]
-        },
-        {
           "wasm": "mergeFromResources",
           "napi": "mergeFromResources",
           "python": null,
@@ -3210,76 +3133,6 @@
           "wasm": "ontology_id",
           "napi": "ontology_id",
           "python": null
-        },
-        {
-          "wasm": "pushCard",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
-          },
-          "params": [
-            [
-              "card",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": "pushCardXNodeXWidget",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
-          },
-          "params": [
-            [
-              "cxnxw",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": "pushEdge",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
-          },
-          "params": [
-            [
-              "edge",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": "pushNode",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
-          },
-          "params": [
-            [
-              "node",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": "pushNodegroup",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
-          },
-          "params": [
-            [
-              "nodegroup",
-              false
-            ]
-          ]
         },
         {
           "wasm": "register",
@@ -6081,13 +5934,5 @@
       "params": []
     }
   },
-  "deprecated": {
-    "napi": {
-      "buildGraphFromCsvs": "build_graph_from_model_csvs",
-      "buildBusinessDataFromCsv": "build_resources_from_business_csv"
-    },
-    "python": {
-      "matches_semantic_child": null
-    }
-  }
+  "deprecated": {}
 }

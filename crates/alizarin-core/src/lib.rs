@@ -148,9 +148,6 @@ pub use graph::{
     ITERABLE_DATATYPES,
     TILE_NAMESPACE_URI,
 };
-// Former names of DeriveConfig and derive_functions, kept for existing callers.
-#[allow(deprecated)]
-pub use graph::{compute_tiles_functions, ComputeTilesConfig};
 
 pub use canonical::{
     canonical_static, construct_static, construct_static_resource,

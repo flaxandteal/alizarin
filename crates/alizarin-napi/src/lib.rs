@@ -149,7 +149,7 @@ fn loader_err(e: alizarin_core::LoaderError) -> napi::Error {
 }
 
 // ============================================================================
-// NapiPrebuildExporter
+// Prebuild export
 // ============================================================================
 
 fn exporter_err(e: alizarin_core::ExportError) -> napi::Error {
@@ -169,67 +169,7 @@ pub fn set_current_language(language: String) {
     alizarin_core::type_coercion::set_current_language(&language);
 }
 
-#[napi]
-#[derive(Default)]
-pub struct NapiPrebuildExporter {}
-
-#[napi]
-impl NapiPrebuildExporter {
-    #[napi(constructor)]
-    pub fn new() -> Self {
-        NapiPrebuildExporter {}
-    }
-
-    /// Export registered graphs to a directory.
-    ///
-    /// Classifies graphs as resource_models or branches based on `isresource`,
-    /// writes as `{"graph": [graph_data]}` JSON files with sorted keys.
-    #[napi]
-    pub fn export_graphs(&self, graph_ids: Vec<String>, out_dir: String) -> Result<Vec<String>> {
-        let data = alizarin_core::export_graphs(&graph_ids).map_err(exporter_err)?;
-        let export_data = alizarin_core::PrebuildExportData {
-            graph_files: data,
-            ..Default::default()
-        };
-        alizarin_core::write_to_directory(&export_data, std::path::Path::new(&out_dir))
-            .map_err(exporter_err)
-    }
-
-    /// Export all registered graphs to a directory.
-    #[napi]
-    pub fn export_all_graphs(&self, out_dir: String) -> Result<Vec<String>> {
-        let data = alizarin_core::export_all_graphs().map_err(exporter_err)?;
-        let export_data = alizarin_core::PrebuildExportData {
-            graph_files: data,
-            ..Default::default()
-        };
-        alizarin_core::write_to_directory(&export_data, std::path::Path::new(&out_dir))
-            .map_err(exporter_err)
-    }
-
-    /// Build complete export data as JSON (without writing to filesystem):
-    /// core's `{graphFiles, referenceDataFiles, businessDataFiles}`, each a
-    /// list of `{relativePath, content}`, as WASM's `buildPrebuildExport`.
-    #[napi]
-    pub fn build_export_data(
-        &self,
-        graph_ids: Option<Vec<String>>,
-        base_uri: String,
-    ) -> Result<serde_json::Value> {
-        let data = alizarin_core::build_prebuild_export(graph_ids.as_deref(), None, &base_uri)
-            .map_err(exporter_err)?;
-        serde_json::to_value(data).map_err(|e| napi::Error::from_reason(e.to_string()))
-    }
-
-    /// Get IDs of all registered graphs.
-    #[napi]
-    pub fn get_registered_graph_ids(&self) -> Vec<String> {
-        alizarin_core::get_registered_graph_ids()
-    }
-}
-
-// The exports as free functions over core, as on WASM and Python; the class
-// above stays for its callers.
+// The exports as free functions over core, as on WASM and Python.
 
 /// Prebuild export data, in memory (graphs only): core's
 /// `{graphFiles, referenceDataFiles, businessDataFiles}`, as WASM's
@@ -662,24 +602,6 @@ impl NapiStaticResourceRegistry {
             .map_err(|e| napi::Error::from_reason(e.to_string()))
     }
 
-    /// Insert full resources from a business_data JSON file string: the
-    /// string form of loadFromBusinessDataBytes, read by the same core reader.
-    #[napi]
-    pub fn merge_from_business_data_json(
-        &mut self,
-        business_data_json: String,
-        store_full: Option<bool>,
-    ) -> Result<()> {
-        self.inner
-            .load_from_business_data_bytes(
-                business_data_json.as_bytes(),
-                store_full.unwrap_or(true),
-                true,
-            )
-            .map_err(|e| napi::Error::from_reason(e.to_string()))?;
-        Ok(())
-    }
-
     /// Build an inverted index: visibility value -> [resource IDs].
     #[napi]
     pub fn get_value_to_resources_index(
@@ -1046,24 +968,6 @@ pub fn build_graph_from_csvs(
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
-/// Deprecated: `buildGraphFromModelCsvs`'s old name, kept for one release.
-#[napi(js_name = "buildGraphFromCsvs")]
-pub fn build_graph_from_csvs_deprecated(
-    graph_csv: String,
-    nodes_csv: String,
-    collections_csv: Option<String>,
-    rdm_namespace: String,
-) -> Result<serde_json::Value> {
-    build_graph_from_csvs(
-        graph_csv,
-        nodes_csv,
-        collections_csv,
-        rdm_namespace,
-        None,
-        None,
-    )
-}
-
 /// The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
 /// as WASM's and Python's `validateModelCsvs`.
 #[napi]
@@ -1281,26 +1185,6 @@ pub fn build_business_data_from_csv(
     serde_json::to_value(wrapped)
         .map(JsonOut)
         .map_err(|e| napi::Error::from_reason(e.to_string()))
-}
-
-/// Deprecated: `buildResourcesFromBusinessCsv`'s old name, kept for one release.
-#[napi(js_name = "buildBusinessDataFromCsv")]
-pub fn build_business_data_from_csv_deprecated(
-    csv_data: String,
-    graph_json: String,
-    collections_json: String,
-    default_language: Option<String>,
-    strict_concepts: Option<bool>,
-    uuid_namespace: Option<String>,
-) -> Result<JsonOut> {
-    build_business_data_from_csv(
-        csv_data,
-        graph_json,
-        collections_json,
-        default_language,
-        strict_concepts,
-        uuid_namespace,
-    )
 }
 
 /// Compose one resource across an ordered layer stack, in memory — the binding

@@ -1515,50 +1515,6 @@ impl StaticGraph {
         crate::js_json::or_null(self.0.version.clone())
     }
 
-    // Raw builders, bypassing the graph mutations every binding changes
-    // graphs through; none on NAPI or Python. To remove.
-
-    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
-    #[wasm_bindgen(js_name = pushNode)]
-    pub fn push_node(&mut self, node: StaticNode) {
-        self.0.nodes.push(node.0);
-        self.0.build_indices();
-    }
-
-    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
-    #[wasm_bindgen(js_name = pushEdge)]
-    pub fn push_edge(&mut self, edge: StaticEdge) {
-        self.0.edges.push(edge.0);
-    }
-
-    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
-    #[wasm_bindgen(js_name = pushNodegroup)]
-    pub fn push_nodegroup(&mut self, nodegroup: StaticNodegroup) {
-        self.0.nodegroups.push(nodegroup.0);
-    }
-
-    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
-    #[wasm_bindgen(js_name = pushCard)]
-    pub fn push_card(&mut self, card: StaticCard) {
-        if self.0.cards.is_none() {
-            self.0.cards = Some(Vec::new());
-        }
-        if let Some(ref mut cards) = self.0.cards {
-            cards.push(card.0);
-        }
-    }
-
-    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
-    #[wasm_bindgen(js_name = pushCardXNodeXWidget)]
-    pub fn push_card_x_node_x_widget(&mut self, cxnxw: StaticCardsXNodesXWidgets) {
-        if self.0.cards_x_nodes_x_widgets.is_none() {
-            self.0.cards_x_nodes_x_widgets = Some(Vec::new());
-        }
-        if let Some(ref mut cxnxws) = self.0.cards_x_nodes_x_widgets {
-            cxnxws.push(cxnxw.0);
-        }
-    }
-
     // JS-facing lookup methods: the node, or null
     #[wasm_bindgen(js_name = getNodeById)]
     pub fn get_node_by_id_js(&self, id: &str) -> JsValue {

@@ -48,7 +48,6 @@ The NAPI module also exposes lower-level classes for direct use without the ORM 
 | `NapiStaticResourceRegistry` | Index and query resources with native performance |
 | `NapiResourceModelWrapper` | Graph-level model wrapper: nodes, nodegroups, permissions |
 | `NapiResourceInstanceWrapper` | Per-resource wrapper the ORM drives: tile loading, `checkEditable` / `applyEdits`, `toJson` / `toDisplayJson`, card serialisation |
-| `NapiPrebuildExporter` | Export graphs and resources to a prebuild directory |
 | `NapiRdmCache` | Reference data concept cache |
 
 ### NapiStaticGraph
@@ -87,16 +86,15 @@ console.log(registry.length);
 const result = importPrebuild('/path/to/prebuild', 'http://localhost:8000/');
 
 // Export graphs to a directory
-const exporter = new NapiPrebuildExporter();
-exporter.exportAllGraphs('/path/to/output');
+exportAllGraphsToDir('/path/to/output');
 ```
 
 ### Module Functions
 
 | Function | Description |
 |----------|-------------|
-| `buildGraphFromCsvs(graphCsv, nodesCsv, collectionsCsv, rdmNamespace)` | Build graph definition from CSV strings |
-| `buildBusinessDataFromCsv(csvData, graphJson, collectionsJson, ...)` | Build resource instances from CSV data |
+| `buildGraphFromModelCsvs(graphCsv, nodesCsv, collectionsCsv, rdmNamespace, ...)` | Build graph definition from CSV strings |
+| `buildResourcesFromBusinessCsv(csvData, graphJson, collectionsJson, ...)` | Build resource instances from CSV data |
 | `composeResourceLayers(resourcesJson, baseGraphJson, overlayGraphsJson, strict?)` | Compose [resource layers](/docs/resource-layers) |
 | `resourceLifecycleState(resourceJson, lifecycleJson)` | Resolve a resource's [lifecycle](/docs/lifecycles) state |
 | `transitionResourceLifecycle(resourceJson, lifecycleJson, target, strict = true)` | Move a resource to another lifecycle state |

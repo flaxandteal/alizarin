@@ -176,20 +176,15 @@ fn extension_resolve_markers(
 
 // Import core types and functions directly (no WASM dependency needed)
 use alizarin_core::{
-    // Semantic child matching
-    matches_semantic_child as core_matches_semantic_child,
     // Graph model access
     GraphModelAccess,
     StaticGraph as AlizarinCoreStaticGraph,
     StaticNode,
-    StaticNode as AlizarinStaticNode,
     StaticNodegroup,
     StaticResource as AlizarinStaticResource,
     // Resource registry for relationship resolution
     StaticResourceRegistry as CoreStaticResourceRegistry,
     StaticResourceSummary as CoreStaticResourceSummary,
-    // Graph types
-    StaticTile as AlizarinStaticTile,
 };
 
 /// Helper to get a graph from the registry
@@ -1957,48 +1952,6 @@ impl PyResourceModelWrapper {
 // parse_conditional_rule removed — permission parsing is now centralised
 // in instance_wrapper_py::parse_permissions_dict
 
-/// Static method: Check if a tile/node matches as a semantic child
-///
-/// Deprecated, and goes next release: no binding's ORM calls it (each reads
-/// semantic children through core's instance wrapper), and WASM and NAPI
-/// never had it. Core's `matches_semantic_child` stays, tested there.
-///
-/// Note: `parent_nodegroup_id` was previously named `parent_node_id` - callers
-/// should pass the nodegroup ID of the parent node, not the node ID.
-#[pyfunction]
-#[pyo3(signature = (parent_tile_id, parent_nodegroup_id, child_node_json, tile_json))]
-fn matches_semantic_child(
-    py: Python,
-    parent_tile_id: Option<String>,
-    parent_nodegroup_id: Option<String>,
-    child_node_json: String,
-    tile_json: String,
-) -> PyResult<bool> {
-    PyErr::warn_bound(
-        py,
-        &py.get_type_bound::<pyo3::exceptions::PyDeprecationWarning>(),
-        "matches_semantic_child is deprecated and goes next release; the ORM reads semantic children through core",
-        1,
-    )?;
-    let child_node: AlizarinStaticNode = serde_json::from_str(&child_node_json).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to parse child node: {}",
-            e
-        ))
-    })?;
-
-    let tile: AlizarinStaticTile = serde_json::from_str(&tile_json).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to parse tile: {}", e))
-    })?;
-
-    Ok(core_matches_semantic_child(
-        parent_tile_id.as_ref(),
-        parent_nodegroup_id.as_ref(),
-        &child_node,
-        &tile,
-    ))
-}
-
 /// Check loaded business data's concept values, as a CSV build checks them
 ///
 /// Each `concept`/`concept-list` value is looked up in its node's
@@ -2639,7 +2592,6 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyPseudoNode>()?;
 
     // Utility functions
-    m.add_function(wrap_pyfunction!(matches_semantic_child, m)?)?;
 
     // Extension type handler registration
     m.add_function(wrap_pyfunction!(register_extension_handler, m)?)?;

@@ -163,8 +163,6 @@ export declare function getMutationSchema(): any
  * `buildGraphFromModelCsvs`.
  */
 export declare function buildGraphFromModelCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string, autocreateCard?: boolean | undefined | null, autocreateWidget?: boolean | undefined | null): any
-/** Deprecated: `buildGraphFromModelCsvs`'s old name, kept for one release. */
-export declare function buildGraphFromCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | undefined | null, rdmNamespace: string): any
 /**
  * The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
  * as WASM's and Python's `validateModelCsvs`.
@@ -226,8 +224,6 @@ export declare function exportAllGraphs(): any
  * are random.
  */
 export declare function buildResourcesFromBusinessCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null): JsonOut
-/** Deprecated: `buildResourcesFromBusinessCsv`'s old name, kept for one release. */
-export declare function buildBusinessDataFromCsv(csvData: string, graphJson: string, collectionsJson: string, defaultLanguage?: string | undefined | null, strictConcepts?: boolean | undefined | null, uuidNamespace?: string | undefined | null): JsonOut
 /**
  * Compose one resource across an ordered layer stack, in memory — the binding
  * form of the substrate's `hydrate_layers` (no DuckDB). The same resource as it
@@ -995,26 +991,6 @@ export declare class NapiNodeConfigDomain {
   valueFromId(id: string): NapiStaticDomainValue | null
   getOptionIds(): Array<string>
 }
-export declare class NapiPrebuildExporter {
-  constructor()
-  /**
-   * Export registered graphs to a directory.
-   *
-   * Classifies graphs as resource_models or branches based on `isresource`,
-   * writes as `{"graph": [graph_data]}` JSON files with sorted keys.
-   */
-  exportGraphs(graphIds: Array<string>, outDir: string): Array<string>
-  /** Export all registered graphs to a directory. */
-  exportAllGraphs(outDir: string): Array<string>
-  /**
-   * Build complete export data as JSON (without writing to filesystem):
-   * core's `{graphFiles, referenceDataFiles, businessDataFiles}`, each a
-   * list of `{relativePath, content}`, as WASM's `buildPrebuildExport`.
-   */
-  buildExportData(graphIds: Array<string> | undefined | null, baseUri: string): any
-  /** Get IDs of all registered graphs. */
-  getRegisteredGraphIds(): Array<string>
-}
 export declare class NapiStaticGraph {
   /** Parse a graph from a JSON string (the file content, not a file path). */
   static fromJsonString(jsonStr: string): NapiStaticGraph
@@ -1101,11 +1077,6 @@ export declare class NapiStaticResourceRegistry {
    * no WASM linear memory limit, and panics produce real stack traces.
    */
   loadFromBusinessDataBytes(bytes: Buffer, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): Array<any>
-  /**
-   * Insert full resources from a business_data JSON file string: the
-   * string form of loadFromBusinessDataBytes, read by the same core reader.
-   */
-  mergeFromBusinessDataJson(businessDataJson: string, storeFull?: boolean | undefined | null): void
   /** Build an inverted index: visibility value -> [resource IDs]. */
   getValueToResourcesIndex(graphId: string, nodeIdentifier: string, flattenLocalized?: boolean | undefined | null, rdmCache?: NapiRdmCache | undefined | null): Record<string, Array<string>>
   /**

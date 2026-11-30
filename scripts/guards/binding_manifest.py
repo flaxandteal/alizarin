@@ -87,15 +87,7 @@ FUNCTION_RENAMES = {}
 # (`deprecated`), so the parity tests accept them without counting them as
 # functions. Python's renamed aliases live in the package's __init__.py, not
 # the native module, so only its going functions are listed.
-DEPRECATED_ALIASES = {
-    "napi": {
-        "buildGraphFromCsvs": "build_graph_from_model_csvs",
-        "buildBusinessDataFromCsv": "build_resources_from_business_csv",
-    },
-    "python": {
-        "matches_semantic_child": None,
-    },
-}
+DEPRECATED_ALIASES = {}
 
 ECO_FS = "ecosystem: reads or writes the filesystem, which WASM has not"
 ECO_PLAIN_JSON = "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)"
@@ -137,8 +129,6 @@ REASONS = [
     # Static types: core classes on WASM, plain JSON on NAPI, dataclasses in Python.
     ("class:static*", {"napi": ECO_PLAIN_JSON, "python": ECO_DATACLASS}),
     ("class:wKRM", {"napi": ECO_PLAIN_JSON, "python": ECO_DATACLASS}),
-    ("op:staticGraph.push_*", {"napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every "
-                                       "binding changes graphs through: deprecated, to remove (tidyup-plan 2)"}),
     ("fn:canonical_static", {"wasm": "ecosystem: WASM's static classes already serialise through core",
                              "napi": "ecosystem: NAPI's static types are core's JSON already, built by constructStatic"}),
     ("fn:construct_static", {"wasm": "ecosystem: WASM's static classes' constructors (new StaticNode(...)) build through core"}),
@@ -151,9 +141,6 @@ REASONS = [
     ("fn:static_resource_from_summary", {"wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromSummary"}),
     ("class:rustRdmCollection", {"wasm": "ecosystem: JS gets RDM collections as plain JSON", "napi": "ecosystem: JS gets RDM collections as plain JSON"}),
     ("class:rustRdmConcept", {"wasm": "ecosystem: JS gets RDM concepts as plain JSON", "napi": "ecosystem: JS gets RDM concepts as plain JSON"}),
-    ("class:napiPrebuildExporter", {
-        "wasm": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)",
-        "python": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)"}),
     ("fn:build_graph_from_csv_with_ontology", {
         "python": "ecosystem: build_graph_from_csv's ontology_validator keyword (wasm-bindgen can't take an "
                   "optional object, so JS has a function of its own)"}),
@@ -170,9 +157,6 @@ REASONS = [
     ("op:resourceRegistry.length", {"python": "ecosystem: len(registry)"}),
     ("op:resourceRegistry.insert_from_json", {"napi": "ecosystem: NAPI's insert takes JSON already",
                                               "python": "ecosystem: Python's insert takes the JSON string already"}),
-    ("op:resourceRegistry.merge_from_business_data_json", {
-        "wasm": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)",
-        "python": "gap: NAPI's string form of loadFromBusinessDataBytes (the same core reader): to deprecate and remove (tidyup-plan 1)"}),
     ("op:resourceRegistry.populate_caches", {"napi": "ecosystem: takes WASM StaticResource objects; NAPI takes JSON (populate_caches_from_json)",
                                              "python": "ecosystem: takes WASM StaticResource objects; Python takes JSON (populate_caches_from_json)"}),
     ("op:resourceRegistry.merge_from_resources", {"python": "ecosystem: takes resource objects; Python takes the JSON string (merge_from_resources_json)"}),

@@ -215,16 +215,15 @@ alizarin.export_prebuild("./prebuild", "http://localhost:8000/")
 ## NAPI (Node.js) API
 
 ```typescript
-import { importPrebuild, NapiPrebuildExporter } from '@alizarin/napi';
+import { importPrebuild, exportGraphsToDir, exportAllGraphsToDir } from '@alizarin/napi';
 
 // Import
 const result = importPrebuild('./prebuild', 'http://localhost:8000/');
 // result.graphIds, result.collectionIds, result.collections, result.ontologyConfigs
 
 // Export
-const exporter = new NapiPrebuildExporter();
-const files = exporter.exportGraphs(['graph-uuid'], './output');
-const allFiles = exporter.exportAllGraphs('./output');
+const files = exportGraphsToDir(['graph-uuid'], './output');
+const allFiles = exportAllGraphsToDir('./output');
 ```
 
 ## Further Reading
