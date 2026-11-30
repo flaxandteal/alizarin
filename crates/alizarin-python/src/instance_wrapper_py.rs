@@ -10,8 +10,7 @@ use std::sync::Arc;
 
 use alizarin_core::{
     GraphModelAccess, PermissionRule, PopulateResult as CorePopulateResult, PseudoListCore,
-    PseudoValueCore, ResourceInstanceWrapperCore, SemanticChildError, SemanticChildResult,
-    StaticTile,
+    ResourceInstanceWrapperCore, SemanticChildError, SemanticChildResult, StaticTile,
 };
 
 use crate::node_config_py::PyNodeConfigManager;
@@ -482,15 +481,17 @@ impl PyResourceInstanceWrapperCore {
     ///     child_alias: Alias of the child node
     ///
     /// Returns:
-    ///     PySemanticChildResult containing the values
+    ///     A RustPseudoList, a RustPseudoValue, or None, as WASM and NAPI
+    ///     return the child
     #[pyo3(signature = (parent_tile_id, parent_node_id, parent_nodegroup_id, child_alias))]
     fn get_semantic_child_value(
         &self,
+        py: Python,
         parent_tile_id: Option<String>,
         parent_node_id: String,
         parent_nodegroup_id: Option<String>,
         child_alias: String,
-    ) -> PyResult<PySemanticChildResult> {
+    ) -> PyResult<PyObject> {
         let model = self.model()?;
         let model = &*model;
 
@@ -505,7 +506,7 @@ impl PyResourceInstanceWrapperCore {
             )
             .map_err(sc_err)?;
 
-        Ok(PySemanticChildResult::from_core(result))
+        Ok(semantic_child_to_py(py, result))
     }
 
     /// Resolve a dot-separated path and return a PseudoList for the target node.
@@ -671,10 +672,11 @@ impl PyResourceInstanceWrapperCore {
     #[pyo3(signature = (parent_tile_id, parent_node_id, parent_nodegroup_id=None))]
     fn get_all_semantic_child_values(
         &self,
+        py: Python,
         parent_tile_id: Option<String>,
         parent_node_id: String,
         parent_nodegroup_id: Option<String>,
-    ) -> PyResult<HashMap<String, PySemanticChildResult>> {
+    ) -> PyResult<HashMap<String, PyObject>> {
         let model = self.model()?;
         let values = self
             .inner
@@ -687,7 +689,7 @@ impl PyResourceInstanceWrapperCore {
             .map_err(sc_err)?;
         Ok(values
             .into_iter()
-            .map(|(alias, value)| (alias, PySemanticChildResult::from_core(value)))
+            .map(|(alias, value)| (alias, semantic_child_to_py(py, value)))
             .collect())
     }
 
@@ -703,22 +705,23 @@ impl PyResourceInstanceWrapperCore {
             .map(|v| PyPseudoValue::from_core(v.clone()))
     }
 
-    /// Construct the pseudo for `alias`: a list, a value, or empty when not
+    /// Construct the pseudo for `alias`: a list, a value, or None when not
     /// permitted. Core's, as NAPI's and WASM's `makePseudoValue`.
     #[pyo3(signature = (alias, tile_id, is_permitted, is_single))]
     fn make_pseudo_value(
         &self,
+        py: Python,
         alias: &str,
         tile_id: Option<&str>,
         is_permitted: bool,
         is_single: bool,
-    ) -> PyResult<PySemanticChildResult> {
+    ) -> PyResult<PyObject> {
         let model = self.model()?;
         let result = self
             .inner
             .make_pseudo_value(alias, tile_id, is_permitted, is_single, &*model)
             .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
-        Ok(PySemanticChildResult::from_core(result))
+        Ok(semantic_child_to_py(py, result))
     }
 
     /// Serialize a single card from the populated pseudo_cache.
@@ -955,94 +958,12 @@ impl PyPopulateResult {
     }
 }
 
-/// Python wrapper for SemanticChildResult
-#[pyclass(name = "RustSemanticChildResult")]
-pub struct PySemanticChildResult {
-    result_type: String,
-    list_value: Option<PseudoListCore>,
-    single_value: Option<PseudoValueCore>,
-}
-
-#[pymethods]
-impl PySemanticChildResult {
-    /// Get the result type: "list", "single", or "empty"
-    #[getter]
-    fn result_type(&self) -> String {
-        self.result_type.clone()
-    }
-
-    /// Check if result is empty
-    #[getter]
-    fn is_empty(&self) -> bool {
-        self.result_type == "empty"
-    }
-
-    /// Get as list (returns None if not a list type)
-    fn as_list(&self) -> Option<PyPseudoList> {
-        self.list_value
-            .as_ref()
-            .map(|v| PyPseudoList::from_core(v.clone()))
-    }
-
-    /// Get as single value (returns None if not a single value)
-    fn as_single(&self) -> Option<PyPseudoValue> {
-        self.single_value
-            .as_ref()
-            .map(|v| PyPseudoValue::from_core(v.clone()))
-    }
-
-    /// Get as list, converting single values to single-item lists
-    fn to_list(&self) -> Option<PyPseudoList> {
-        match (&self.list_value, &self.single_value) {
-            (Some(list), _) => Some(PyPseudoList::from_core(list.clone())),
-            (None, Some(single)) => {
-                let alias = single.node.alias.clone().unwrap_or_default();
-                let list =
-                    PseudoListCore::from_values_with_cardinality(alias, vec![single.clone()], true);
-                Some(PyPseudoList::from_core(list))
-            }
-            _ => None,
-        }
-    }
-
-    fn __repr__(&self) -> String {
-        match self.result_type.as_str() {
-            "empty" => "RustSemanticChildResult(empty)".to_string(),
-            "single" => format!(
-                "RustSemanticChildResult(single, alias={:?})",
-                self.single_value.as_ref().map(|v| v.node.alias.clone())
-            ),
-            "list" => format!(
-                "RustSemanticChildResult(list, len={})",
-                self.list_value
-                    .as_ref()
-                    .map(|v| v.values.len())
-                    .unwrap_or(0)
-            ),
-            _ => "RustSemanticChildResult(unknown)".to_string(),
-        }
-    }
-}
-
-impl PySemanticChildResult {
-    fn from_core(result: SemanticChildResult) -> Self {
-        match result {
-            SemanticChildResult::List(list) => PySemanticChildResult {
-                result_type: "list".to_string(),
-                list_value: Some(list),
-                single_value: None,
-            },
-            SemanticChildResult::Single(single) => PySemanticChildResult {
-                result_type: "single".to_string(),
-                list_value: None,
-                single_value: Some(single),
-            },
-            SemanticChildResult::Empty => PySemanticChildResult {
-                result_type: "empty".to_string(),
-                list_value: None,
-                single_value: None,
-            },
-        }
+/// A semantic child as WASM and NAPI return it: a list, a value, or None.
+fn semantic_child_to_py(py: Python, result: SemanticChildResult) -> PyObject {
+    match result {
+        SemanticChildResult::List(list) => PyPseudoList::from_core(list).into_py(py),
+        SemanticChildResult::Single(value) => PyPseudoValue::from_core(value).into_py(py),
+        SemanticChildResult::Empty => py.None(),
     }
 }
 
@@ -1054,6 +975,5 @@ impl PySemanticChildResult {
 pub fn register_module(m: &Bound<'_, pyo3::types::PyModule>) -> PyResult<()> {
     m.add_class::<PyResourceInstanceWrapperCore>()?;
     m.add_class::<PyPopulateResult>()?;
-    m.add_class::<PySemanticChildResult>()?;
     Ok(())
 }

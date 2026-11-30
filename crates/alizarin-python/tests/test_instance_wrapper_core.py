@@ -12,6 +12,7 @@ import uuid
 import pytest
 
 from alizarin import PyResourceModelWrapper, register_graph
+from alizarin.alizarin import RustPseudoList
 from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
 
 MODELS_DIR = os.path.join(os.path.dirname(__file__), "../../../tests/data/models")
@@ -128,10 +129,11 @@ def test_descriptors_and_pseudos_come_from_core(loaded):
     root = next(n for n in graph["nodes"] if n.get("istopnode"))
     children = core.get_all_semantic_child_values(None, root["nodeid"], None)
     assert "guideline_approval" in children
-    assert not children["guideline_approval"].is_empty
+    assert children["guideline_approval"] is not None
 
-    assert core.make_pseudo_value("guideline_approval", None, True, False).result_type == "list"
-    assert core.make_pseudo_value("guideline_approval", None, False, True).is_empty
+    # The child itself, as WASM and NAPI return it: a list, a value, or None.
+    assert isinstance(core.make_pseudo_value("guideline_approval", None, True, False), RustPseudoList)
+    assert core.make_pseudo_value("guideline_approval", None, False, True) is None
 
 
 def test_a_cyclic_argument_raises_rather_than_crashing(loaded):

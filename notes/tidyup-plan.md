@@ -35,7 +35,9 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
       `graphId` pair, `display` as `str()`, `to_dict` as `toJSON`, Python's
       `from_graph` with no graph object). WASM's 5 `push*` graph builders are
       deprecated instead, to remove (below).
-- [ ] The Python-only classes: `OntologyValidator`, the semantic-child result.
+- [x] The Python-only classes: `OntologyValidator` on every binding (JS's
+      validated build is `buildGraphFromCsvWithOntology`); the semantic-child
+      result removed, Python returning the child itself as JS does.
 - [ ] A-1, A-2 (Python ORM: wrap or give a reason), then A-5 (guard the ORM
       classes).
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does

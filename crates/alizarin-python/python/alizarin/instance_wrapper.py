@@ -237,10 +237,9 @@ class ResourceInstanceWrapper(Generic[RIVM]):
                 message[len(TILES_NOT_LOADED):].split(" ")[0].split(",")
             )
             result = self._rust_core.get_semantic_child_value(*args)
-        if result.is_empty:
+        if result is None:
             return None
-        rust_value = result.as_list() if result.result_type == "list" else result.as_single()
-        return wrap_rust_pseudo(rust_value, self.wkri, self.model)
+        return wrap_rust_pseudo(result, self.wkri, self.model)
 
     # =========================================================================
     # Editing: assignment records edits; commit() applies them through core

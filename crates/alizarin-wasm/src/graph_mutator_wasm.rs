@@ -367,6 +367,69 @@ pub fn build_graph_from_csv(csv_text: &str, options: JsValue) -> Result<StaticGr
     .map_err(|e| JsError::new(&e))
 }
 
+/// `buildGraphFromCsv`, validating the graph's classes and properties against
+/// `ontologyValidator`, as Python's `build_graph_from_csv(...,
+/// ontology_validator=...)` (a separate function, as wasm-bindgen can't take
+/// an optional object).
+#[wasm_bindgen(js_name = buildGraphFromCsvWithOntology)]
+pub fn build_graph_from_csv_with_ontology(
+    csv_text: &str,
+    options: JsValue,
+    ontology_validator: &OntologyValidator,
+) -> Result<StaticGraph, JsError> {
+    let registry = build_mutation_registry();
+    let options = MutatorOptions {
+        ontology_validator: Some(ontology_validator.inner.clone()),
+        ..build_options(options)?
+    };
+    build_graph_from_instructions_csv_with_extensions(csv_text, options, Some(&registry))
+        .map(StaticGraph::from)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// Core's ontology validator, from RDFS/XML texts (the base ontology first,
+/// extensions after), as NAPI's and Python's `OntologyValidator`.
+#[wasm_bindgen]
+pub struct OntologyValidator {
+    inner: alizarin_core::OntologyValidator,
+}
+
+#[wasm_bindgen]
+impl OntologyValidator {
+    #[wasm_bindgen(constructor)]
+    pub fn new(rdfs_xml: Vec<String>) -> Result<OntologyValidator, JsError> {
+        let texts: Vec<&str> = rdfs_xml.iter().map(String::as_str).collect();
+        alizarin_core::OntologyValidator::from_rdfs_xml(&texts)
+            .map(|inner| OntologyValidator { inner })
+            .map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    /// Whether a class URI is in the ontology.
+    #[wasm_bindgen(js_name = isValidClass)]
+    pub fn is_valid_class(&self, class_uri: &str) -> bool {
+        self.inner.is_valid_class(class_uri)
+    }
+
+    /// Throws if `property` isn't valid from `domainClass` to `rangeClass`.
+    #[wasm_bindgen(js_name = validateEdge)]
+    pub fn validate_edge(
+        &self,
+        domain_class: &str,
+        property: &str,
+        range_class: &str,
+    ) -> Result<(), JsError> {
+        self.inner
+            .validate_edge(domain_class, property, range_class)
+            .map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    /// The number of known classes.
+    #[wasm_bindgen(getter = classCount)]
+    pub fn class_count(&self) -> usize {
+        self.inner.class_count()
+    }
+}
+
 /// Build a graph from JSON instructions, `{instructions, options}`: core's,
 /// as NAPI's and Python's `buildGraphFromInstructions`.
 #[wasm_bindgen(js_name = buildGraphFromInstructions)]

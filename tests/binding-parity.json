@@ -1065,22 +1065,19 @@
       ]
     },
     "ontologyValidator": {
-      "wasm": null,
-      "napi": null,
+      "wasm": "OntologyValidator",
+      "napi": "OntologyValidator",
       "python": "OntologyValidator",
-      "why": {
-        "wasm": "gap: core's OntologyValidator is bound only in Python",
-        "napi": "gap: core's OntologyValidator is bound only in Python"
-      },
+      "why": null,
       "operations": [
         {
-          "wasm": null,
-          "napi": null,
+          "wasm": "classCount",
+          "napi": "classCount",
           "python": "class_count"
         },
         {
-          "wasm": null,
-          "napi": null,
+          "wasm": "isValidClass",
+          "napi": "isValidClass",
           "python": "is_valid_class",
           "params": [
             [
@@ -1090,8 +1087,8 @@
           ]
         },
         {
-          "wasm": null,
-          "napi": null,
+          "wasm": "validateEdge",
+          "napi": "validateEdge",
           "python": "validate_edge",
           "params": [
             [
@@ -2732,45 +2729,6 @@
           "wasm": null,
           "napi": null,
           "python": "uri"
-        }
-      ]
-    },
-    "rustSemanticChildResult": {
-      "wasm": null,
-      "napi": null,
-      "python": "RustSemanticChildResult",
-      "why": {
-        "wasm": "gap: core's semantic-child match is bound only in Python",
-        "napi": "gap: core's semantic-child match is bound only in Python"
-      },
-      "operations": [
-        {
-          "wasm": null,
-          "napi": null,
-          "python": "as_list",
-          "params": []
-        },
-        {
-          "wasm": null,
-          "napi": null,
-          "python": "as_single",
-          "params": []
-        },
-        {
-          "wasm": null,
-          "napi": null,
-          "python": "is_empty"
-        },
-        {
-          "wasm": null,
-          "napi": null,
-          "python": "result_type"
-        },
-        {
-          "wasm": null,
-          "napi": null,
-          "python": "to_list",
-          "params": []
         }
       ]
     },
@@ -4673,6 +4631,28 @@
       "napi": "buildGraphFromCsv",
       "python": "build_graph_from_csv",
       "params_why": "ecosystem: Python's keyword arguments, JS's options object"
+    },
+    "build_graph_from_csv_with_ontology": {
+      "wasm": "buildGraphFromCsvWithOntology",
+      "napi": "buildGraphFromCsvWithOntology",
+      "python": null,
+      "why": {
+        "python": "ecosystem: build_graph_from_csv's ontology_validator keyword (wasm-bindgen can't take an optional object, so JS has a function of its own)"
+      },
+      "params": [
+        [
+          "csv_text",
+          false
+        ],
+        [
+          "options",
+          false
+        ],
+        [
+          "ontology_validator",
+          false
+        ]
+      ]
     },
     "build_graph_from_instructions": {
       "wasm": "buildGraphFromInstructions",

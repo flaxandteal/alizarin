@@ -1106,6 +1106,76 @@ pub fn build_graph_from_csv(
     .map_err(napi::Error::from_reason)
 }
 
+/// `buildGraphFromCsv`, validating the graph's classes and properties against
+/// `ontologyValidator`, as WASM's, and Python's `build_graph_from_csv(...,
+/// ontology_validator=...)`.
+#[napi]
+pub fn build_graph_from_csv_with_ontology(
+    csv_text: String,
+    #[napi(ts_arg_type = "any")] options: Option<JsonArg>,
+    ontology_validator: &OntologyValidator,
+) -> Result<NapiStaticGraph> {
+    let options = options
+        .map(|o| o.0)
+        .filter(|o| !o.is_null())
+        .unwrap_or_else(|| serde_json::json!({}));
+    let options: alizarin_core::graph_mutator::MutationRequestOptions =
+        serde_json::from_value(options)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid build options: {e}")))?;
+    alizarin_core::mutation_abi::build_graph_from_csv_with_registered_extensions(
+        &csv_text,
+        MutatorOptions {
+            ontology_validator: Some(ontology_validator.inner.clone()),
+            ..options.into()
+        },
+    )
+    .map(|inner| NapiStaticGraph { inner })
+    .map_err(napi::Error::from_reason)
+}
+
+/// Core's ontology validator, from RDFS/XML texts (the base ontology first,
+/// extensions after), as WASM's and Python's `OntologyValidator`.
+#[napi]
+pub struct OntologyValidator {
+    inner: alizarin_core::OntologyValidator,
+}
+
+#[napi]
+impl OntologyValidator {
+    #[napi(constructor)]
+    pub fn new(rdfs_xml: Vec<String>) -> Result<Self> {
+        let texts: Vec<&str> = rdfs_xml.iter().map(String::as_str).collect();
+        alizarin_core::OntologyValidator::from_rdfs_xml(&texts)
+            .map(|inner| OntologyValidator { inner })
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+    }
+
+    /// Whether a class URI is in the ontology.
+    #[napi]
+    pub fn is_valid_class(&self, class_uri: String) -> bool {
+        self.inner.is_valid_class(&class_uri)
+    }
+
+    /// Throws if `property` isn't valid from `domainClass` to `rangeClass`.
+    #[napi]
+    pub fn validate_edge(
+        &self,
+        domain_class: String,
+        property: String,
+        range_class: String,
+    ) -> Result<()> {
+        self.inner
+            .validate_edge(&domain_class, &property, &range_class)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+    }
+
+    /// The number of known classes.
+    #[napi(getter)]
+    pub fn class_count(&self) -> u32 {
+        self.inner.class_count() as u32
+    }
+}
+
 /// Build a graph from JSON instructions, `{instructions, options}`: core's,
 /// as WASM's and Python's `buildGraphFromInstructions`.
 #[napi]

@@ -25,6 +25,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - Python's populate result has `all_values_map`, as JS's `allValuesMap`.
 - JS's domain values serialise through core (`toJSON`), as Python's
   `to_dict`.
+- `OntologyValidator` on WASM and NAPI, core's, as Python's: built from
+  RDFS/XML texts (Python's takes file paths), with `isValidClass`,
+  `validateEdge` and `classCount`. `buildGraphFromCsvWithOntology(csv,
+  options, validator)` builds a graph validated against it, as Python's
+  `build_graph_from_csv(..., ontology_validator=...)`. It's a separate
+  function because wasm-bindgen can't take an optional object.
 
 ### Deprecated
 - WASM's graph builders `pushNode`, `pushEdge`, `pushNodegroup`, `pushCard`
@@ -62,6 +68,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `storeFull`, as WASM's and Python's do. It stored full resources by
   default. It also takes `includeCaches`, defaulting to true.
 - **Breaking** (WASM): `isNodegroupPermitted` drops its unused tile argument.
+- **Breaking** (Python): `get_semantic_child_value`,
+  `get_all_semantic_child_values` and `make_pseudo_value` return the child
+  itself, as WASM and NAPI do: a `RustPseudoList`, a `RustPseudoValue`, or
+  `None`. `RustSemanticChildResult` is gone. Instead of `result.is_empty`,
+  test `result is None`; instead of `as_list()`/`as_single()`, use the result.
 - WASM's `loadTiles` and `appendTiles` take
   `assumeTilesComprehensiveForNodegroup`, as NAPI's and Python's do. It
   defaults to true. `getDescriptors`' `recompute` is optional on JS, as on

@@ -44,6 +44,7 @@ CLASS_GROUPS = {
     "resourceRegistry": ("StaticResourceRegistry", "NapiStaticResourceRegistry", "ResourceRegistry"),
     "pseudoNode": ("PseudoNode", "NapiPseudoNode", "PseudoNode"),
     "staticGraph": ("StaticGraph", "NapiStaticGraph", None),
+    "ontologyValidator": ("OntologyValidator", "OntologyValidator", "OntologyValidator"),
 }
 
 # Same method, different spelling: class key -> [(canonical, {binding: name})].
@@ -150,13 +151,12 @@ REASONS = [
     ("fn:static_resource_from_summary", {"wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromSummary"}),
     ("class:rustRdmCollection", {"wasm": "ecosystem: JS gets RDM collections as plain JSON", "napi": "ecosystem: JS gets RDM collections as plain JSON"}),
     ("class:rustRdmConcept", {"wasm": "ecosystem: JS gets RDM concepts as plain JSON", "napi": "ecosystem: JS gets RDM concepts as plain JSON"}),
-    ("class:rustSemanticChildResult", {"wasm": "gap: core's semantic-child match is bound only in Python",
-                                       "napi": "gap: core's semantic-child match is bound only in Python"}),
     ("class:napiPrebuildExporter", {
         "wasm": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)",
         "python": "gap: NAPI's older class form of the export functions (build_prebuild_export, export_graphs_to_dir, ...): to deprecate and remove (tidyup-plan 1)"}),
-    ("class:ontologyValidator", {"wasm": "gap: core's OntologyValidator is bound only in Python",
-                                 "napi": "gap: core's OntologyValidator is bound only in Python"}),
+    ("fn:build_graph_from_csv_with_ontology", {
+        "python": "ecosystem: build_graph_from_csv's ontology_validator keyword (wasm-bindgen can't take an "
+                  "optional object, so JS has a function of its own)"}),
     # Methods per class.
     ("op:nodeConfigManager.from_graph", {"python": "ecosystem: Python has no graph object (static types are "
                                                    "dataclasses); it builds from graph JSON (load_graph_json)"}),

@@ -180,6 +180,12 @@ export declare function validateModelCsvs(graphCsv: string, nodesCsv: string, co
  */
 export declare function buildGraphFromCsv(csvText: string, options?: any): NapiStaticGraph
 /**
+ * `buildGraphFromCsv`, validating the graph's classes and properties against
+ * `ontologyValidator`, as WASM's, and Python's `build_graph_from_csv(...,
+ * ontology_validator=...)`.
+ */
+export declare function buildGraphFromCsvWithOntology(csvText: string, options: any, ontologyValidator: OntologyValidator): NapiStaticGraph
+/**
  * Build a graph from JSON instructions, `{instructions, options}`: core's,
  * as WASM's and Python's `buildGraphFromInstructions`.
  */
@@ -1180,4 +1186,17 @@ export declare class NapiStaticResourceRegistry {
    * Returns `{ resources, unknownReferences, hasUnknown }`.
    */
   populateCachesFromJson(resourcesJson: string, graphId: string, enrichRelationships?: boolean | undefined | null, strict?: boolean | undefined | null, recomputeDescriptors?: boolean | undefined | null): any
+}
+/**
+ * Core's ontology validator, from RDFS/XML texts (the base ontology first,
+ * extensions after), as WASM's and Python's `OntologyValidator`.
+ */
+export declare class OntologyValidator {
+  constructor(rdfsXml: Array<string>)
+  /** Whether a class URI is in the ontology. */
+  isValidClass(classUri: string): boolean
+  /** Throws if `property` isn't valid from `domainClass` to `rangeClass`. */
+  validateEdge(domainClass: string, property: string, rangeClass: string): void
+  /** The number of known classes. */
+  get classCount(): number
 }
