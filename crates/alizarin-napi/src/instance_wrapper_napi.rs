@@ -1033,6 +1033,28 @@ impl NapiPseudoList {
             .map(|v| NapiPseudoValue { inner: v.clone() })
     }
 
+    /// The values under a parent tile (null: at the root), core's
+    /// `matching_entries`, as WASM's and Python's.
+    #[napi]
+    pub fn matching_entries(
+        &self,
+        parent_tile_id: Option<String>,
+        nodegroup_id: Option<String>,
+        parent_nodegroup_id: Option<String>,
+    ) -> Vec<NapiPseudoValue> {
+        use alizarin_core::pseudo_value_core::PseudoListLike;
+        self.inner
+            .matching_entries(
+                None,
+                parent_tile_id.as_ref(),
+                nodegroup_id.as_ref(),
+                parent_nodegroup_id.as_ref(),
+            )
+            .into_iter()
+            .map(|v| NapiPseudoValue { inner: v.clone() })
+            .collect()
+    }
+
     #[napi]
     pub fn get_all_values(&self) -> Vec<NapiPseudoValue> {
         self.inner
@@ -2150,6 +2172,18 @@ impl NapiResourceModelWrapper {
         let mut cloned = graph.inner_ref().clone();
         cloned.build_indices();
         Self::register(Arc::new(cloned), default_allow)
+    }
+
+    /// The registered model for `graphId`, or null. As on WASM and Python.
+    #[napi(js_name = "getModelByGraphId")]
+    pub fn get_model_by_graph_id(graph_id: String) -> Option<NapiResourceModelWrapper> {
+        Self::is_model_registered(graph_id.clone()).then_some(NapiResourceModelWrapper { graph_id })
+    }
+
+    /// Whether a model is registered for `graphId`. As on WASM and Python.
+    #[napi(js_name = "isModelRegistered")]
+    pub fn is_model_registered(graph_id: String) -> bool {
+        alizarin_core::get_model(&graph_id).is_some()
     }
 
     // =========================================================================

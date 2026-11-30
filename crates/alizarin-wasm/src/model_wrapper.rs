@@ -262,23 +262,23 @@ impl WASMResourceModelWrapper {
         self.graph_id.clone()
     }
 
-    /// Get a registered model by graph_id (returns None if not found or graph_id is null)
+    /// Get a registered model by graph_id (null if not found)
     #[wasm_bindgen(
         js_name = getModelByGraphId,
         unchecked_return_type = "WASMResourceModelWrapper | null"
     )]
-    pub fn get_model_by_graph_id(graph_id: Option<String>) -> JsValue {
-        let registered = graph_id.filter(|id| MODEL_REGISTRY.with(|r| r.borrow().contains_key(id)));
-        crate::js_json::or_null(registered.map(|graph_id| WASMResourceModelWrapper { graph_id }))
+    pub fn get_model_by_graph_id(graph_id: &str) -> JsValue {
+        crate::js_json::or_null(Self::is_model_registered(graph_id).then(|| {
+            WASMResourceModelWrapper {
+                graph_id: graph_id.to_string(),
+            }
+        }))
     }
 
-    /// Check if a model is registered (returns false if graph_id is null)
+    /// Check if a model is registered
     #[wasm_bindgen(js_name = isModelRegistered)]
-    pub fn is_model_registered(graph_id: Option<String>) -> bool {
-        match graph_id {
-            Some(id) => MODEL_REGISTRY.with(|registry| registry.borrow().contains_key(&id)),
-            None => false,
-        }
+    pub fn is_model_registered(graph_id: &str) -> bool {
+        MODEL_REGISTRY.with(|registry| registry.borrow().contains_key(graph_id))
     }
 
     /// Create a root PseudoNode (no parent)

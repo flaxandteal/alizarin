@@ -899,8 +899,6 @@ impl PyResourceInstanceWrapperCore {
 #[pyclass(name = "RustPopulateResult")]
 pub struct PyPopulateResult {
     values: HashMap<String, PseudoListCore>,
-    /// Stored for parity with WASM; expose via getter if Python needs access
-    #[allow(dead_code)]
     all_values_map: HashMap<String, Option<bool>>,
     all_nodegroups_map: HashMap<String, bool>,
 }
@@ -930,6 +928,12 @@ impl PyPopulateResult {
     /// Get all nodegroups map
     fn get_nodegroups_map(&self) -> HashMap<String, bool> {
         self.all_nodegroups_map.clone()
+    }
+
+    /// Each alias's value state, as WASM's and NAPI's `allValuesMap`.
+    #[getter]
+    fn all_values_map(&self) -> HashMap<String, Option<bool>> {
+        self.all_values_map.clone()
     }
 
     fn __repr__(&self) -> String {

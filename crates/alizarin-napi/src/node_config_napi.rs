@@ -52,6 +52,13 @@ impl NapiStaticDomainValue {
     pub fn text(&self) -> Value {
         labels(&self.inner.text)
     }
+
+    /// Core's serialisation, so `JSON.stringify` works on it (Python's
+    /// `to_dict`).
+    #[napi(js_name = "toJSON")]
+    pub fn to_json(&self) -> Value {
+        serde_json::to_value(&self.inner).unwrap_or(Value::Null)
+    }
 }
 
 impl From<&StaticDomainValue> for NapiStaticDomainValue {

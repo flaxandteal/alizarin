@@ -515,6 +515,27 @@ impl PseudoList {
     pub fn is_iterable(&self) -> bool {
         true
     }
+
+    /// The values under a parent tile (null: at the root), core's
+    /// `matching_entries`, as NAPI's and Python's.
+    #[wasm_bindgen(js_name = matchingEntries)]
+    pub fn matching_entries(
+        &self,
+        parent_tile_id: Option<String>,
+        nodegroup_id: Option<String>,
+        parent_nodegroup_id: Option<String>,
+    ) -> Vec<PseudoValue> {
+        self.inner
+            .matching_entries(
+                None,
+                parent_tile_id.as_ref(),
+                nodegroup_id.as_ref(),
+                parent_nodegroup_id.as_ref(),
+            )
+            .into_iter()
+            .map(|v| PseudoValue::from_rust(v.clone()))
+            .collect()
+    }
 }
 
 // Non-WASM methods for internal Rust use

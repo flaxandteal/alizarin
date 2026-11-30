@@ -501,31 +501,23 @@
         },
         {
           "wasm": "getModelByGraphId",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)",
-            "python": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)"
-          },
+          "napi": "getModelByGraphId",
+          "python": "get_model_by_graph_id",
           "params": [
             [
               "graph_id",
-              true
+              false
             ]
           ]
         },
         {
           "wasm": "isModelRegistered",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)",
-            "python": "gap: a static registry query only WASM exposes, unused by the ORM (A-7)"
-          },
+          "napi": "isModelRegistered",
+          "python": "is_model_registered",
           "params": [
             [
               "graph_id",
-              true
+              false
             ]
           ]
         },
@@ -961,7 +953,7 @@
           "napi": "buildFromGraph",
           "python": null,
           "why": {
-            "python": "gap: Python builds only from graph JSON (load_graph_json) (A-7)"
+            "python": "ecosystem: Python has no graph object (static types are dataclasses); it builds from graph JSON (load_graph_json)"
           },
           "params": [
             [
@@ -1133,10 +1125,7 @@
         {
           "wasm": "allValuesMap",
           "napi": "allValuesMap",
-          "python": null,
-          "why": {
-            "python": "gap: not bound in Python (A-7)"
-          }
+          "python": "all_values_map"
         },
         {
           "wasm": "getAllValues",
@@ -1236,13 +1225,9 @@
           ]
         },
         {
-          "wasm": null,
-          "napi": null,
+          "wasm": "matchingEntries",
+          "napi": "matchingEntries",
           "python": "matching_entries",
-          "why": {
-            "wasm": "gap: Python-only and unused by its ORM, which reads semantic children through core's get_semantic_child_value as TS does",
-            "napi": "gap: Python-only and unused by its ORM, which reads semantic children through core's get_semantic_child_value as TS does"
-          },
           "params": [
             [
               "parent_tile_id",
@@ -1284,10 +1269,7 @@
         {
           "wasm": "config",
           "napi": "config",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "config"
         },
         {
           "wasm": "datatype",
@@ -1297,26 +1279,17 @@
         {
           "wasm": "description",
           "napi": "description",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "description"
         },
         {
           "wasm": "exportable",
           "napi": "exportable",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "exportable"
         },
         {
           "wasm": "fieldname",
           "napi": "fieldname",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "fieldname"
         },
         {
           "wasm": "getNodePlaceholder",
@@ -1327,18 +1300,12 @@
         {
           "wasm": "graphId",
           "napi": "graphId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "graph_id"
         },
         {
           "wasm": "hascustomalias",
           "napi": "hascustomalias",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "hascustomalias"
         },
         {
           "wasm": "inner",
@@ -1369,26 +1336,17 @@
         {
           "wasm": "isrequired",
           "napi": "isrequired",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "isrequired"
         },
         {
           "wasm": "issearchable",
           "napi": "issearchable",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "issearchable"
         },
         {
           "wasm": "istopnode",
           "napi": "istopnode",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "istopnode"
         },
         {
           "wasm": "name",
@@ -1413,18 +1371,12 @@
         {
           "wasm": "ontologyclass",
           "napi": "ontologyclass",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "ontologyclass"
         },
         {
           "wasm": "parentproperty",
           "napi": "parentproperty",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "parentproperty"
         },
         {
           "wasm": "size",
@@ -1434,18 +1386,12 @@
         {
           "wasm": "sortorder",
           "napi": "sortorder",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "sortorder"
         },
         {
           "wasm": "sourcebranchpublicationId",
           "napi": "sourcebranchpublicationId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"
-          }
+          "python": "sourcebranchpublication_id"
         },
         {
           "wasm": null,
@@ -3017,7 +2963,7 @@
           "napi": "display",
           "python": null,
           "why": {
-            "python": "gap: not bound in Python (A-7)"
+            "python": "ecosystem: str(value)"
           },
           "params": []
         },
@@ -3052,8 +2998,8 @@
           "napi": null,
           "python": "to_dict",
           "why": {
-            "wasm": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)",
-            "napi": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)"
+            "wasm": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)",
+            "napi": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)"
           },
           "params": []
         }
@@ -3173,11 +3119,8 @@
         },
         {
           "wasm": "color",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "color",
+          "python": null
         },
         {
           "wasm": "config",
@@ -3192,19 +3135,13 @@
         },
         {
           "wasm": "deploymentdate",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "deploymentdate",
+          "python": null
         },
         {
           "wasm": "deploymentfile",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "deploymentfile",
+          "python": null
         },
         {
           "wasm": "description",
@@ -3234,48 +3171,36 @@
         },
         {
           "wasm": "getNodeByAlias",
-          "napi": null,
+          "napi": "getNodeByAlias",
           "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          },
           "params": [
             [
               "alias",
-              true
+              false
             ]
           ]
         },
         {
           "wasm": "getNodeById",
-          "napi": null,
+          "napi": "getNodeById",
           "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          },
           "params": [
             [
               "id",
-              true
+              false
             ]
           ]
         },
         {
           "wasm": "getSchema",
-          "napi": null,
+          "napi": "getSchema",
           "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          },
           "params": []
         },
         {
-          "wasm": null,
+          "wasm": "graphId",
           "napi": "graphId",
-          "python": null,
-          "why": {
-            "wasm": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "python": null
         },
         {
           "wasm": "graphid",
@@ -3289,11 +3214,8 @@
         },
         {
           "wasm": "is_editable",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "is_editable",
+          "python": null
         },
         {
           "wasm": "isresource",
@@ -3302,11 +3224,8 @@
         },
         {
           "wasm": "jsonldcontext",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "jsonldcontext",
+          "python": null
         },
         {
           "wasm": "name",
@@ -3325,18 +3244,15 @@
         },
         {
           "wasm": "ontology_id",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "ontology_id",
+          "python": null
         },
         {
           "wasm": "pushCard",
           "napi": null,
           "python": null,
           "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
+            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
           },
           "params": [
             [
@@ -3350,7 +3266,7 @@
           "napi": null,
           "python": null,
           "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
+            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
           },
           "params": [
             [
@@ -3364,7 +3280,7 @@
           "napi": null,
           "python": null,
           "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
+            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
           },
           "params": [
             [
@@ -3378,7 +3294,7 @@
           "napi": null,
           "python": null,
           "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
+            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
           },
           "params": [
             [
@@ -3392,7 +3308,7 @@
           "napi": null,
           "python": null,
           "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
+            "napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every binding changes graphs through: deprecated, to remove (tidyup-plan 2)"
           },
           "params": [
             [
@@ -3402,29 +3318,20 @@
           ]
         },
         {
-          "wasm": null,
+          "wasm": "register",
           "napi": "register",
           "python": null,
-          "why": {
-            "wasm": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          },
           "params": []
         },
         {
           "wasm": "relatable_resource_model_ids",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "relatable_resource_model_ids",
+          "python": null
         },
         {
           "wasm": "resource_2_resource_constraints",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"
-          }
+          "napi": "resource_2_resource_constraints",
+          "python": null
         },
         {
           "wasm": "root",

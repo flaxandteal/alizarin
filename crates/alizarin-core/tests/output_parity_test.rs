@@ -596,6 +596,36 @@ fn outputs() -> BTreeMap<String, String> {
         )),
     );
 
+    // A populate of the fixture resource's nodegroups (in order): each
+    // alias's value state and each nodegroup's load state.
+    {
+        let model =
+            alizarin_core::GraphModelAccess::new_eager(std::sync::Arc::new(graph.clone()), true);
+        let mut core = alizarin_core::ResourceInstanceWrapperCore::new(graph.graphid.clone());
+        core.load_resource(resource.clone(), &model, true);
+        let nodegroup_ids: Vec<String> = resource
+            .tiles
+            .iter()
+            .flatten()
+            .map(|tile| tile.nodegroup_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let result = core
+            .populate(
+                false,
+                &nodegroup_ids,
+                graph.root.alias.as_deref().unwrap(),
+                &model,
+            )
+            .unwrap();
+        let maps = serde_json::json!({
+            "allNodegroupsMap": result.all_nodegroups_map.into_iter().collect::<BTreeMap<_, _>>(),
+            "allValuesMap": result.all_values_map.into_iter().collect::<BTreeMap<_, _>>(),
+        });
+        put("populate:maps".into(), canonical(&maps));
+    }
+
     // The model wrapper's graph lookups: every node's children (aliases, in
     // order), every alias's node id, the nodegroups (in order) and their names,
     // and the root.

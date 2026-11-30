@@ -136,8 +136,8 @@ REASONS = [
     # Static types: core classes on WASM, plain JSON on NAPI, dataclasses in Python.
     ("class:static*", {"napi": ECO_PLAIN_JSON, "python": ECO_DATACLASS}),
     ("class:wKRM", {"napi": ECO_PLAIN_JSON, "python": ECO_DATACLASS}),
-    ("op:staticGraph.*", {"wasm": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)",
-                          "napi": "gap: NapiStaticGraph and StaticGraph expose different fields and builders (A-7)"}),
+    ("op:staticGraph.push_*", {"napi": "gap: WASM's raw builders, unused, which bypass the graph mutations every "
+                                       "binding changes graphs through: deprecated, to remove (tidyup-plan 2)"}),
     ("fn:canonical_static", {"wasm": "ecosystem: WASM's static classes already serialise through core",
                              "napi": "ecosystem: NAPI's static types are core's JSON already, built by constructStatic"}),
     ("fn:construct_static", {"wasm": "ecosystem: WASM's static classes' constructors (new StaticNode(...)) build through core"}),
@@ -158,12 +158,11 @@ REASONS = [
     ("class:ontologyValidator", {"wasm": "gap: core's OntologyValidator is bound only in Python",
                                  "napi": "gap: core's OntologyValidator is bound only in Python"}),
     # Methods per class.
-    ("op:nodeConfigManager.from_graph", {"python": "gap: Python builds only from graph JSON (load_graph_json) (A-7)"}),
-    ("op:populateResult.all_values_map", {"python": "gap: not bound in Python (A-7)"}),
-    ("op:staticDomainValue.display", {"python": "gap: not bound in Python (A-7)"}),
-    ("op:staticDomainValue.to_dict", {"wasm": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)",
-                                      "napi": "gap: JS StaticDomainValue has no toJSON, so no core serialisation (A-7)"}),
-    ("op:pseudoNode.*", {"python": "gap: Python's PseudoNode exposes the other node fields only through `node` (A-7)"}),
+    ("op:nodeConfigManager.from_graph", {"python": "ecosystem: Python has no graph object (static types are "
+                                                   "dataclasses); it builds from graph JSON (load_graph_json)"}),
+    ("op:staticDomainValue.display", {"python": "ecosystem: str(value)"}),
+    ("op:staticDomainValue.to_dict", {"wasm": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)",
+                                      "napi": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)"}),
     ("op:rdmCache.loader", {"wasm": ECO_RDM_LOADER, "napi": ECO_RDM_LOADER}),
     ("op:rdmCache.fetch_if_missing", {"wasm": ECO_RDM_LOADER, "napi": ECO_RDM_LOADER}),
     ("op:resourceRegistry.load_prebuild_business_data", {"wasm": "ecosystem: WASM has no filesystem"}),

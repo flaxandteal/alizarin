@@ -66,6 +66,13 @@ impl WasmStaticDomainValue {
         }
         obj.into()
     }
+
+    /// Core's serialisation, so `JSON.stringify` works on it (Python's
+    /// `to_dict`).
+    #[wasm_bindgen(js_name = toJSON)]
+    pub fn to_json(&self) -> Result<JsValue, JsValue> {
+        crate::js_json::to_value(&self.inner).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
 }
 
 impl From<CoreStaticDomainValue> for WasmStaticDomainValue {

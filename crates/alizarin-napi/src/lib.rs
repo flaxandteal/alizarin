@@ -424,6 +424,68 @@ impl NapiStaticGraph {
         self.inner.version.clone()
     }
 
+    #[napi(getter)]
+    pub fn color(&self) -> Option<String> {
+        self.inner.color.clone()
+    }
+
+    #[napi(getter)]
+    pub fn deploymentdate(&self) -> Option<String> {
+        self.inner.deploymentdate.clone()
+    }
+
+    #[napi(getter)]
+    pub fn deploymentfile(&self) -> Option<String> {
+        self.inner.deploymentfile.clone()
+    }
+
+    #[napi(getter)]
+    pub fn jsonldcontext(&self) -> Option<String> {
+        self.inner.jsonldcontext.clone()
+    }
+
+    #[napi(getter, js_name = "is_editable")]
+    pub fn is_editable(&self) -> Option<bool> {
+        self.inner.is_editable
+    }
+
+    #[napi(getter, js_name = "ontology_id")]
+    pub fn ontology_id(&self) -> Option<Vec<String>> {
+        self.inner.ontology_id.clone()
+    }
+
+    #[napi(getter, js_name = "relatable_resource_model_ids")]
+    pub fn relatable_resource_model_ids(&self) -> Vec<String> {
+        self.inner.relatable_resource_model_ids.clone()
+    }
+
+    #[napi(
+        getter,
+        js_name = "resource_2_resource_constraints",
+        ts_return_type = "any[] | null"
+    )]
+    pub fn resource_2_resource_constraints(&self, env: Env) -> Result<napi::JsUnknown> {
+        json_arg::to_js(&env, &self.inner.resource_2_resource_constraints)
+    }
+
+    /// The node with this id, or null, as on WASM.
+    #[napi(js_name = "getNodeById", ts_return_type = "any")]
+    pub fn get_node_by_id(&self, env: Env, id: String) -> Result<napi::JsUnknown> {
+        json_arg::to_js(&env, &self.inner.get_node_by_id(&id))
+    }
+
+    /// The node with this alias, or null, as on WASM.
+    #[napi(js_name = "getNodeByAlias", ts_return_type = "any")]
+    pub fn get_node_by_alias(&self, env: Env, alias: String) -> Result<napi::JsUnknown> {
+        json_arg::to_js(&env, &self.inner.get_node_by_alias(&alias))
+    }
+
+    /// The graph's tree of aliases (core's `get_schema`), as on WASM.
+    #[napi(js_name = "getSchema")]
+    pub fn get_schema(&self) -> serde_json::Value {
+        self.inner.get_schema()
+    }
+
     /// The whole graph as plain data, so `JSON.stringify` works on it.
     #[napi(js_name = "toJSON")]
     pub fn to_json(&self) -> serde_json::Value {

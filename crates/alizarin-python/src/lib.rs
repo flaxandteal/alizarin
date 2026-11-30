@@ -1518,6 +1518,85 @@ impl PyPseudoNode {
         self.core.node.nodegroup_id.clone()
     }
 
+    // The node's other fields, as WASM's and NAPI's PseudoNode give them.
+
+    #[getter]
+    fn description(&self, py: Python) -> PyResult<Option<PyObject>> {
+        self.core
+            .node
+            .description
+            .as_ref()
+            .map(|description| pythonize::pythonize(py, &description.to_json()))
+            .transpose()
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+    }
+
+    #[getter]
+    fn graph_id(&self) -> String {
+        self.core.node.graph_id.clone()
+    }
+
+    /// One class as a string, several as a list, none as None.
+    #[getter]
+    fn ontologyclass(&self, py: Python) -> PyResult<Option<PyObject>> {
+        Ok(match self.core.node.ontologyclass.as_deref() {
+            None | Some([]) => None,
+            Some([class]) => Some(class.into_py(py)),
+            Some(classes) => Some(classes.to_vec().into_py(py)),
+        })
+    }
+
+    #[getter]
+    fn fieldname(&self) -> Option<String> {
+        self.core.node.fieldname.clone()
+    }
+
+    #[getter]
+    fn parentproperty(&self) -> Option<String> {
+        self.core.node.parentproperty.clone()
+    }
+
+    #[getter]
+    fn sourcebranchpublication_id(&self) -> Option<String> {
+        self.core.node.sourcebranchpublication_id.clone()
+    }
+
+    #[getter]
+    fn exportable(&self) -> bool {
+        self.core.node.exportable
+    }
+
+    #[getter]
+    fn hascustomalias(&self) -> bool {
+        self.core.node.hascustomalias
+    }
+
+    #[getter]
+    fn isrequired(&self) -> bool {
+        self.core.node.isrequired
+    }
+
+    #[getter]
+    fn issearchable(&self) -> bool {
+        self.core.node.issearchable
+    }
+
+    #[getter]
+    fn istopnode(&self) -> bool {
+        self.core.node.istopnode
+    }
+
+    #[getter]
+    fn sortorder(&self) -> Option<i64> {
+        self.core.node.sortorder.map(Into::into)
+    }
+
+    #[getter]
+    fn config(&self, py: Python) -> PyResult<PyObject> {
+        pythonize::pythonize(py, &self.core.node.config)
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+    }
+
     /// The datatype, read as `semantic` on an inner node.
     #[getter]
     fn datatype(&self) -> String {
@@ -1605,6 +1684,20 @@ impl PyResourceModelWrapper {
             .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
 
         Ok(PyResourceModelWrapper { graph_id })
+    }
+
+    /// The registered model for `graph_id` (its latest), or None. As WASM's
+    /// and NAPI's `getModelByGraphId`.
+    #[staticmethod]
+    fn get_model_by_graph_id(graph_id: String) -> Option<PyResourceModelWrapper> {
+        alizarin_core::get_model(&graph_id).map(|_| PyResourceModelWrapper { graph_id })
+    }
+
+    /// Whether a model is registered for `graph_id`. As WASM's and NAPI's
+    /// `isModelRegistered`.
+    #[staticmethod]
+    fn is_model_registered(graph_id: &str) -> bool {
+        alizarin_core::get_model(graph_id).is_some()
     }
 
     /// This wrapper's core model id: instance wrappers made with it use this

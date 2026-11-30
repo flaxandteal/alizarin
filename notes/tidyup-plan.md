@@ -31,8 +31,10 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
       graph's id, and Python takes JS's names. 4 remain gaps, all waiting on
       WASM taking an optional object (item 4): instanceWrapper's three display
       methods, and NAPI's extra `rdm_cache` on `getValueToResourcesIndex`.
-- [ ] The 42 method gaps: StaticGraph 18, PseudoNode 13, modelWrapper 4,
-      staticDomainValue 3, pseudoList 2, nodeConfigManager 1, populateResult 1.
+- [x] The 42 method gaps: 32 bound, 5 reclassified as ecosystem (StaticGraph's
+      `graphId` pair, `display` as `str()`, `to_dict` as `toJSON`, Python's
+      `from_graph` with no graph object). WASM's 5 `push*` graph builders are
+      deprecated instead, to remove (below).
 - [ ] The Python-only classes: `OntologyValidator`, the semantic-child result.
 - [ ] A-1, A-2 (Python ORM: wrap or give a reason), then A-5 (guard the ORM
       classes).
@@ -41,7 +43,8 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 - [ ] Scheduled removals: NAPI `buildGraphFromCsvs`,
       `buildBusinessDataFromCsv`; Python `matches_semantic_child`; Rust's
       `#[deprecated]` aliases in `graph/computed_tiles.rs`; NAPI's
-      `mergeFromBusinessDataJson` and `NapiPrebuildExporter`.
+      `mergeFromBusinessDataJson` and `NapiPrebuildExporter`; WASM's graph
+      `push*` builders.
 
 ## 3. Decisions needed
 

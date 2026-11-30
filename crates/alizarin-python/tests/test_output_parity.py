@@ -152,6 +152,18 @@ def routes():
     out.append(("ResourceRegistry.populate_caches", "populate_caches", populate_caches))
     out.append(("resolve_path", "resolve_path:part", resolve_path))
 
+    def populate_maps():
+        from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
+
+        alizarin.PyResourceModelWrapper(GRAPH["graphid"], True)
+        core = RustResourceInstanceWrapperCore(GRAPH["graphid"])
+        core.load_tiles_from_resource(json.dumps(RESOURCE))
+        ids = sorted({tile["nodegroup_id"] for tile in RESOURCE["tiles"]})
+        result = core.populate(False, ids, GRAPH["root"]["alias"])
+        return {"allNodegroupsMap": result.get_nodegroups_map(), "allValuesMap": result.all_values_map}
+
+    out.append(("populate maps", "populate:maps", populate_maps))
+
     def model_lookups():
         # Through the ORM's model wrapper, which takes its rules from core.
         from alizarin.model_wrapper import ResourceModelWrapper

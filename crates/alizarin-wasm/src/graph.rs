@@ -1515,23 +1515,29 @@ impl StaticGraph {
         crate::js_json::or_null(self.0.version.clone())
     }
 
-    // Helper methods for modifying collections
+    // Raw builders, bypassing the graph mutations every binding changes
+    // graphs through; none on NAPI or Python. To remove.
+
+    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
     #[wasm_bindgen(js_name = pushNode)]
     pub fn push_node(&mut self, node: StaticNode) {
         self.0.nodes.push(node.0);
         self.0.build_indices();
     }
 
+    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
     #[wasm_bindgen(js_name = pushEdge)]
     pub fn push_edge(&mut self, edge: StaticEdge) {
         self.0.edges.push(edge.0);
     }
 
+    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
     #[wasm_bindgen(js_name = pushNodegroup)]
     pub fn push_nodegroup(&mut self, nodegroup: StaticNodegroup) {
         self.0.nodegroups.push(nodegroup.0);
     }
 
+    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
     #[wasm_bindgen(js_name = pushCard)]
     pub fn push_card(&mut self, card: StaticCard) {
         if self.0.cards.is_none() {
@@ -1542,6 +1548,7 @@ impl StaticGraph {
         }
     }
 
+    /// @deprecated Use the graph mutations (`applyMutationsFromJson`).
     #[wasm_bindgen(js_name = pushCardXNodeXWidget)]
     pub fn push_card_x_node_x_widget(&mut self, cxnxw: StaticCardsXNodesXWidgets) {
         if self.0.cards_x_nodes_x_widgets.is_none() {
@@ -1552,20 +1559,33 @@ impl StaticGraph {
         }
     }
 
-    // JS-facing lookup methods (accept Option to handle null/undefined gracefully)
+    // JS-facing lookup methods: the node, or null
     #[wasm_bindgen(js_name = getNodeById)]
-    pub fn get_node_by_id_js(&self, id: Option<String>) -> JsValue {
-        id.and_then(|id| self.0.get_node_by_id(&id))
+    pub fn get_node_by_id_js(&self, id: &str) -> JsValue {
+        self.0
+            .get_node_by_id(id)
             .map(|node| JsValue::from(StaticNode(node.clone())))
             .unwrap_or(JsValue::NULL)
     }
 
     #[wasm_bindgen(js_name = getNodeByAlias)]
-    pub fn get_node_by_alias_js(&self, alias: Option<String>) -> JsValue {
-        alias
-            .and_then(|a| self.0.get_node_by_alias(&a))
+    pub fn get_node_by_alias_js(&self, alias: &str) -> JsValue {
+        self.0
+            .get_node_by_alias(alias)
             .map(|node| JsValue::from(StaticNode(node.clone())))
             .unwrap_or(JsValue::NULL)
+    }
+
+    /// The graph's id, as `graphid` (NAPI's camelCase name for it).
+    #[wasm_bindgen(getter = graphId)]
+    pub fn graph_id_js(&self) -> String {
+        self.0.graphid.clone()
+    }
+
+    /// Register this graph in the global registry, as the free
+    /// `registerGraph` does, and NAPI's `register`.
+    pub fn register(&self) {
+        alizarin_core::register_graph_owned(self.0.clone());
     }
 
     /// Get a simplified schema view of the graph showing node aliases and structure.

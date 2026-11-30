@@ -475,6 +475,21 @@ function routes(): [string, string, () => any][] {
   ]);
   out.push(["resolvePath", "resolve_path:part", () => createInstanceWrapperForModel(graph.graphid).resolvePath("part")]);
   out.push([
+    "populate maps",
+    "populate:maps",
+    () => {
+      const w = createInstanceWrapperForModel(graph.graphid);
+      w.loadTilesFromResource(
+        backend === "napi"
+          ? JSON.stringify(resourceFixture)
+          : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+      );
+      const ids = [...new Set<string>(resourceFixture.tiles.map((t: any) => t.nodegroup_id))].sort();
+      const result = w.populate(false, ids, graph.root.alias);
+      return sortKeys({ allNodegroupsMap: result.allNodegroupsMap, allValuesMap: result.allValuesMap });
+    },
+  ]);
+  out.push([
     "ResourceModelWrapper lookups",
     "model:lookups",
     () => {

@@ -7,6 +7,30 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- NAPI's graph has WASM's fields: `color`, `deploymentdate`,
+  `deploymentfile`, `jsonldcontext`, `is_editable`, `ontology_id`,
+  `relatable_resource_model_ids` and `resource_2_resource_constraints`. It
+  also has `getNodeById`, `getNodeByAlias` (the node, or null) and
+  `getSchema`. WASM's graph has NAPI's `graphId` and `register()`.
+- `isModelRegistered` and `getModelByGraphId` on NAPI's and Python's model
+  wrappers, over core's model registry, as on WASM.
+- `matchingEntries` on WASM's and NAPI's pseudo lists: core's, as Python's
+  `matching_entries`.
+- Python's `PseudoNode` has the node's other fields, as JS's does:
+  `description`, `graph_id`, `ontologyclass`, `fieldname`,
+  `parentproperty`, `sourcebranchpublication_id`, `exportable`,
+  `hascustomalias`, `isrequired`, `issearchable`, `istopnode`, `sortorder`
+  and `config`.
+- Python's populate result has `all_values_map`, as JS's `allValuesMap`.
+- JS's domain values serialise through core (`toJSON`), as Python's
+  `to_dict`.
+
+### Deprecated
+- WASM's graph builders `pushNode`, `pushEdge`, `pushNodegroup`, `pushCard`
+  and `pushCardXNodeXWidget`: use the graph mutations. They bypass them, and
+  only `pushNode` rebuilt the graph's indices.
+
 ### Changed
 - The binding parity guard checks every class method's parameters, as it
   does free functions': `params` in `tests/binding-parity.json`, or a
@@ -27,6 +51,8 @@ entries is tracked in `PARITY-RESEARCH.md`.
     `isNodegroupLoaded`, and `getValue` on populate results.
   - The resource registry: `contains`, `getFull`, `hasFull`, `getSummary`,
     `getGraphId`, `getAllFullForGraph` and `getFullIdsForGraph`.
+  - WASM's graph `getNodeById` and `getNodeByAlias`, and the model wrapper's
+    `isModelRegistered` and `getModelByGraphId`.
 - **Breaking** (JS): the resource registry's `getNodeValuesIndex`,
   `getValueToResourcesIndex`, `getFilteredTileValues` and
   `populateCachesFromJson` take a registered graph's id, as Python's do and

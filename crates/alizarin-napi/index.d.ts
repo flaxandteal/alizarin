@@ -657,6 +657,11 @@ export declare class NapiPseudoList {
   get isSingle(): boolean
   isIterable(): boolean
   getValue(valueIndex: number): NapiPseudoValue | null
+  /**
+   * The values under a parent tile (null: at the root), core's
+   * `matching_entries`, as WASM's and Python's.
+   */
+  matchingEntries(parentTileId?: string | undefined | null, nodegroupId?: string | undefined | null, parentNodegroupId?: string | undefined | null): Array<NapiPseudoValue>
   getAllValues(): Array<NapiPseudoValue>
 }
 export declare class NapiPopulateResult {
@@ -883,6 +888,10 @@ export declare class NapiResourceModelWrapper {
   constructor(graphJson: string, defaultAllow: boolean)
   /** Create from an already-loaded NapiStaticGraph. */
   static fromGraph(graph: NapiStaticGraph, defaultAllow: boolean): NapiResourceModelWrapper
+  /** The registered model for `graphId`, or null. As on WASM and Python. */
+  static getModelByGraphId(graphId: string): NapiResourceModelWrapper | null
+  /** Whether a model is registered for `graphId`. As on WASM and Python. */
+  static isModelRegistered(graphId: string): boolean
   /** The model's graph, as a `NapiStaticGraph` (as WASM gives its StaticGraph). */
   get graph(): NapiStaticGraph
   set graph(graphJson: string)
@@ -952,6 +961,11 @@ export declare class NapiStaticDomainValue {
   display(): string
   /** All text labels, keyed by language. */
   get text(): any
+  /**
+   * Core's serialisation, so `JSON.stringify` works on it (Python's
+   * `to_dict`).
+   */
+  toJSON(): any
 }
 /** Boolean node configuration with true/false labels. */
 export declare class NapiNodeConfigBoolean {
@@ -1012,6 +1026,20 @@ export declare class NapiStaticGraph {
   get slug(): string | null
   get template_id(): string | null
   get version(): string | null
+  get color(): string | null
+  get deploymentdate(): string | null
+  get deploymentfile(): string | null
+  get jsonldcontext(): string | null
+  get is_editable(): boolean | null
+  get ontology_id(): Array<string> | null
+  get relatable_resource_model_ids(): Array<string>
+  get resource_2_resource_constraints(): any[] | null
+  /** The node with this id, or null, as on WASM. */
+  getNodeById(id: string): any
+  /** The node with this alias, or null, as on WASM. */
+  getNodeByAlias(alias: string): any
+  /** The graph's tree of aliases (core's `get_schema`), as on WASM. */
+  getSchema(): any
   /** The whole graph as plain data, so `JSON.stringify` works on it. */
   toJSON(): any
   copy(): NapiStaticGraph
