@@ -624,6 +624,18 @@ fn outputs() -> BTreeMap<String, String> {
             "allValuesMap": result.all_values_map.into_iter().collect::<BTreeMap<_, _>>(),
         });
         put("populate:maps".into(), canonical(&maps));
+
+        // The resource as the instance wrapper's toJson gives it (the ORM's
+        // cascaded forJson root): tile data, from the populated pseudo cache.
+        core.ensure_populated(&model).unwrap();
+        let cache = core.pseudo_cache.read().unwrap();
+        let ctx = alizarin_core::pseudo_value_core::VisitorContext::new(
+            &cache,
+            model.get_nodes_by_alias_internal().unwrap(),
+            model.get_edges_internal().unwrap(),
+        );
+        let root = cache.get(graph.root.alias.as_deref().unwrap()).unwrap();
+        put("instance:toJson".into(), canonical(&root.to_json(&ctx)));
     }
 
     // The model wrapper's graph lookups: every node's children (aliases, in

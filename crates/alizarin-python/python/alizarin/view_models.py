@@ -294,10 +294,10 @@ class ConceptListViewModel(list):
         self.__parentPseudo: Optional['IPseudo'] = None
         self._value: Optional[Awaitable[List[Optional['ConceptValueViewModel']]]] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     async def for_json(self) -> Optional[List[Any]]:
@@ -363,10 +363,10 @@ class ResourceInstanceListViewModel(list):
         self.__parentPseudo: Optional['IPseudo'] = None
         self._value: Optional[Awaitable[List[Optional['ResourceInstanceViewModel']]]] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     async def for_json(self) -> Optional[List[Any]]:
@@ -433,10 +433,10 @@ class DomainValueListViewModel(list):
         self.__parentPseudo: Optional['PseudoValue'] = None
         self._value: Optional[Awaitable[List[Optional['DomainValueViewModel']]]] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     async def for_json(self) -> Optional[List[Any]]:
@@ -504,10 +504,10 @@ class ConceptValueViewModel(str):
         self._value: Union['StaticValue', Awaitable['StaticValue']] = value
         self._collection_id: Optional[str] = collection_id
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     async def for_json(self) -> Optional[Dict[str, str]]:
@@ -683,10 +683,10 @@ class DomainValueViewModel(str):
         self.__parentPseudo: Optional['PseudoValue'] = None
         self._value: Union['StaticDomainValue', Awaitable['StaticDomainValue']] = value
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     async def for_json(self) -> Optional[Dict[str, Any]]:
@@ -875,10 +875,10 @@ class ResourceInstanceViewModel:
             result["root"] = self._i.to_display_json(language)
         return result
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     async def __has(self, key: str) -> Optional[bool]:
@@ -996,14 +996,19 @@ class ResourceInstanceViewModel:
                 if not self._i:
                     raise ValueError("Could not retrieve resource")
 
-            root = await self._i.get_root_view_model()
-            basic.root = await root.for_json()
+            # Every tile, then core's tree, as TypeScript's (its toJson).
+            await self._i.ensure_tiles_loaded()
+            basic.root = self._i._rust_core.to_json()
 
-        # As TypeScript's: unset title and meta are left out; root is null
-        # unless cascaded.
+        # The cache entry's descriptors, as TypeScript's: not part of the
+        # reference type (core's has none), so added beside it.
+        descriptors = self.__cacheEntry.descriptors if (not cascade and self.__cacheEntry) else None
+
+        # As TypeScript's: unset title, meta and descriptors are left out; root
+        # is null unless cascaded.
         return {
             key: value
-            for key, value in basic.to_dict().items()
+            for key, value in {**basic.to_dict(), "descriptors": descriptors}.items()
             if value is not None or key == "root"
         }
 
@@ -1109,10 +1114,10 @@ class DateViewModel(datetime):
         self.__parentPseudo: Optional['PseudoValue'] = None
         self.then = None  # Not thenable
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1191,10 +1196,10 @@ class GeoJSONViewModel:
         self.__parentPseudo: Optional['PseudoValue'] = None
         self.then = None  # Not thenable
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1282,10 +1287,10 @@ class EDTFViewModel(str):
         self._: Optional[Union[IViewModel, Awaitable[IViewModel]]] = None
         self.__parentPseudo: Optional['PseudoValue'] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1343,10 +1348,10 @@ class NonLocalizedStringViewModel(str):
         self._: Optional[Union[IViewModel, Awaitable[IViewModel]]] = None
         self.__parentPseudo: Optional['PseudoValue'] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1408,10 +1413,10 @@ class NumberViewModel(float):
         # Core's display, as TypeScript's String(n): "7", not "7.0".
         return number_display(float(self))
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1487,10 +1492,10 @@ class BooleanViewModel:
                 self.__config.falseLabel[labelLang] if self.__config and self.__config.falseLabel else 'false'
             ) if self.__config else 'false'
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1570,10 +1575,10 @@ class UrlViewModel(str):
         self._: Optional[Union[IViewModel, Awaitable[IViewModel]]] = None
         self.__parentPseudo: Optional['PseudoValue'] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:
@@ -1697,10 +1702,10 @@ class StringViewModel(str):
         self._: Optional[Union[IViewModel, Awaitable[IViewModel]]] = None
         self.__parentPseudo: Optional['PseudoValue'] = None
 
-    def describeField(self) -> Optional[Any]:
+    def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
-    def describeFieldGroup(self) -> Optional[Any]:
+    def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
     def __forJsonCache(self) -> None:

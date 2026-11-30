@@ -74,6 +74,16 @@ but their own tests. Each can come back, on both ORMs, if anyone needs it.
   - `PseudoValue.is_collector` (`node.is_collector` remains).
   - The ORM list's `matching_entries`: the native list's remains.
   - The `ResourceInstanceWrapperCore` class (`matches_semantic_child`).
+- **Breaking** (native; no caller found): NAPI's `NapiPrebuildExporter`
+  (use the free `exportGraphsToDir`, `exportAllGraphsToDir` and
+  `buildPrebuildExport`), `mergeFromBusinessDataJson` (use
+  `loadFromBusinessDataBytes`), and the old names `buildGraphFromCsvs` and
+  `buildBusinessDataFromCsv` (use `buildGraphFromModelCsvs` and
+  `buildResourcesFromBusinessCsv`). Python's `matches_semantic_child`.
+  WASM's graph builders `pushNode`, `pushEdge`, `pushNodegroup`, `pushCard`
+  and `pushCardXNodeXWidget` (use the graph mutations). Rust's
+  `ComputeTilesConfig` and `compute_tiles_functions` (use `DeriveConfig` and
+  `derive_functions`).
 - Internal, not API: TS `PseudoValue.parent`, the PseudoList's node, parent
   and tile fields, `GraphManager.graphs` and `ReferenceDataManager.collections`
   are marked `@internal`. They remain, for the ORM's own classes.
@@ -81,6 +91,15 @@ but their own tests. Each can come back, on both ORMs, if anyone needs it.
 ### Fixed
 - Python: `str(resource)` and `for_json()` on a retrieved resource raised,
   reading the model's class name and graph id with TypeScript's spelling.
+- Python: a cascaded `for_json()` gives core's tree as its root (the
+  instance wrapper's `to_json`), as TypeScript's does. It gave the tree its
+  own view models built, which could differ. It also gives the cache entry's
+  `descriptors`, as TypeScript's does. A golden route, `instance:toJson`,
+  holds every binding's `toJson` to core's.
+- **Breaking** (Python): view models name their field `describe_field()` and
+  `describe_field_group()`, as Python's pseudos and semantic view model do.
+  The value view models and the resource view model were camelCase
+  (`describeField`).
 
 ### Deprecated
 - WASM's graph builders `pushNode`, `pushEdge`, `pushNodegroup`, `pushCard`

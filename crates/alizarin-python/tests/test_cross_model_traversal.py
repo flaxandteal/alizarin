@@ -183,8 +183,8 @@ async def test_view_model_describes_its_field(graph_manager):
         forename = await (await name[0].forenames).forename
         # Core's rule, as TypeScript: "<model> - <node name>", and the
         # nodegroup's grouping node's name ("Name") for the group.
-        assert forename.describeField() == "Person - Forename"
-        assert forename.describeFieldGroup() == "Person - Name"
+        assert forename.describe_field() == "Person - Forename"
+        assert forename.describe_field_group() == "Person - Name"
 
     finally:
         viewContext.graphManager = None

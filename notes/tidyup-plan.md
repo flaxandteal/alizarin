@@ -51,10 +51,11 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 - [ ] TS's renderers (used by starches, coral-hav) to Python, through core.
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does
       (`set_inner`, `add_value` gaps from 1).
-- [ ] Scheduled removals: NAPI `buildGraphFromCsvs`,
-      `buildBusinessDataFromCsv`; Python `matches_semantic_child`; Rust's
-      `#[deprecated]` aliases in `graph/computed_tiles.rs`; NAPI's
-      `mergeFromBusinessDataJson` and `NapiPrebuildExporter`; WASM's graph
+- [x] Scheduled removals, done now by the rule (unused by any consumer or
+      binding: remove, and restore if needed): NAPI `buildGraphFromCsvs`,
+      `buildBusinessDataFromCsv`, `mergeFromBusinessDataJson`,
+      `NapiPrebuildExporter`; Python `matches_semantic_child`; Rust's
+      `#[deprecated]` aliases in `graph/computed_tiles.rs`; WASM's graph
       `push*` builders.
 
 ## 3. Decisions needed

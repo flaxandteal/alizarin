@@ -82,10 +82,24 @@ async def test_the_view_models_descriptors_and_display_json(manager):
     assert str(resource).endswith(f":{RESOURCE_ID}]")
     assert (await resource.for_json())["graphId"] == GRAPH["graphid"]
 
+    # Cascaded, the root is core's tree, as TypeScript's (golden instance:toJson).
+    assert (await resource.for_json(cascade=True))["root"] == resource._i._rust_core.to_json()
+
     display = await resource.for_display_json(cascade=True)
     assert display["id"] == RESOURCE_ID
     assert display["root"] == resource._i.to_display_json()
     assert (await resource.for_display_json())["root"] is None
+
+
+async def test_a_cached_references_for_json_carries_its_descriptors():
+    from alizarin.view_models import ResourceInstanceCacheEntry, ResourceInstanceViewModel
+
+    entry = ResourceInstanceCacheEntry(
+        id=RESOURCE_ID, type="Parity", graphId=GRAPH["graphid"], descriptors={"name": "Parity one"}
+    )
+    reference = ResourceInstanceViewModel(RESOURCE_ID, cacheEntry=entry)
+    # As TypeScript's forJson: the cache entry's descriptors beside the reference.
+    assert (await reference.for_json())["descriptors"] == {"name": "Parity one"}
 
 
 async def test_the_model_wrappers_lookups(manager):

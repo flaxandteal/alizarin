@@ -164,6 +164,16 @@ def routes():
 
     out.append(("populate maps", "populate:maps", populate_maps))
 
+    def instance_to_json():
+        from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
+
+        alizarin.PyResourceModelWrapper(GRAPH["graphid"], True)
+        core = RustResourceInstanceWrapperCore(GRAPH["graphid"])
+        core.load_tiles_from_resource(json.dumps(RESOURCE))
+        return core.to_json()
+
+    out.append(("instance wrapper to_json", "instance:toJson", instance_to_json))
+
     def model_lookups():
         # Through the ORM's model wrapper, which takes its rules from core.
         from alizarin.model_wrapper import ResourceModelWrapper

@@ -111,7 +111,7 @@ async def commit_fails(step, resource, node_ids, at):
 
 async def describe(step, resource, node_ids, at):
     value = await getattr(resource, step["describe"])
-    actual = {"field": value.describeField(), "group": value.describeFieldGroup()}
+    actual = {"field": value.describe_field(), "group": value.describe_field_group()}
     assert actual == {"field": step["field"], "group": step["group"]}, at
 
 

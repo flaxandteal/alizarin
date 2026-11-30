@@ -47,11 +47,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -125,11 +125,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -173,11 +173,11 @@
         },
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -220,11 +220,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -242,11 +242,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -260,11 +260,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -286,11 +286,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -318,11 +318,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -606,11 +606,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -624,11 +624,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -903,11 +903,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -936,11 +936,11 @@
         },
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forDisplayJson",
@@ -1865,11 +1865,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",
@@ -1979,11 +1979,11 @@
       "members": [
         {
           "ts": "describeField",
-          "python": "describeField"
+          "python": "describe_field"
         },
         {
           "ts": "describeFieldGroup",
-          "python": "describeFieldGroup"
+          "python": "describe_field_group"
         },
         {
           "ts": "forJson",

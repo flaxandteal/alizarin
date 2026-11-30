@@ -476,6 +476,19 @@ function routes(): [string, string, () => any][] {
   out.push(["resolvePath", "resolve_path:part", () => createInstanceWrapperForModel(graph.graphid).resolvePath("part")]);
   out.push(["ResourceModelWrapper.asTree", "model:asTree", () => model.asTree()]);
   out.push([
+    "instance wrapper toJson",
+    "instance:toJson",
+    () => {
+      const w = createInstanceWrapperForModel(graph.graphid);
+      w.loadTilesFromResource(
+        backend === "napi"
+          ? JSON.stringify(resourceFixture)
+          : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+      );
+      return w.toJson();
+    },
+  ]);
+  out.push([
     "populate maps",
     "populate:maps",
     () => {
