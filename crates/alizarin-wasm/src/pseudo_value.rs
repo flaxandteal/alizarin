@@ -60,14 +60,8 @@ impl PseudoValueInner {
 
     /// Child node IDs (metadata) - NOT instantiated children
     #[inline]
-    pub fn child_node_ids(&self) -> &Vec<String> {
+    pub fn child_node_ids(&self) -> &[String] {
         &self.core.child_node_ids
-    }
-
-    /// Mutable access to child node IDs
-    #[inline]
-    pub fn child_node_ids_mut(&mut self) -> &mut Vec<String> {
-        &mut self.core.child_node_ids
     }
 
     /// Whether this is a collector node (has multiple tiles)

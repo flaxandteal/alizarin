@@ -109,8 +109,9 @@ pub struct PseudoValueCore {
     /// The graph node this value represents
     pub node: Arc<StaticNode>,
 
-    /// Child node IDs (metadata) - NOT instantiated children
-    pub child_node_ids: Vec<String>,
+    /// Child node IDs (metadata) - NOT instantiated children. Shared: every
+    /// value of a node can hold the one list.
+    pub child_node_ids: Arc<[String]>,
 
     /// Whether this is a collector node (has multiple tiles)
     pub is_collector: bool,
@@ -288,8 +289,9 @@ impl PseudoValueCore {
         node: Arc<StaticNode>,
         tile: Option<Arc<StaticTile>>,
         tile_data: Option<Value>,
-        child_node_ids: Vec<String>,
+        child_node_ids: impl Into<Arc<[String]>>,
     ) -> Self {
+        let child_node_ids = child_node_ids.into();
         let independent = tile.is_none();
 
         let has_children = !child_node_ids.is_empty();
@@ -299,7 +301,7 @@ impl PseudoValueCore {
         let inner = if should_have_inner {
             Some(Box::new(PseudoValueCore {
                 node: node.clone(),
-                child_node_ids: child_node_ids.clone(),
+                child_node_ids: Arc::clone(&child_node_ids),
                 is_collector: node.is_collector,
                 inner: None,
                 is_inner: true,
@@ -317,7 +319,7 @@ impl PseudoValueCore {
             // Outer gets empty child_node_ids if it has inner
             // (children traverse through inner instead)
             child_node_ids: if inner.is_some() {
-                vec![]
+                Arc::default()
             } else {
                 child_node_ids
             },
@@ -386,7 +388,7 @@ impl PseudoValueCore {
             "hasTile": self.has_tile(),
             "tileId": self.tile_id(),
             "tileData": self.tile_data,
-            "childNodeIds": self.child_node_ids,
+            "childNodeIds": &*self.child_node_ids,
         }) else {
             unreachable!("a json! object literal is an object")
         };

@@ -14,6 +14,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   scan, and the same fix. Rust only: `VisitorContext` and
   `TileBuilderContext` gain a `nodes_by_id` field (`Default::default()`
   where you build one as a struct).
+- `resource_tiles_to_tree` and `resource_tiles_to_tree_with_context` take
+  the tiles by value too (any `IntoSharedTile`: `StaticTile` moved,
+  `Arc<StaticTile>` shared, or `&StaticTile` copied as before, so existing
+  calls are unchanged). Handing over owned tiles spares copying each one:
+  a further ~8–12%.
+- **Breaking** (Rust only): `PseudoValueCore::child_node_ids` is an
+  `Arc<[String]>`, one list shared by every value of a node rather than a
+  copy per value. `from_node_and_tile` takes anything `Into<Arc<[String]>>`,
+  so a `Vec<String>` still works.
 
 ## 2.0.0-alpha.151
 

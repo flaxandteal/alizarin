@@ -435,7 +435,9 @@ pub fn create_pseudo_list_from_tiles(
     is_single: bool,
 ) -> PseudoListCore {
     let alias = node.alias.clone().unwrap_or_default();
-    let child_node_ids = edges.get(&node.nodeid).cloned().unwrap_or_default();
+    let child_node_ids: Arc<[String]> = edges
+        .get(&node.nodeid)
+        .map_or_else(Arc::default, |ids| ids.as_slice().into());
 
     let values: Vec<PseudoValueCore> = tiles
         .into_iter()
@@ -448,7 +450,7 @@ pub fn create_pseudo_list_from_tiles(
                 Arc::clone(&node),
                 tile,
                 tile_data,
-                child_node_ids.clone(),
+                Arc::clone(&child_node_ids),
             )
         })
         .collect();
@@ -2012,7 +2014,9 @@ impl ResourceInstanceWrapperCore {
         let edges = model.get_edges().ok_or_else(|| {
             SemanticChildError::ModelNotInitialized("Model edges not initialized".to_string())
         })?;
-        let child_node_ids = edges.get(&child_node.nodeid).cloned().unwrap_or_default();
+        let child_node_ids: Arc<[String]> = edges
+            .get(&child_node.nodeid)
+            .map_or_else(Arc::default, |ids| ids.as_slice().into());
 
         // Determine cardinality
         let nodegroups = model.get_nodegroups();
@@ -2027,7 +2031,7 @@ impl ResourceInstanceWrapperCore {
                     Arc::clone(child_node),
                     Some(tile),
                     tile_data,
-                    child_node_ids.clone(),
+                    Arc::clone(&child_node_ids),
                 )
             })
             .collect();

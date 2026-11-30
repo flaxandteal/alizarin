@@ -1906,7 +1906,7 @@ impl From<&PseudoValueCore> for NapiPseudoValueJson {
             tile_data: v.tile_data.clone(),
             is_collector: v.is_collector,
             independent: v.independent,
-            child_node_ids: v.child_node_ids.clone(),
+            child_node_ids: v.child_node_ids.to_vec(),
         }
     }
 }

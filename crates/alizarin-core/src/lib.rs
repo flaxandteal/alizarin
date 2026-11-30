@@ -274,8 +274,8 @@ pub use json_conversion::{
     tiles_to_tree_from_json, tiles_to_tree_from_json_registered, tree_to_tiles,
     tree_to_tiles_from_json, tree_to_tiles_registered, tree_to_tiles_with_namespace,
     tree_to_tiles_with_options, validate_business_data, BatchOptions, BatchOutcome,
-    BatchTreesOutcome, BatchTreesToTiles, BusinessData, BusinessDataWrapper, TreeToTilesOptions,
-    ValidationDiagnostic, ValidationMode,
+    BatchTreesOutcome, BatchTreesToTiles, BusinessData, BusinessDataWrapper, IntoSharedTile,
+    TreeToTilesOptions, ValidationDiagnostic, ValidationMode,
 };
 
 // Pseudo value core types (for JSON conversion)

@@ -102,9 +102,10 @@ pub fn tiles_to_tree(input: &Value, graph: &impl GraphLookup) -> Result<Value, S
     Ok(Value::Array(tree_resources))
 }
 
-/// Convert a single resource's tiles to tree format
+/// Convert a single resource's tiles to tree format. Pass the tiles by value
+/// (or as `Arc`s) to spare copying them, or borrowed ([`IntoSharedTile`]).
 pub fn resource_tiles_to_tree(
-    tiles: &[StaticTile],
+    tiles: impl IntoIterator<Item = impl IntoSharedTile>,
     metadata: &StaticResourceMetadata,
     graph: &impl GraphLookup,
 ) -> Result<Value, String> {
@@ -185,9 +186,9 @@ fn attach_tree_metadata(tree: &mut Value, metadata: &StaticResourceMetadata) {
 /// Convert a single resource's tiles to a tree with a caller-supplied
 /// [`SerializationOptions`] + [`SerializationContext`] -- the context-aware
 /// counterpart of [`resource_tiles_to_tree`] (which pins TileData mode + an empty
-/// context and so returns raw stored values).
+/// context and so returns raw stored values). Takes the tiles as it does.
 pub fn resource_tiles_to_tree_with_context(
-    tiles: &[StaticTile],
+    tiles: impl IntoIterator<Item = impl IntoSharedTile>,
     metadata: &StaticResourceMetadata,
     graph: &impl GraphLookup,
     options: &crate::type_serialization::SerializationOptions,
@@ -288,7 +289,7 @@ pub fn build_tree_from_tiles(
         lifecycle_state_conflict: Vec::new(),
     };
 
-    resource_tiles_to_tree(&tiles, &metadata, &*graph)
+    resource_tiles_to_tree(tiles, &metadata, &*graph)
 }
 
 /// The graph id a resource names: `resourceinstance.graph_id`, or a flat
@@ -362,7 +363,6 @@ fn resource_to_tree(resource: &Value, graph: &StaticGraph) -> Result<Value, Stri
     let resource = resource_for_tree(resource, graph)?;
     let tiles = resource
         .tiles
-        .as_ref()
         .ok_or_else(|| "Resource has no tiles".to_string())?;
     resource_tiles_to_tree(tiles, &resource.resourceinstance, graph)
 }
@@ -479,17 +479,54 @@ fn node_by_id<'n>(
     nodes_by_alias.get(alias).filter(|node| node.nodeid == id)
 }
 
+/// A tile a conversion can hold without copying it when the caller can give
+/// it up: an owned `StaticTile` is moved and an `Arc` shared; a borrowed
+/// `&StaticTile` is copied, as a conversion always did.
+pub trait IntoSharedTile {
+    fn into_shared(self) -> Arc<StaticTile>;
+}
+
+impl IntoSharedTile for StaticTile {
+    fn into_shared(self) -> Arc<StaticTile> {
+        Arc::new(self)
+    }
+}
+
+impl IntoSharedTile for &StaticTile {
+    fn into_shared(self) -> Arc<StaticTile> {
+        Arc::new(self.clone())
+    }
+}
+
+impl IntoSharedTile for Arc<StaticTile> {
+    fn into_shared(self) -> Arc<StaticTile> {
+        self
+    }
+}
+
+impl IntoSharedTile for &Arc<StaticTile> {
+    fn into_shared(self) -> Arc<StaticTile> {
+        Arc::clone(self)
+    }
+}
+
+/// A nodegroup's node, with what each of its values shares: its alias, the
+/// shared node, and its child ids.
+type NodeForValues<'g> = (&'g StaticNode, &'g str, Arc<StaticNode>, Arc<[String]>);
+
 /// Build pseudo_cache from tiles
 ///
 /// This also creates synthetic entries for parent semantic collector nodes
 /// when their child nodegroups have tiles but the parent nodegroup doesn't.
 pub(crate) fn build_pseudo_cache_from_tiles(
-    tiles: &[StaticTile],
+    tiles: impl IntoIterator<Item = impl IntoSharedTile>,
     nodes_by_alias: &HashMap<String, Arc<StaticNode>>,
     graph: &impl GraphLookup,
     edges: &HashMap<String, Vec<String>>,
 ) -> HashMap<String, PseudoListCore> {
     use std::collections::HashSet;
+
+    let tiles: Vec<Arc<StaticTile>> = tiles.into_iter().map(IntoSharedTile::into_shared).collect();
 
     // Each alias's values and cardinality, made into lists at the end: a list
     // sorts its values (stably, by tile sortorder) as it is made, so one sort
@@ -499,42 +536,45 @@ pub(crate) fn build_pseudo_cache_from_tiles(
     // Track which nodegroups have tiles
     let nodegroups_with_tiles: HashSet<&str> =
         tiles.iter().map(|t| t.nodegroup_id.as_str()).collect();
-    // Each nodegroup's nodes, looked up once.
-    let mut nodes_by_nodegroup: HashMap<&str, Vec<&StaticNode>> = HashMap::new();
+    // Each nodegroup's aliased nodes, each with its alias, shared node and
+    // child ids, looked up once: every value of a node shares them.
+    let mut nodes_by_nodegroup: HashMap<&str, Vec<NodeForValues>> = HashMap::new();
     // Nodegroups whose parents have been walked: every tile in one walks the same.
     let mut walked: HashSet<&str> = HashSet::new();
 
-    for tile in tiles {
-        let tile_arc = Arc::new(tile.clone());
-
+    for tile in &tiles {
         let nodes_in_ng = nodes_by_nodegroup
             .entry(tile.nodegroup_id.as_str())
-            .or_insert_with(|| graph.get_nodes_in_nodegroup(&tile.nodegroup_id));
+            .or_insert_with(|| {
+                graph
+                    .get_nodes_in_nodegroup(&tile.nodegroup_id)
+                    .into_iter()
+                    .filter_map(|node| {
+                        let alias = node.alias.as_deref().filter(|a| !a.is_empty())?;
+                        let shared = nodes_by_alias
+                            .get(alias)
+                            .map(Arc::clone)
+                            .unwrap_or_else(|| Arc::new(node.clone()));
+                        let child_node_ids: Arc<[String]> = edges
+                            .get(&node.nodeid)
+                            .map_or_else(Arc::default, |ids| ids.as_slice().into());
+                        Some((node, alias, shared, child_node_ids))
+                    })
+                    .collect()
+            });
 
-        for node in nodes_in_ng.iter() {
-            let alias = match &node.alias {
-                Some(a) if !a.is_empty() => a,
-                _ => continue,
-            };
-
-            let child_node_ids = edges.get(&node.nodeid).cloned().unwrap_or_default();
-
+        for (node, alias, node_arc, child_node_ids) in nodes_in_ng.iter() {
             let tile_data = tile.data.get(&node.nodeid).cloned();
 
-            let node_arc = nodes_by_alias
-                .get(alias)
-                .map(Arc::clone)
-                .unwrap_or_else(|| Arc::new((*node).clone()));
-
             let pv = PseudoValueCore::from_node_and_tile(
-                node_arc,
-                Some(Arc::clone(&tile_arc)),
+                Arc::clone(node_arc),
+                Some(Arc::clone(tile)),
                 tile_data,
-                child_node_ids,
+                Arc::clone(child_node_ids),
             );
 
             pseudo_cache
-                .entry(alias.clone())
+                .entry(alias.to_string())
                 .or_insert_with(|| {
                     // Use shared cardinality logic
                     let is_single = is_node_single_cardinality_with(node, |ng_id| {

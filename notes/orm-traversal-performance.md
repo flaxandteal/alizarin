@@ -256,10 +256,27 @@ first.
 
     The cache build's own fixes (one sort per alias rather than per value
     added, the parents walked once per nodegroup, the collector found by id)
-    measured as noise on their own and are kept as simpler code. Not done:
-    sharing the caller's tiles instead of copying each into an `Arc` (needs
-    an owned or `Arc` input to `resource_tiles_to_tree*`, an API change),
-    and one child-id list per node.
+    measured as noise on their own and are kept as simpler code.
+
+    **Then (2026-11-30) the two copies.** Profiled after the fix, the cache
+    build was 31.7% of a conversion: copying each tile (its data's
+    `BTreeMap`, its ids) ~20% of that, copying each node's child ids into
+    every value 9%, and freeing those lists part of the 14% spent dropping
+    the tables. Now `PseudoValueCore::child_node_ids` is an `Arc<[String]>`
+    (one per node, made from the edge slice: going through a `Vec` cost the
+    wrapper's single-value reads a few percent), and `resource_tiles_to_tree*`
+    take `IntoSharedTile` tiles, so an owner moves them in. Benchmark
+    (`shared` is the same tiles as `Arc`s, what a caller that owns them gets):
+
+    | tiles | borrowed | shared |
+    |---|---|---|
+    | 210 | 12.3–12.5 µs/tile | 11.2–11.7 |
+    | 780 | 14.7–15.1 | 13.3–13.7 |
+    | 3,060 | 16.2–18.3 | 14.7–14.8 |
+
+    Rós Madair's `hydrate_tiles_with_labels` takes `&[StaticTile]`, so it
+    copies; passing the tiles by value from its caller (it uses them only
+    before the conversion) would take the shared column.
 
 ## Rationalisation needed before more of this (2026-11-27)
 

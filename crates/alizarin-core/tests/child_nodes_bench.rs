@@ -375,18 +375,30 @@ fn tiles_to_tree_scales_with_tiles_per_nodegroup() {
     println!("\nHeritage Item, tiles to tree, k tiles in each cardinality-n nodegroup:");
     for k in [10, 20, 40, 80, 160] {
         let tiles = many_tiles(&graph, k);
+        // The same tiles shared, as a caller that owns them (moving them in)
+        // or holds them as `Arc`s gives them: no copy of each tile.
+        let shared: Vec<Arc<StaticTile>> = tiles.iter().cloned().map(Arc::new).collect();
         let reps = (2_000 / k).max(5);
-        let per_resource = best_of_three(|| {
+        let borrowed = best_of_three(|| {
             for _ in 0..reps {
                 black_box(
                     alizarin_core::resource_tiles_to_tree(&tiles, &metadata, &graph).unwrap(),
                 );
             }
         }) / reps as u32;
+        let per_shared = best_of_three(|| {
+            for _ in 0..reps {
+                black_box(
+                    alizarin_core::resource_tiles_to_tree(&shared, &metadata, &graph).unwrap(),
+                );
+            }
+        }) / reps as u32;
+        let count = tiles.len() as u32;
         println!(
-            "k={k:>4}: {:>5} tiles, {per_resource:>10.2?} per resource, {:>8.2?} per tile",
+            "k={k:>4}: {:>5} tiles, {borrowed:>10.2?} per resource, {:>8.2?} per tile; shared: {:>8.2?} per tile",
             tiles.len(),
-            per_resource / tiles.len() as u32
+            borrowed / count,
+            per_shared / count
         );
     }
 }
