@@ -249,6 +249,7 @@ impl PyResourceInstanceWrapperCore {
             serialization_context: ser_ctx,
             node_config_manager,
             matches: Default::default(),
+            nodes_by_id: Default::default(),
         };
 
         let json = root_list.to_json(&ctx);

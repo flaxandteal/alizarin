@@ -1871,6 +1871,7 @@ impl NapiResourceInstanceWrapper {
             serialization_context: ser_ctx,
             node_config_manager: ncm,
             matches: Default::default(),
+            nodes_by_id: Default::default(),
         };
 
         Ok(root_list.to_json(&ctx))

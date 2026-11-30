@@ -468,6 +468,17 @@ pub(crate) fn extract_resources(input: &Value) -> Result<Vec<StaticResource>, St
     Err("Input must be BusinessDataWrapper or StaticResource".to_string())
 }
 
+/// The node with id `id`, as `nodes_by_alias` holds it: found through the
+/// graph's id index rather than by testing every node.
+fn node_by_id<'n>(
+    graph: &impl GraphLookup,
+    nodes_by_alias: &'n HashMap<String, Arc<StaticNode>>,
+    id: &str,
+) -> Option<&'n Arc<StaticNode>> {
+    let alias = graph.get_node_by_id(id)?.alias.as_deref()?;
+    nodes_by_alias.get(alias).filter(|node| node.nodeid == id)
+}
+
 /// Build pseudo_cache from tiles
 ///
 /// This also creates synthetic entries for parent semantic collector nodes
@@ -480,24 +491,29 @@ pub(crate) fn build_pseudo_cache_from_tiles(
 ) -> HashMap<String, PseudoListCore> {
     use std::collections::HashSet;
 
-    let mut pseudo_cache: HashMap<String, PseudoListCore> = HashMap::new();
-
-    // Sort tiles by sortorder to ensure consistent ordering (lowest first = primary)
-    let mut sorted_tiles: Vec<&StaticTile> = tiles.iter().collect();
-    sorted_tiles.sort_by_key(|t| t.sortorder.unwrap_or(i32::MAX));
+    // Each alias's values and cardinality, made into lists at the end: a list
+    // sorts its values (stably, by tile sortorder) as it is made, so one sort
+    // per alias rather than one per value added.
+    let mut pseudo_cache: HashMap<String, (Vec<PseudoValueCore>, bool)> = HashMap::new();
 
     // Track which nodegroups have tiles
     let nodegroups_with_tiles: HashSet<&str> =
         tiles.iter().map(|t| t.nodegroup_id.as_str()).collect();
+    // Each nodegroup's nodes, looked up once.
+    let mut nodes_by_nodegroup: HashMap<&str, Vec<&StaticNode>> = HashMap::new();
+    // Nodegroups whose parents have been walked: every tile in one walks the same.
+    let mut walked: HashSet<&str> = HashSet::new();
 
-    for tile in sorted_tiles {
+    for tile in tiles {
         let tile_arc = Arc::new(tile.clone());
 
-        let nodes_in_ng = graph.get_nodes_in_nodegroup(&tile.nodegroup_id);
+        let nodes_in_ng = nodes_by_nodegroup
+            .entry(tile.nodegroup_id.as_str())
+            .or_insert_with(|| graph.get_nodes_in_nodegroup(&tile.nodegroup_id));
 
-        for node in nodes_in_ng {
+        for node in nodes_in_ng.iter() {
             let alias = match &node.alias {
-                Some(a) if !a.is_empty() => a.clone(),
+                Some(a) if !a.is_empty() => a,
                 _ => continue,
             };
 
@@ -506,9 +522,9 @@ pub(crate) fn build_pseudo_cache_from_tiles(
             let tile_data = tile.data.get(&node.nodeid).cloned();
 
             let node_arc = nodes_by_alias
-                .get(&alias)
+                .get(alias)
                 .map(Arc::clone)
-                .unwrap_or_else(|| Arc::new(node.clone()));
+                .unwrap_or_else(|| Arc::new((*node).clone()));
 
             let pv = PseudoValueCore::from_node_and_tile(
                 node_arc,
@@ -517,26 +533,23 @@ pub(crate) fn build_pseudo_cache_from_tiles(
                 child_node_ids,
             );
 
-            // Use shared cardinality logic
-            let is_single = is_node_single_cardinality_with(node, |ng_id| {
-                graph
-                    .get_nodegroup_by_id(ng_id)
-                    .and_then(|ng| ng.cardinality.clone())
-            });
-
             pseudo_cache
                 .entry(alias.clone())
-                .and_modify(|existing| {
-                    let new_list = PseudoListCore::from_values_with_cardinality(
-                        alias.clone(),
-                        vec![pv.clone()],
-                        is_single,
-                    );
-                    existing.merge(new_list);
-                })
                 .or_insert_with(|| {
-                    PseudoListCore::from_values_with_cardinality(alias.clone(), vec![pv], is_single)
-                });
+                    // Use shared cardinality logic
+                    let is_single = is_node_single_cardinality_with(node, |ng_id| {
+                        graph
+                            .get_nodegroup_by_id(ng_id)
+                            .and_then(|ng| ng.cardinality.clone())
+                    });
+                    (Vec::new(), is_single)
+                })
+                .0
+                .push(pv);
+        }
+
+        if !walked.insert(tile.nodegroup_id.as_str()) {
+            continue;
         }
 
         // Create synthetic entries for parent semantic collector nodes
@@ -577,10 +590,7 @@ pub(crate) fn build_pseudo_cache_from_tiles(
                 .unwrap_or(&parent_ng_id); // Fallback to nodegroup_id if not set
 
             // Find the semantic collector node
-            let semantic_node = graph
-                .nodes_slice()
-                .iter()
-                .find(|n| n.nodeid == *grouping_node_id);
+            let semantic_node = graph.get_node_by_id(grouping_node_id);
 
             if let Some(semantic_node) = semantic_node {
                 if let Some(ref alias) = semantic_node.alias {
@@ -610,14 +620,7 @@ pub(crate) fn build_pseudo_cache_from_tiles(
                             .map(|c| c != "n")
                             .unwrap_or(true);
 
-                        pseudo_cache.insert(
-                            alias.clone(),
-                            PseudoListCore::from_values_with_cardinality(
-                                alias.clone(),
-                                vec![pv],
-                                is_single,
-                            ),
-                        );
+                        pseudo_cache.insert(alias.clone(), (vec![pv], is_single));
                     }
                 }
             }
@@ -628,6 +631,13 @@ pub(crate) fn build_pseudo_cache_from_tiles(
     }
 
     pseudo_cache
+        .into_iter()
+        .map(|(alias, (values, is_single))| {
+            let list =
+                PseudoListCore::from_values_with_cardinality(alias.clone(), values, is_single);
+            (alias, list)
+        })
+        .collect()
 }
 
 /// Policy for the value-validation pass run during [`tree_to_tiles_with_options`].
@@ -999,13 +1009,14 @@ fn single_tree_to_resource(
         depth: 0,
         max_depth: 100,
         visited_aliases: &visited_aliases,
+        nodes_by_id: Default::default(),
     };
 
     let mut tiles_map = TileBuilderMap::new();
 
     if let Some(child_ids) = edges.get(&root.nodeid) {
         for child_id in child_ids {
-            let child_node = nodes_by_alias.values().find(|n| n.nodeid == *child_id);
+            let child_node = node_by_id(graph, nodes_by_alias, child_id);
 
             if let Some(child_node) = child_node {
                 if let Some(alias) = &child_node.alias {
@@ -1225,9 +1236,7 @@ fn build_pseudo_values_from_json(
     let child_ids = edges.get(&current_node.nodeid).cloned().unwrap_or_default();
 
     for child_id in child_ids {
-        let child_node = nodes_by_alias.values().find(|n| n.nodeid == child_id);
-
-        let child_node = match child_node {
+        let child_node = match node_by_id(graph, nodes_by_alias, &child_id) {
             Some(n) => Arc::clone(n),
             None => continue,
         };
@@ -1301,7 +1310,7 @@ fn build_pseudo_values_from_json(
         let valid_child_aliases: std::collections::HashSet<&str> = if strict && has_graph_children {
             let mut aliases: std::collections::HashSet<&str> = child_child_ids
                 .iter()
-                .filter_map(|id| nodes_by_alias.values().find(|n| n.nodeid == *id))
+                .filter_map(|id| node_by_id(graph, nodes_by_alias, id))
                 .filter_map(|n| n.alias.as_deref())
                 .collect();
             // Allow "_" for outer nodes (nodes with their own value plus children)

@@ -235,6 +235,32 @@ first.
     in its workspace `Cargo.toml`, before any of this); it needs no layout
     change (see its notes below).
 
+12. **Done (2026-11-30): the constant was a scan, not the cache build.** A
+    frame-pointer profile of `tiles_to_tree_scales_with_tiles_per_nodegroup`
+    (`--call-graph fp`; DWARF unwinding gave too few samples to read) put
+    68.5% in the walk, 20.7% in `build_pseudo_cache_from_tiles` and 9–10% in
+    dropping the tables; the leaves were `semantic_to_json`'s own code
+    (21.7%) and `memcmp` (17.6%): a hash-table iteration with id compares.
+    `semantic_to_json` found each child with
+    `nodes_by_alias.values().find(|n| n.nodeid == id)`, every node of the
+    model per child. Now `VisitorContext::nodes_by_id` (`NodesById`, built
+    from `nodes_by_alias` on first use and shared with child contexts, as
+    `ChildMatchIndex` is), and the same in `TileBuilderContext` and tree to
+    tiles (`json_conversion::node_by_id`, through the graph's id index):
+
+    | tiles | before | after |
+    |---|---|---|
+    | 210 | 23.6–25.7 µs/tile | 13.6–13.7 |
+    | 780 | 27.9–30.0 | 16.6–17.1 |
+    | 3,060 | 32.6–35.4 | 18.0–18.4 |
+
+    The cache build's own fixes (one sort per alias rather than per value
+    added, the parents walked once per nodegroup, the collector found by id)
+    measured as noise on their own and are kept as simpler code. Not done:
+    sharing the caller's tiles instead of copying each into an `Arc` (needs
+    an owned or `Arc` input to `resource_tiles_to_tree*`, an API change),
+    and one child-id list per node.
+
 ## Rationalisation needed before more of this (2026-11-27)
 
 **Done (2026-11-29)**, except one matching rule (below):

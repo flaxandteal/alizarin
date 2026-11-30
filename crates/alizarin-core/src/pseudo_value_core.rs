@@ -175,6 +175,8 @@ pub struct VisitorContext<'a, L: PseudoListLike> {
     /// The pseudo lists' entries by parent, built as the walk needs them, so
     /// a parent's children are looked up rather than every entry tested.
     pub matches: ChildMatchIndex,
+    /// `nodes_by_alias` by node id, built as the walk needs it.
+    pub nodes_by_id: NodesById<'a>,
 }
 
 /// Type alias for core VisitorContext (for backward compatibility)
@@ -197,6 +199,7 @@ impl<'a, L: PseudoListLike> VisitorContext<'a, L> {
             serialization_context: SerializationContext::empty(),
             node_config_manager: None,
             matches: ChildMatchIndex::default(),
+            nodes_by_id: NodesById::default(),
         }
     }
 
@@ -217,6 +220,7 @@ impl<'a, L: PseudoListLike> VisitorContext<'a, L> {
             serialization_context: SerializationContext::empty(),
             node_config_manager: None,
             matches: ChildMatchIndex::default(),
+            nodes_by_id: NodesById::default(),
         }
     }
 
@@ -235,6 +239,7 @@ impl<'a, L: PseudoListLike> VisitorContext<'a, L> {
             serialization_context: self.serialization_context.with_node_config(None),
             node_config_manager: self.node_config_manager,
             matches: self.matches.clone(),
+            nodes_by_id: self.nodes_by_id.clone(),
         }
     }
 
@@ -269,6 +274,8 @@ pub struct TileBuilderContext<'a> {
     pub max_depth: usize,
     /// Track visited aliases to prevent O(n²) duplicate traversal
     pub visited_aliases: &'a std::cell::RefCell<HashSet<String>>,
+    /// `nodes_by_alias` by node id, built as the walk needs it.
+    pub nodes_by_id: NodesById<'a>,
 }
 
 impl PseudoValueCore {
@@ -513,6 +520,7 @@ impl PseudoValueCore {
                 depth: ctx.depth + 1,
                 max_depth: ctx.max_depth,
                 visited_aliases: ctx.visited_aliases,
+                nodes_by_id: ctx.nodes_by_id.clone(),
             };
             inner.collect_tiles(&child_ctx, tiles);
         }
@@ -526,12 +534,7 @@ impl PseudoValueCore {
         };
 
         for child_node_id in child_node_ids {
-            let child_node = ctx
-                .nodes_by_alias
-                .values()
-                .find(|n| &n.nodeid == child_node_id);
-
-            let child_node = match child_node {
+            let child_node = match ctx.nodes_by_id.get(ctx.nodes_by_alias, child_node_id) {
                 Some(n) => n,
                 None => continue,
             };
@@ -560,6 +563,7 @@ impl PseudoValueCore {
                     depth: ctx.depth + 1,
                     max_depth: ctx.max_depth,
                     visited_aliases: ctx.visited_aliases,
+                    nodes_by_id: ctx.nodes_by_id.clone(),
                 };
                 pseudo_list.collect_tiles(&child_ctx, tiles);
             }
@@ -869,6 +873,49 @@ impl ChildMatchIndex {
     }
 }
 
+/// A context's `nodes_by_alias` by node id, for finding each child the
+/// model's edges name: built the first time a child is looked up, shared by a
+/// [`VisitorContext`] and its children. Without it, every child lookup scanned
+/// every node.
+#[derive(Clone, Default)]
+pub struct NodesById<'a>(crate::shared_mut::SharedMut<Option<Arc<NodeIdMap<'a>>>>);
+
+type NodeIdMap<'a> = HashMap<&'a str, &'a Arc<StaticNode>>;
+
+impl std::fmt::Debug for NodesById<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("NodesById")
+    }
+}
+
+impl<'a> NodesById<'a> {
+    /// The node with id `id` among `nodes` (the context's `nodes_by_alias`,
+    /// the same every call).
+    pub fn get(
+        &self,
+        nodes: &'a HashMap<String, Arc<StaticNode>>,
+        id: &str,
+    ) -> Option<&'a Arc<StaticNode>> {
+        let cached = self.0.read().ok().and_then(|m| m.clone());
+        let by_id = match cached {
+            Some(by_id) => by_id,
+            None => {
+                let by_id: Arc<HashMap<_, _>> = Arc::new(
+                    nodes
+                        .values()
+                        .map(|node| (node.nodeid.as_str(), node))
+                        .collect(),
+                );
+                if let Ok(mut cached) = self.0.write() {
+                    *cached = Some(Arc::clone(&by_id));
+                }
+                by_id
+            }
+        };
+        by_id.get(id).copied()
+    }
+}
+
 /// Check if a tile matches the parent tile filter for matching_entries
 ///
 /// This predicate is used by `matching_entries` in both WASM and Core
@@ -947,12 +994,7 @@ where
     };
 
     for child_node_id in child_node_ids {
-        let child_node = ctx
-            .nodes_by_alias
-            .values()
-            .find(|n| &n.nodeid == child_node_id);
-
-        let child_node = match child_node {
+        let child_node = match ctx.nodes_by_id.get(ctx.nodes_by_alias, child_node_id) {
             Some(n) => n,
             None => {
                 continue;

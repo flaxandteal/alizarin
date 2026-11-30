@@ -5,6 +5,16 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- Tiles to tree is ~45% faster (Heritage Item, 210 to 3,060 tiles: 24–33 µs
+  a tile → 14–18): each child of a semantic value was found by scanning every
+  node of the model, and is now looked up by id. Tree to tiles had the same
+  scan, and the same fix. Rust only: `VisitorContext` and
+  `TileBuilderContext` gain a `nodes_by_id` field (`Default::default()`
+  where you build one as a struct).
+
 ## 2.0.0-alpha.151
 
 alpha.150's crates never reached crates.io (its token had expired); this is
