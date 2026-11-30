@@ -1,6 +1,6 @@
 [package]
 name = "alizarin-clm"
-version = "2.0.0-alpha.151"
+version = "2.0.0-alpha.152"
 edition = "2021"
 description = "CLM (Controlled List Manager) extension for Alizarin"
 

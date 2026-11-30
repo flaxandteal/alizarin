@@ -5,7 +5,7 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
-## Unreleased
+## 2.0.0-alpha.152
 
 ### Changed
 - Tiles to tree is ~45% faster (Heritage Item, 210 to 3,060 tiles: 24–33 µs
