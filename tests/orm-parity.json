@@ -1,0 +1,2286 @@
+{
+  "_doc": "The ORM manifest: every TypeScript (js/) and Python (crates/alizarin-python/python/alizarin) ORM class and public member, paired; anything one side lacks is null with a `why`: 'ecosystem: ...' by design, 'gap: ...' to fix. tests/ormParity.test.ts and crates/alizarin-python/tests/test_orm_parity.py check each side has exactly what is listed. Rebuild with scripts/guards/orm_manifest.py; reasons and renames are rules there.",
+  "classes": {
+    "ArchesClient": {
+      "ts": "ArchesClient",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+      }
+    },
+    "ArchesClientLocal": {
+      "ts": "ArchesClientLocal",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+      }
+    },
+    "ArchesClientRemote": {
+      "ts": "ArchesClientRemote",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+      }
+    },
+    "ArchesClientRemoteStatic": {
+      "ts": "ArchesClientRemoteStatic",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+      }
+    },
+    "AttrPromise": {
+      "ts": "AttrPromise",
+      "python": "AttrPromise",
+      "members": []
+    },
+    "BaseRenderer": {
+      "ts": "BaseRenderer",
+      "python": null,
+      "why": {
+        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+      }
+    },
+    "BooleanViewModel": {
+      "ts": "BooleanViewModel",
+      "python": "BooleanViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "toString",
+          "python": "toString"
+        },
+        {
+          "ts": null,
+          "python": "__str__",
+          "why": {
+            "ts": "ecosystem: TS's BooleanViewModel is a Boolean, whose own toString it keeps"
+          }
+        }
+      ]
+    },
+    "CardComponent": {
+      "ts": "CardComponent",
+      "python": null,
+      "why": {
+        "python": "gap: TS's card components (js/cards.ts) have no Python counterpart"
+      }
+    },
+    "CardInstanceViewModel": {
+      "ts": null,
+      "python": "CardInstanceViewModel",
+      "why": {
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+      }
+    },
+    "CardListViewModel": {
+      "ts": null,
+      "python": "CardListViewModel",
+      "why": {
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+      }
+    },
+    "CardViewModel": {
+      "ts": null,
+      "python": "CardViewModel",
+      "why": {
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+      }
+    },
+    "Cleanable": {
+      "ts": "Cleanable",
+      "python": null,
+      "why": {
+        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+      }
+    },
+    "CollectionMutator": {
+      "ts": "CollectionMutator",
+      "python": null,
+      "why": {
+        "python": "gap: TS's collection editor (js/collectionMutator.ts); Python edits collections on core's RustRdmCollection"
+      }
+    },
+    "ConceptListCacheEntry": {
+      "ts": "ConceptListCacheEntry",
+      "python": "ConceptListCacheEntry",
+      "members": [
+        {
+          "ts": "datatype",
+          "python": "datatype"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        }
+      ]
+    },
+    "ConceptListViewModel": {
+      "ts": "ConceptListViewModel",
+      "python": "ConceptListViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        }
+      ]
+    },
+    "ConceptValueCacheEntry": {
+      "ts": "ConceptValueCacheEntry",
+      "python": "ConceptValueCacheEntry",
+      "members": [
+        {
+          "ts": "conceptId",
+          "python": "conceptId"
+        },
+        {
+          "ts": "datatype",
+          "python": "datatype"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        },
+        {
+          "ts": "value",
+          "python": "value"
+        }
+      ]
+    },
+    "ConceptValueViewModel": {
+      "ts": "ConceptValueViewModel",
+      "python": "ConceptValueViewModel",
+      "members": [
+        {
+          "ts": "ancestors",
+          "python": "ancestors"
+        },
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "getValue",
+          "python": "getValue"
+        },
+        {
+          "ts": "parent",
+          "python": "parent"
+        }
+      ]
+    },
+    "ConditionalPermission": {
+      "ts": null,
+      "python": "ConditionalPermission",
+      "why": {
+        "ts": "ecosystem: a type in TS (js/interfaces.ts), a TypedDict in Python"
+      }
+    },
+    "ConfigurationOptions": {
+      "ts": "ConfigurationOptions",
+      "python": null,
+      "why": {
+        "python": "gap: TS's GraphManager options class; no Python counterpart"
+      }
+    },
+    "CoreCollection": {
+      "ts": null,
+      "python": "CoreCollection",
+      "why": {
+        "ts": "ecosystem: Python's view of a collection in core's global RDM cache; TS's StaticCollection reads that cache itself"
+      }
+    },
+    "DateViewModel": {
+      "ts": "DateViewModel",
+      "python": "DateViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "then",
+          "python": "then"
+        }
+      ]
+    },
+    "DomainValueListViewModel": {
+      "ts": "DomainValueListViewModel",
+      "python": "DomainValueListViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        }
+      ]
+    },
+    "DomainValueViewModel": {
+      "ts": "DomainValueViewModel",
+      "python": "DomainValueViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "getValue",
+          "python": "getValue"
+        },
+        {
+          "ts": "lang",
+          "python": "lang"
+        }
+      ]
+    },
+    "EDTFViewModel": {
+      "ts": "EDTFViewModel",
+      "python": "EDTFViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        }
+      ]
+    },
+    "EditableList": {
+      "ts": null,
+      "python": "EditableList",
+      "why": {
+        "ts": "ecosystem: Python's editable list of a child's values (append, del, ...); TS's PseudoList edits with push and splice"
+      }
+    },
+    "FlatMarkdownRenderer": {
+      "ts": "FlatMarkdownRenderer",
+      "python": null,
+      "why": {
+        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+      }
+    },
+    "GeoJSONViewModel": {
+      "ts": "GeoJSONViewModel",
+      "python": "GeoJSONViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "then",
+          "python": "then"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        }
+      ]
+    },
+    "GraphLoadingValidator": {
+      "ts": "GraphLoadingValidator",
+      "python": null,
+      "why": {
+        "python": "ecosystem: TS's validation entry point (alizarin/validation, JSON Schema with ajv)"
+      }
+    },
+    "GraphManager": {
+      "ts": "GraphManager",
+      "python": "GraphManager",
+      "members": [
+        {
+          "ts": "archesClient",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+          }
+        },
+        {
+          "ts": "defaultAllow",
+          "python": "default_allow_all_nodegroups"
+        },
+        {
+          "ts": "get",
+          "python": null,
+          "why": {
+            "python": "gap: a model wrapper by model class name; Python's GraphManager looks models up by graph id (load_graph)"
+          }
+        },
+        {
+          "ts": "getGraph",
+          "python": null,
+          "why": {
+            "python": "gap: a loaded graph by id; no Python counterpart"
+          }
+        },
+        {
+          "ts": "getPruneTiles",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's tile-pruning flag; Python's core loads only the tiles the model permits"
+          }
+        },
+        {
+          "ts": "getResource",
+          "python": "getResource"
+        },
+        {
+          "ts": "graphs",
+          "python": null,
+          "why": {
+            "python": "gap: TS's loaded models by graph id, public; Python's are private"
+          }
+        },
+        {
+          "ts": "initialize",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS loads its graphs through its client; Python's are registered (register_graph, load_prebuild) (A-3)"
+          }
+        },
+        {
+          "ts": "loadGraph",
+          "python": "load_graph"
+        },
+        {
+          "ts": "staticStore",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's store is its GraphManager's core registry (`registry`) (A-3)"
+          }
+        },
+        {
+          "ts": "wkrms",
+          "python": null,
+          "why": {
+            "python": "gap: TS's models' metadata by graph id, public; Python's are private"
+          }
+        },
+        {
+          "ts": null,
+          "python": "all_for_model",
+          "why": {
+            "ts": "ecosystem: Python's store behind ResourceModelWrapper.all; TS's is staticStore.loadAll"
+          }
+        },
+        {
+          "ts": null,
+          "python": "load_prebuild",
+          "why": {
+            "ts": "ecosystem: Python's store loads a prebuild directory; TS's comes through its client (A-3)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "register_graph",
+          "why": {
+            "ts": "ecosystem: Python's store takes graphs and resources directly; TS's come through initialize and its client (A-3)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "register_resource",
+          "why": {
+            "ts": "ecosystem: Python's store takes graphs and resources directly; TS's come through initialize and its client (A-3)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "registry",
+          "why": {
+            "ts": "ecosystem: TS's store is `staticStore`, over its client and core's registry (A-3)"
+          }
+        }
+      ]
+    },
+    "GraphMutator": {
+      "ts": "GraphMutator",
+      "python": "GraphMutator",
+      "members": [
+        {
+          "ts": "addCard",
+          "python": "add_card"
+        },
+        {
+          "ts": "addConceptNode",
+          "python": "add_concept_node"
+        },
+        {
+          "ts": "addSemanticNode",
+          "python": "add_semantic_node"
+        },
+        {
+          "ts": "addStringNode",
+          "python": "add_string_node"
+        },
+        {
+          "ts": "addWidgetToCard",
+          "python": "add_widget_to_card"
+        },
+        {
+          "ts": "apply",
+          "python": "apply"
+        },
+        {
+          "ts": "autocreateCard",
+          "python": "autocreate_card"
+        },
+        {
+          "ts": "baseGraph",
+          "python": "base_graph"
+        },
+        {
+          "ts": "mutations",
+          "python": "mutations"
+        }
+      ]
+    },
+    "GraphResult": {
+      "ts": "GraphResult",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+      }
+    },
+    "IInstanceWrapper": {
+      "ts": null,
+      "python": "IInstanceWrapper",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "IModelWrapper": {
+      "ts": null,
+      "python": "IModelWrapper",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "INodeConfig": {
+      "ts": "INodeConfig",
+      "python": "INodeConfig",
+      "members": []
+    },
+    "IPseudo": {
+      "ts": null,
+      "python": "IPseudo",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "IRIVM": {
+      "ts": null,
+      "python": "IRIVM",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "IReferenceDataManager": {
+      "ts": null,
+      "python": "IReferenceDataManager",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "IViewModel": {
+      "ts": null,
+      "python": "IViewModel",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "IWKRM": {
+      "ts": null,
+      "python": "IWKRM",
+      "why": {
+        "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
+      }
+    },
+    "MarkdownRenderer": {
+      "ts": "MarkdownRenderer",
+      "python": null,
+      "why": {
+        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+      }
+    },
+    "NodeConfigManager": {
+      "ts": "NodeConfigManager",
+      "python": "NodeConfigManager",
+      "members": [
+        {
+          "ts": "clear",
+          "python": "clear_cache"
+        },
+        {
+          "ts": "hasGraph",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS loads each graph's configs into the backend's manager; Python's builds a node's config from the node"
+          }
+        },
+        {
+          "ts": "loadFromGraph",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS loads each graph's configs into the backend's manager; Python's builds a node's config from the node"
+          }
+        },
+        {
+          "ts": "retrieve",
+          "python": "retrieve"
+        },
+        {
+          "ts": "wasmManager",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's backend manager, which toDisplayJson takes; Python builds core's per call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "cache",
+          "why": {
+            "ts": "ecosystem: TS's cache is private"
+          }
+        }
+      ]
+    },
+    "NodeViewModel": {
+      "ts": "NodeViewModel",
+      "python": "NodeViewModel",
+      "members": [
+        {
+          "ts": "then",
+          "python": "then"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        }
+      ]
+    },
+    "NonLocalizedStringViewModel": {
+      "ts": "NonLocalizedStringViewModel",
+      "python": "NonLocalizedStringViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        }
+      ]
+    },
+    "NumberViewModel": {
+      "ts": "NumberViewModel",
+      "python": "NumberViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        }
+      ]
+    },
+    "PseudoList": {
+      "ts": "PseudoList",
+      "python": "PseudoList",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describe_field"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describe_field_group"
+        },
+        {
+          "ts": "flattened",
+          "python": null,
+          "why": {
+            "python": "gap: a nested list's values, resolved and flattened; no Python counterpart"
+          }
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "getValue",
+          "python": "get_value"
+        },
+        {
+          "ts": "ghostChildren",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "initialize",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS sets a list's node and parent after constructing it; Python's constructor takes them"
+          }
+        },
+        {
+          "ts": "isIterable",
+          "python": "is_iterable"
+        },
+        {
+          "ts": "isOuter",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "isSingle",
+          "python": "is_single"
+        },
+        {
+          "ts": "node",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "parent",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "parentValue",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "parenttileId",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "push",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's list protocol on EditableList (append, extend), recording the same edits (A-2)"
+          }
+        },
+        {
+          "ts": "sorted",
+          "python": "sorted"
+        },
+        {
+          "ts": "splice",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's list protocol on EditableList (del, pop, remove), recording the same edits (A-2)"
+          }
+        },
+        {
+          "ts": "tile",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS keeps the list's node, parent and tile as fields; Python's reads them through core's list"
+          }
+        },
+        {
+          "ts": "toString",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's list's own str()"
+          }
+        },
+        {
+          "ts": null,
+          "python": "alias",
+          "why": {
+            "ts": "ecosystem: TS keeps the alias private (__alias)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "from_rust",
+          "why": {
+            "ts": "ecosystem: TS builds its list from the backend's in its constructor"
+          }
+        },
+        {
+          "ts": null,
+          "python": "matching_entries",
+          "why": {
+            "ts": "gap: core's matching_entries, on every binding's list, is wrapped by Python's ORM list only"
+          }
+        }
+      ]
+    },
+    "PseudoUnavailable": {
+      "ts": "PseudoUnavailable",
+      "python": null,
+      "why": {
+        "python": "gap: TS's placeholder for a value that can't be read; no Python counterpart"
+      }
+    },
+    "PseudoValue": {
+      "ts": "PseudoValue",
+      "python": "PseudoValue",
+      "members": [
+        {
+          "ts": "accessed",
+          "python": null,
+          "why": {
+            "python": "gap: runtime state from core's snapshot; Python's ORM value lacks it (the native value has it, to_snapshot)"
+          }
+        },
+        {
+          "ts": "clear",
+          "python": "clear"
+        },
+        {
+          "ts": "datatype",
+          "python": "datatype"
+        },
+        {
+          "ts": "describeField",
+          "python": "describe_field"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describe_field_group"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "fromWasm",
+          "python": "from_rust"
+        },
+        {
+          "ts": "getChildTypes",
+          "python": "get_child_types"
+        },
+        {
+          "ts": "getChildren",
+          "python": "get_children"
+        },
+        {
+          "ts": "getLength",
+          "python": "get_length"
+        },
+        {
+          "ts": "getParentTileId",
+          "python": "get_parent_tile_id"
+        },
+        {
+          "ts": "getTile",
+          "python": "get_tile"
+        },
+        {
+          "ts": "getValue",
+          "python": "get_value"
+        },
+        {
+          "ts": "independent",
+          "python": "independent"
+        },
+        {
+          "ts": "inner",
+          "python": "inner"
+        },
+        {
+          "ts": "isInner",
+          "python": "is_inner"
+        },
+        {
+          "ts": "isIterable",
+          "python": "is_iterable"
+        },
+        {
+          "ts": "isOuter",
+          "python": "is_outer"
+        },
+        {
+          "ts": "node",
+          "python": "node"
+        },
+        {
+          "ts": "nodeid",
+          "python": null,
+          "why": {
+            "python": "gap: a shortcut for node.nodeid; Python reads node.nodeid"
+          }
+        },
+        {
+          "ts": "originalTile",
+          "python": null,
+          "why": {
+            "python": "gap: the tile as constructed; no Python counterpart"
+          }
+        },
+        {
+          "ts": "parent",
+          "python": null,
+          "why": {
+            "python": "gap: the resource view model holding the value; Python's is private (_parent_wkri)"
+          }
+        },
+        {
+          "ts": "parentValue",
+          "python": "parent_value"
+        },
+        {
+          "ts": "tile",
+          "python": "tile"
+        },
+        {
+          "ts": "updateValue",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's loader behind getValue, which Python's get_value does itself (A-2)"
+          }
+        },
+        {
+          "ts": "valueLoaded",
+          "python": null,
+          "why": {
+            "python": "gap: runtime state from core's snapshot; Python's ORM value lacks it (the native value has it, to_snapshot)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "is_collector",
+          "why": {
+            "ts": "gap: a shortcut for node.is_collector; TS reads node.is_collector"
+          }
+        }
+      ]
+    },
+    "ReferenceDataManager": {
+      "ts": "ReferenceDataManager",
+      "python": "ReferenceDataManager",
+      "members": [
+        {
+          "ts": "addCollection",
+          "python": "add_collection"
+        },
+        {
+          "ts": "archesClient",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
+          }
+        },
+        {
+          "ts": "clear",
+          "python": "clear"
+        },
+        {
+          "ts": "clearCollection",
+          "python": null,
+          "why": {
+            "python": "gap: drop a loaded collection; no Python counterpart"
+          }
+        },
+        {
+          "ts": "collections",
+          "python": null,
+          "why": {
+            "python": "gap: TS's loaded collections, public; no Python counterpart"
+          }
+        },
+        {
+          "ts": "hasCollection",
+          "python": "has_collection"
+        },
+        {
+          "ts": "retrieveCollection",
+          "python": "retrieve_collection"
+        }
+      ]
+    },
+    "Renderer": {
+      "ts": "Renderer",
+      "python": null,
+      "why": {
+        "python": "gap: TS's text renderers (js/renderers.ts) have no Python counterpart"
+      }
+    },
+    "ResourceInstanceCacheEntry": {
+      "ts": "ResourceInstanceCacheEntry",
+      "python": "ResourceInstanceCacheEntry",
+      "members": [
+        {
+          "ts": "datatype",
+          "python": "datatype"
+        },
+        {
+          "ts": "descriptors",
+          "python": "descriptors"
+        },
+        {
+          "ts": "graphId",
+          "python": "graphId"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        },
+        {
+          "ts": "title",
+          "python": "title"
+        },
+        {
+          "ts": "type",
+          "python": "type"
+        }
+      ]
+    },
+    "ResourceInstanceListCacheEntry": {
+      "ts": "ResourceInstanceListCacheEntry",
+      "python": "ResourceInstanceListCacheEntry",
+      "members": [
+        {
+          "ts": "datatype",
+          "python": "datatype"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        }
+      ]
+    },
+    "ResourceInstanceListViewModel": {
+      "ts": "ResourceInstanceListViewModel",
+      "python": "ResourceInstanceListViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        }
+      ]
+    },
+    "ResourceInstanceViewModel": {
+      "ts": "ResourceInstanceViewModel",
+      "python": "ResourceInstanceViewModel",
+      "members": [
+        {
+          "ts": "$",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's instance wrapper is `$`; Python's is `_i`"
+          }
+        },
+        {
+          "ts": "$commit",
+          "python": "commit"
+        },
+        {
+          "ts": "$discard",
+          "python": "discard"
+        },
+        {
+          "ts": "forDisplayJson",
+          "python": "for_display_json"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "getDescription",
+          "python": "get_description"
+        },
+        {
+          "ts": "getDescriptors",
+          "python": "get_descriptors"
+        },
+        {
+          "ts": "getMapPopup",
+          "python": "get_map_popup"
+        },
+        {
+          "ts": "getName",
+          "python": "get_name"
+        },
+        {
+          "ts": "getSlug",
+          "python": "get_slug"
+        },
+        {
+          "ts": "gm",
+          "python": "gm"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "retrieve",
+          "python": "retrieve"
+        },
+        {
+          "ts": "then",
+          "python": "then"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        },
+        {
+          "ts": null,
+          "python": "describeField",
+          "why": {
+            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
+          }
+        },
+        {
+          "ts": null,
+          "python": "describeFieldGroup",
+          "why": {
+            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
+          }
+        }
+      ]
+    },
+    "ResourceInstanceWrapper": {
+      "ts": "ResourceInstanceWrapper",
+      "python": "ResourceInstanceWrapper",
+      "members": [
+        {
+          "ts": "addPseudo",
+          "python": "add_pseudo"
+        },
+        {
+          "ts": "allEntries",
+          "python": "all_entries"
+        },
+        {
+          "ts": "assign",
+          "python": "assign"
+        },
+        {
+          "ts": "buildValueCache",
+          "python": "build_value_cache"
+        },
+        {
+          "ts": "cache",
+          "python": "value_cache"
+        },
+        {
+          "ts": "commitEdits",
+          "python": "commit_edits"
+        },
+        {
+          "ts": "discardEdits",
+          "python": "discard_edits"
+        },
+        {
+          "ts": "ensureTilesLoaded",
+          "python": "ensure_tiles_loaded"
+        },
+        {
+          "ts": "entries",
+          "python": null,
+          "why": {
+            "python": "gap: can't work in TS (the root's Proxy reads `entries` as a child); to fix or remove there (A-2)"
+          }
+        },
+        {
+          "ts": "fetchNodegroupTiles",
+          "python": "fetch_nodegroup_tiles"
+        },
+        {
+          "ts": "fetchNodegroups",
+          "python": "fetch_nodegroups"
+        },
+        {
+          "ts": "getDescriptors",
+          "python": "get_descriptors"
+        },
+        {
+          "ts": "getName",
+          "python": "get_name"
+        },
+        {
+          "ts": "getOrmAttribute",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's view model's __getattr__ and __setattr__ (A-2)"
+          }
+        },
+        {
+          "ts": "getRoot",
+          "python": "get_root"
+        },
+        {
+          "ts": "getRootViewModel",
+          "python": "get_root_view_model"
+        },
+        {
+          "ts": "getValueCache",
+          "python": "get_value_cache"
+        },
+        {
+          "ts": "getValuesAtPath",
+          "python": "get_values_at_path"
+        },
+        {
+          "ts": "getViewModelsAtPath",
+          "python": "get_view_models_at_path"
+        },
+        {
+          "ts": "hasPendingEdits",
+          "python": "has_pending_edits"
+        },
+        {
+          "ts": "hasPseudo",
+          "python": "has_pseudo"
+        },
+        {
+          "ts": "keys",
+          "python": null,
+          "why": {
+            "python": "gap: can't work in TS (the root's Proxy reads `keys` as a child); to fix or remove there (A-2)"
+          }
+        },
+        {
+          "ts": "loadNodes",
+          "python": "load_nodes"
+        },
+        {
+          "ts": "metadata",
+          "python": null,
+          "why": {
+            "python": "gap: TS keeps the resource's metadata; Python doesn't"
+          }
+        },
+        {
+          "ts": "model",
+          "python": "model"
+        },
+        {
+          "ts": "pendingValue",
+          "python": "pending_value"
+        },
+        {
+          "ts": "populate",
+          "python": "populate"
+        },
+        {
+          "ts": "pruneResourceTiles",
+          "python": "prune_resource_tiles"
+        },
+        {
+          "ts": "recordEdit",
+          "python": "record_edit"
+        },
+        {
+          "ts": "release",
+          "python": "release"
+        },
+        {
+          "ts": "resource",
+          "python": "resource"
+        },
+        {
+          "ts": "retrievePseudo",
+          "python": "retrieve_pseudo"
+        },
+        {
+          "ts": "scopes",
+          "python": null,
+          "why": {
+            "python": "gap: TS keeps the resource's scopes; Python doesn't"
+          }
+        },
+        {
+          "ts": "setDefaultPseudo",
+          "python": "set_default_pseudo"
+        },
+        {
+          "ts": "setOrmAttribute",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's view model's __getattr__ and __setattr__ (A-2)"
+          }
+        },
+        {
+          "ts": "setPendingValue",
+          "python": "set_pending_value"
+        },
+        {
+          "ts": "setPseudo",
+          "python": "set_pseudo"
+        },
+        {
+          "ts": "values",
+          "python": null,
+          "why": {
+            "python": "gap: can't work in TS (the root's Proxy reads `values` as a child); to fix or remove there (A-2)"
+          }
+        },
+        {
+          "ts": "wasmWrapper",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's backend wrapper; Python's is private (_rust_core)"
+          }
+        },
+        {
+          "ts": "wkri",
+          "python": "wkri"
+        },
+        {
+          "ts": null,
+          "python": "clear_caches",
+          "why": {
+            "ts": "ecosystem: Python's own wrapped-object and JSON caches; TS clears its own in release"
+          }
+        },
+        {
+          "ts": null,
+          "python": "graph_id",
+          "why": {
+            "ts": "ecosystem: TS reads it from its backend wrapper"
+          }
+        },
+        {
+          "ts": null,
+          "python": "is_lazy",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "resource_id",
+          "why": {
+            "ts": "ecosystem: TS reads it from its backend wrapper"
+          }
+        },
+        {
+          "ts": null,
+          "python": "semantic_child",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "set_tile_loader",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_display_json",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "traversal_mode",
+          "why": {
+            "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+          }
+        },
+        {
+          "ts": null,
+          "python": "use_registry",
+          "why": {
+            "ts": "ecosystem: Python's store is core's registry, which a wrapper reads in place (A-3)"
+          }
+        }
+      ]
+    },
+    "ResourceInstanceWrapperCore": {
+      "ts": null,
+      "python": "ResourceInstanceWrapperCore",
+      "why": {
+        "ts": "gap: a Python helper beside ResourceInstanceWrapper; no TS counterpart"
+      }
+    },
+    "ResourceModelWrapper": {
+      "ts": "ResourceModelWrapper",
+      "python": "ResourceModelWrapper",
+      "members": [
+        {
+          "ts": "all",
+          "python": "all"
+        },
+        {
+          "ts": "allSummaries",
+          "python": "all_summaries"
+        },
+        {
+          "ts": "asTree",
+          "python": "as_tree"
+        },
+        {
+          "ts": "buildNodes",
+          "python": "build_nodes"
+        },
+        {
+          "ts": "createPseudoNode",
+          "python": "create_pseudo_node"
+        },
+        {
+          "ts": "createPseudoNodeChild",
+          "python": "create_pseudo_node_child"
+        },
+        {
+          "ts": "edges",
+          "python": "edges"
+        },
+        {
+          "ts": "find",
+          "python": "find"
+        },
+        {
+          "ts": "findStatic",
+          "python": "find_static"
+        },
+        {
+          "ts": "fromStaticResource",
+          "python": "from_static_resource"
+        },
+        {
+          "ts": "getBranchPublicationIds",
+          "python": "get_branch_publication_ids"
+        },
+        {
+          "ts": "getChildNodeAliases",
+          "python": "get_child_node_aliases"
+        },
+        {
+          "ts": "getChildNodes",
+          "python": "get_child_nodes"
+        },
+        {
+          "ts": "getCollections",
+          "python": "get_collections"
+        },
+        {
+          "ts": "getEdgeObjects",
+          "python": "get_edge_objects"
+        },
+        {
+          "ts": "getEdges",
+          "python": "get_edges"
+        },
+        {
+          "ts": "getGraphId",
+          "python": null,
+          "why": {
+            "python": "gap: a shortcut; Python reads graph.graphid"
+          }
+        },
+        {
+          "ts": "getNodeIdFromAlias",
+          "python": "get_node_id_from_alias"
+        },
+        {
+          "ts": "getNodeObjectFromAlias",
+          "python": "get_node_object_from_alias"
+        },
+        {
+          "ts": "getNodeObjectFromId",
+          "python": "get_node_object_from_id"
+        },
+        {
+          "ts": "getNodeObjects",
+          "python": "get_node_objects"
+        },
+        {
+          "ts": "getNodeObjectsByAlias",
+          "python": "get_node_objects_by_alias"
+        },
+        {
+          "ts": "getNodegroupIds",
+          "python": "get_nodegroup_ids"
+        },
+        {
+          "ts": "getNodegroupName",
+          "python": "get_nodegroup_name"
+        },
+        {
+          "ts": "getNodegroupObjects",
+          "python": "get_nodegroup_objects"
+        },
+        {
+          "ts": "getPermittedNodegroups",
+          "python": "get_permitted_nodegroups"
+        },
+        {
+          "ts": "getPruneTiles",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's tile-pruning flag; Python's core loads only the tiles the model permits"
+          }
+        },
+        {
+          "ts": "getRoot",
+          "python": "get_root"
+        },
+        {
+          "ts": "getRootNode",
+          "python": "get_root_node"
+        },
+        {
+          "ts": "graph",
+          "python": "graph"
+        },
+        {
+          "ts": "isNodegroupPermitted",
+          "python": "is_nodegroup_permitted"
+        },
+        {
+          "ts": "iterAll",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's async generators behind all and allSummaries; Python's return lists"
+          }
+        },
+        {
+          "ts": "iterAllSummaries",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's async generators behind all and allSummaries; Python's return lists"
+          }
+        },
+        {
+          "ts": "loadFullResource",
+          "python": "load_full_resource"
+        },
+        {
+          "ts": "makeInstance",
+          "python": "make_instance"
+        },
+        {
+          "ts": "modelId",
+          "python": "model_id"
+        },
+        {
+          "ts": "nodegroups",
+          "python": "nodegroups"
+        },
+        {
+          "ts": "nodes",
+          "python": "nodes"
+        },
+        {
+          "ts": "nodesByAlias",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's is get_node_objects_by_alias()"
+          }
+        },
+        {
+          "ts": "pruneGraph",
+          "python": "prune_graph"
+        },
+        {
+          "ts": "pruneTiles",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's tile-pruning flag; Python's core loads only the tiles the model permits"
+          }
+        },
+        {
+          "ts": "resourceGenerator",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's async generators behind all and allSummaries; Python's return lists"
+          }
+        },
+        {
+          "ts": "setDefaultAllowAllNodegroups",
+          "python": "set_default_allow_all_nodegroups"
+        },
+        {
+          "ts": "setPermittedNodegroups",
+          "python": "set_permitted_nodegroups"
+        },
+        {
+          "ts": "staticStore",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's store is its GraphManager's core registry (`registry`) (A-3)"
+          }
+        },
+        {
+          "ts": "summaryGenerator",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's async generators behind all and allSummaries; Python's return lists"
+          }
+        },
+        {
+          "ts": "viewModelClass",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's per-model view model class, which makeInstance builds; Python's is ResourceInstanceViewModel"
+          }
+        },
+        {
+          "ts": "wkrm",
+          "python": "wkrm"
+        },
+        {
+          "ts": null,
+          "python": "create_pseudo_value",
+          "why": {
+            "ts": "gap: TS makes pseudo values inside its instance wrapper; no model-level counterpart"
+          }
+        },
+        {
+          "ts": null,
+          "python": "export_graph",
+          "why": {
+            "ts": "gap: the model's graph as pruned; TS reads `graph`"
+          }
+        },
+        {
+          "ts": null,
+          "python": "from_graph_id",
+          "why": {
+            "ts": "ecosystem: Python's constructor from a registered graph; TS's model wrappers come from GraphManager.get"
+          }
+        }
+      ]
+    },
+    "RootCardViewModel": {
+      "ts": null,
+      "python": "RootCardViewModel",
+      "why": {
+        "ts": "gap: card-hierarchy traversal (traversal_mode='card', card_view_model.py) is Python's alone"
+      }
+    },
+    "SemanticViewModel": {
+      "ts": "SemanticViewModel",
+      "python": "SemanticViewModel",
+      "members": [
+        {
+          "ts": "then",
+          "python": "then"
+        },
+        {
+          "ts": "toObject",
+          "python": "to_object"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        },
+        {
+          "ts": null,
+          "python": "describe_field",
+          "why": {
+            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
+          }
+        },
+        {
+          "ts": null,
+          "python": "describe_field_group",
+          "why": {
+            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
+          }
+        },
+        {
+          "ts": null,
+          "python": "for_json",
+          "why": {
+            "ts": "gap: TS's has none (its Proxy would read the name as a child); Python's has it"
+          }
+        }
+      ]
+    },
+    "Span": {
+      "ts": "Span",
+      "python": null,
+      "why": {
+        "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
+      }
+    },
+    "SpanStack": {
+      "ts": "SpanStack",
+      "python": null,
+      "why": {
+        "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
+      }
+    },
+    "StaticCard": {
+      "ts": null,
+      "python": "StaticCard",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticCardsXNodesXWidgets": {
+      "ts": null,
+      "python": "StaticCardsXNodesXWidgets",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticCollection": {
+      "ts": "StaticCollection",
+      "python": "StaticCollection",
+      "members": [
+        {
+          "ts": "altLabels",
+          "python": null,
+          "why": {
+            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
+          }
+        },
+        {
+          "ts": "concepts",
+          "python": "concepts"
+        },
+        {
+          "ts": "create",
+          "python": "create"
+        },
+        {
+          "ts": "ensureInCache",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS puts its collection into core's cache on demand; Python's CoreCollection reads it there"
+          }
+        },
+        {
+          "ts": "fromConceptScheme",
+          "python": "from_concept_scheme"
+        },
+        {
+          "ts": "getAncestors",
+          "python": null,
+          "why": {
+            "python": "gap: concept hierarchy on TS's collection; Python's is core's (RustRdmCache.get_parent_id)"
+          }
+        },
+        {
+          "ts": "getConceptByValue",
+          "python": "get_concept_by_value"
+        },
+        {
+          "ts": "getConceptValue",
+          "python": "get_concept_value"
+        },
+        {
+          "ts": "getParent",
+          "python": null,
+          "why": {
+            "python": "gap: concept hierarchy on TS's collection; Python's is core's (RustRdmCache.get_parent_id)"
+          }
+        },
+        {
+          "ts": "getParentId",
+          "python": null,
+          "why": {
+            "python": "gap: concept hierarchy on TS's collection; Python's is core's (RustRdmCache.get_parent_id)"
+          }
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "nodeType",
+          "python": null,
+          "why": {
+            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
+          }
+        },
+        {
+          "ts": "prefLabels",
+          "python": "prefLabels"
+        },
+        {
+          "ts": "scopeNotes",
+          "python": null,
+          "why": {
+            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
+          }
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        },
+        {
+          "ts": "uri",
+          "python": null,
+          "why": {
+            "python": "gap: a SKOS field TS's collection carries and Python's doesn't"
+          }
+        }
+      ]
+    },
+    "StaticConcept": {
+      "ts": "StaticConcept",
+      "python": "StaticConcept",
+      "members": [
+        {
+          "ts": "children",
+          "python": "children"
+        },
+        {
+          "ts": "fromValue",
+          "python": "from_value"
+        },
+        {
+          "ts": "getPrefLabel",
+          "python": "get_pref_label"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "prefLabels",
+          "python": "prefLabels"
+        },
+        {
+          "ts": "sortOrder",
+          "python": "sortOrder"
+        },
+        {
+          "ts": "source",
+          "python": "source"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        }
+      ]
+    },
+    "StaticConstraint": {
+      "ts": null,
+      "python": "StaticConstraint",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticDomainValue": {
+      "ts": "StaticDomainValue",
+      "python": "StaticDomainValue",
+      "members": [
+        {
+          "ts": "forJson",
+          "python": "to_dict"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "lang",
+          "python": "lang"
+        },
+        {
+          "ts": "selected",
+          "python": "selected"
+        },
+        {
+          "ts": "text",
+          "python": "text"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        },
+        {
+          "ts": null,
+          "python": "from_dict",
+          "why": {
+            "ts": "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
+          }
+        }
+      ]
+    },
+    "StaticEdge": {
+      "ts": null,
+      "python": "StaticEdge",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticFunctionsXGraphs": {
+      "ts": null,
+      "python": "StaticFunctionsXGraphs",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticGraph": {
+      "ts": null,
+      "python": "StaticGraph",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticGraphMeta": {
+      "ts": null,
+      "python": "StaticGraphMeta",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticNode": {
+      "ts": null,
+      "python": "StaticNode",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticNodeConfigBoolean": {
+      "ts": "StaticNodeConfigBoolean",
+      "python": "StaticNodeConfigBoolean",
+      "members": [
+        {
+          "ts": "falseLabel",
+          "python": "falseLabel"
+        },
+        {
+          "ts": "getLabel",
+          "python": null,
+          "why": {
+            "python": "gap: a boolean's label in a language; no Python counterpart"
+          }
+        },
+        {
+          "ts": "i18n_properties",
+          "python": "i18n_properties"
+        },
+        {
+          "ts": "trueLabel",
+          "python": "trueLabel"
+        },
+        {
+          "ts": null,
+          "python": "from_dict",
+          "why": {
+            "ts": "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
+          }
+        }
+      ]
+    },
+    "StaticNodeConfigConcept": {
+      "ts": "StaticNodeConfigConcept",
+      "python": "StaticNodeConfigConcept",
+      "members": [
+        {
+          "ts": "rdmCollection",
+          "python": "rdmCollection"
+        },
+        {
+          "ts": null,
+          "python": "from_dict",
+          "why": {
+            "ts": "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
+          }
+        }
+      ]
+    },
+    "StaticNodeConfigDomain": {
+      "ts": "StaticNodeConfigDomain",
+      "python": "StaticNodeConfigDomain",
+      "members": [
+        {
+          "ts": "getSelected",
+          "python": "get_selected"
+        },
+        {
+          "ts": "i18n_config",
+          "python": "i18n_config"
+        },
+        {
+          "ts": "options",
+          "python": "options"
+        },
+        {
+          "ts": "valueFromId",
+          "python": "value_from_id"
+        },
+        {
+          "ts": null,
+          "python": "from_dict",
+          "why": {
+            "ts": "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
+          }
+        }
+      ]
+    },
+    "StaticNodegroup": {
+      "ts": null,
+      "python": "StaticNodegroup",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticPublication": {
+      "ts": null,
+      "python": "StaticPublication",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticResource": {
+      "ts": null,
+      "python": "StaticResource",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticResourceDescriptors": {
+      "ts": null,
+      "python": "StaticResourceDescriptors",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticResourceMetadata": {
+      "ts": null,
+      "python": "StaticResourceMetadata",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticResourceReference": {
+      "ts": null,
+      "python": "StaticResourceReference",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticResourceSummary": {
+      "ts": null,
+      "python": "StaticResourceSummary",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticStore": {
+      "ts": "StaticStore",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python's store is its GraphManager's core registry (`registry`) (A-3)"
+      }
+    },
+    "StaticTile": {
+      "ts": null,
+      "python": "StaticTile",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticTranslatableString": {
+      "ts": null,
+      "python": "StaticTranslatableString",
+      "why": {
+        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
+      }
+    },
+    "StaticValue": {
+      "ts": "StaticValue",
+      "python": "StaticValue",
+      "members": [
+        {
+          "ts": "create",
+          "python": "create"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "toJSON",
+          "python": "to_dict"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        },
+        {
+          "ts": "value",
+          "python": "value"
+        }
+      ]
+    },
+    "StringTranslatedLanguage": {
+      "ts": "StringTranslatedLanguage",
+      "python": "StringTranslatedLanguage",
+      "members": [
+        {
+          "ts": "value",
+          "python": "value"
+        }
+      ]
+    },
+    "StringViewModel": {
+      "ts": "StringViewModel",
+      "python": "StringViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "lang",
+          "python": "lang"
+        }
+      ]
+    },
+    "SummaryExporter": {
+      "ts": "SummaryExporter",
+      "python": null,
+      "why": {
+        "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
+      }
+    },
+    "TSWkrm": {
+      "ts": "TSWkrm",
+      "python": "WKRM",
+      "members": [
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        },
+        {
+          "ts": "modelClassName",
+          "python": "model_class_name"
+        },
+        {
+          "ts": "modelName",
+          "python": "model_name"
+        },
+        {
+          "ts": null,
+          "python": "from_meta",
+          "why": {
+            "ts": "ecosystem: Python's constructor from a StaticGraphMeta; TS's constructor takes one"
+          }
+        },
+        {
+          "ts": null,
+          "python": "graphid",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        },
+        {
+          "ts": null,
+          "python": "name",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        },
+        {
+          "ts": null,
+          "python": "relatable_resource_model_ids",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        },
+        {
+          "ts": null,
+          "python": "slug",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        }
+      ]
+    },
+    "Tracer": {
+      "ts": "Tracer",
+      "python": null,
+      "why": {
+        "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
+      }
+    },
+    "TracerProvider": {
+      "ts": "TracerProvider",
+      "python": null,
+      "why": {
+        "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
+      }
+    },
+    "Url": {
+      "ts": "Url",
+      "python": "Url",
+      "members": [
+        {
+          "ts": "url",
+          "python": "url"
+        },
+        {
+          "ts": "url_label",
+          "python": "url_label"
+        }
+      ]
+    },
+    "UrlViewModel": {
+      "ts": "UrlViewModel",
+      "python": "UrlViewModel",
+      "members": [
+        {
+          "ts": "describeField",
+          "python": "describeField"
+        },
+        {
+          "ts": "describeFieldGroup",
+          "python": "describeFieldGroup"
+        },
+        {
+          "ts": "forJson",
+          "python": "for_json"
+        },
+        {
+          "ts": "href",
+          "python": "href"
+        },
+        {
+          "ts": "label",
+          "python": "label"
+        }
+      ]
+    },
+    "ViewContext": {
+      "ts": "ViewContext",
+      "python": "ViewContext",
+      "members": [
+        {
+          "ts": "graphManager",
+          "python": "graphManager"
+        }
+      ]
+    },
+    "Widget": {
+      "ts": "Widget",
+      "python": null,
+      "why": {
+        "python": "gap: TS's card components (js/cards.ts) have no Python counterpart"
+      }
+    }
+  }
+}

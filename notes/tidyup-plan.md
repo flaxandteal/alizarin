@@ -41,7 +41,10 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 - [x] A-1, A-2 (Python ORM: wrap or give a reason): wrapped, `asTree` moved
       into core, the rest recorded in PARITY-RESEARCH. Found: TS's
       `keys`/`values`/`entries` can't work (fix or remove, with the removals).
-- [ ] A-5 (guard the ORM classes).
+- [x] A-5 (guard the ORM classes): `tests/orm-parity.json`, every ORM class
+      and member on both sides, 51 gaps recorded with reasons.
+- [ ] The ORM manifest's 51 gaps: decide each (wrap, or remove from the
+      side that has it).
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does
       (`set_inner`, `add_value` gaps from 1).
 - [ ] Scheduled removals: NAPI `buildGraphFromCsvs`,

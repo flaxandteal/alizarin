@@ -55,6 +55,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   only `pushNode` rebuilt the graph's indices.
 
 ### Changed
+- An ORM parity guard: `tests/orm-parity.json` lists every class and public
+  member of the TypeScript and Python ORMs, paired, with a reason for each
+  one-sided one. Its tests fail on anything added to one side only, until
+  it is paired or given a reason (`scripts/guards/orm_manifest.py`).
 - The binding parity guard checks every class method's parameters, as it
   does free functions': `params` in `tests/binding-parity.json`, or a
   `params_why` saying why a method's differ by binding.
