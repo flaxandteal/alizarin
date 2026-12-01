@@ -887,6 +887,9 @@ pub fn model_csvs_to_collections(
                     );
                     m
                 },
+                alt_labels: HashMap::new(),
+                hidden_labels: HashMap::new(),
+                scope_notes: HashMap::new(),
                 source: None,
                 sort_order: row.sort_order,
                 children: Some(Vec::new()),

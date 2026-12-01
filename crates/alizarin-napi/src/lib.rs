@@ -1809,6 +1809,14 @@ pub fn render_markdown_fragment(input_json: String) -> Result<serde_json::Value>
     serde_json::to_value(fragment).map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
+/// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
+/// uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
+/// end), or `null` if it can't be read, as WASM and Python give it.
+#[napi]
+pub fn quantize_edtf(value: String) -> serde_json::Value {
+    alizarin_core::quantize::quantize_edtf_json(&value)
+}
+
 /// How the ORM names a field: core's `describe_field` (`"<model> - <node
 /// name>"`, a list's in brackets), as WASM and Python give it.
 #[napi]

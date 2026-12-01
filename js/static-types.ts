@@ -243,6 +243,10 @@ class StaticValue {
 class StaticConcept {
   id: string;
   prefLabels: { [lang: string]: StaticValue };
+  // As core's SkosConcept: absent when it has none.
+  altLabels?: { [lang: string]: StaticValue[] };
+  hiddenLabels?: { [lang: string]: StaticValue[] };
+  scopeNotes?: { [lang: string]: StaticValue[] };
   source: string | null;
   sortOrder: number | null;
   children: StaticConcept[] | null;
@@ -257,6 +261,11 @@ class StaticConcept {
         // Set backlink even if already a StaticValue
         value.__concept = this;
         value.__conceptId = this.id;
+      }
+    }
+    for (const key of ['altLabels', 'hiddenLabels', 'scopeNotes'] as const) {
+      if (jsonData[key] !== undefined) {
+        this[key] = jsonData[key];
       }
     }
     this.source = jsonData.source;

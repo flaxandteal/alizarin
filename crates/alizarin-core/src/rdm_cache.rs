@@ -1167,10 +1167,24 @@ pub fn skos_to_rdm_collection(skos: &SkosCollection) -> RdmCollection {
             // values can use it verbatim instead of synthesizing one.
             uri: skos_concept.uri.clone(),
             pref_label,
-            alt_labels: HashMap::new(),
+            // The cache keeps label strings, and one scope note per language.
+            alt_labels: skos_concept
+                .alt_labels
+                .iter()
+                .map(|(lang, values)| {
+                    (
+                        lang.clone(),
+                        values.iter().map(|v| v.value.clone()).collect(),
+                    )
+                })
+                .collect(),
             broader,
             narrower,
-            scope_note: HashMap::new(),
+            scope_note: skos_concept
+                .scope_notes
+                .iter()
+                .filter_map(|(lang, notes)| Some((lang.clone(), notes.first()?.value.clone())))
+                .collect(),
             // Carry through any explicit sort order from the SKOS input.
             sort_order: skos_concept.sort_order,
         };
@@ -1280,10 +1294,44 @@ pub fn rdm_to_skos_collection_excluding(
                 );
             }
 
+            // Alternative labels and scope notes, their ids as a prefLabel's.
+            let id_for = |value: &str, lang: &str| {
+                generate_value_uuid(if is_clone { &emit_id } else { concept_id }, value, lang)
+                    .to_string()
+            };
+            let alt_labels = rdm_concept
+                .alt_labels
+                .iter()
+                .map(|(lang, values)| {
+                    let values = values
+                        .iter()
+                        .map(|value| SkosValue {
+                            id: id_for(value, lang),
+                            value: value.clone(),
+                        })
+                        .collect();
+                    (lang.clone(), values)
+                })
+                .collect();
+            let scope_notes = rdm_concept
+                .scope_note
+                .iter()
+                .map(|(lang, value)| {
+                    let note = SkosValue {
+                        id: id_for(value, lang),
+                        value: value.clone(),
+                    };
+                    (lang.clone(), vec![note])
+                })
+                .collect();
+
             let skos_concept = SkosConcept {
                 id: emit_id.clone(),
                 uri: None,
                 pref_labels,
+                alt_labels,
+                hidden_labels: HashMap::new(),
+                scope_notes,
                 // dcterms:identifier = canonical concept id (same across every list
                 // the concept appears in) → the importer sets ListItem.uri to it,
                 // so all copies share one identity while pks (from rdf:about) differ.

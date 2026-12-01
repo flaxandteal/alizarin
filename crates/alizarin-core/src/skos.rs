@@ -21,6 +21,7 @@ const SKOS_CONCEPT_SCHEME: &str = "http://www.w3.org/2004/02/skos/core#ConceptSc
 const SKOS_COLLECTION: &str = "http://www.w3.org/2004/02/skos/core#Collection";
 const SKOS_PREF_LABEL: &str = "http://www.w3.org/2004/02/skos/core#prefLabel";
 const SKOS_ALT_LABEL: &str = "http://www.w3.org/2004/02/skos/core#altLabel";
+const SKOS_HIDDEN_LABEL: &str = "http://www.w3.org/2004/02/skos/core#hiddenLabel";
 const SKOS_SCOPE_NOTE: &str = "http://www.w3.org/2004/02/skos/core#scopeNote";
 const SKOS_NARROWER: &str = "http://www.w3.org/2004/02/skos/core#narrower";
 const SKOS_BROADER: &str = "http://www.w3.org/2004/02/skos/core#broader";
@@ -41,6 +42,31 @@ pub struct SkosConcept {
         serialize_with = "crate::sorted_serde::sorted_map"
     )]
     pub pref_labels: HashMap<String, SkosValue>,
+    /// `skos:altLabel`s by language, in document order. Absent when empty, so
+    /// a concept without them serialises as it did before they were read.
+    #[serde(
+        rename = "altLabels",
+        default,
+        skip_serializing_if = "HashMap::is_empty",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
+    pub alt_labels: HashMap<String, Vec<SkosValue>>,
+    /// `skos:hiddenLabel`s by language, in document order; absent when empty.
+    #[serde(
+        rename = "hiddenLabels",
+        default,
+        skip_serializing_if = "HashMap::is_empty",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
+    pub hidden_labels: HashMap<String, Vec<SkosValue>>,
+    /// `skos:scopeNote`s by language, in document order; absent when empty.
+    #[serde(
+        rename = "scopeNotes",
+        default,
+        skip_serializing_if = "HashMap::is_empty",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
+    pub scope_notes: HashMap<String, Vec<SkosValue>>,
     pub source: Option<String>,
     #[serde(rename = "sortOrder")]
     pub sort_order: Option<i32>,
@@ -207,7 +233,7 @@ impl ParsedData {
                     self.types.insert(subject_uri, obj.iri.to_string());
                 }
             }
-            SKOS_PREF_LABEL | SKOS_ALT_LABEL => {
+            SKOS_PREF_LABEL | SKOS_ALT_LABEL | SKOS_HIDDEN_LABEL => {
                 if let Term::Literal(lit) = triple.object {
                     let (value, lang) = match lit {
                         Literal::Simple { value } => (value.to_string(), "en".to_string()),
@@ -369,10 +395,12 @@ pub fn parse_skos_to_collections(
             }
         }
 
-        // If no prefLabel, use first available label
+        // If no prefLabel, use first available label (not a hidden one)
         if pref_labels.is_empty() {
             if let Some(labels) = data.labels.get(uri) {
-                if let Some((_, value, lang)) = labels.first() {
+                if let Some((_, value, lang)) =
+                    labels.iter().find(|(pred, _, _)| pred != SKOS_HIDDEN_LABEL)
+                {
                     let (label_id, label_value) = parse_arches_label(value, &id, lang);
                     pref_labels.insert(
                         lang.clone(),
@@ -385,10 +413,40 @@ pub fn parse_skos_to_collections(
             }
         }
 
+        // Alternative and hidden labels and scope notes, by language in
+        // document order, their ids as a prefLabel's.
+        let mut alt_labels: HashMap<String, Vec<SkosValue>> = HashMap::new();
+        let mut hidden_labels: HashMap<String, Vec<SkosValue>> = HashMap::new();
+        let value = |raw: &str, lang: &str| {
+            let (id, value) = parse_arches_label(raw, &id, lang);
+            SkosValue { id, value }
+        };
+        for (pred, raw, lang) in data.labels.get(uri).into_iter().flatten() {
+            let labels = match pred.as_str() {
+                SKOS_ALT_LABEL => &mut alt_labels,
+                SKOS_HIDDEN_LABEL => &mut hidden_labels,
+                _ => continue,
+            };
+            labels
+                .entry(lang.clone())
+                .or_default()
+                .push(value(raw, lang));
+        }
+        let mut scope_notes: HashMap<String, Vec<SkosValue>> = HashMap::new();
+        for (lang, raw) in data.scope_notes.get(uri).into_iter().flatten() {
+            scope_notes
+                .entry(lang.clone())
+                .or_default()
+                .push(value(raw, lang));
+        }
+
         let concept = SkosConcept {
             id: id.clone(),
             uri: Some(uri.clone()),
             pref_labels,
+            alt_labels,
+            hidden_labels,
+            scope_notes,
             source: data.identifiers.get(uri).cloned().or(Some(uri.clone())),
             sort_order: data.sort_orders.get(uri).copied(),
             children: None,
@@ -826,6 +884,26 @@ fn sorted_concepts(concepts: &HashMap<String, SkosConcept>) -> Vec<&SkosConcept>
     sorted
 }
 
+/// Write a concept's alternative and hidden labels and scope notes, by
+/// language, each language's in order.
+fn write_concept_notes_xml(concept: &SkosConcept, output: &mut String) {
+    for (tag, by_lang) in [
+        ("altLabel", &concept.alt_labels),
+        ("hiddenLabel", &concept.hidden_labels),
+        ("scopeNote", &concept.scope_notes),
+    ] {
+        for (lang, values) in sorted_by_key(by_lang) {
+            for value in values {
+                output.push_str(&format!(
+                    "    <skos:{tag} xml:lang=\"{}\">{}</skos:{tag}>\n",
+                    xml_escape(lang),
+                    xml_escape_content(&value.value)
+                ));
+            }
+        }
+    }
+}
+
 /// Write a concept and its children recursively to XML
 fn write_concept_xml(
     concept: &SkosConcept,
@@ -866,6 +944,7 @@ fn write_concept_xml(
             xml_escape_content(&value.value)
         ));
     }
+    write_concept_notes_xml(concept, output);
 
     // Add sort order if present
     if let Some(order) = concept.sort_order {
@@ -936,6 +1015,7 @@ fn write_collection_concept_xml(
             xml_escape_content(&value.value)
         ));
     }
+    write_concept_notes_xml(concept, output);
 
     // Add sort order if present
     if let Some(order) = concept.sort_order {
@@ -1467,6 +1547,9 @@ mod tests {
             id: "concept-1".to_string(),
             uri: Some("http://example.org/concept/1".to_string()),
             pref_labels: concept_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: Some("http://example.org/source/1".to_string()),
             sort_order: Some(0),
             children: None,
@@ -1525,6 +1608,9 @@ mod tests {
             id: "child-1".to_string(),
             uri: Some("http://example.org/concept/child".to_string()),
             pref_labels: child_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: None,
             sort_order: Some(1),
             children: None,
@@ -1543,6 +1629,9 @@ mod tests {
             id: "parent-1".to_string(),
             uri: Some("http://example.org/concept/parent".to_string()),
             pref_labels: parent_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: None,
             sort_order: Some(0),
             children: Some(vec![child]),
@@ -1583,6 +1672,132 @@ mod tests {
         assert_eq!(
             xml_escape("<script>alert('xss')</script>"),
             "&lt;script&gt;alert(&apos;xss&apos;)&lt;/script&gt;"
+        );
+    }
+
+    const TEST_SKOS_WITH_NOTES: &str = r#"<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:skos="http://www.w3.org/2004/02/skos/core#"
+         xmlns:dcterms="http://purl.org/dc/terms/">
+  <skos:ConceptScheme rdf:about="http://example.org/scheme/1">
+    <dcterms:title>Materials</dcterms:title>
+  </skos:ConceptScheme>
+  <skos:ConceptScheme rdf:about="http://example.org/scheme/2">
+    <dcterms:title>Glazing</dcterms:title>
+  </skos:ConceptScheme>
+  <skos:Concept rdf:about="http://example.org/concept/1">
+    <skos:inScheme rdf:resource="http://example.org/scheme/1"/>
+    <skos:inScheme rdf:resource="http://example.org/scheme/2"/>
+    <skos:prefLabel xml:lang="en">acrylic glass</skos:prefLabel>
+    <skos:altLabel xml:lang="en">perspex</skos:altLabel>
+    <skos:altLabel xml:lang="en">plexiglas</skos:altLabel>
+    <skos:altLabel xml:lang="ga">gloine aicrileach</skos:altLabel>
+    <skos:hiddenLabel xml:lang="en">perpsex</skos:hiddenLabel>
+    <skos:scopeNote xml:lang="en">A transparent thermoplastic, often used in place of glass.</skos:scopeNote>
+  </skos:Concept>
+  <skos:Concept rdf:about="http://example.org/concept/2">
+    <skos:inScheme rdf:resource="http://example.org/scheme/1"/>
+    <skos:prefLabel xml:lang="en">obsidian</skos:prefLabel>
+  </skos:Concept>
+</rdf:RDF>"#;
+
+    /// A concept's alternative, hidden labels and scope notes as (lang, text).
+    fn notes(concept: &SkosConcept) -> [Vec<(String, String)>; 3] {
+        [
+            &concept.alt_labels,
+            &concept.hidden_labels,
+            &concept.scope_notes,
+        ]
+        .map(|by_lang| {
+            sorted_by_key(by_lang)
+                .into_iter()
+                .flat_map(|(lang, values)| values.iter().map(|v| (lang.clone(), v.value.clone())))
+                .collect()
+        })
+    }
+
+    fn acrylic(collection: &SkosCollection) -> &SkosConcept {
+        collection
+            .concepts
+            .values()
+            .find(|c| c.pref_labels["en"].value == "acrylic glass")
+            .expect("the concept")
+    }
+
+    #[test]
+    fn a_concepts_alt_and_hidden_labels_and_scope_notes_are_kept() {
+        let collections =
+            parse_skos_to_collections(TEST_SKOS_WITH_NOTES, "http://example.org/").unwrap();
+        assert_eq!(collections.len(), 2);
+        let en = |s: &str| ("en".to_string(), s.to_string());
+        let expected = [
+            vec![
+                en("perspex"),
+                en("plexiglas"),
+                ("ga".to_string(), "gloine aicrileach".to_string()),
+            ],
+            vec![en("perpsex")],
+            vec![en(
+                "A transparent thermoplastic, often used in place of glass.",
+            )],
+        ];
+        // In both collections the concept is in.
+        for collection in &collections {
+            let concept = acrylic(collection);
+            assert_eq!(notes(concept), expected, "in {}", collection.id);
+            // Ids as a prefLabel's: derived from the concept, language and text.
+            assert_eq!(
+                concept.alt_labels["en"][0].id,
+                generate_value_id(&concept.id, "en", "perspex")
+            );
+        }
+
+        // XML → collection → XML → collection keeps them, ids and all.
+        for collection in &collections {
+            let xml = collection_to_skos_xml(collection, "http://example.org/");
+            let again = parse_skos_to_collections(&xml, "http://example.org/").unwrap();
+            let (before, after) = (acrylic(collection), acrylic(&again[0]));
+            assert_eq!(notes(after), expected);
+            assert_eq!(before.alt_labels["ga"][0].id, after.alt_labels["ga"][0].id);
+            assert_eq!(
+                serde_json::to_value(before).unwrap(),
+                serde_json::to_value(after).unwrap()
+            );
+        }
+
+        // As the RDM cache's concept: label strings, one scope note per language.
+        let rdm = crate::rdm_cache::skos_to_rdm_collection(&collections[0]);
+        let cached = rdm.get_concept(&acrylic(&collections[0]).id).unwrap();
+        assert_eq!(cached.alt_labels["en"], vec!["perspex", "plexiglas"]);
+        assert_eq!(
+            cached.scope_note["en"],
+            "A transparent thermoplastic, often used in place of glass."
+        );
+        // And back, with the same ids (hidden labels the cache doesn't keep).
+        let back = crate::rdm_cache::rdm_to_skos_collection(&rdm, "ConceptScheme");
+        let (before, after) = (acrylic(&collections[0]), acrylic(&back));
+        assert_eq!(after.alt_labels["en"][1].id, before.alt_labels["en"][1].id);
+        assert_eq!(
+            serde_json::to_value(&after.scope_notes).unwrap(),
+            serde_json::to_value(&before.scope_notes).unwrap()
+        );
+        assert!(after.hidden_labels.is_empty());
+    }
+
+    #[test]
+    fn a_concept_without_them_serialises_without_them() {
+        let collections =
+            parse_skos_to_collections(TEST_SKOS_WITH_NOTES, "http://example.org/").unwrap();
+        let obsidian = collections
+            .iter()
+            .flat_map(|c| c.concepts.values())
+            .find(|c| c.pref_labels["en"].value == "obsidian")
+            .unwrap();
+        let json = serde_json::to_value(obsidian).unwrap();
+        let keys: Vec<&String> = json.as_object().unwrap().keys().collect();
+        assert_eq!(
+            keys,
+            ["children", "id", "prefLabels", "sortOrder", "source", "uri"]
         );
     }
 
@@ -1793,6 +2008,9 @@ mod tests {
             id: "concept-1".to_string(),
             uri: Some("http://localhost:8000/concept-1".to_string()),
             pref_labels: concept_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: None,
             sort_order: None,
             children: None,
@@ -1989,6 +2207,9 @@ mod tests {
             id: "child-1".to_string(),
             uri: None,
             pref_labels: child1_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: None,
             sort_order: None,
             children: None,
@@ -2006,6 +2227,9 @@ mod tests {
             id: "child-2".to_string(),
             uri: None,
             pref_labels: child2_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: None,
             sort_order: None,
             children: None,
@@ -2024,6 +2248,9 @@ mod tests {
             id: "parent".to_string(),
             uri: None,
             pref_labels: parent_labels,
+            alt_labels: HashMap::new(),
+            hidden_labels: HashMap::new(),
+            scope_notes: HashMap::new(),
             source: None,
             sort_order: None,
             children: Some(vec![child1, child2]),

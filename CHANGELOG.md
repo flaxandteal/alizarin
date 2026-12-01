@@ -8,6 +8,32 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## 2.0.0-alpha.153
 
 ### Added
+- EDTF bounds: core's `quantize::quantize_edtf(s) -> Option<DateBounds>`
+  (`{lower, upper, approximate, uncertain}`, days since 1970-01-01, `upper`
+  INCLUSIVE, `None` for an open `..` or unknown empty end, or `None` overall
+  if the value can't be read), and `quantizeEdtf` / `quantize_edtf` on every
+  binding. It reads dates, `?` `~` `%` qualifiers, seasons 21-24, `X` digits
+  and intervals.
+  - Seasons are the northern hemisphere's meteorological quarters; winter
+    (`-24`) runs to the end of the next February.
+  - Qualifiers leave the bounds as written. One on either end of an
+    interval flags the whole value.
+  - Not read: sets, seasons 25-41, `Y` years, exponents, significant
+    digits, and qualifiers inside a date (`2004?-06-11`).
+  - Golden route `edtf:bounds`.
+- SKOS concepts carry their `skos:altLabel`s, `skos:hiddenLabel`s and
+  `skos:scopeNote`s: `SkosConcept.alt_labels`, `hidden_labels`,
+  `scope_notes` (`altLabels`, `hiddenLabels`, `scopeNotes`, by language, in
+  document order), and on TS's and Python's `StaticConcept`.
+  - Each value's id is derived as a prefLabel's (concept, language, text).
+  - `collection_to_skos_xml` writes them back out, so a round trip keeps
+    them.
+  - Absent when empty, so a collection without them serialises exactly as
+    before.
+  - The RDM cache's concept takes the alternative labels and the first
+    scope note per language from SKOS, and gives them back on export. It
+    has no hidden labels.
+  - `skos:definition` isn't read.
 - Python renderers (`alizarin.renderers`): `MarkdownRenderer`,
   `FlatMarkdownRenderer`, `Renderer`, `Cleanable`, as TS's, with snake_case
   callbacks that may be sync or async. Both ORMs take each value's markup
@@ -108,6 +134,15 @@ but their own tests. Each can come back, on both ORMs, if anyone needs it.
   are marked `@internal`. They remain, for the ORM's own classes.
 
 ### Fixed
+- `quantize_date` and `quantize_date_upper` read a value whose year parsed
+  but whose rest didn't as the bare year: `1850-01/1860` as 1850, `2004-06~`
+  as the whole of 2004. They now give `None` unless the whole date is
+  `YYYY[-MM[-DD]]` with a real month and day (`2021-02-29` is `None` too,
+  where it was 1 March).
+- The `edtf` fold takes its bounds from `quantize_edtf`. Intervals,
+  qualified dates, seasons and `X` digits are folded rather than skipped.
+  An open end makes that summary bound open: its `min_day` / `max_day` is
+  `null`, and `fold_may_match` treats it as unbounded.
 - `SemanticViewModel.toObject()` threw on NAPI (`childValuesMap.entries is
   not a function`): NAPI's `getAllSemanticChildValues` gives JSON, not a
   `Map` of live values. It fetches each child live, as a single child is.

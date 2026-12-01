@@ -5,6 +5,12 @@
     "c1c1c1c1-0000-4000-8000-000000000002": {
       "id": "c1c1c1c1-0000-4000-8000-000000000002",
       "prefLabels": {"en": {"id": "c1c1c1c1-0000-4000-8000-0000000000a2", "value": "Stone"}},
+      "altLabels": {
+        "en": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a3", "value": "Rock"}],
+        "ga": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a4", "value": "Cloch"}]
+      },
+      "hiddenLabels": {"en": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a5", "value": "Stoen"}]},
+      "scopeNotes": {"en": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a6", "value": "Naturally occurring mineral matter."}]},
       "source": null,
       "sortOrder": null,
       "children": null

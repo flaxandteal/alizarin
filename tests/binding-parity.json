@@ -5530,6 +5530,17 @@
       },
       "params": []
     },
+    "quantize_edtf": {
+      "wasm": "quantizeEdtf",
+      "napi": "quantizeEdtf",
+      "python": "quantize_edtf",
+      "params": [
+        [
+          "value",
+          false
+        ]
+      ]
+    },
     "register_derive_provider": {
       "wasm": "registerDeriveProvider",
       "napi": "registerDeriveProvider",

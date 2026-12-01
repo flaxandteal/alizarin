@@ -1007,6 +1007,10 @@ class StaticConcept:
     source: Optional[str] = None
     sortOrder: Optional[int] = None
     children: Optional[List[StaticConcept]] = None
+    # As core's SkosConcept and TypeScript's StaticConcept.
+    altLabels: Dict[str, List[StaticValue]] = field(default_factory=dict)
+    hiddenLabels: Dict[str, List[StaticValue]] = field(default_factory=dict)
+    scopeNotes: Dict[str, List[StaticValue]] = field(default_factory=dict)
 
     def get_pref_label(self, language: str = "en") -> Optional[StaticValue]:
         """Get preferred label for language."""

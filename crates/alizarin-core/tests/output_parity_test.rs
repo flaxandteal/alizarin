@@ -690,6 +690,16 @@ fn outputs() -> BTreeMap<String, String> {
         put("markdown:fragments".into(), canonical(&fragments));
     }
 
+    // EDTF values' bounds and qualifiers (`null` for one that can't be read).
+    {
+        let values: Vec<String> = serde_json::from_str(&read("edtf-values.json")).unwrap();
+        let bounds: Vec<_> = values
+            .iter()
+            .map(|value| alizarin_core::quantize::quantize_edtf_json(value))
+            .collect();
+        put("edtf:bounds".into(), canonical(&bounds));
+    }
+
     // A deny-by-default model's effective permissions after rules keyed by a
     // grouping node's alias (a conditional) and the root: the default fills
     // the other nodegroup.

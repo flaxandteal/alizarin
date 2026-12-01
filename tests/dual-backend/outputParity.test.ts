@@ -39,6 +39,7 @@ import {
   createInstanceWrapperForModel,
   parseStaticResources,
   renderMarkdownFragment,
+  quantizeEdtf,
   createStaticResourceFromSummary,
   summaryToMetadata,
   tilesToTree,
@@ -480,6 +481,11 @@ function routes(): [string, string, () => any][] {
     "renderMarkdownFragment",
     "markdown:fragments",
     () => JSON.parse(read("markdown-fragments.json")).map((input: any) => renderMarkdownFragment(input)),
+  ]);
+  out.push([
+    "quantizeEdtf",
+    "edtf:bounds",
+    () => JSON.parse(read("edtf-values.json")).map((value: string) => quantizeEdtf(value)),
   ]);
   out.push([
     "instance wrapper toJson",

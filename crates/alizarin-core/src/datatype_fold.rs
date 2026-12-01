@@ -9,7 +9,8 @@
 //! * `date`, `edtf` → `{count, min, max, min_day, max_day}`: `min`/`max` are the
 //!   raw values with the earliest start / latest end, and the `_day` fields are
 //!   those ends in the index's integer space ([`crate::quantize`]), so a summary
-//!   can be compared directly with index keys.
+//!   can be compared directly with index keys. An `edtf` value's ends are
+//!   [`quantize_edtf`]'s; an open end (`../1700`) makes that `_day` `null`.
 //!
 //! Every other datatype has no summary unless a handler claims it (geometry is
 //! `alizarin-geo`'s). Summaries are JSON with sorted keys, so they serialise
@@ -30,7 +31,7 @@ use std::cmp::Ordering;
 
 use crate::extension_type_registry::ExtensionTypeRegistry;
 pub use crate::extension_type_registry::RemoveStep;
-use crate::quantize::{quantize_date, quantize_date_upper};
+use crate::quantize::{quantize_date, quantize_date_upper, quantize_edtf};
 
 /// The summary key core uses to mark a summary loose. Reserved: a handler's
 /// summary must not use it.
@@ -310,11 +311,19 @@ impl Builtin {
     fn bounds(self, value: &Value) -> Option<(Key, Key)> {
         match self {
             Builtin::Number => value.as_f64().map(|n| (Key::Number(n), Key::Number(n))),
-            Builtin::Date | Builtin::Edtf => {
+            Builtin::Date => {
                 let s = value.as_str()?;
                 Some((
                     Key::Day(quantize_date(s)?),
                     Key::Day(quantize_date_upper(s)?),
+                ))
+            }
+            Builtin::Edtf => {
+                // An open or unknown end is the furthest day either way.
+                let bounds = quantize_edtf(value.as_str()?)?;
+                Some((
+                    Key::Day(bounds.lower.unwrap_or(i64::MIN)),
+                    Key::Day(bounds.upper.unwrap_or(i64::MAX)),
                 ))
             }
         }
@@ -341,6 +350,8 @@ impl Key {
     fn to_json(self) -> Value {
         match self {
             Key::Number(n) => json!(n),
+            // An open end (an `edtf` interval's `..` or empty end).
+            Key::Day(i64::MIN | i64::MAX) => Value::Null,
             Key::Day(d) => json!(d),
         }
     }
@@ -528,10 +539,62 @@ mod tests {
 
     #[test]
     fn edtf_the_date_parser_cannot_order_is_skipped_and_counted() {
-        let step = fold_all("edtf", &[json!("1850"), json!("1850/1860"), json!("1855?")]);
+        let step = fold_all(
+            "edtf",
+            &[json!("1850"), json!("{1850,1860}"), json!("1855-02-30")],
+        );
         assert_eq!(step.skipped, 2);
         assert_eq!(step.summary["count"], json!(1));
         assert_eq!(step.summary["min"], json!("1850"));
+    }
+
+    #[test]
+    fn edtf_folds_to_the_least_lower_and_greatest_upper_bound() {
+        let values = [
+            json!("0812-21"),
+            json!("-1188~/-0188~"),
+            json!("08XX"),
+            json!("1850-01/1860"),
+            json!("2004-06~"),
+            json!("[1667,1668]"),
+        ];
+        let step = fold_all("edtf", &values);
+        let bounds: Vec<_> = values
+            .iter()
+            .filter_map(|v| crate::quantize::quantize_edtf(v.as_str().unwrap()))
+            .collect();
+        assert_eq!(step.skipped, values.len() - bounds.len());
+        assert_eq!(step.skipped, 1);
+        let least = bounds.iter().filter_map(|b| b.lower).min();
+        let greatest = bounds.iter().filter_map(|b| b.upper).max();
+        assert_eq!(step.summary["min_day"], json!(least));
+        assert_eq!(step.summary["max_day"], json!(greatest));
+        assert_eq!(step.summary["min"], json!("-1188~/-0188~"));
+        assert_eq!(step.summary["max"], json!("2004-06~"));
+        // The two values once read as their bare year.
+        let mixed = fold_all("edtf", &[json!("1850-01/1860")]).summary;
+        assert_eq!(mixed["max_day"], json!(quantize_date("1860-12-31")));
+        let month = fold_all("edtf", &[json!("2004-06~")]).summary;
+        assert_eq!(month["max_day"], json!(quantize_date("2004-06-30")));
+    }
+
+    #[test]
+    fn an_open_edtf_end_makes_its_summary_bound_open() {
+        let step = fold_all("edtf", &[json!("1850"), json!("../1700"), json!("1900/..")]);
+        assert_eq!(step.summary["min"], json!("../1700"));
+        assert_eq!(step.summary["min_day"], Value::Null);
+        assert_eq!(step.summary["max"], json!("1900/.."));
+        assert_eq!(step.summary["max_day"], Value::Null);
+        let summary = step.summary;
+        let may_match =
+            |range: Value| fold_may_match("edtf", &summary, &json!({ "range": range }), None, None);
+        assert!(may_match(json!({"max": "0100"})));
+        assert!(may_match(json!({"min": "3000"})));
+        // Read back, merged and removed from as any other summary.
+        let other = fold_all("edtf", &[json!("1800")]).summary;
+        let merged = fold_merge("edtf", summary.clone(), other, None, None).unwrap();
+        assert_eq!(merged["min_day"], Value::Null);
+        assert!(is_loose(&remove("edtf", summary, &[json!("../1700")])));
     }
 
     #[test]
@@ -610,7 +673,7 @@ mod tests {
     #[test]
     fn unorderable_edtf_is_ignored_on_removal_as_on_folding() {
         let acc = fold_all("edtf", &[json!("1850"), json!("1855"), json!("1860")]).summary;
-        let after = remove("edtf", acc.clone(), &[json!("1855?")]);
+        let after = remove("edtf", acc.clone(), &[json!("{1855,1856}")]);
         assert_eq!(after, acc, "never folded, so nothing to take out");
     }
 

@@ -697,6 +697,17 @@ export function describeFieldGroup(
   return module.describeFieldGroup(modelName, nodeName, nodegroupName, list);
 }
 
+/**
+ * An EDTF value's days since 1970-01-01 (`upper` inclusive, `null` for an open
+ * end) and qualifiers, or `null` if it can't be read: core's, on either backend.
+ */
+export function quantizeEdtf(
+  value: string,
+): { lower: number | null; upper: number | null; approximate: boolean; uncertain: boolean } | null {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.quantizeEdtf(value);
+}
+
 /** The markdown renderers' markup for one value (`{kind, ...}`): core's, on either backend. */
 export function renderMarkdownFragment(input: {[key: string]: any}): { text: string; clean: string } {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();

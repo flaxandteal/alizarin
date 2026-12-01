@@ -207,6 +207,13 @@ def routes():
 
     out.append(("render_markdown_fragment", "markdown:fragments", markdown_fragments))
 
+    def edtf_bounds():
+        from alizarin.alizarin import quantize_edtf
+
+        return [quantize_edtf(value) for value in load("edtf-values.json")]
+
+    out.append(("quantize_edtf", "edtf:bounds", edtf_bounds))
+
     def model_permissions():
         # Deny by default, a grouping node's alias and the root, as core's;
         # then back to allow-all for the routes after.

@@ -1761,6 +1761,10 @@
       "python": "StaticConcept",
       "members": [
         {
+          "ts": "altLabels",
+          "python": "altLabels"
+        },
+        {
           "ts": "children",
           "python": "children"
         },
@@ -1773,12 +1777,20 @@
           "python": "get_pref_label"
         },
         {
+          "ts": "hiddenLabels",
+          "python": "hiddenLabels"
+        },
+        {
           "ts": "id",
           "python": "id"
         },
         {
           "ts": "prefLabels",
           "python": "prefLabels"
+        },
+        {
+          "ts": "scopeNotes",
+          "python": "scopeNotes"
         },
         {
           "ts": "sortOrder",

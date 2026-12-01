@@ -604,6 +604,15 @@ fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<PyObject> 
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
+/// An EDTF value's days and qualifiers: core's {lower, upper, approximate,
+/// uncertain} (days since 1970-01-01, upper inclusive, None for an open end),
+/// or None if it can't be read, as WASM and NAPI give it.
+#[pyfunction]
+fn quantize_edtf(py: Python, value: &str) -> PyResult<PyObject> {
+    pythonize::pythonize(py, &alizarin_core::quantize::quantize_edtf(value))
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
+
 /// How the ORM names a field: core's `describe_field` ("<model> - <node
 /// name>", a list's in brackets), as WASM and NAPI give it.
 #[pyfunction]
@@ -2578,6 +2587,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(number_display, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field, m)?)?;
     m.add_function(wrap_pyfunction!(render_markdown_fragment, m)?)?;
+    m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;
     m.add_function(wrap_pyfunction!(summary_to_metadata, m)?)?;

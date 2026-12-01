@@ -620,6 +620,15 @@ pub fn render_markdown_fragment(input_json: &str) -> Result<JsValue, JsValue> {
     crate::js_json::to_value(&fragment).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
+/// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
+/// uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
+/// end), or `null` if it can't be read, as NAPI and Python give it.
+#[wasm_bindgen(js_name = quantizeEdtf)]
+pub fn quantize_edtf(value: &str) -> Result<JsValue, JsValue> {
+    crate::js_json::to_value(&alizarin_core::quantize::quantize_edtf(value))
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
 /// How the ORM names a field: core's `describe_field` (`"<model> - <node
 /// name>"`, a list's in brackets), as NAPI and Python give it.
 #[wasm_bindgen(js_name = describeField)]
