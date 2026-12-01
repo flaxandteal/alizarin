@@ -31,14 +31,6 @@ class PseudoUnavailable implements IPseudo {
     return new AttrPromise(resolve => resolve(null));
   }
 
-  getLength() {
-    return 0;
-  }
-
-  getChildren(_: boolean = false) {
-    return [];
-  }
-
   isIterable(): boolean {
     return false
   }
@@ -320,10 +312,6 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     return this.updateValue();
   }
 
-  getLength(): number {
-    return this.getChildren().length;
-  }
-
   async getChildTypes(): Promise<object> {
     await this.updateValue();
     let childTypes = {};
@@ -335,19 +323,6 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
       Object.assign(childTypes, await this.inner.getChildTypes());
     }
     return childTypes;
-  }
-
-  getChildren(direct: boolean | null = null): IPseudo[] {
-    let children: IPseudo[] = [];
-    // Note: This accesses cached value synchronously. May need async version.
-    if (this._cachedValue) {
-      // Peek at resolved value if available
-      // This is tricky with AttrPromise - might need to refactor
-    }
-    if (this.inner) {
-      children = [...children, ...this.inner.getChildren(direct)];
-    }
-    return children;
   }
 
   async forJson(): Promise<{[key: string]: any} | {[key: string]: any}[] | string | number | boolean | null> {

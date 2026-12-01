@@ -887,14 +887,6 @@
           "python": "get_child_types"
         },
         {
-          "ts": "getChildren",
-          "python": "get_children"
-        },
-        {
-          "ts": "getLength",
-          "python": "get_length"
-        },
-        {
           "ts": "getParentTileId",
           "python": "get_parent_tile_id"
         },

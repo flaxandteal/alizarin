@@ -68,14 +68,19 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 
 ## 3. Decisions needed
 
-- [ ] G-7: list view models' string form (recommended: core's display join,
-      `, `, on every binding).
-- [ ] A-4: `getChildren(direct)` is a stub on both sides: implement in core,
-      or remove the parameter.
+Decided 1 Dec 2026:
+
+- [ ] G-7: list view models' string form: core's display join, `, `, on
+      every binding, base and extension lists alike.
+- [x] A-4: `getChildren(direct)` is a stub on both sides: remove the
+      parameter (nothing passes it). Done further: `getChildren` and
+      `getLength` could only give `[]` and 0, so both went.
 - [ ] One child-matching rule (`matches_semantic_child` vs `entry_matches`):
-      a behaviour change, which reads return what.
-- [ ] Which release the removals land in.
-- [ ] J-1: what npm `latest` means while 2.0 is in alpha.
+      measure first, both rules over every fixture and RM's bench data, then
+      choose, with the behaviour change written down.
+- [x] Which release the removals land in: they shipped in alpha.152/153.
+- [ ] J-1: npm `latest` follows the newest 2.0 alpha on every package, set
+      by the release workflows, with a post-release check.
 
 ## 4. Correctness gaps
 

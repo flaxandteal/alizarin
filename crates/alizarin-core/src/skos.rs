@@ -1769,19 +1769,51 @@ mod tests {
         let rdm = crate::rdm_cache::skos_to_rdm_collection(&collections[0]);
         let cached = rdm.get_concept(&acrylic(&collections[0]).id).unwrap();
         assert_eq!(cached.alt_labels["en"], vec!["perspex", "plexiglas"]);
+        assert_eq!(cached.hidden_labels["en"], vec!["perpsex"]);
         assert_eq!(
             cached.scope_note["en"],
             "A transparent thermoplastic, often used in place of glass."
         );
-        // And back, with the same ids (hidden labels the cache doesn't keep).
+        // A hidden label finds nothing by label, so it can't write a value.
+        assert!(rdm.find_by_label("perpsex").is_none());
+        assert_eq!(rdm.find_by_label("perspex").unwrap().id, cached.id);
+
+        // And back, with the same ids; and on to XML and in again.
         let back = crate::rdm_cache::rdm_to_skos_collection(&rdm, "ConceptScheme");
         let (before, after) = (acrylic(&collections[0]), acrylic(&back));
         assert_eq!(after.alt_labels["en"][1].id, before.alt_labels["en"][1].id);
-        assert_eq!(
-            serde_json::to_value(&after.scope_notes).unwrap(),
-            serde_json::to_value(&before.scope_notes).unwrap()
-        );
-        assert!(after.hidden_labels.is_empty());
+        for (a, b) in [
+            (&after.hidden_labels, &before.hidden_labels),
+            (&after.scope_notes, &before.scope_notes),
+        ] {
+            assert_eq!(
+                serde_json::to_value(a).unwrap(),
+                serde_json::to_value(b).unwrap()
+            );
+        }
+        let xml = collection_to_skos_xml(&back, "http://example.org/");
+        let again = parse_skos_to_collections(&xml, "http://example.org/").unwrap();
+        assert_eq!(notes(acrylic(&again[0]))[1], expected[1]);
+    }
+
+    #[test]
+    fn a_hidden_label_reaches_the_rdm_cache_from_skos_json() {
+        let collections =
+            parse_skos_to_collections(TEST_SKOS_WITH_NOTES, "http://example.org/").unwrap();
+        // Materials, which has both concepts.
+        let materials = collections.iter().find(|c| c.concepts.len() == 2).unwrap();
+        let json = serde_json::to_string(materials).unwrap();
+        let from_json: SkosCollection = serde_json::from_str(&json).unwrap();
+        let mut cache = crate::rdm_cache::RdmCache::new();
+        cache.add_from_skos_collections(&[from_json]);
+        let rdm = cache.get_collection(&materials.id).unwrap();
+        let cached = rdm.get_concept(&acrylic(materials).id).unwrap();
+        assert_eq!(cached.hidden_labels["en"], vec!["perpsex"]);
+
+        // A concept without them: its RDM JSON has no hiddenLabels key.
+        let json = serde_json::to_value(rdm.find_by_label("obsidian").unwrap()).unwrap();
+        assert!(json.get("hiddenLabels").is_none());
+        assert!(json.get("altLabels").is_some());
     }
 
     #[test]

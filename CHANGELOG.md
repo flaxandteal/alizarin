@@ -7,6 +7,17 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- The RDM cache keeps hidden labels: `RdmConcept.hidden_labels`
+  (`hiddenLabels` in JSON, strings by language as `altLabels`, absent when
+  empty, so existing RDM JSON is unchanged), and Python's
+  `RustRdmConcept.hidden_labels`. `skos_to_rdm_collection` fills it from
+  SKOS XML or JSON, and `rdm_to_skos_collection` gives it back with ids as
+  for alternative labels, so XML → RDM → XML keeps a hidden label. Hidden
+  labels are not indexed: `find_by_label` and `search` don't match them.
+- `RdmConcept` derives `Default`, so a literal can end with
+  `..Default::default()` and survive the next added field.
+
 ### Changed
 - **Breaking** (Python): `create_pseudo_list` returns a list without Rust
   backing. Lists backed by core come from core.
@@ -16,6 +27,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `RustPseudoList.add_value`, `RustPseudoValue.set_inner` and the
   `PseudoValue.inner` setter. Nothing called them; Python's ORM reads
   core's lists and inners, as TS's does.
+- **Breaking**: `getChildren` / `get_children` and `getLength` /
+  `get_length` on pseudo values (TS `PseudoValue`, `PseudoUnavailable`;
+  Python `PseudoValue`). Both could only return `[]` and 0: the `direct`
+  flag was ignored and nothing filled the list (PARITY-RESEARCH A-4).
 - **Breaking**: the instance wrapper's `addPseudo` (TS, and on
   `IInstanceWrapper`) and `add_pseudo` (Python). Nothing called them, and
   TS's nested a collector's list inside the cached one. Use the binding's

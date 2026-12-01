@@ -2606,6 +2606,11 @@
         {
           "wasm": null,
           "napi": null,
+          "python": "hidden_labels"
+        },
+        {
+          "wasm": null,
+          "napi": null,
           "python": "id"
         },
         {

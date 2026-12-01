@@ -133,13 +133,9 @@ impl RdmCollection {
         };
         let concept = RdmConcept {
             id: concept_id.clone(),
-            uri: None,
             pref_label: label.pref_label(),
-            alt_labels: HashMap::new(),
             broader: parent_id.map(|p| vec![p.to_string()]).unwrap_or_default(),
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
+            ..Default::default()
         };
         if let Some(parent) = parent_id.and_then(|p| self.get_concept_mut(p)) {
             parent.narrower.push(concept_id.clone());

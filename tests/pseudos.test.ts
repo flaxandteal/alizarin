@@ -12,7 +12,6 @@ vi.mock('../js/viewModels', () => ({
     return Promise.resolve({
       forJson: () => data,
       __parentPseudo: pseudo,
-      getChildren: () => [],
       getChildTypes: () => ({}),
       __asTileData: () => [null, []], // Required for getTile() calls
     });
@@ -119,19 +118,6 @@ describe('Pseudos', () => {
       const value = await pseudo.getValue();
 
       expect(value).toBe(null);
-    });
-
-    it('should return 0 for getLength', () => {
-      const pseudo = new PseudoUnavailable(node);
-
-      expect(pseudo.getLength()).toBe(0);
-    });
-
-    it('should return empty array for getChildren', () => {
-      const pseudo = new PseudoUnavailable(node);
-
-      expect(pseudo.getChildren()).toEqual([]);
-      expect(pseudo.getChildren(true)).toEqual([]);
     });
 
     it('should not be iterable', () => {
@@ -466,19 +452,6 @@ describe('Pseudos', () => {
       // Semantic nodes should not create inner/outer structure
       expect(pseudo.isOuter).toBe(false);
       expect(pseudo.datatype).toBe('semantic');
-    });
-
-    it('should get children from empty value', () => {
-      const pseudo = makePseudo(node, tile, null, parent);
-
-      expect(pseudo.getChildren()).toEqual([]);
-      expect(pseudo.getChildren(true)).toEqual([]);
-    });
-
-    it('should return length of children', () => {
-      const pseudo = makePseudo(node, tile, null, parent);
-
-      expect(pseudo.getLength()).toBe(0);
     });
   });
 

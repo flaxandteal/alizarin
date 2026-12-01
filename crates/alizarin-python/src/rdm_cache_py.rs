@@ -496,13 +496,8 @@ impl RdmConcept {
         Self {
             inner: CoreRdmConcept {
                 id,
-                uri: None,
                 pref_label: pref_label_values,
-                alt_labels: HashMap::new(),
-                broader: vec![],
-                narrower: vec![],
-                scope_note: HashMap::new(),
-                sort_order: None,
+                ..Default::default()
             },
         }
     }
@@ -546,13 +541,8 @@ impl RdmConcept {
         Ok(Self {
             inner: CoreRdmConcept {
                 id,
-                uri: None,
                 pref_label,
-                alt_labels: HashMap::new(),
-                broader: vec![],
-                narrower: vec![],
-                scope_note: HashMap::new(),
-                sort_order: None,
+                ..Default::default()
             },
         })
     }
@@ -575,6 +565,12 @@ impl RdmConcept {
     #[getter]
     fn alt_labels(&self) -> HashMap<String, Vec<String>> {
         self.inner.alt_labels.clone()
+    }
+
+    /// Hidden labels by language (`skos:hiddenLabel`): found by, never shown.
+    #[getter]
+    fn hidden_labels(&self) -> HashMap<String, Vec<String>> {
+        self.inner.hidden_labels.clone()
     }
 
     #[getter]

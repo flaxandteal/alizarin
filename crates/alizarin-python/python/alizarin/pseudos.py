@@ -340,33 +340,6 @@ class PseudoValue(Generic[VM]):
         self._view_model = None
         self._value = None
 
-    def get_children(self, direct: Optional[bool] = None) -> List["IPseudo"]:
-        """
-        Get child pseudo values.
-
-        Matches JS/TS PseudoValue.getChildren() method.
-
-        Args:
-            direct: If True, only return direct children (not implemented yet)
-
-        Returns:
-            List of child IPseudo objects
-        """
-        children: List[IPseudo] = []
-
-        # Check cached value for children
-        if self._view_model is not None:
-            if hasattr(self._view_model, 'get_children'):
-                vm_children = self._view_model.get_children()
-                if vm_children:
-                    children.extend(vm_children)
-
-        # Recurse into inner if present
-        if self._inner is not None:
-            children.extend(self._inner.get_children(direct))
-
-        return children
-
     async def get_child_types(self) -> Dict[str, Any]:
         """
         Get types of child nodes.
@@ -391,17 +364,6 @@ class PseudoValue(Generic[VM]):
             child_types.update(inner_types)
 
         return child_types
-
-    def get_length(self) -> int:
-        """
-        Get the number of children.
-
-        Matches JS/TS PseudoValue.getLength() method.
-
-        Returns:
-            Number of child pseudo values
-        """
-        return len(self.get_children())
 
 
 # =============================================================================

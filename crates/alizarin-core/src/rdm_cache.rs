@@ -96,7 +96,7 @@ enum PrefLabelEntry {
 // =============================================================================
 
 /// A concept from an RDM collection
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct RdmConcept {
     /// Concept ID (UUID)
     pub id: String,
@@ -117,6 +117,16 @@ pub struct RdmConcept {
         serialize_with = "crate::sorted_serde::sorted_map"
     )]
     pub alt_labels: HashMap<String, Vec<String>>,
+    /// Hidden labels by language code (`skos:hiddenLabel`): found by, never
+    /// displayed, and not indexed for label lookup, so never a way to write
+    /// a value.
+    #[serde(
+        default,
+        rename = "hiddenLabels",
+        skip_serializing_if = "HashMap::is_empty",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
+    pub hidden_labels: HashMap<String, Vec<String>>,
     /// Broader concepts (parent IDs)
     #[serde(default)]
     pub broader: Vec<String>,
@@ -1126,6 +1136,19 @@ fn source_display_name(collection: &RdmCollection) -> Option<String> {
         .and_then(|c| c.get_label("en"))
 }
 
+/// A SKOS concept's labels by language, as the cache keeps them: their text.
+fn label_strings(labels: &HashMap<String, Vec<SkosValue>>) -> HashMap<String, Vec<String>> {
+    labels
+        .iter()
+        .map(|(lang, values)| {
+            (
+                lang.clone(),
+                values.iter().map(|v| v.value.clone()).collect(),
+            )
+        })
+        .collect()
+}
+
 /// Convert a `SkosCollection` (parsed from SKOS XML or JSON) to an `RdmCollection`
 /// suitable for label lookups.
 ///
@@ -1168,16 +1191,8 @@ pub fn skos_to_rdm_collection(skos: &SkosCollection) -> RdmCollection {
             uri: skos_concept.uri.clone(),
             pref_label,
             // The cache keeps label strings, and one scope note per language.
-            alt_labels: skos_concept
-                .alt_labels
-                .iter()
-                .map(|(lang, values)| {
-                    (
-                        lang.clone(),
-                        values.iter().map(|v| v.value.clone()).collect(),
-                    )
-                })
-                .collect(),
+            alt_labels: label_strings(&skos_concept.alt_labels),
+            hidden_labels: label_strings(&skos_concept.hidden_labels),
             broader,
             narrower,
             scope_note: skos_concept
@@ -1299,20 +1314,23 @@ pub fn rdm_to_skos_collection_excluding(
                 generate_value_uuid(if is_clone { &emit_id } else { concept_id }, value, lang)
                     .to_string()
             };
-            let alt_labels = rdm_concept
-                .alt_labels
-                .iter()
-                .map(|(lang, values)| {
-                    let values = values
-                        .iter()
-                        .map(|value| SkosValue {
-                            id: id_for(value, lang),
-                            value: value.clone(),
-                        })
-                        .collect();
-                    (lang.clone(), values)
-                })
-                .collect();
+            let skos_values = |labels: &HashMap<String, Vec<String>>| {
+                labels
+                    .iter()
+                    .map(|(lang, values)| {
+                        let values = values
+                            .iter()
+                            .map(|value| SkosValue {
+                                id: id_for(value, lang),
+                                value: value.clone(),
+                            })
+                            .collect();
+                        (lang.clone(), values)
+                    })
+                    .collect()
+            };
+            let alt_labels = skos_values(&rdm_concept.alt_labels);
+            let hidden_labels = skos_values(&rdm_concept.hidden_labels);
             let scope_notes = rdm_concept
                 .scope_note
                 .iter()
@@ -1330,7 +1348,7 @@ pub fn rdm_to_skos_collection_excluding(
                 uri: None,
                 pref_labels,
                 alt_labels,
-                hidden_labels: HashMap::new(),
+                hidden_labels,
                 scope_notes,
                 // dcterms:identifier = canonical concept id (same across every list
                 // the concept appears in) → the importer sets ListItem.uri to it,
@@ -1654,13 +1672,9 @@ mod tests {
         );
         let parent = RdmConcept {
             id: "parent".to_string(),
-            uri: None,
             pref_label: parent_labels,
-            alt_labels: HashMap::new(),
-            broader: vec![],
             narrower: vec!["child".to_string()],
-            scope_note: HashMap::new(),
-            sort_order: None,
+            ..Default::default()
         };
 
         // Create child concept (has broader)
@@ -1671,13 +1685,9 @@ mod tests {
         );
         let child = RdmConcept {
             id: "child".to_string(),
-            uri: None,
             pref_label: child_labels,
-            alt_labels: HashMap::new(),
             broader: vec!["parent".to_string()],
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
+            ..Default::default()
         };
 
         collection.add_concept(parent);
@@ -1707,13 +1717,8 @@ mod tests {
         );
         let concept = RdmConcept {
             id: "c1".to_string(),
-            uri: None,
             pref_label: labels,
-            alt_labels: HashMap::new(),
-            broader: vec![],
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
+            ..Default::default()
         };
 
         collection.add_concept(concept);
@@ -1748,13 +1753,8 @@ mod tests {
         );
         let parent = RdmConcept {
             id: "animals".to_string(),
-            uri: None,
             pref_label: parent_labels,
-            alt_labels: HashMap::new(),
-            broader: vec![],
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
+            ..Default::default()
         };
         collection.add_concept(parent);
 
@@ -1771,13 +1771,9 @@ mod tests {
         );
         let child = RdmConcept {
             id: "mammals".to_string(),
-            uri: None,
             pref_label: child_labels,
-            alt_labels: HashMap::new(),
             broader: vec!["animals".to_string()],
-            narrower: vec![],
-            scope_note: HashMap::new(),
-            sort_order: None,
+            ..Default::default()
         };
         collection.add_concept(child);
 
