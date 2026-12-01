@@ -1529,8 +1529,8 @@ impl ResourceInstanceWrapperCore {
             .unwrap_or_else(|| "<Unnamed>".to_string())
     }
 
-    /// The pseudo for `alias` that hosts wrap when adding a child or making a
-    /// root (TS `addPseudo`): a collector, unless `is_single`, is a list of its
+    /// The pseudo for `alias` that hosts wrap when making a root (TS
+    /// `getRoot`): a collector, unless `is_single`, is a list of its
     /// nodegroup's tiles in load order, empty if not permitted or no tiles are
     /// loaded; anything else is one value on `tile_id`'s tile (no tile: an
     /// independent value, filled later), or `Empty` (unavailable) if not

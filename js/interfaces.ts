@@ -66,7 +66,6 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
   commitEdits(): { upserted: StaticTile[]; removed: string[] };
   discardEdits(): void;
   allEntries(): MapIterator<[string, Array<IPseudo> | false | null]>;
-  addPseudo(childNode: StaticNode, tile: StaticTile | null, node: StaticNode): IPseudo;
   setOrmAttribute(key: string, value: any): Promise<void>;
   getOrmAttribute(key: string): Promise<any>;
   getValueCache(build: boolean, getMeta: GetMeta): Promise<{[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined>;

@@ -1155,21 +1155,6 @@
           }
         },
         {
-          "wasm": null,
-          "napi": null,
-          "python": "add_value",
-          "why": {
-            "wasm": "gap: Python's ORM builds its lists, where TS takes core's (tidyup-plan 1)",
-            "napi": "gap: Python's ORM builds its lists, where TS takes core's (tidyup-plan 1)"
-          },
-          "params": [
-            [
-              "value",
-              false
-            ]
-          ]
-        },
-        {
           "wasm": "matchingEntries",
           "napi": "matchingEntries",
           "python": "matching_entries",
@@ -1451,21 +1436,6 @@
           "napi": "toSnapshot",
           "python": "to_snapshot",
           "params": []
-        },
-        {
-          "wasm": null,
-          "napi": null,
-          "python": "set_inner",
-          "why": {
-            "wasm": "gap: Python's ORM sets the inner of the pseudo it wraps, where TS reads core's (tidyup-plan 1)",
-            "napi": "gap: Python's ORM sets the inner of the pseudo it wraps, where TS reads core's (tidyup-plan 1)"
-          },
-          "params": [
-            [
-              "inner",
-              false
-            ]
-          ]
         }
       ]
     },

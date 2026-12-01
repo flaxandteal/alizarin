@@ -45,7 +45,7 @@ function createTestWrapper(graph: StaticGraph): ResourceModelWrapper<any> {
   return wrapper;
 }
 
-// A pseudo for `node` on `tile`, made as production's addPseudo makes one:
+// A pseudo for `node` on `tile`, made as production's getRoot makes one:
 // core builds it (makePseudoValue) from the tile, loaded into an instance of
 // the model (`parent.__`). A tile from a nodegroup the model lacks isn't
 // loaded, so the value is independent.

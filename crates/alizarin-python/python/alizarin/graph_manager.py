@@ -167,14 +167,6 @@ class IInstanceWrapper(Protocol[RIVM]):
         """Get all cached entries."""
         ...
 
-    def add_pseudo(
-        self,
-        child_node: StaticNode,
-        tile: Optional[StaticTile],
-        node: StaticNode,
-    ) -> IPseudo:
-        """Add a pseudo value."""
-        ...
 
     async def set_orm_attribute(self, key: str, value: Any) -> None:
         """Set an ORM attribute."""

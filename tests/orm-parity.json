@@ -1178,10 +1178,6 @@
       "python": "ResourceInstanceWrapper",
       "members": [
         {
-          "ts": "addPseudo",
-          "python": "add_pseudo"
-        },
-        {
           "ts": "allEntries",
           "python": "all_entries"
         },

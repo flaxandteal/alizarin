@@ -12,7 +12,7 @@ import {
   StaticResourceSummary,
   StaticGraphMeta
 } from "./static-types";
-import { PseudoValue, PseudoUnavailable, wrapRustPseudo } from "./pseudos.ts";
+import { PseudoValue, wrapRustPseudo } from "./pseudos.ts";
 import {
   createInstanceWrapperForResource,
   createInstanceWrapperForModel,
@@ -419,73 +419,6 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
 
     // Step 4: Resolve to ViewModels
     return pseudo.getValue();
-  }
-
-  addPseudo(childNode: StaticNode, tile: StaticTile | null): IPseudo {
-    const key = childNode.alias;
-    if (!key) {
-      throw Error(`Cannot add a pseudo node with no alias ${childNode.nodeid}`);
-    }
-
-    // Phase 4e: Call Rust to create the pseudo value, then wrap in TS class
-    try {
-      // Calculate permissions
-      const isPermitted = this.model.isNodegroupPermitted(
-        childNode.nodegroup_id || '',
-        tile
-      );
-
-      // Call Rust makePseudoValue
-      const rustValue = this.wasmWrapper.makePseudoValue(
-        key,
-        tile?.tileid || null,
-        isPermitted,
-        false // is_single
-      );
-
-      // Handle unavailable case (Rust returns null for unpermitted)
-      if (rustValue === null || rustValue === undefined) {
-        const child = new PseudoUnavailable(childNode);
-        this.setDefaultPseudo(key, []).then((val: Array<any>) => val.push(child));
-        return child;
-      }
-
-      // Wrap the Rust value in TS PseudoValue/PseudoList
-      const child = wrapRustPseudo(rustValue, this.wkri, this.model);
-
-      // Phase 4k: Don't use setDefault - it triggers retrieve which may already have
-      // created values from Rust. Instead, directly get/set the value.
-      this.setDefaultPseudo(key, []).then((val: Array<any>) => val.push(child));
-      return child;
-
-      // if (existingValue === undefined || existingValue === false) {
-      //   // No existing value - create a new array
-      //   valueList.values.set(key, [child]);
-      // } else if (Array.isArray(existingValue)) {
-      //   // Already an array (PseudoList or plain) - push to it
-      //   // But check if child is already present (by checking tile ID to avoid duplicates)
-      //   const childTileId = child.tile?.tileid;
-      //   const alreadyPresent = childTileId && existingValue.some((v: any) => v.tile?.tileid === childTileId);
-      //   if (!alreadyPresent) {
-      //     existingValue.push(child);
-      //   }
-      // } else if (existingValue instanceof Promise) {
-      //   // Value is still loading - wait and then push
-      //   existingValue.then((val: any) => {
-      //     if (Array.isArray(val)) {
-      //       const childTileId = child.tile?.tileid;
-      //       const alreadyPresent = childTileId && val.some((v: any) => v.tile?.tileid === childTileId);
-      //       if (!alreadyPresent) {
-      //         val.push(child);
-      //       }
-      //     }
-      //   });
-      // }
-      // return child;
-    } catch (e) {
-      console.error("Rust makePseudoValue failed:", e);
-      throw new Error(`Rust makePseudoValue failed: ${e}. This should not happen - check Rust implementation.`);
-    }
   }
 
   allEntries(): MapIterator<[string, Array<IPseudo> | false | null]> {

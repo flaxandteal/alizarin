@@ -5,6 +5,22 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- **Breaking** (Python): `create_pseudo_list` returns a list without Rust
+  backing. Lists backed by core come from core.
+
+### Removed
+- **Breaking** (Python): `RustPseudoList(alias, is_single)`,
+  `RustPseudoList.add_value`, `RustPseudoValue.set_inner` and the
+  `PseudoValue.inner` setter. Nothing called them; Python's ORM reads
+  core's lists and inners, as TS's does.
+- **Breaking**: the instance wrapper's `addPseudo` (TS, and on
+  `IInstanceWrapper`) and `add_pseudo` (Python). Nothing called them, and
+  TS's nested a collector's list inside the cached one. Use the binding's
+  `makePseudoValue` / `make_pseudo_value` and wrap the result.
+
 ## 2.0.0-alpha.153
 
 ### Added

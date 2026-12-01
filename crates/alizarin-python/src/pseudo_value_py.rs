@@ -189,11 +189,6 @@ impl PyPseudoValue {
         })
     }
 
-    /// Set the inner PseudoValue (for outer/inner pattern)
-    fn set_inner(&mut self, inner: &PyPseudoValue) {
-        self.inner.inner = Some(Box::new(inner.inner.clone()));
-    }
-
     /// Clear this node's value. As WASM's and NAPI's `clear`.
     fn clear(&mut self) {
         self.inner.tile_data = None;
@@ -260,15 +255,6 @@ pub struct PyPseudoList {
 
 #[pymethods]
 impl PyPseudoList {
-    /// Create a new empty PyPseudoList
-    #[new]
-    #[pyo3(signature = (alias, is_single=false))]
-    fn new(alias: String, is_single: bool) -> Self {
-        PyPseudoList {
-            inner: PseudoListCore::new_with_cardinality(alias, is_single),
-        }
-    }
-
     /// Get the node alias
     #[getter]
     fn alias(&self) -> String {
@@ -300,11 +286,6 @@ impl PyPseudoList {
             .iter()
             .map(|v| PyPseudoValue { inner: v.clone() })
             .collect()
-    }
-
-    /// Add a value to the list, in tile sortorder (after any with the same key)
-    fn add_value(&mut self, value: PyPseudoValue) {
-        self.inner.push(value.inner);
     }
 
     /// Get the number of values

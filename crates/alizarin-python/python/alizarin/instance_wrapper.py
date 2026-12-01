@@ -534,42 +534,6 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         """
         return iter(self._pseudo_cache.items())
 
-    def add_pseudo(
-        self,
-        child_node: StaticNode,
-        tile: Optional[StaticTile],
-        node: StaticNode,
-    ) -> PseudoValue[Any]:
-        """
-        Add a new pseudo value.
-
-        Args:
-            child_node: The child node definition
-            tile: The tile (optional)
-            node: The parent node
-
-        Returns:
-            New PseudoValue instance
-        """
-        from .pseudos import create_pseudo_value
-
-        pseudo = create_pseudo_value(
-            node=child_node,
-            tile=tile,
-            value=None,
-            parent_wkri=self.wkri,
-            model=self.model,
-        )
-
-        alias = child_node.alias or child_node.nodeid
-        if alias not in self._pseudo_cache:
-            self._pseudo_cache[alias] = PseudoList(alias=alias, values=[], is_single=False)
-            self._pseudo_cache[alias]._parent_wkri = self.wkri
-            self._pseudo_cache[alias]._parent_model = self.model
-
-        self._pseudo_cache[alias].append(pseudo)
-        return pseudo
-
     async def get_value_cache(
         self,
         build: bool = True,

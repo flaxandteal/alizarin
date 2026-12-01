@@ -54,8 +54,11 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
       core's `markdown` makes the markup, each ORM walks its view models;
       shared expectations in `tests/data/view-models/rendered.json`. Found
       on the way: TS's `toObject` threw on NAPI.
-- [ ] Python's ORM to take core's pseudo lists and inners, as TS does
-      (`set_inner`, `add_value` gaps from 1).
+- [x] Python's ORM to take core's pseudo lists and inners, as TS does
+      (`set_inner`, `add_value` gaps from 1): it already read them; the
+      Python-only build paths are removed. `addPseudo` / `add_pseudo` are
+      removed by the rule: nothing called them, and TS's nested a
+      collector's list inside the cached array.
 - [x] Scheduled removals, done now by the rule (unused by any consumer or
       binding: remove, and restore if needed): NAPI `buildGraphFromCsvs`,
       `buildBusinessDataFromCsv`, `mergeFromBusinessDataJson`,

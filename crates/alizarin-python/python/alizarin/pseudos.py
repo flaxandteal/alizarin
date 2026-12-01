@@ -35,12 +35,11 @@ if TYPE_CHECKING:
 
 # Import Rust-backed types (from alizarin.alizarin - the compiled Rust module)
 try:
-    from alizarin.alizarin import RustPseudoValue, RustPseudoList
+    from alizarin.alizarin import RustPseudoValue
     HAS_RUST_PSEUDOS = True
 except ImportError:
     HAS_RUST_PSEUDOS = False
     RustPseudoValue = None
-    RustPseudoList = None
 
 
 # =============================================================================
@@ -257,13 +256,6 @@ class PseudoValue(Generic[VM]):
                 )
                 self._inner.parent_value = self
         return self._inner
-
-    @inner.setter
-    def inner(self, value: Optional["PseudoValue[Any]"]) -> None:
-        """Set the inner PseudoValue."""
-        self._inner = value
-        if self._rust and value and value._rust:
-            self._rust.set_inner(value._rust)
 
     # =========================================================================
     # Value access methods
@@ -748,8 +740,9 @@ def create_pseudo_list(
     """
     Create a new PseudoList.
 
-    Factory function for creating pseudo lists from Python.
-    When possible, creates a Rust-backed PseudoList.
+    Factory function for creating pseudo lists from Python. The list has no
+    Rust backing: lists backed by core come from core, through
+    wrap_rust_pseudo, as in TypeScript.
 
     Args:
         alias: The node alias
@@ -761,20 +754,7 @@ def create_pseudo_list(
     Returns:
         New PseudoList instance
     """
-    # Try to create Rust-backed list if available
-    rust_list = None
-    if HAS_RUST_PSEUDOS and RustPseudoList is not None:
-        try:
-            rust_list = RustPseudoList(alias=alias, is_single=is_single)
-            # Add values to Rust list if they have Rust backing
-            if values:
-                for v in values:
-                    if v._rust is not None:
-                        rust_list.add_value(v._rust)
-        except Exception:
-            rust_list = None
-
-    result = PseudoList(alias=alias, values=values, is_single=is_single, rust_list=rust_list)
+    result = PseudoList(alias=alias, values=values, is_single=is_single)
     result._parent_wkri = parent_wkri
     result._parent_model = model
     return result
