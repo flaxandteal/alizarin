@@ -19,7 +19,8 @@ file; both runners pick it up.
 }
 ```
 
-`fixture` is a directory under `tests/data/` holding `graph.json` (one graph),
+`fixture` is a directory under `tests/data/` holding `graph.json` (one graph,
+or a `{"graph": [graph]}` file),
 `resource.json` (the resource the steps act on) and, optionally,
 `collection.json` (its concepts' collection).
 
@@ -37,6 +38,10 @@ unknown kind fails.
 | `{"commit": {"upserted": {alias: v}, "removed": [ids]}}` | Commit (`$commit()` / `commit()`): exactly one upserted tile per alias listed, holding `v` for that alias's node, and these tile ids removed. |
 | `{"commit_fails": text}` | The commit must raise, its message containing `text`; nothing is applied. |
 | `{"describe": alias, "field": f, "group": g}` | The attribute's view model names its field `f` (`describeField()`, Python's `describe_field()`) and its group `g` (`describeFieldGroup()`, `describe_field_group()`). |
+| `{"card_read": path, "forJson": v, "str": s}` | As `read`, by card traversal: `path` is card slugs, a number for one instance of a multi-valued card, then a widget's node alias (`part.0.part_label`). |
+| `{"card_count": path, "count": n}` | The multi-valued card at `path` has `n` instances. |
+| `{"card_pending": path, "value": v}` | As `pending`, by card traversal. |
+| `{"card_assign": path, "value": v}` | As `assign`, by card traversal (`card[widget] = v`, Python `setattr`). |
 
 The model the fixture's graph defines is named as the graph (`graph.json`'s
 `name`), on every runner.

@@ -27,6 +27,7 @@ import {
   safeStringify,
 } from "./backend";
 import { ResourceInstanceViewModel, viewContext, SemanticViewModel, NodeViewModel } from "./viewModels.ts";
+import { RootCardViewModel } from "./cardViewModels";
 import { GetMeta, IRIVM, IStringKeyedObject, IPseudo, IInstanceWrapper, IViewModel, IModelWrapperBackend, IWKRM, ResourceInstanceViewModelConstructor, PermissionValue } from "./interfaces";
 import { nodeConfigManager } from "./nodeConfig.ts";
 import { AttrPromise } from "./utils";
@@ -491,7 +492,32 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     return this._pseudoCache.entries()
   }
 
-  async getRootViewModel(): Promise<SemanticViewModel> {
+  private _traversalMode: 'node' | 'card' = 'node';
+
+  /**
+   * How the resource's view models are reached: 'node' (the default) by its
+   * node tree, 'card' by its cards (a RootCardViewModel). As Python's.
+   */
+  get traversalMode(): 'node' | 'card' {
+    return this._traversalMode;
+  }
+
+  set traversalMode(mode: 'node' | 'card') {
+    if (mode !== 'node' && mode !== 'card') {
+      throw Error(`traversalMode must be 'node' or 'card', got '${mode}'`);
+    }
+    this._traversalMode = mode;
+  }
+
+  async getRootViewModel(): Promise<SemanticViewModel | RootCardViewModel> {
+    if (this._traversalMode === 'card') {
+      // Every card's nodegroup loaded first (card traversal reads them all).
+      const unloaded = this.model.getNodegroupIds().filter((id) => !this.wasmWrapper.isNodegroupLoaded(id));
+      if (unloaded.length && this.wasmWrapper.getResourceId()) {
+        await this.fetchNodegroups(unloaded);
+      }
+      return new RootCardViewModel(this, this.wasmWrapper.serializeRootCards() ?? []);
+    }
     const root = await this.getRoot();
     let value: IViewModel | null = null;
     if (root) {

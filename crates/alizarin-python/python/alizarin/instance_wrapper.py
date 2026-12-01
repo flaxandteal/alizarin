@@ -694,16 +694,21 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         In 'node' mode (default): returns a SemanticViewModel rooted at the
         graph's root node, traversing the node/edge hierarchy.
 
-        In 'card' mode: returns a RootCardViewModel wrapping the card/widget
-        hierarchy, serialized from the pseudo_cache.
+        In 'card' mode: returns a RootCardViewModel over core's cards, each
+        widget's value the node view model on its card instance's tile, as
+        TypeScript's.
 
         Returns:
             Root SemanticViewModel or RootCardViewModel
         """
         if self._traversal_mode == "card":
             from .card_view_model import RootCardViewModel
-            root_cards = self._rust_core.serialize_root_cards()
-            return RootCardViewModel(root_cards)
+
+            # Every card's nodegroup loaded first (card traversal reads them all).
+            unloaded = [ng for ng in self.model.get_nodegroup_ids() if not self._rust_core.is_nodegroup_loaded(ng)]
+            if unloaded and self._rust_core.get_resource_id():
+                await self.fetch_nodegroups(unloaded)
+            return RootCardViewModel(self, self._rust_core.serialize_root_cards())
 
         root_node = self.model.get_root_node()
         if not root_node:

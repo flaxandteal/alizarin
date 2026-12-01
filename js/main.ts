@@ -9,6 +9,7 @@ import { resourceLifecycleState, transitionResourceLifecycle } from "./lifecycle
 import type { LifecycleStateReport, TransitionEvent, TransitionResult } from "./lifecycle";
 import * as utils from "./utils";
 import * as viewModels from "./viewModels";
+import { CardViewModel, CardListViewModel, RootCardViewModel } from "./cardViewModels";
 import * as renderers from "./renderers";
 import * as nodeConfig from "./nodeConfig";
 import { initWasm, setWasmURL, ensureWasmRdmCache, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation } from "./_wasm";
@@ -76,6 +77,9 @@ export {
   utils,
   slugify,
   viewModels,
+  CardViewModel,
+  CardListViewModel,
+  RootCardViewModel,
   staticStore,
   StaticStore,
   RDM,

@@ -8,6 +8,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- Card traversal on both ORMs: `traversalMode = 'card'` (Python
+  `traversal_mode = "card"`) makes the root view model a `RootCardViewModel`.
+  A resource is then read by its cards, by slug, then by widget node alias.
+  A widget's value is the node view model on its card instance's tile, and
+  assigning one records the same edit as by node.
+  - Card slugs are core's (`card_slug`), now in every card serialisation
+    (`slug`).
+  - A card's own details are `$card` (Python `_card`).
+  - New scenario steps (`card_read`, `card_count`, `card_pending`,
+    `card_assign`) play it on both ORMs.
+  - **Breaking** (Python): the card mode was a JSON snapshot (raw tile data,
+    read-only). Its classes now give view models, `CardInstanceViewModel` is
+    gone, and a card's details move to `_card`.
 - NAPI's graph has WASM's fields: `color`, `deploymentdate`,
   `deploymentfile`, `jsonldcontext`, `is_editable`, `ontology_id`,
   `relatable_resource_model_ids` and `resource_2_resource_constraints`. It
@@ -89,6 +102,10 @@ but their own tests. Each can come back, on both ORMs, if anyone needs it.
   are marked `@internal`. They remain, for the ORM's own classes.
 
 ### Fixed
+- `serializeRootCards` and `serializeCard`, on every binding, lost the tiles
+  of any nodegroup an edit had changed: they read core's pseudo cache, which
+  an edit trims. They rebuild those entries from the tiles first
+  (`recache_nodegroups`).
 - Python: `str(resource)` and `for_json()` on a retrieved resource raised,
   reading the model's class name and graph id with TypeScript's spelling.
 - Python: a cascaded `for_json()` gives core's tree as its root (the

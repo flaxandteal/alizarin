@@ -1,0 +1,19 @@
+{
+  "_doc": "Read and edit a resource by its cards (card traversal): a widget's value is the node view model on its card instance's tile, and assigning it records the same edit node traversal does. The fixture is tests/data/output-parity: a Name card (cardinality 1) and a Part card (cardinality n, two instances, its widget hidden, so card traversal shows none). See tests/data/scenarios/README.md.",
+  "fixture": "output-parity",
+  "steps": [
+    { "card_read": "name.name", "forJson": "Fort", "str": "Fort" },
+    { "card_count": "part", "count": 2 },
+    { "card_assign": "name.name", "value": "Dún" },
+    { "card_pending": "name.name", "value": "Dún" },
+    {
+      "commit": {
+        "upserted": {
+          "name": { "en": { "value": "Dún", "direction": "ltr" }, "ga": { "value": "Ráth", "direction": "ltr" } }
+        },
+        "removed": []
+      }
+    },
+    { "card_read": "name.name", "forJson": "Dún", "str": "Dún" }
+  ]
+}

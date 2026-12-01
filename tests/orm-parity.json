@@ -77,26 +77,45 @@
         "python": "ecosystem: internal to the TS ORM, not exported from js/main.ts"
       }
     },
-    "CardInstanceViewModel": {
+    "CardInfo": {
       "ts": null,
-      "python": "CardInstanceViewModel",
+      "python": "CardInfo",
       "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
+        "ts": "ecosystem: an interface in TS (js/cardViewModels.ts), a dataclass in Python"
       }
     },
     "CardListViewModel": {
-      "ts": null,
+      "ts": "CardListViewModel",
       "python": "CardListViewModel",
-      "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
-      }
+      "members": [
+        {
+          "ts": "$card",
+          "python": null,
+          "why": {
+            "python": "ecosystem: a card's own details: TS's `$card` (`$cards` on the root), Python's `_card` (`_cards`), as the resource view model's `$`/`_i`, so no node alias clashes with them"
+          }
+        }
+      ]
     },
     "CardViewModel": {
-      "ts": null,
+      "ts": "CardViewModel",
       "python": "CardViewModel",
-      "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
-      }
+      "members": [
+        {
+          "ts": "$card",
+          "python": null,
+          "why": {
+            "python": "ecosystem: a card's own details: TS's `$card` (`$cards` on the root), Python's `_card` (`_cards`), as the resource view model's `$`/`_i`, so no node alias clashes with them"
+          }
+        },
+        {
+          "ts": "then",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's guard against being taken for a promise when awaited; Python awaits only what defines __await__"
+          }
+        }
+      ]
     },
     "Cleanable": {
       "ts": "Cleanable",
@@ -1139,6 +1158,10 @@
           "python": "set_pseudo"
         },
         {
+          "ts": "traversalMode",
+          "python": "traversal_mode"
+        },
+        {
           "ts": "wasmWrapper",
           "python": null,
           "why": {
@@ -1196,13 +1219,6 @@
           "python": "to_display_json",
           "why": {
             "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
-          }
-        },
-        {
-          "ts": null,
-          "python": "traversal_mode",
-          "why": {
-            "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
           }
         },
         {
@@ -1443,11 +1459,24 @@
       ]
     },
     "RootCardViewModel": {
-      "ts": null,
+      "ts": "RootCardViewModel",
       "python": "RootCardViewModel",
-      "why": {
-        "ts": "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs over core's CardIndex (tidyup-plan 2)"
-      }
+      "members": [
+        {
+          "ts": "$cards",
+          "python": null,
+          "why": {
+            "python": "ecosystem: a card's own details: TS's `$card` (`$cards` on the root), Python's `_card` (`_cards`), as the resource view model's `$`/`_i`, so no node alias clashes with them"
+          }
+        },
+        {
+          "ts": "then",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's guard against being taken for a promise when awaited; Python awaits only what defines __await__"
+          }
+        }
+      ]
     },
     "SemanticViewModel": {
       "ts": "SemanticViewModel",

@@ -46,8 +46,10 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 - [x] The ORM manifest's 51 gaps, by the rule: anything kept is on both
       ORMs; anything no consumer or ORM uses is removed (to restore if
       needed); alizarin-only plumbing is `@internal`. 10 remain:
-- [ ] Card traversal on both ORMs, over core's `CardIndex` (Python's card
-      mode is a JSON snapshot today; TS has none).
+- [x] Card traversal on both ORMs: core's card structure and slugs, widget
+      values the node view models on each instance's tile, editable;
+      scenario `card-traversal.json`. Found and fixed on the way: card
+      serialisation lost edited nodegroups' tiles.
 - [ ] TS's renderers (used by starches, coral-hav) to Python, through core.
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does
       (`set_inner`, `add_value` gaps from 1).

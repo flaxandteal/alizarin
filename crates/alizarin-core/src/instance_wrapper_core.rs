@@ -1040,6 +1040,14 @@ impl ResourceInstanceWrapperCore {
         let card_index = graph
             .card_index()
             .ok_or("Graph has no card index — cards may not be loaded")?;
+        // Cards read the cache; an edit drops the entries of the nodegroups it
+        // changed (semantic lookups read tiles, so don't need them).
+        let nodegroup_ids = match card_id {
+            Some(card_id) => card_index.nodegroup_ids_for_card(card_id, max_depth),
+            None => card_index.nodegroup_ids_for_roots(max_depth),
+        };
+        self.recache_nodegroups(&nodegroup_ids, model)
+            .map_err(|e| e.to_string())?;
         let cache = self
             .pseudo_cache
             .read()
@@ -1723,6 +1731,54 @@ impl ResourceInstanceWrapperCore {
                 Ok((alias.clone(), value))
             })
             .collect()
+    }
+
+    /// Rebuild, from the loaded tiles, the pseudo cache entries of each of
+    /// `nodegroup_ids` with a node missing from it (an edit drops those of the
+    /// nodegroups it changed), as populate builds them.
+    pub fn recache_nodegroups(
+        &self,
+        nodegroup_ids: &[String],
+        model: &dyn ModelAccess,
+    ) -> Result<(), SemanticChildError> {
+        let Some(by_nodegroup) = model.get_nodes_by_nodegroup() else {
+            return Ok(());
+        };
+        let missing: Vec<&String> = {
+            let cache = self.pseudo_cache.read().map_err(|e| {
+                SemanticChildError::ModelNotInitialized(format!("Cache lock failed: {e}"))
+            })?;
+            nodegroup_ids
+                .iter()
+                .filter(|id| {
+                    by_nodegroup.get(*id).into_iter().flatten().any(|node| {
+                        node.alias
+                            .as_ref()
+                            .is_some_and(|alias| !cache.contains_key(alias))
+                    })
+                })
+                .collect()
+        };
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let permissions = model.get_permitted_nodegroups();
+        let mut all_nodegroups = HashMap::new();
+        for nodegroup_id in missing {
+            let result = self.ensure_nodegroup(
+                &HashMap::new(),
+                &mut all_nodegroups,
+                nodegroup_id,
+                true,
+                &permissions,
+                false,
+                model,
+            )?;
+            for (alias, list) in result.values {
+                self.store_pseudo(alias, list);
+            }
+        }
+        Ok(())
     }
 
     /// Get a cached pseudo list by alias

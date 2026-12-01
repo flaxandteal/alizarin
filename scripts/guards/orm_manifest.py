@@ -59,9 +59,9 @@ ECO_BACKEND = (
 )
 ECO_FROM_DICT = "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
 ECO_PRUNE = "ecosystem: TS's tile-pruning flag; Python's core loads only the tiles the model permits"
-GAP_CARDS = (
-    "gap: card-hierarchy traversal (traversal_mode='card') is Python's alone so far; it comes to both ORMs "
-    "over core's CardIndex (tidyup-plan 2)"
+ECO_CARD_INFO = (
+    "ecosystem: a card's own details: TS's `$card` (`$cards` on the root), Python's `_card` (`_cards`), "
+    "as the resource view model's `$`/`_i`, so no node alias clashes with them"
 )
 GAP_RENDERERS = (
     "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring "
@@ -88,8 +88,7 @@ REASONS = [
     ("class:Tracer*", {"python": ECO_TRACING}),
     ("class:SummaryExporter", {"python": ECO_TRACING}),
     # Classes Python has alone.
-    ("class:Card*ViewModel", {"ts": GAP_CARDS}),
-    ("class:RootCardViewModel", {"ts": GAP_CARDS}),
+    ("class:CardInfo", {"ts": "ecosystem: an interface in TS (js/cardViewModels.ts), a dataclass in Python"}),
     ("class:ConditionalPermission", {"ts": "ecosystem: a type in TS (js/interfaces.ts), a TypedDict in Python"}),
     ("class:I*", {"ts": ECO_PROTOCOL}),
     ("class:CoreCollection", {"ts": "ecosystem: Python's view of a collection in core's global RDM cache; TS's "
@@ -146,7 +145,10 @@ REASONS = [
     ("op:ResourceInstanceWrapper.set_tile_loader", {"ts": ECO_BACKEND}),
     ("op:ResourceInstanceWrapper.semantic_child", {"ts": ECO_BACKEND}),
     ("op:ResourceInstanceWrapper.to_display_json", {"ts": ECO_BACKEND}),
-    ("op:ResourceInstanceWrapper.traversal_mode", {"ts": GAP_CARDS}),
+    # Card traversal.
+    ("op:*Card*ViewModel.$card*", {"python": ECO_CARD_INFO}),
+    ("op:*Card*ViewModel.then", {"python": "ecosystem: TS's guard against being taken for a promise when "
+                                           "awaited; Python awaits only what defines __await__"}),
     ("op:ResourceInstanceWrapper.use_registry", {"ts": "ecosystem: Python's store is core's registry, which a "
                                                        "wrapper reads in place (A-3)"}),
     # The model wrapper.

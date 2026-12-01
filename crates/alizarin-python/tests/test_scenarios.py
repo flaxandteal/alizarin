@@ -40,10 +40,15 @@ async def open_fixture(fixture):
     """A fixture's resource, opened through the ORM, and its nodes by alias."""
     if os.path.exists(os.path.join(DATA, fixture, "collection.json")):
         collection = load(fixture, "collection.json")
+        # Its concepts by id, or as a list.
+        concepts = collection["concepts"]
+        concepts = list(concepts.values()) if isinstance(concepts, dict) else concepts
         cache = alizarin.RustRdmCache()
-        cache.add_collection_from_json(collection["id"], json.dumps(list(collection["concepts"].values())))
+        cache.add_collection_from_json(collection["id"], json.dumps(concepts))
         alizarin.set_global_rdm_cache(cache)
+    # One graph, or a `{"graph": [graph]}` file.
     graph = load(fixture, "graph.json")
+    graph = graph["graph"][0] if "graph" in graph else graph
     gm = GraphManager(default_allow_all_nodegroups=True)
     gm.register_graph(graph)
     data = load(fixture, "resource.json")
@@ -115,8 +120,66 @@ async def describe(step, resource, node_ids, at):
     assert actual == {"field": step["field"], "group": step["group"]}, at
 
 
+async def card_root(resource):
+    """The resource's root card view model (card traversal), the wrapper's mode left as it was."""
+    wrapper = resource._i
+    mode = wrapper.traversal_mode
+    wrapper.traversal_mode = "card"
+    try:
+        return await wrapper.get_root_view_model()
+    finally:
+        wrapper.traversal_mode = mode
+
+
+async def card_path(resource, path):
+    """What a card path (`part.0.part_label`) names but its last part, and its last part."""
+    segments = path.split(".")
+    at = await card_root(resource)
+    for segment in segments[:-1]:
+        at = at[int(segment)] if segment.isdigit() else getattr(at, segment)
+    return at, segments[-1]
+
+
+async def card_read(step, resource, node_ids, at):
+    card, widget = await card_path(resource, step["card_read"])
+    value = await getattr(card, widget)
+    checks = [key for key in READS if key in step]
+    actual = {key: await READS[key](value) for key in checks}
+    assert actual == {key: step[key] for key in checks}, at
+
+
+async def card_count(step, resource, node_ids, at):
+    card, last = await card_path(resource, step["card_count"])
+    assert len(getattr(card, last)) == step["count"], at
+
+
+async def card_pending(step, resource, node_ids, at):
+    card, widget = await card_path(resource, step["card_pending"])
+    assert plain(await getattr(card, widget)) == step["value"], at
+
+
+async def card_assign(step, resource, node_ids, at):
+    card, widget = await card_path(resource, step["card_assign"])
+    setattr(card, widget, step["value"])
+
+
 # One handler per step, keyed by the step's kind (its first key).
-STEPS = {f.__name__: f for f in (read, pending, assign, assign_fails, commit, commit_fails, describe)}
+STEPS = {
+    f.__name__: f
+    for f in (
+        read,
+        pending,
+        assign,
+        assign_fails,
+        commit,
+        commit_fails,
+        describe,
+        card_read,
+        card_count,
+        card_pending,
+        card_assign,
+    )
+}
 
 
 @pytest.mark.asyncio

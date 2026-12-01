@@ -74,6 +74,20 @@ These client classes are exposed under the `client` namespace export (`import { 
 | `ResourceInstanceViewModel` | Proxy-based property access on resource instances |
 | `GraphMutator` | Fluent API for programmatic graph schema changes |
 
+### Card traversal
+
+A resource can be read by its cards, the shape the Arches UI shows, rather than its node tree. Set `resource.$.traversalMode = 'card'`; the root view model is then a `RootCardViewModel`:
+
+```javascript
+resource.$.traversalMode = 'card';
+const root = await resource.$.getRootViewModel();
+const name = await root.name.name;          // card slug, then the widget's node alias
+for (const part of root.part) { /* each instance of a multi-valued card */ }
+root.name.name = 'Dún';                     // an edit, as by node; applied by $commit()
+```
+
+A card is named by its slug (its English name, lowercased, other characters as `_`: core's rule) or its id. A widget's value is the node view model on that card instance's tile, so it reads and edits as node traversal does. A card's own details (`slug`, `tileId`, `widgets`, `cards`…) are `$card`, out of the way of its widgets. Hidden widgets aren't shown. Python: `traversal_mode = "card"`, details as `_card`.
+
 ### View Models
 
 | Class | Arches datatype |

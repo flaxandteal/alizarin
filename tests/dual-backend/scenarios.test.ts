@@ -36,7 +36,9 @@ async function open(fixture: string): Promise<{ resource: any; nodeIds: Record<s
   if (fs.existsSync(collectionFile)) {
     RDM.addCollection(new StaticCollection(load(fixture, "collection.json")));
   }
-  const graphJson = load(fixture, "graph.json");
+  // One graph, or a `{"graph": [graph]}` file.
+  const graphFile = load(fixture, "graph.json");
+  const graphJson = graphFile.graph ? graphFile.graph[0] : graphFile;
   const graph = parseStaticGraph(JSON.stringify({ graph: [graphJson] }));
   nodeConfigManager.loadFromGraph(graph);
   // The model named as the graph, as Python's GraphManager names it.
@@ -80,6 +82,28 @@ const READS: Record<string, (value: any) => Promise<any> | any> = {
 
 type Context = { resource: any; nodeIds: Record<string, string>; at: string };
 
+/** The resource's root card view model (card traversal), the wrapper's mode left as it was. */
+async function cardRoot(resource: any): Promise<any> {
+  const wrapper = resource.$;
+  const mode = wrapper.traversalMode;
+  wrapper.traversalMode = "card";
+  try {
+    return await wrapper.getRootViewModel();
+  } finally {
+    wrapper.traversalMode = mode;
+  }
+}
+
+/** What a card path (`part.0.part_label`) names but its last part, and its last part. */
+async function cardPath(resource: any, path: string): Promise<[any, string]> {
+  const segments = path.split(".");
+  let at = await cardRoot(resource);
+  for (const segment of segments.slice(0, -1)) {
+    at = /^\d+$/.test(segment) ? at[Number(segment)] : at[segment];
+  }
+  return [at, segments[segments.length - 1]];
+}
+
 /** One handler per step, keyed by the step's kind (its first key). */
 const STEPS: Record<string, (step: any, ctx: Context) => Promise<void> | void> = {
   async read(step, { resource, at }) {
@@ -117,6 +141,25 @@ const STEPS: Record<string, (step: any, ctx: Context) => Promise<void> | void> =
       field: step.field,
       group: step.group,
     });
+  },
+  async card_read(step, { resource, at }) {
+    const [card, widget] = await cardPath(resource, step.card_read);
+    const value = await card[widget];
+    const checks = Object.keys(READS).filter((key) => key in step);
+    const actual = Object.fromEntries(await Promise.all(checks.map(async (key) => [key, await READS[key](value)])));
+    expect(actual, at).toEqual(Object.fromEntries(checks.map((key) => [key, step[key]])));
+  },
+  async card_count(step, { resource, at }) {
+    const [card, last] = await cardPath(resource, step.card_count);
+    expect(card[last].length, at).toBe(step.count);
+  },
+  async card_pending(step, { resource, at }) {
+    const [card, widget] = await cardPath(resource, step.card_pending);
+    expect(plain(await card[widget]), at).toEqual(step.value);
+  },
+  async card_assign(step, { resource }) {
+    const [card, widget] = await cardPath(resource, step.card_assign);
+    card[widget] = step.value;
   },
 };
 

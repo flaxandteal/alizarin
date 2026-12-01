@@ -226,6 +226,32 @@ pub fn serialize_card(
     ))
 }
 
+/// The name a card goes by in card traversal (`resource.basic_info`): its
+/// English name, else its first by language, lowercased, each run of other
+/// characters an underscore, none at either end. Every ORM's.
+pub fn card_slug(name: &crate::StaticTranslatableString) -> String {
+    let text = name.translations.get("en").or_else(|| {
+        name.translations
+            .iter()
+            .min_by(|a, b| a.0.cmp(b.0))
+            .map(|(_, text)| text)
+    });
+    let mut slug = String::new();
+    for c in text
+        .map(String::as_str)
+        .unwrap_or("")
+        .to_lowercase()
+        .chars()
+    {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+        } else if !slug.is_empty() && !slug.ends_with('_') {
+            slug.push('_');
+        }
+    }
+    slug.trim_end_matches('_').to_string()
+}
+
 // =============================================================================
 // Internal serialization (shared by eager and lazy paths)
 // =============================================================================
@@ -291,6 +317,7 @@ fn card_to_json(
         json!({
             "card_id": card.cardid,
             "name": card.name,
+            "slug": card_slug(&card.name),
             "component_id": card.component_id,
             "cardinality": "n",
             "visible": card.visible,
@@ -316,6 +343,7 @@ fn card_to_json(
             "name".to_string(),
             serde_json::to_value(&card.name).unwrap_or(Value::Null),
         );
+        obj.insert("slug".to_string(), json!(card_slug(&card.name)));
         obj.insert("component_id".to_string(), json!(card.component_id));
         obj.insert("cardinality".to_string(), json!("1"));
         obj.insert("visible".to_string(), json!(card.visible));
@@ -492,6 +520,30 @@ fn get_widget_value(node_alias: &str, tile_id: Option<&str>, ctx: &TraversalCtx)
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn name(pairs: &[(&str, &str)]) -> crate::StaticTranslatableString {
+        crate::StaticTranslatableString::from_translations(
+            pairs
+                .iter()
+                .map(|(l, t)| (l.to_string(), t.to_string()))
+                .collect(),
+            None,
+        )
+    }
+
+    #[test]
+    fn a_cards_slug_is_its_english_name_else_its_first() {
+        assert_eq!(
+            card_slug(&name(&[("en", "Basic Info"), ("ga", "Eolas")])),
+            "basic_info"
+        );
+        assert_eq!(card_slug(&name(&[("ga", "Cuid"), ("de", "Teil")])), "teil");
+        assert_eq!(
+            card_slug(&name(&[("en", " Name -- (Primary) ")])),
+            "name_primary"
+        );
+        assert_eq!(card_slug(&name(&[])), "");
+    }
 
     #[test]
     fn test_cards_to_tree_requires_card_index() {
