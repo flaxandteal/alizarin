@@ -582,8 +582,8 @@ mod tests {
             .add_collection_from_json("collection-1", concepts_json)
             .unwrap();
 
-        assert!(cache.has_collection(Some("collection-1".to_string())));
-        assert!(!cache.has_collection(Some("collection-2".to_string())));
+        assert!(cache.has_collection("collection-1"));
+        assert!(!cache.has_collection("collection-2"));
 
         // The binding returns a JsValue (null when absent): check the lookup it
         // wraps, which native tests can call.
@@ -655,8 +655,8 @@ mod tests {
         );
 
         // Test validate_value
-        assert!(cache.validate_value(Some("coll-1".to_string()), Some("value-1-en".to_string())));
-        assert!(!cache.validate_value(Some("coll-1".to_string()), Some("nonexistent".to_string())));
+        assert!(cache.validate_value("coll-1", "value-1-en"));
+        assert!(!cache.validate_value("coll-1", "nonexistent"));
 
         // Note: lookup_value returns JsValue which can't be easily tested
         // outside WASM context. The underlying logic is tested in alizarin-core.

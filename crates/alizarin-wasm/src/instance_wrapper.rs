@@ -1314,11 +1314,11 @@ mod adoption_tests {
         w.core.borrow().store_pseudo("greeting".to_string(), list);
 
         assert!(
-            !w.get_cached_pseudo(Some("greeting".to_string())).is_null(),
+            !w.get_cached_pseudo("greeting").is_null(),
             "a cached list must survive the SharedMut write→read round-trip"
         );
         assert!(
-            w.get_cached_pseudo(Some("absent".to_string())).is_null(),
+            w.get_cached_pseudo("absent").is_null(),
             "an uncached alias reads back as null, not a spurious hit"
         );
     }

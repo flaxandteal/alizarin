@@ -542,9 +542,12 @@ class ResourceModelWrapper(Generic[RIVM]):
         registry. As TypeScript's find."""
         from .view_models import viewContext
 
-        if not self._registry().has_full(id):
+        registry = self._registry()
+        if not registry.has_full(id):
             raise ValueError(f"Resource not found: {id}")
-        return await viewContext.graphManager._wrap_resource(id, self, lazy)
+        manager = viewContext.graphManager
+        assert manager is not None  # _registry() has raised otherwise
+        return await manager._wrap_resource(id, self, lazy)
 
     async def load_full_resource(self, id: str) -> Any:
         """Resource `id` in full, not lazily. As TypeScript's loadFullResource."""

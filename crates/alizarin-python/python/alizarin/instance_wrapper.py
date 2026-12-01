@@ -110,7 +110,7 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         self._registry: Any = None
 
         # Tile loader callback
-        self._tile_loader: Optional[Callable[[str], Awaitable[List[StaticTile]]]] = None
+        self._tile_loader: Optional[Callable[[Optional[str]], Awaitable[List[StaticTile]]]] = None
 
         # Traversal mode: "node" (default) or "card"
         self._traversal_mode: str = "node"
@@ -167,13 +167,14 @@ class ResourceInstanceWrapper(Generic[RIVM]):
 
     def set_tile_loader(
         self,
-        loader: Callable[[str], Awaitable[List[StaticTile]]],
+        loader: Callable[[Optional[str]], Awaitable[List[StaticTile]]],
     ) -> None:
         """
         Set the tile loader callback for lazy loading.
 
         Args:
-            loader: Async function that loads tiles for a nodegroup
+            loader: Async function that loads tiles for a nodegroup, or all
+                tiles when given None
         """
         self._tile_loader = loader
 
