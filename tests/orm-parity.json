@@ -36,10 +36,69 @@
     },
     "BaseRenderer": {
       "ts": "BaseRenderer",
-      "python": null,
-      "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
-      }
+      "python": "BaseRenderer",
+      "members": [
+        {
+          "ts": "render",
+          "python": "render"
+        },
+        {
+          "ts": "renderArray",
+          "python": "render_array"
+        },
+        {
+          "ts": "renderBlock",
+          "python": "render_block"
+        },
+        {
+          "ts": "renderBoolean",
+          "python": "render_boolean"
+        },
+        {
+          "ts": "renderConceptValue",
+          "python": "render_concept_value"
+        },
+        {
+          "ts": "renderDate",
+          "python": "render_date"
+        },
+        {
+          "ts": "renderDomainValue",
+          "python": "render_domain_value"
+        },
+        {
+          "ts": "renderExtension",
+          "python": "render_extension"
+        },
+        {
+          "ts": "renderGeoJSON",
+          "python": "render_geo_json"
+        },
+        {
+          "ts": "renderNumber",
+          "python": "render_number"
+        },
+        {
+          "ts": "renderResourceReference",
+          "python": "render_resource_reference"
+        },
+        {
+          "ts": "renderSemantic",
+          "python": "render_semantic"
+        },
+        {
+          "ts": "renderString",
+          "python": "render_string"
+        },
+        {
+          "ts": "renderUrl",
+          "python": "render_url"
+        },
+        {
+          "ts": "renderValue",
+          "python": "render_value"
+        }
+      ]
     },
     "BooleanViewModel": {
       "ts": "BooleanViewModel",
@@ -119,10 +178,8 @@
     },
     "Cleanable": {
       "ts": "Cleanable",
-      "python": null,
-      "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
-      }
+      "python": "Cleanable",
+      "members": []
     },
     "ConceptListCacheEntry": {
       "ts": "ConceptListCacheEntry",
@@ -326,10 +383,21 @@
     },
     "FlatMarkdownRenderer": {
       "ts": "FlatMarkdownRenderer",
-      "python": null,
-      "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
-      }
+      "python": "FlatMarkdownRenderer",
+      "members": [
+        {
+          "ts": "renderArray",
+          "python": "render_array"
+        },
+        {
+          "ts": "renderSemantic",
+          "python": "render_semantic"
+        },
+        {
+          "ts": "renderString",
+          "python": "render_string"
+        }
+      ]
     },
     "GeoJSONViewModel": {
       "ts": "GeoJSONViewModel",
@@ -558,10 +626,57 @@
     },
     "MarkdownRenderer": {
       "ts": "MarkdownRenderer",
-      "python": null,
-      "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
-      }
+      "python": "MarkdownRenderer",
+      "members": [
+        {
+          "ts": "conceptValueToUrl",
+          "python": "concept_value_to_url"
+        },
+        {
+          "ts": "dateToText",
+          "python": "date_to_text"
+        },
+        {
+          "ts": "domainValueToUrl",
+          "python": "domain_value_to_url"
+        },
+        {
+          "ts": "geojsonToUrl",
+          "python": "geojson_to_url"
+        },
+        {
+          "ts": "nodeToUrl",
+          "python": "node_to_url"
+        },
+        {
+          "ts": "renderConceptValue",
+          "python": "render_concept_value"
+        },
+        {
+          "ts": "renderDate",
+          "python": "render_date"
+        },
+        {
+          "ts": "renderDomainValue",
+          "python": "render_domain_value"
+        },
+        {
+          "ts": "renderGeoJSON",
+          "python": "render_geo_json"
+        },
+        {
+          "ts": "renderResourceReference",
+          "python": "render_resource_reference"
+        },
+        {
+          "ts": "renderUrl",
+          "python": "render_url"
+        },
+        {
+          "ts": "resourceReferenceToUrl",
+          "python": "resource_reference_to_url"
+        }
+      ]
     },
     "NodeConfigManager": {
       "ts": "NodeConfigManager",
@@ -863,10 +978,57 @@
     },
     "Renderer": {
       "ts": "Renderer",
-      "python": null,
-      "why": {
-        "python": "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring through core (tidyup-plan 2)"
-      }
+      "python": "Renderer",
+      "members": [
+        {
+          "ts": "renderArray",
+          "python": "render_array"
+        },
+        {
+          "ts": "renderBlock",
+          "python": "render_block"
+        },
+        {
+          "ts": "renderBoolean",
+          "python": "render_boolean"
+        },
+        {
+          "ts": "renderConceptValue",
+          "python": "render_concept_value"
+        },
+        {
+          "ts": "renderDate",
+          "python": "render_date"
+        },
+        {
+          "ts": "renderDomainValue",
+          "python": "render_domain_value"
+        },
+        {
+          "ts": "renderGeoJSON",
+          "python": "render_geo_json"
+        },
+        {
+          "ts": "renderNumber",
+          "python": "render_number"
+        },
+        {
+          "ts": "renderResourceReference",
+          "python": "render_resource_reference"
+        },
+        {
+          "ts": "renderSemantic",
+          "python": "render_semantic"
+        },
+        {
+          "ts": "renderString",
+          "python": "render_string"
+        },
+        {
+          "ts": "renderUrl",
+          "python": "render_url"
+        }
+      ]
     },
     "ResourceInstanceCacheEntry": {
       "ts": "ResourceInstanceCacheEntry",

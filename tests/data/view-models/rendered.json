@@ -1,0 +1,137 @@
+{
+  "bare": {
+    "boolean": "Yes",
+    "concept": {
+      "text": "<span       class='alizarin-concept-value' data-id='9c1cd7cb-74af-51fe-8226-b80a59d1c1cc'       data-concept-id='3010ab13-c542-5833-8961-b904e33352b3'       data-concept-ref=''     >       Fort     </span>",
+      "clean": "Fort"
+    },
+    "concepts": [
+      {
+        "text": "<span       class='alizarin-concept-value' data-id='9c1cd7cb-74af-51fe-8226-b80a59d1c1cc'       data-concept-id='3010ab13-c542-5833-8961-b904e33352b3'       data-concept-ref=''     >       Fort     </span>",
+        "clean": "Fort"
+      },
+      {
+        "text": "<span       class='alizarin-concept-value' data-id='55636b71-cfd7-5837-ac9b-180aa21f9ea4'       data-concept-id='a1ae6abd-fcb8-5eba-aa3a-c9a22a074e3a'       data-concept-ref=''     >       Ringfort     </span>",
+        "clean": "Ringfort"
+      }
+    ],
+    "date": {
+      "text": "<time datetime='2020-01-31T00:00:00.000Z'>       2020-01-31T00:00:00.000Z     </time>",
+      "clean": "2020-01-31T00:00:00.000Z"
+    },
+    "domain": {
+      "text": "<span       class='alizarin-domain-value' data-id='6dbde4c3-eeab-4fab-9106-718af3bba238'     >       Accepted     </span>",
+      "clean": "Accepted"
+    },
+    "domains": [
+      {
+        "text": "<span       class='alizarin-domain-value' data-id='6dbde4c3-eeab-4fab-9106-718af3bba238'     >       Accepted     </span>",
+        "clean": "Accepted"
+      },
+      {
+        "text": "<span       class='alizarin-domain-value' data-id='7c10f127-3358-4cc9-b4df-75cd6c5f7cd7'     >       Returned     </span>",
+        "clean": "Returned"
+      }
+    ],
+    "edtf": "1984?",
+    "geojson": {
+      "features": [
+        {
+          "geometry": {
+            "coordinates": [
+              -6.26,
+              53.35
+            ],
+            "type": "Point"
+          },
+          "properties": {},
+          "type": "Feature"
+        }
+      ],
+      "type": "FeatureCollection"
+    },
+    "nonlocalized": "RM-001",
+    "number": "42.5",
+    "resource": {
+      "text": "<span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-555555555555'       data-graph-id=''     >       (unknown)     </span>",
+      "clean": "[Resource:eeeeeeee-1111-2222-3333-555555555555]"
+    },
+    "resources": [
+      {
+        "text": "<span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-555555555555'       data-graph-id=''     >       (unknown)     </span>",
+        "clean": "[Resource:eeeeeeee-1111-2222-3333-555555555555]"
+      },
+      {
+        "text": "<span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-444444444444'       data-graph-id=''     >       (unknown)     </span>",
+        "clean": "[Resource:eeeeeeee-1111-2222-3333-444444444444]"
+      }
+    ],
+    "string": "Ráth",
+    "url": {
+      "text": "[Example](https://example.org)",
+      "clean": "https://example.org"
+    }
+  },
+  "linked": {
+    "boolean": "Yes",
+    "concept": {
+      "text": "<span       class='alizarin-concept-value' data-id='9c1cd7cb-74af-51fe-8226-b80a59d1c1cc'       data-concept-id='3010ab13-c542-5833-8961-b904e33352b3'       data-concept-ref=''     >       [Fort](/concept/Fort)     </span>",
+      "clean": "Fort"
+    },
+    "concepts": [
+      {
+        "text": "<span       class='alizarin-concept-value' data-id='9c1cd7cb-74af-51fe-8226-b80a59d1c1cc'       data-concept-id='3010ab13-c542-5833-8961-b904e33352b3'       data-concept-ref=''     >       [Fort](/concept/Fort)     </span>",
+        "clean": "Fort"
+      },
+      {
+        "text": "<span       class='alizarin-concept-value' data-id='55636b71-cfd7-5837-ac9b-180aa21f9ea4'       data-concept-id='a1ae6abd-fcb8-5eba-aa3a-c9a22a074e3a'       data-concept-ref=''     >       [Ringfort](/concept/Ringfort)     </span>",
+        "clean": "Ringfort"
+      }
+    ],
+    "date": {
+      "text": "<time datetime='on 2020-01-31'>       on 2020-01-31     </time>",
+      "clean": "on 2020-01-31"
+    },
+    "domain": {
+      "text": "<span       class='alizarin-domain-value' data-id='6dbde4c3-eeab-4fab-9106-718af3bba238'     >       [Accepted](/domain/Accepted)     </span>",
+      "clean": "Accepted"
+    },
+    "domains": [
+      {
+        "text": "<span       class='alizarin-domain-value' data-id='6dbde4c3-eeab-4fab-9106-718af3bba238'     >       [Accepted](/domain/Accepted)     </span>",
+        "clean": "Accepted"
+      },
+      {
+        "text": "<span       class='alizarin-domain-value' data-id='7c10f127-3358-4cc9-b4df-75cd6c5f7cd7'     >       [Returned](/domain/Returned)     </span>",
+        "clean": "Returned"
+      }
+    ],
+    "edtf": "1984?",
+    "geojson": {
+      "text": "[FeatureCollection (Point)](/map)",
+      "clean": "FeatureCollection (Point)"
+    },
+    "nonlocalized": "RM-001",
+    "number": "42.5",
+    "resource": {
+      "text": "<span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-555555555555'       data-graph-id=''     >       [(unknown)](/resource/eeeeeeee-1111-2222-3333-555555555555)     </span>",
+      "clean": "[Resource:eeeeeeee-1111-2222-3333-555555555555]"
+    },
+    "resources": [
+      {
+        "text": "<span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-555555555555'       data-graph-id=''     >       [(unknown)](/resource/eeeeeeee-1111-2222-3333-555555555555)     </span>",
+        "clean": "[Resource:eeeeeeee-1111-2222-3333-555555555555]"
+      },
+      {
+        "text": "<span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-444444444444'       data-graph-id=''     >       [(unknown)](/resource/eeeeeeee-1111-2222-3333-444444444444)     </span>",
+        "clean": "[Resource:eeeeeeee-1111-2222-3333-444444444444]"
+      }
+    ],
+    "string": "Ráth",
+    "url": {
+      "text": "[Example](https://example.org)",
+      "clean": "https://example.org"
+    }
+  },
+  "flat": "  * <span class='node-type'>Probe</span> &rarr;\n    * <span class='node-name'>[boolean](/node/boolean)</span> <span class='node-alias'>[*boolean*]</span>: <span class='node-value'>Yes</span>\n    * <span class='node-name'>[concept](/node/concept)</span> <span class='node-alias'>[*concept*]</span>: <span class='node-value'><span       class='alizarin-concept-value' data-id='9c1cd7cb-74af-51fe-8226-b80a59d1c1cc'       data-concept-id='3010ab13-c542-5833-8961-b904e33352b3'       data-concept-ref=''     >       Fort     </span></span>\n    * <span class='node-name'>[concepts](/node/concepts)</span> <span class='node-alias'>[*concepts*]</span>: <span class='node-value'><span       class='alizarin-concept-value' data-id='9c1cd7cb-74af-51fe-8226-b80a59d1c1cc'       data-concept-id='3010ab13-c542-5833-8961-b904e33352b3'       data-concept-ref=''     >       Fort     </span>, <span       class='alizarin-concept-value' data-id='55636b71-cfd7-5837-ac9b-180aa21f9ea4'       data-concept-id='a1ae6abd-fcb8-5eba-aa3a-c9a22a074e3a'       data-concept-ref=''     >       Ringfort     </span></span>\n    * <span class='node-name'>[date](/node/date)</span> <span class='node-alias'>[*date*]</span>: <span class='node-value'><time datetime='2020-01-31T00:00:00.000Z'>       2020-01-31T00:00:00.000Z     </time></span>\n    * <span class='node-name'>[domain](/node/domain)</span> <span class='node-alias'>[*domain*]</span>: <span class='node-value'><span       class='alizarin-domain-value' data-id='6dbde4c3-eeab-4fab-9106-718af3bba238'     >       Accepted     </span></span>\n    * <span class='node-name'>[domains](/node/domains)</span> <span class='node-alias'>[*domains*]</span>: <span class='node-value'><span       class='alizarin-domain-value' data-id='6dbde4c3-eeab-4fab-9106-718af3bba238'     >       Accepted     </span>, <span       class='alizarin-domain-value' data-id='7c10f127-3358-4cc9-b4df-75cd6c5f7cd7'     >       Returned     </span></span>\n    * <span class='node-name'>[edtf](/node/edtf)</span> <span class='node-alias'>[*edtf*]</span>: <span class='node-value'>1984?</span>\n    * <span class='node-name'>[geojson](/node/geojson)</span> <span class='node-alias'>[*geojson*]</span>: <span class='node-value'>{\"features\":[{\"geometry\":{\"coordinates\":[-6.26,53.35],\"type\":\"Point\"},\"properties\":{},\"type\":\"Feature\"}],\"type\":\"FeatureCollection\"}</span>\n    * <span class='node-name'>[nonlocalized](/node/nonlocalized)</span> <span class='node-alias'>[*nonlocalized*]</span>: <span class='node-value'>RM-001</span>\n    * <span class='node-name'>[number](/node/number)</span> <span class='node-alias'>[*number*]</span>: <span class='node-value'>42.5</span>\n    * <span class='node-name'>[resource](/node/resource)</span> <span class='node-alias'>[*resource*]</span>: <span class='node-value'><span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-555555555555'       data-graph-id=''     >       (unknown)     </span></span>\n    * <span class='node-name'>[resources](/node/resources)</span> <span class='node-alias'>[*resources*]</span>: <span class='node-value'><span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-555555555555'       data-graph-id=''     >       (unknown)     </span>, <span       class='alizarin-resource-instance alizarin-related-resource' data-id='eeeeeeee-1111-2222-3333-444444444444'       data-graph-id=''     >       (unknown)     </span></span>\n    * <span class='node-name'>[string](/node/string)</span> <span class='node-alias'>[*string*]</span>: <span class='node-value'>Ráth</span>\n    * <span class='node-name'>[url](/node/url)</span> <span class='node-alias'>[*url*]</span>: <span class='node-value'>[Example](https://example.org)</span>"
+}

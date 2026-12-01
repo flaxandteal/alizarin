@@ -392,6 +392,11 @@ export declare function generateValueUuid(conceptId: string, value: string, lang
 /** Labels (language to text) as the deterministic string ids are made from: core's. */
 export declare function labelsToDeterministicString(labels: Record<string, string>): string
 /**
+ * The markdown renderers' markup for one value (`{kind, ...}`): core's
+ * `{text, clean}`, as WASM and Python give it.
+ */
+export declare function renderMarkdownFragment(inputJson: string): any
+/**
  * How the ORM names a field: core's `describe_field` (`"<model> - <node
  * name>"`, a list's in brackets), as WASM and Python give it.
  */

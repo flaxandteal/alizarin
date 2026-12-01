@@ -200,6 +200,13 @@ def routes():
 
     out.append(("ResourceModelWrapper.as_tree", "model:asTree", model_as_tree))
 
+    def markdown_fragments():
+        from alizarin.alizarin import render_markdown_fragment
+
+        return [render_markdown_fragment(json.dumps(i)) for i in load("markdown-fragments.json")]
+
+    out.append(("render_markdown_fragment", "markdown:fragments", markdown_fragments))
+
     def model_permissions():
         # Deny by default, a grouping node's alias and the root, as core's;
         # then back to allow-all for the routes after.

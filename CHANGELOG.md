@@ -8,6 +8,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- Python renderers (`alizarin.renderers`): `MarkdownRenderer`,
+  `FlatMarkdownRenderer`, `Renderer`, `Cleanable`, as TS's, with snake_case
+  callbacks that may be sync or async. Both ORMs take each value's markup
+  from core (`render_markdown_fragment` on every binding), so they give the
+  same text. Shared expectations in `tests/data/view-models/rendered.json`
+  and a golden route `markdown:fragments`.
 - Card traversal on both ORMs: `traversalMode = 'card'` (Python
   `traversal_mode = "card"`) makes the root view model a `RootCardViewModel`.
   A resource is then read by its cards, by slug, then by widget node alias.
@@ -102,6 +108,21 @@ but their own tests. Each can come back, on both ORMs, if anyone needs it.
   are marked `@internal`. They remain, for the ORM's own classes.
 
 ### Fixed
+- `SemanticViewModel.toObject()` threw on NAPI (`childValuesMap.entries is
+  not a function`): NAPI's `getAllSemanticChildValues` gives JSON, not a
+  `Map` of live values. It fetches each child live, as a single child is.
+  `render()` on a renderer, which goes through it, failed on NAPI too.
+- Markdown renderers:
+  - A URL linked to its own label (`[Example](Example)`); it links to its
+    address now.
+  - A concept's `data-concept-ref` had a stray `$` (`'$null'`, or `'$<source>'`);
+    it is the source, or empty.
+  - A block's keys followed the order their values finished rendering in;
+    they keep the block's order.
+  - In `FlatMarkdownRenderer`, a value that isn't text (a GeoJSON without
+    a URL) printed as `[object Object]`; it prints as JSON.
+  - A resource reference's `staticStore` metadata lookup, which never
+    affected the output (it came after the text), is gone.
 - `serializeRootCards` and `serializeCard`, on every binding, lost the tiles
   of any nodegroup an edit had changed: they read core's pseudo cache, which
   an edit trims. They rebuild those entries from the tiles first

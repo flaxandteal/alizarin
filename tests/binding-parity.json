@@ -5625,6 +5625,17 @@
         ]
       ]
     },
+    "render_markdown_fragment": {
+      "wasm": "renderMarkdownFragment",
+      "napi": "renderMarkdownFragment",
+      "python": "render_markdown_fragment",
+      "params": [
+        [
+          "input_json",
+          false
+        ]
+      ]
+    },
     "resource_lifecycle_state": {
       "wasm": "resourceLifecycleState",
       "napi": "resourceLifecycleState",

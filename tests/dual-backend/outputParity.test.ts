@@ -38,6 +38,7 @@ import {
   createResourceRegistry,
   createInstanceWrapperForModel,
   parseStaticResources,
+  renderMarkdownFragment,
   createStaticResourceFromSummary,
   summaryToMetadata,
   tilesToTree,
@@ -475,6 +476,11 @@ function routes(): [string, string, () => any][] {
   ]);
   out.push(["resolvePath", "resolve_path:part", () => createInstanceWrapperForModel(graph.graphid).resolvePath("part")]);
   out.push(["ResourceModelWrapper.asTree", "model:asTree", () => model.asTree()]);
+  out.push([
+    "renderMarkdownFragment",
+    "markdown:fragments",
+    () => JSON.parse(read("markdown-fragments.json")).map((input: any) => renderMarkdownFragment(input)),
+  ]);
   out.push([
     "instance wrapper toJson",
     "instance:toJson",

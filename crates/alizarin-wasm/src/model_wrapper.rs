@@ -611,6 +611,15 @@ impl WASMResourceModelWrapper {
     }
 }
 
+/// The markdown renderers' markup for one value (`{kind, ...}`): core's
+/// `{text, clean}`, as NAPI and Python give it.
+#[wasm_bindgen(js_name = renderMarkdownFragment)]
+pub fn render_markdown_fragment(input_json: &str) -> Result<JsValue, JsValue> {
+    let fragment = alizarin_core::markdown::render_fragment_from_json(input_json)
+        .map_err(|e| JsValue::from_str(&e))?;
+    crate::js_json::to_value(&fragment).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
 /// How the ORM names a field: core's `describe_field` (`"<model> - <node
 /// name>"`, a list's in brackets), as NAPI and Python give it.
 #[wasm_bindgen(js_name = describeField)]

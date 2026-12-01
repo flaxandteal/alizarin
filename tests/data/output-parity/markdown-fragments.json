@@ -1,0 +1,16 @@
+[
+  {"kind": "url", "text": "Example", "href": "https://example.org"},
+  {"kind": "domain_value", "id": "6dbde4c3-eeab-4fab-9106-718af3bba238", "text": "Accepted", "url": null, "clean": "Accepted"},
+  {"kind": "domain_value", "id": "6dbde4c3-eeab-4fab-9106-718af3bba238", "text": "Accepted", "url": " /domain/a ", "clean": "Accepted"},
+  {"kind": "date", "text": "2020-01-31T00:00:00.000Z"},
+  {"kind": "concept_value", "id": "9c1cd7cb-74af-51fe-8226-b80a59d1c1cc", "text": "Fort", "url": null, "concept_id": null, "concept_source": null, "clean": "Fort"},
+  {"kind": "concept_value", "id": "9c1cd7cb-74af-51fe-8226-b80a59d1c1cc", "text": "Fort", "url": "/concept/fort", "concept_id": "3010ab13-c542-5833-8961-b904e33352b3", "concept_source": "http://example.org/fort", "clean": "Fort"},
+  {"kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-555555555555", "graph_id": "", "title": "Dún", "url": null, "clean": "[Place:eeeeeeee-1111-2222-3333-555555555555]"},
+  {"kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-555555555555", "graph_id": "0a0a0a0a-0000-4000-8000-000000000000", "title": "Dún", "url": "/resource/e", "clean": "[Place:eeeeeeee-1111-2222-3333-555555555555]"},
+  {"kind": "geojson", "label": "FeatureCollection (Point)", "url": "/map"},
+  {"kind": "flat_semantic", "node_name": "Probe", "entries": [
+    {"name": "Name", "url": "/node/name", "alias": "name", "value": "Ráth"},
+    {"name": "Notes", "url": null, "alias": "notes", "value": "first line\nsecond line"}
+  ]},
+  {"kind": "flat_semantic", "node_name": "Empty", "entries": []}
+]

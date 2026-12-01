@@ -105,6 +105,10 @@ A card is named by its slug (its English name, lowercased, other characters as `
 | `EDTFViewModel` | `edtf` |
 | `UrlViewModel` | `url` |
 
+### Renderers
+
+`renderers.MarkdownRenderer` renders a resource as markdown with inline HTML (`await renderer.render(resource)`), taking optional callbacks for each kind of value's link (`conceptValueToUrl`, `domainValueToUrl`, `resourceReferenceToUrl`, `geojsonToUrl`, `dateToText`). `FlatMarkdownRenderer` lists each node by name and alias (`nodeToUrl`). A rendered value is a `Cleanable`: its markdown, with the plain text as `__clean`. The markup is core's, so Python's `alizarin.renderers` gives the same text.
+
 ### Utilities
 
 | Function | Description |

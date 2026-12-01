@@ -50,7 +50,10 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
       values the node view models on each instance's tile, editable;
       scenario `card-traversal.json`. Found and fixed on the way: card
       serialisation lost edited nodegroups' tiles.
-- [ ] TS's renderers (used by starches, coral-hav) to Python, through core.
+- [x] TS's renderers (used by starches, coral-hav) to Python, through core:
+      core's `markdown` makes the markup, each ORM walks its view models;
+      shared expectations in `tests/data/view-models/rendered.json`. Found
+      on the way: TS's `toObject` threw on NAPI.
 - [ ] Python's ORM to take core's pseudo lists and inners, as TS does
       (`set_inner`, `add_value` gaps from 1).
 - [x] Scheduled removals, done now by the rule (unused by any consumer or

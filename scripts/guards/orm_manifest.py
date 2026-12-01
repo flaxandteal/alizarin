@@ -63,10 +63,6 @@ ECO_CARD_INFO = (
     "ecosystem: a card's own details: TS's `$card` (`$cards` on the root), Python's `_card` (`_cards`), "
     "as the resource view model's `$`/`_i`, so no node alias clashes with them"
 )
-GAP_RENDERERS = (
-    "gap: TS's text renderers (js/renderers.ts), used by consumers, have no Python counterpart; to bring "
-    "through core (tidyup-plan 2)"
-)
 ECO_INTERNAL_TS = "ecosystem: internal to the TS ORM, not exported from js/main.ts"
 
 # Reasons for one-sided items: ("class:<TS or Python name>" or
@@ -76,8 +72,6 @@ REASONS = [
     ("class:ArchesClient*", {"python": ECO_CLIENT}),
     ("class:GraphResult", {"python": ECO_CLIENT}),
     ("class:StaticStore", {"python": ECO_STORE_TS}),
-    ("class:*Renderer", {"python": GAP_RENDERERS}),
-    ("class:Cleanable", {"python": GAP_RENDERERS}),
     ("class:CardComponent", {"python": ECO_INTERNAL_TS}),
     ("class:Widget", {"python": ECO_INTERNAL_TS}),
     ("class:ConfigurationOptions", {"python": ECO_INTERNAL_TS}),

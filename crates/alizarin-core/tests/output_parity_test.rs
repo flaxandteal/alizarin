@@ -677,6 +677,19 @@ fn outputs() -> BTreeMap<String, String> {
         );
     }
 
+    // The markdown renderers' markup for each kind of value.
+    {
+        let inputs: Vec<serde_json::Value> =
+            serde_json::from_str(&read("markdown-fragments.json")).unwrap();
+        let fragments: Vec<_> = inputs
+            .iter()
+            .map(|input| {
+                alizarin_core::markdown::render_fragment_from_json(&input.to_string()).unwrap()
+            })
+            .collect();
+        put("markdown:fragments".into(), canonical(&fragments));
+    }
+
     // A deny-by-default model's effective permissions after rules keyed by a
     // grouping node's alias (a conditional) and the root: the default fills
     // the other nodegroup.

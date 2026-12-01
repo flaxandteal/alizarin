@@ -1,5 +1,5 @@
-import { staticStore } from "./staticStore.ts"
 import { PseudoList } from "./pseudos.ts"
+import { renderMarkdownFragment } from "./backend.ts"
 import { UrlViewModel, DateViewModel, ResourceInstanceViewModel, DomainValueViewModel, ConceptValueViewModel, NonLocalizedStringViewModel, StringViewModel, SemanticViewModel, BooleanViewModel, NumberViewModel, GeoJSONViewModel } from './viewModels';
 
 class Cleanable extends String {
@@ -128,14 +128,10 @@ class Renderer extends BaseRenderer {
   }
 
   renderBlock(block: {[key: string]: string} | {[key: string]: string}[], depth: number): any {
-    const renderedBlock: {[key: string]: any} = {};
-    const promises: Promise<void>[] = [];
-    for (const [key, value] of Object.entries(block)) {
-      promises.push(
-        this.renderValue(value, depth + 1).then((val: any) => { renderedBlock[key] = val; })
-      );
-    }
-    return Promise.all(promises).then(() => renderedBlock);
+    // Keys keep the block's order, not the order their values finish rendering in.
+    return Promise.all(
+      Object.entries(block).map(([key, value]) => this.renderValue(value, depth + 1).then((val: any) => [key, val]))
+    ).then(Object.fromEntries);
   }
 
   async renderArray(value: any, depth: number): Promise<any> {
@@ -171,82 +167,57 @@ class MarkdownRenderer extends Renderer {
     this.renderExtension = callbacks.extensionToMarkdown;
   }
 
-  async renderUrl(value: UrlViewModel, _depth: number): Promise<any> {
-    const text = `[${value}](${value})`;
+  /** Core's markup for a value (`{kind, ...}`), as a Cleanable. */
+  private fragment(input: {[key: string]: any}): Cleanable {
+    const { text, clean } = renderMarkdownFragment(input);
     const wrapper = new Cleanable(text);
-    wrapper.__clean = value.href();
+    wrapper.__clean = clean;
     return wrapper;
+  }
+
+  async renderUrl(value: UrlViewModel, _depth: number): Promise<any> {
+    return this.fragment({ kind: 'url', text: `${value}`, href: value.href() });
   }
 
   override async renderDomainValue(domainValue: DomainValueViewModel, _: number): Promise<any> {
     const value = await domainValue.getValue();
     const url = this.domainValueToUrl ? await this.domainValueToUrl(domainValue): null;
-    const text = url ? `[${value.toString()}](${url.trim()})` : value.toString();
-    const wrapper = new Cleanable(`
-    <span
-      class='alizarin-domain-value' data-id='${value.id}'
-    >
-      ${text}
-    </span>`.replace(/\n/g, ' ').trim());
-    wrapper.__clean = domainValue.toString();
-    return wrapper;
+    return this.fragment({
+      kind: 'domain_value', id: value.id, text: value.toString(), url: url || null,
+      clean: domainValue.toString(),
+    });
   }
 
   override async renderDate(date: DateViewModel, _: number): Promise<any> {
     const value = await date;
     const text = this.dateToText ? await this.dateToText(value): value.toISOString();
-    const wrapper = new Cleanable(`
-    <time datetime='${text}'>
-      ${text}
-    </time>`.replace(/\n/g, ' ').trim());
-    wrapper.__clean = text;
-    return wrapper;
+    return this.fragment({ kind: 'date', text });
   }
 
   override async renderConceptValue(conceptValue: ConceptValueViewModel, _: number): Promise<any> {
     const value = await conceptValue.getValue();
     const url = this.conceptValueToUrl ? await this.conceptValueToUrl(conceptValue): null;
-    const text = url ? `[${value.value}](${url.trim()})` : value.value;
-    const wrapper = new Cleanable(`
-    <span
-      class='alizarin-concept-value' data-id='${value.id}'
-      data-concept-id='${value.__concept ? value.__concept.id : ""}'
-      data-concept-ref='$${value.__concept ? value.__concept.source : ""}'
-    >
-      ${text}
-    </span>`.replace(/\n/g, ' ').trim());
-    wrapper.__clean = conceptValue.toString();
-    return wrapper;
+    return this.fragment({
+      kind: 'concept_value', id: value.id, text: value.value, url: url || null,
+      concept_id: value.__concept?.id ?? null, concept_source: value.__concept?.source ?? null,
+      clean: conceptValue.toString(),
+    });
   }
 
   override async renderResourceReference(rivm: ResourceInstanceViewModel<any>, _: number): Promise<any> {
     const value = await rivm.forJson(false);
     const url = this.resourceReferenceToUrl ? await this.resourceReferenceToUrl(rivm): null;
-    let title = value.title || value.type || 'Resource';
-    const text = url ? `[${title}](${url.trim()})` : title;
-    const resourceMetadata = await staticStore.getMeta(value.id);
-    if (resourceMetadata) {
-      title = resourceMetadata.name;
-    }
-    const wrapper = new Cleanable(`
-    <span
-      class='alizarin-resource-instance alizarin-related-resource' data-id='${value.id}'
-      data-graph-id='${value.graphId}'
-    >
-      ${text}
-    </span>`.replace(/\n/g, ' ').trim());
-    wrapper.__clean = rivm.toString();
-    return wrapper;
+    return this.fragment({
+      kind: 'resource_reference', id: value.id, graph_id: value.graphId ?? '',
+      title: value.title || value.type || 'Resource', url: url || null, clean: rivm.toString(),
+    });
   }
 
   override async renderGeoJSON(geojson: GeoJSONViewModel, _depth: number): Promise<any> {
     const label = geojson.toString();
     const url = this.geojsonToUrl ? await this.geojsonToUrl(geojson) : null;
     if (url) {
-      const text = `[${label}](${url})`;
-      const wrapper = new Cleanable(text);
-      wrapper.__clean = label;
-      return wrapper;
+      return this.fragment({ kind: 'geojson', label, url });
     }
     return await geojson.forJson();
   }
@@ -259,28 +230,17 @@ class FlatMarkdownRenderer extends MarkdownRenderer {
     const nodes = Object.fromEntries(
       childAliases.map(alias => [alias, vm.__parentWkri.$.model.getNodeObjectFromAlias(alias)])
     );
-    return super.renderSemantic(vm, depth).then(async block => {
-      const text = [
-        `* <span class='node-type'>${vm.__node.name}</span> &rarr;`,
-        ...Object.entries(await block).map(([key, value]) => {
-          const node = nodes[key];
-          let nodeName = node.name;
-          if (this.nodeToUrl) {
-            nodeName = `[${node.name}](${this.nodeToUrl(node)})`;
-          }
-          if ((typeof value == 'string' || value instanceof String) && value.indexOf('\n') != -1) {
-            return `  * <span class='node-name'>${nodeName}</span> <span class='node-alias'>[*${node.alias}*]</span>:<span class='node-value'>\n${value.split('\n').map(x => `    ${x}`).join('\n')}\n    </span>`;
-          } else {
-            return `  * <span class='node-name'>${nodeName}</span> <span class='node-alias'>[*${node.alias}*]</span>: <span class='node-value'>${value}</span>`;
-          }
-        }).join('\n').split('\n')
-      ];
-      if (text[1] == '') {
-        text[0] += `<span class='node-empty'>&lt;empty&gt;</span>`;
-        text.pop();
-      }
-      return text.map(line => `  ${line}`).join('\n');
+    const block = await super.renderSemantic(vm, depth);
+    const entries = Object.entries(block).map(([key, value]: [string, any]) => {
+      const node: any = nodes[key];
+      return {
+        name: node.name, url: this.nodeToUrl ? this.nodeToUrl(node) : null, alias: node.alias,
+        // Text as is; anything else (a GeoJSON without a URL) as JSON.
+        value: value === null || typeof value === 'string' || value instanceof String || typeof value !== 'object'
+          ? `${value}` : JSON.stringify(value),
+      };
     });
+    return renderMarkdownFragment({ kind: 'flat_semantic', node_name: vm.__node.name, entries }).text;
   }
 
   override async renderArray(value: any, depth: number): Promise<any> {

@@ -68,6 +68,8 @@ delta = place.commit()         # {"upserted": [...tiles], "removed": [...tile id
 
 A resource can also be read by its cards, the shape the Arches UI shows. Set `place._i.traversal_mode = "card"`, and the root view model is a `RootCardViewModel`: `await root.name.name` reads the Name card's `name` widget, a multi-valued card is a list of instances, and assigning a widget (`root.name.name = "Dún"`) records the same edit as by node. A card's own details are `_card`. As in JS/TS (`traversalMode`, `$card`).
 
+A resource renders as markdown as in JS/TS, with the same text (the markup is core's): `await MarkdownRenderer(concept_value_to_url=...).render(place)` from `alizarin.renderers`, or `FlatMarkdownRenderer(node_to_url=...)`. Callbacks may be sync or async; a rendered value is a `Cleanable` string whose plain text is `getattr(value, "__clean")`.
+
 ## Resource lifecycles
 
 `resource_lifecycle_state(resource_json, lifecycle_json)` resolves a resource's state, and `transition_resource_lifecycle(resource_json, lifecycle_json, target, strict=True)` returns a transition record and event. Both take JSON strings; see [Resource lifecycles](/docs/lifecycles).

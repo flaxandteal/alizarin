@@ -1800,6 +1800,15 @@ pub fn labels_to_deterministic_string(labels: HashMap<String, String>) -> String
     alizarin_core::rdm_namespace::labels_to_deterministic_string(&labels)
 }
 
+/// The markdown renderers' markup for one value (`{kind, ...}`): core's
+/// `{text, clean}`, as WASM and Python give it.
+#[napi]
+pub fn render_markdown_fragment(input_json: String) -> Result<serde_json::Value> {
+    let fragment = alizarin_core::markdown::render_fragment_from_json(&input_json)
+        .map_err(napi::Error::from_reason)?;
+    serde_json::to_value(fragment).map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
 /// How the ORM names a field: core's `describe_field` (`"<model> - <node
 /// name>"`, a list's in brackets), as WASM and Python give it.
 #[napi]

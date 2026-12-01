@@ -697,6 +697,12 @@ export function describeFieldGroup(
   return module.describeFieldGroup(modelName, nodeName, nodegroupName, list);
 }
 
+/** The markdown renderers' markup for one value (`{kind, ...}`): core's, on either backend. */
+export function renderMarkdownFragment(input: {[key: string]: any}): { text: string; clean: string } {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.renderMarkdownFragment(JSON.stringify(input));
+}
+
 /**
  * Trees to tiles, and resource merging, by core on either backend, against
  * registered graph `graphId` (`registerGraph`), with the arguments and

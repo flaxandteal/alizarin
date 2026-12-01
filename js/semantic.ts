@@ -139,7 +139,8 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
 
     // Step 3: Get all child values in a single sync batch call (no async boundary crossings)
     const t3 = performance.now();
-    const childValuesMap: Map<string, any> = wasmWrapper.getAllSemanticChildValues(
+    // A Map from WASM, an object from NAPI.
+    const childValues: Map<string, any> | Record<string, any> = wasmWrapper.getAllSemanticChildValues(
       this.__tile?.tileid || null,
       this.__node.nodeid,
       this.__node.nodegroup_id || null,
@@ -151,7 +152,17 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     // Use Promise.all to batch all getValue() calls - reduces promise callback overhead
     const t4 = performance.now();
     const wrappedChildren: Array<[string, any]> = [];
-    for (const [alias, rustValue] of childValuesMap.entries()) {
+    // NAPI's are JSON snapshots, which the ORM can't wrap: each present child
+    // is fetched live, as a single child is.
+    const childEntries = childValues instanceof Map
+      ? childValues.entries()
+      : Object.entries(childValues).map(([alias, snapshot]) => [
+        alias,
+        snapshot === null ? null : wasmWrapper.getSemanticChildValue(
+          this.__tile?.tileid || null, this.__node.nodeid, this.__node.nodegroup_id || null, alias,
+        ),
+      ] as [string, any]);
+    for (const [alias, rustValue] of childEntries) {
       if (rustValue === null || rustValue === undefined) {
         continue;
       }

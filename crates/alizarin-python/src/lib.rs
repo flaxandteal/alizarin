@@ -594,6 +594,16 @@ fn construct_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResul
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
+/// The markdown renderers' markup for one value (`{kind, ...}`): core's
+/// `{text, clean}`, as WASM and NAPI give it.
+#[pyfunction]
+fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<PyObject> {
+    let fragment = alizarin_core::markdown::render_fragment_from_json(input_json)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+    pythonize::pythonize(py, &fragment)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
+
 /// How the ORM names a field: core's `describe_field` ("<model> - <node
 /// name>", a list's in brackets), as WASM and NAPI give it.
 #[pyfunction]
@@ -2567,6 +2577,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compare_nodes, m)?)?;
     m.add_function(wrap_pyfunction!(number_display, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field, m)?)?;
+    m.add_function(wrap_pyfunction!(render_markdown_fragment, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;
     m.add_function(wrap_pyfunction!(summary_to_metadata, m)?)?;
