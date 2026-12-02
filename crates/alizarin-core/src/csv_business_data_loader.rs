@@ -881,6 +881,27 @@ pub fn build_resources_from_business_csv_with_context(
             }
         }
 
+        // A child's tile hangs from its parent's, so every ancestor of a
+        // nodegroup with data gets an empty tile if it has none, as tree-to-tiles
+        // writes one: otherwise the child would be an orphan no read can place.
+        let with_data: Vec<(String, usize)> = ng_data
+            .iter()
+            .map(|(ng_id, entries)| (ng_id.clone(), entries.first().map_or(0, |(line, _)| *line)))
+            .collect();
+        for (ng_id, line) in with_data {
+            let mut current = ng_id.as_str();
+            for _ in 0..ng_parent.len() {
+                let Some(parent) = ng_parent.get(current) else {
+                    break;
+                };
+                if ng_data.contains_key(parent) {
+                    break;
+                }
+                ng_data.insert(parent.clone(), vec![(line, TileData::new())]);
+                current = parent;
+            }
+        }
+
         // Check for errors before building tiles
         if diagnostics
             .iter()
@@ -1419,10 +1440,9 @@ john-1,John Smith";
         );
     }
 
-    /// Four levels of nesting: every child tile must point at its parent's tile,
-    /// and output must be identical however the HashMaps happen to iterate.
-    #[test]
-    fn test_deeply_nested_parent_links_and_order_are_stable() {
+    /// Four nested semantic nodes, `lvl1` (n) > `lvl2` (n) > `lvl3` (n) > `lvl4`
+    /// (1), each with one string, `v1`..`v4`.
+    fn nested_graph() -> (StaticGraph, Vec<SkosCollection>) {
         const C: &str = "http://www.cidoc-crm.org/cidoc-crm/";
         let row = |parent: &str, alias: &str, datatype: &str, card: &str| {
             format!("{parent},{alias},{alias},{datatype},{card},{C}E1,{C}P1,,,,,,")
@@ -1439,14 +1459,47 @@ john-1,John Smith";
             row("lvl4", "v4", "string", "1"),
         ]
         .join("\n");
-        let (graph, collections) = build_graph_from_model_csvs(
+        build_graph_from_model_csvs(
             &format!("name,ontology_class,author,description,is_resource\nP,{C}E21_Person,,,true"),
             &nodes,
             None,
             "https://example.org/test",
             MutatorOptions::default(),
         )
-        .unwrap();
+        .unwrap()
+    }
+
+    /// Each tile's parent tile is in the resource and of its parent nodegroup.
+    fn assert_parent_links(graph: &StaticGraph, tiles: &[StaticTile]) {
+        let ng_parent: HashMap<&str, &str> = graph
+            .nodegroups
+            .iter()
+            .filter_map(|ng| Some((ng.nodegroupid.as_str(), ng.parentnodegroup_id.as_deref()?)))
+            .collect();
+        let tile_ng: HashMap<&str, &str> = tiles
+            .iter()
+            .map(|t| (t.tileid.as_deref().unwrap(), t.nodegroup_id.as_str()))
+            .collect();
+        for tile in tiles {
+            let expected_parent_ng = ng_parent.get(tile.nodegroup_id.as_str()).copied();
+            let actual_parent_ng = tile.parenttile_id.as_deref().map(|p| {
+                *tile_ng
+                    .get(p)
+                    .expect("parenttile_id must name a tile in the resource")
+            });
+            assert_eq!(
+                actual_parent_ng, expected_parent_ng,
+                "tile {:?}",
+                tile.tileid
+            );
+        }
+    }
+
+    /// Four levels of nesting: every child tile must point at its parent's tile,
+    /// and output must be identical however the HashMaps happen to iterate.
+    #[test]
+    fn test_deeply_nested_parent_links_and_order_are_stable() {
+        let (graph, collections) = nested_graph();
         let csv = "ResourceID,v1,v2,v3,v4\nr0,a,b,c,d\nr0,e,f,g,h";
 
         let build = || {
@@ -1469,33 +1522,39 @@ john-1,John Smith";
         }
 
         let tiles = build().remove(0).tiles.unwrap();
-        let ng_parent: HashMap<&str, &str> = graph
-            .nodegroups
-            .iter()
-            .filter_map(|ng| Some((ng.nodegroupid.as_str(), ng.parentnodegroup_id.as_deref()?)))
-            .collect();
-        let tile_ng: HashMap<&str, &str> = tiles
-            .iter()
-            .map(|t| (t.tileid.as_deref().unwrap(), t.nodegroup_id.as_str()))
-            .collect();
         assert!(
             tiles.len() > 3,
             "expected tiles at every level, got {}",
             tiles.len()
         );
-        for tile in &tiles {
-            let expected_parent_ng = ng_parent.get(tile.nodegroup_id.as_str()).copied();
-            let actual_parent_ng = tile.parenttile_id.as_deref().map(|p| {
-                *tile_ng
-                    .get(p)
-                    .expect("parenttile_id must name a tile in the resource")
-            });
-            assert_eq!(
-                actual_parent_ng, expected_parent_ng,
-                "tile {:?}",
-                tile.tileid
-            );
-        }
+        assert_parent_links(&graph, &tiles);
+    }
+
+    /// A row filling only the deepest nodegroup still gets a tile at every
+    /// level above it, each empty, so the child isn't an orphan.
+    #[test]
+    fn test_a_child_only_row_gets_its_ancestors_tiles() {
+        let (graph, collections) = nested_graph();
+        let resources = build_resources_from_business_csv(
+            "ResourceID,v4\nr0,d",
+            &graph,
+            &collections,
+            BusinessDataCsvOptions {
+                strict_concepts: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let tiles = resources[0].tiles.as_ref().unwrap();
+        // `lvl4`, cardinality 1, shares `lvl3`'s nodegroup.
+        assert_eq!(graph.nodegroups.len(), 3);
+        assert_eq!(tiles.len(), 3, "a tile per nodegroup: {tiles:#?}");
+        assert_eq!(
+            tiles.iter().filter(|t| t.data.is_empty()).count(),
+            2,
+            "the two ancestors' tiles are empty"
+        );
+        assert_parent_links(&graph, tiles);
     }
 
     #[test]

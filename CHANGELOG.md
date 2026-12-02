@@ -26,6 +26,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   and Python gave the list's repr (`['a', 'b']`).
 - **Breaking** (Python): `create_pseudo_list` returns a list without Rust
   backing. Lists backed by core come from core.
+- Business data from CSV gives every nodegroup above one with data a tile,
+  empty if it has no cells, as tree-to-tiles does (PARITY-RESEARCH B-13).
+  Before, a row filling a child nodegroup but not its parent made a child
+  tile with no parent tile, which the ORM couldn't reach.
 
 ### Removed
 - **Breaking** (Python): `RustPseudoList(alias, is_single)`,
