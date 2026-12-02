@@ -76,8 +76,15 @@ Decided 1 Dec 2026:
       parameter (nothing passes it). Done further: `getChildren` and
       `getLength` could only give `[]` and 0, so both went.
 - [ ] One child-matching rule (`matches_semantic_child` vs `entry_matches`):
-      measure first, both rules over every fixture and RM's bench data, then
-      choose, with the behaviour change written down.
+      measured (B-13): they differ only on empty children, and visibly only
+      where a group has no tiles (the tree's blank `[{}]`/`{}`, which Arches
+      never writes). The blanks also carry orphaned child tiles, which the
+      CSV loader and permission filtering make. Decided 2 Dec 2026, in order:
+  - [ ] The CSV business-data loader makes the ancestor tiles.
+  - [ ] A tile dropped for permissions takes its subtree with it
+        (tree→tiles, `prune_to_permitted`).
+  - [ ] Reads warn on orphans (error when strict); the placeholders go, so an
+        empty group is `[]`/`None` in every tree, with an output-parity case.
 - [x] Which release the removals land in: they shipped in alpha.152/153.
 - [x] J-1: `latest` stays as it is until 2.0 is stable; 2.0 installs with
       `@alpha`, as the docs say. (Reconsidered: moving `latest` to alphas
