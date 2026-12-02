@@ -79,8 +79,10 @@ Decided 1 Dec 2026:
       measure first, both rules over every fixture and RM's bench data, then
       choose, with the behaviour change written down.
 - [x] Which release the removals land in: they shipped in alpha.152/153.
-- [ ] J-1: npm `latest` follows the newest 2.0 alpha on every package, set
-      by the release workflows, with a post-release check.
+- [x] J-1: `latest` stays as it is until 2.0 is stable; 2.0 installs with
+      `@alpha`, as the docs say. (Reconsidered: moving `latest` to alphas
+      would mean publishing as `latest`, since Trusted Publishing can't run
+      `npm dist-tag`, and would call the alphas stable.)
 
 ## 4. Correctness gaps
 
