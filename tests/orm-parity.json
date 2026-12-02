@@ -210,6 +210,10 @@
         {
           "ts": "forJson",
           "python": "for_json"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
         }
       ]
     },
@@ -327,6 +331,10 @@
         {
           "ts": "forJson",
           "python": "for_json"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
         }
       ]
     },
@@ -1085,6 +1093,10 @@
         {
           "ts": "forJson",
           "python": "for_json"
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
         }
       ]
     },

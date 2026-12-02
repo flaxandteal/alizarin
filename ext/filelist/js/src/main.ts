@@ -264,6 +264,11 @@ class FileListViewModel extends Array<FileItemViewModel | Promise<FileItemViewMo
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null)
   _value: Promise<(FileItemViewModel | null)[]> | null = null;
 
+  // Its items' strings, joined with ", " (as every list view model, on every binding).
+  toString(): string {
+    return this.map(v => (v instanceof Promise ? '' : v?.toString() ?? '')).filter(s => s).join(', ');
+  }
+
   async forJson(): Promise<(FileListItemData | null)[] | null> {
     const value = await this._value;
     if (!value) return null;

@@ -231,6 +231,8 @@ class TestReferenceDisplaySerialization:
         # Should preserve as list, not flatten to string
         assert vm is not None
         assert len(vm) == 2
+        # Its string is its items', joined with ", ", as TypeScript's.
+        assert str(vm) == "Hotel/Inn, Picture theatre/Cinema"
 
         # Tile data should have been set as array
         assert node.nodeid in tile.data

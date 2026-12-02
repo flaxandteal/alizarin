@@ -275,6 +275,8 @@ describe("FileList Extension", () => {
 
       assert.isDefined(vm);
       assert.equal(vm.length, 2);
+      // Its string is its items', joined with ", ", as Python's.
+      assert.equal(String(vm), `${vm[0]}, ${vm[1]}`);
     });
 
     test("should handle empty file list", async () => {

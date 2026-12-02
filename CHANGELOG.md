@@ -19,6 +19,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `..Default::default()` and survive the next added field.
 
 ### Changed
+- **Breaking**: a list view model's string is its items' strings, empty
+  ones dropped, joined with `, `, on every binding (PARITY-RESEARCH G-7):
+  concept, domain value and resource instance lists, and the clm and
+  filelist extensions' lists. Before, JS joined with `,` (clm's with `, `)
+  and Python gave the list's repr (`['a', 'b']`).
 - **Breaking** (Python): `create_pseudo_list` returns a list without Rust
   backing. Lists backed by core come from core.
 

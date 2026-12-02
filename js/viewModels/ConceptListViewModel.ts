@@ -11,6 +11,11 @@ export class ConceptListViewModel extends Array implements IViewModel {
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null)
   _value: Promise<(ConceptValueViewModel | null)[]> | null = null;
 
+  // Its items' strings, joined with ", " (as every list view model, on every binding).
+  toString(): string {
+    return this.map(v => v?.toString() ?? '').filter(s => s).join(', ');
+  }
+
   async forJson() {
     const value = await this._value;
     return value ? Promise.all(value.map(async (v) => (v ? v.forJson() : null))) : null;

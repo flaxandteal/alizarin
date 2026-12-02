@@ -70,7 +70,7 @@ off here as they land; finding ids are `PARITY-RESEARCH.md`'s.
 
 Decided 1 Dec 2026:
 
-- [ ] G-7: list view models' string form: core's display join, `, `, on
+- [x] G-7: list view models' string form: core's display join, `, `, on
       every binding, base and extension lists alike.
 - [x] A-4: `getChildren(direct)` is a stub on both sides: remove the
       parameter (nothing passes it). Done further: `getChildren` and

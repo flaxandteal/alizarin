@@ -313,6 +313,8 @@ class TestFileListViewModel:
 
         assert vm is not None
         assert len(vm) == 2
+        # Its string is its items', joined with ", ", as TypeScript's.
+        assert str(vm) == f"{vm[0]}, {vm[1]}"
 
     @pytest.mark.asyncio
     async def test_create_empty_list(self):

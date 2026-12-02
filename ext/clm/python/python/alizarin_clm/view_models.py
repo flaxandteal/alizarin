@@ -265,6 +265,10 @@ class ReferenceListViewModel(list):
         self.__parentPseudo: Optional['IPseudo'] = None
         self._value: Optional[Awaitable[List[Optional[ReferenceValueViewModel]]]] = None
 
+    def __str__(self) -> str:
+        # Its items' strings, joined with ", " (as every list view model, on every binding).
+        return ", ".join(s for s in (str(v) if v is not None else "" for v in self) if s)
+
     def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 
