@@ -87,8 +87,15 @@ Decided 1 Dec 2026:
         counts as permitted. `ensure_nodegroup`'s own per-tile filter
         (`instance_wrapper_core.rs:619`) is still per tile, over tiles the
         load already filtered.
-  - [ ] Reads warn on orphans (error when strict); the placeholders go, so an
-        empty group is `[]`/`None` in every tree, with an output-parity case.
+  - [x] Reads: an empty group is absent from every tree (its placeholder
+        left out); orphans with no `parenttile_id` stay nested under a
+        tile-less group, which the ORM now reaches too (revised: they are
+        real Arches data, B-13); a missing parent tile fails strict
+        tiles→tree. Golden `nested:*`, scenario `nested-groups.json`.
+  - [ ] A load warning for orphans: needs a diagnostics channel on every
+        binding.
+  - [ ] Python's `SemanticViewModel.for_json` doesn't cascade, and its
+        `__str__` returns a coroutine (found on the way).
 - [x] Which release the removals land in: they shipped in alpha.152/153.
 - [x] J-1: `latest` stays as it is until 2.0 is stable; 2.0 installs with
       `@alpha`, as the docs say. (Reconsidered: moving `latest` to alphas

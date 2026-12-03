@@ -80,8 +80,17 @@ async def _str(value):
 READS = {"forJson": _for_json, "str": _str}
 
 
+async def view_model_at(resource, path):
+    """The view model a read path (`location.address.0.full_address`) names:
+    each part an attribute, or a number for one item of a list."""
+    at = resource
+    for segment in path.split("."):
+        at = await resolved(at[int(segment)] if segment.isdigit() else getattr(at, segment))
+    return at
+
+
 async def read(step, resource, node_ids, at):
-    value = await getattr(resource, step["read"])
+    value = await view_model_at(resource, step["read"])
     checks = [key for key in READS if key in step]
     actual = {key: await READS[key](value) for key in checks}
     assert actual == {key: step[key] for key in checks}, at

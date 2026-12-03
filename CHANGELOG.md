@@ -37,6 +37,17 @@ entries is tracked in `PARITY-RESEARCH.md`.
   permitted child kept a `parenttile_id` naming a tile that was gone, and
   every read lost it silently. New: `GraphModelAccess::is_tile_permitted_under`
   and `retain_permitted_tiles` in core.
+- **Breaking**: a group with no tiles is absent from a tree (`toJson`,
+  cascaded `forJson`, `asTree`, tiles-to-tree), as in Arches' own; before,
+  it was a blank `{}` (cardinality 1) or `[{}]` (cardinality n). The ORM
+  still reads it as `None` or `[]` (PARITY-RESEARCH B-13).
+- A tile whose nodegroup's parent has no tile (`parenttile_id` null, as some
+  Arches exports have) is read on the ORM too: the parent group reads as a
+  value with no tile, and the tile under it, where the tree already showed
+  it. Before, the group read as `None` or `[]`.
+- A tile whose `parenttile_id` names a tile the resource doesn't have fails
+  strict tiles-to-trees, naming both; lenient, it is left out, as every read
+  already did. New in core: `orphaned_tiles`.
 
 ### Removed
 - **Breaking** (Python): `RustPseudoList(alias, is_single)`,

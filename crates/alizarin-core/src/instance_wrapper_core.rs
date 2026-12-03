@@ -733,6 +733,11 @@ pub struct ResourceInstanceWrapperCore {
     /// without scanning the nodegroup ([`semantic_child_tiles`](Self::semantic_child_tiles)).
     /// Built on the first read; dropped whenever the tiles change.
     child_tile_index: SharedMut<Option<Arc<ChildTileIndex>>>,
+
+    /// The nodegroups with no tiles that have tiles nested in them, which
+    /// therefore have no parent tile ([`holds_orphans`](Self::holds_orphans)).
+    /// Built on the first read that needs it; dropped whenever the tiles change.
+    orphan_holders: SharedMut<Option<Arc<HashSet<String>>>>,
 }
 
 /// Nodegroup id → [`TilePositions`] of that nodegroup's `nodegroup_index` list.
@@ -753,6 +758,7 @@ impl ResourceInstanceWrapperCore {
             on_load_derived: HashSet::new(),
             tile_source: None,
             child_tile_index: SharedMut::new(None),
+            orphan_holders: SharedMut::new(None),
         }
     }
 
@@ -786,6 +792,9 @@ impl ResourceInstanceWrapperCore {
     fn tiles_changed(&self) {
         if let Ok(mut index) = self.child_tile_index.write() {
             *index = None;
+        }
+        if let Ok(mut holders) = self.orphan_holders.write() {
+            *holders = None;
         }
     }
 
@@ -2054,6 +2063,59 @@ impl ResourceInstanceWrapperCore {
         })
     }
 
+    /// Whether `node`, its nodegroup's grouping node, stands over tiles that
+    /// have no parent tile: its nodegroup has no tiles, but one nested in it
+    /// (at any depth) has. Such tiles hang from a tile-less value for `node`,
+    /// as the tree's synthetic collectors
+    /// (`json_conversion::build_pseudo_cache_from_tiles`) show them.
+    fn holds_orphans(&self, node: &StaticNode, model: &dyn ModelAccess) -> bool {
+        let (Some(nodegroup_id), Some(nodegroups)) =
+            (node.nodegroup_id.as_deref(), model.get_nodegroups())
+        else {
+            return false;
+        };
+        let grouping_node = nodegroups
+            .get(nodegroup_id)
+            .and_then(|ng| ng.grouping_node_id.as_deref())
+            .unwrap_or(nodegroup_id);
+        node.nodeid == grouping_node && self.orphan_holders(nodegroups).contains(nodegroup_id)
+    }
+
+    /// The orphan holders, built from the tiles if they aren't: every
+    /// tile-less nodegroup above a nodegroup with tiles.
+    fn orphan_holders(
+        &self,
+        nodegroups: &HashMap<String, Arc<StaticNodegroup>>,
+    ) -> Arc<HashSet<String>> {
+        let cached = self.orphan_holders.read().ok().and_then(|h| h.clone());
+        if let Some(holders) = cached {
+            return holders;
+        }
+        let tiled = |ng: &str| {
+            self.nodegroup_index
+                .get(ng)
+                .is_some_and(|ids| !ids.is_empty())
+        };
+        let mut holders = HashSet::new();
+        for (nodegroup_id, _) in self.nodegroup_index.iter().filter(|(ng, _)| tiled(ng)) {
+            let mut current = nodegroups.get(nodegroup_id.as_str());
+            for _ in 0..nodegroups.len() {
+                let Some(parent) = current.and_then(|ng| ng.parentnodegroup_id.as_deref()) else {
+                    break;
+                };
+                if !tiled(parent) {
+                    holders.insert(parent.to_string());
+                }
+                current = nodegroups.get(parent);
+            }
+        }
+        let holders = Arc::new(holders);
+        if let Ok(mut cached) = self.orphan_holders.write() {
+            *cached = Some(Arc::clone(&holders));
+        }
+        holders
+    }
+
     /// Get semantic child values for a given parent node and child alias
     pub fn get_semantic_child_value(
         &self,
@@ -2085,15 +2147,21 @@ impl ResourceInstanceWrapperCore {
             }
         }
 
-        // The matching tiles, from the child's nodegroup only, in sortorder.
-        let matching_tiles: Vec<Arc<StaticTile>> = self
+        // The matching tiles, from the child's nodegroup only, in sortorder;
+        // with none, one tile-less value if tiles nested in the child's
+        // nodegroup have no parent tile to hang from (as the tree shows them).
+        let mut matching_tiles: Vec<Option<Arc<StaticTile>>> = self
             .semantic_child_tiles(parent_tile_id, parent_nodegroup_id, child_node)?
             .into_iter()
-            .map(|(_, tile)| Arc::clone(tile))
+            .map(|(_, tile)| Some(Arc::clone(tile)))
             .collect();
 
         if matching_tiles.is_empty() {
-            return Ok(SemanticChildResult::Empty);
+            if parent_tile_id.is_none() && self.holds_orphans(child_node, model) {
+                matching_tiles.push(None);
+            } else {
+                return Ok(SemanticChildResult::Empty);
+            }
         }
 
         // Get edges for child_node_ids
@@ -2112,10 +2180,12 @@ impl ResourceInstanceWrapperCore {
         let values: Vec<PseudoValueCore> = matching_tiles
             .into_iter()
             .map(|tile| {
-                let tile_data = tile.data.get(&child_node.nodeid).cloned();
+                let tile_data = tile
+                    .as_ref()
+                    .and_then(|t| t.data.get(&child_node.nodeid).cloned());
                 PseudoValueCore::from_node_and_tile(
                     Arc::clone(child_node),
-                    Some(tile),
+                    tile,
                     tile_data,
                     Arc::clone(&child_node_ids),
                 )

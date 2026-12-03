@@ -1030,23 +1030,25 @@ where
         }
 
         let child_ctx = ctx.child();
+        // A value to show: not null, and not a tile-less placeholder (for a
+        // nodegroup with no tiles) with nothing under it, which Arches never
+        // writes. A placeholder holding orphaned child tiles is shown.
+        let shown = |v: &V| -> Option<Value> {
+            let json = to_json_generic(v, &child_ctx);
+            let empty_placeholder =
+                v.tile().is_none() && json.as_object().is_some_and(Map::is_empty);
+            (!json.is_null() && !empty_placeholder).then_some(json)
+        };
 
         if pseudo_list.is_single() {
             // Single-cardinality node: serialize as a direct value
-            if let Some(first_value) = matching_values.first() {
-                let json_value = to_json_generic(*first_value, &child_ctx);
-                if !json_value.is_null() {
-                    obj.insert(child_alias.clone(), json_value);
-                }
+            if let Some(json_value) = matching_values.first().and_then(|v| shown(v)) {
+                obj.insert(child_alias.clone(), json_value);
             }
         } else {
             // Multi-cardinality (collector) node: always serialize as array,
             // even with only 1 matching value. Consumers expect array access (e.g. [0]).
-            let arr: Vec<Value> = matching_values
-                .iter()
-                .map(|v| to_json_generic(*v, &child_ctx))
-                .filter(|v| !v.is_null())
-                .collect();
+            let arr: Vec<Value> = matching_values.iter().filter_map(|v| shown(v)).collect();
 
             if !arr.is_empty() {
                 obj.insert(child_alias.clone(), Value::Array(arr));

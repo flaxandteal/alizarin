@@ -1,0 +1,31 @@
+{
+  "resourceinstance": {
+    "descriptors": {"name": "Nested one", "description": "", "map_popup": "", "slug": ""},
+    "graph_id": "0d0d0d0d-0000-4000-8000-000000000001",
+    "legacyid": null,
+    "name": "Nested one",
+    "resourceinstanceid": "0e0e0e0e-0000-4000-8000-000000000001"
+  },
+  "tiles": [
+    {
+      "tileid": "0f0f0f0f-0000-4000-8000-000000000011",
+      "nodegroup_id": "0d0d0d0d-0000-4000-8000-000000000011",
+      "parenttile_id": null,
+      "resourceinstance_id": "0e0e0e0e-0000-4000-8000-000000000001",
+      "sortorder": null,
+      "data": {
+        "0d0d0d0d-0000-4000-8000-000000000011": {"en": {"value": "Fort", "direction": "ltr"}}
+      }
+    },
+    {
+      "tileid": "0f0f0f0f-0000-4000-8000-000000000031",
+      "nodegroup_id": "0d0d0d0d-0000-4000-8000-000000000031",
+      "parenttile_id": null,
+      "resourceinstance_id": "0e0e0e0e-0000-4000-8000-000000000001",
+      "sortorder": 0,
+      "data": {
+        "0d0d0d0d-0000-4000-8000-000000000032": {"en": {"value": "1 Main St", "direction": "ltr"}}
+      }
+    }
+  ]
+}

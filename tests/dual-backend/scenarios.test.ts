@@ -104,10 +104,20 @@ async function cardPath(resource: any, path: string): Promise<[any, string]> {
   return [at, segments[segments.length - 1]];
 }
 
+/** The view model a read path (`location.address.0.full_address`) names: each
+ * part an attribute, or a number for one item of a list. */
+async function viewModelAt(resource: any, path: string): Promise<any> {
+  let at = resource;
+  for (const segment of path.split(".")) {
+    at = await (/^\d+$/.test(segment) ? at[Number(segment)] : at[segment]);
+  }
+  return at;
+}
+
 /** One handler per step, keyed by the step's kind (its first key). */
 const STEPS: Record<string, (step: any, ctx: Context) => Promise<void> | void> = {
   async read(step, { resource, at }) {
-    const value = await resource[step.read];
+    const value = await viewModelAt(resource, step.read);
     expect(typeof value?.forJson, `${at}: a view model (got ${value})`).toBe("function");
     const checks = Object.keys(READS).filter((key) => key in step);
     const actual = Object.fromEntries(await Promise.all(checks.map(async (key) => [key, await READS[key](value)])));

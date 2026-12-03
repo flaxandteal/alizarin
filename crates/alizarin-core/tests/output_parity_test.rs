@@ -638,6 +638,46 @@ fn outputs() -> BTreeMap<String, String> {
         put("instance:toJson".into(), canonical(&root.to_json(&ctx)));
     }
 
+    // Nested nodegroups: a group with no tiles (`notes`) is absent from a tree,
+    // and a tile with no parent tile (`address`, whose parent group `location`
+    // has none) sits under a tile-less `location`. By node, and as the
+    // instance wrapper's toJson. (The fixture is the ORM scenarios' too.)
+    {
+        let nested_graph =
+            serde_json::from_str::<GraphWrapper>(&read("../nested-groups/graph.json"))
+                .unwrap()
+                .graph
+                .remove(0);
+        let nested_json = read("../nested-groups/resource.json");
+        put(
+            "nested:tree".into(),
+            canonical(&tiles_to_tree_from_json(&nested_json, &nested_graph).unwrap()),
+        );
+
+        let nested: StaticResource = serde_json::from_str(&nested_json).unwrap();
+        let model = alizarin_core::GraphModelAccess::new_eager(
+            std::sync::Arc::new(nested_graph.clone()),
+            true,
+        );
+        let mut core =
+            alizarin_core::ResourceInstanceWrapperCore::new(nested_graph.graphid.clone());
+        core.load_resource(nested, &model, true);
+        core.ensure_populated(&model).unwrap();
+        let cache = core.pseudo_cache.read().unwrap();
+        let ctx = alizarin_core::pseudo_value_core::VisitorContext::new(
+            &cache,
+            model.get_nodes_by_alias_internal().unwrap(),
+            model.get_edges_internal().unwrap(),
+        );
+        let root = cache
+            .get(nested_graph.root.alias.as_deref().unwrap())
+            .unwrap();
+        put(
+            "nested:instance:toJson".into(),
+            canonical(&root.to_json(&ctx)),
+        );
+    }
+
     // The model wrapper's graph lookups: every node's children (aliases, in
     // order), every alias's node id, the nodegroups (in order) and their names,
     // and the root.

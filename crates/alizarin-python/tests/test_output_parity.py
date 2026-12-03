@@ -35,6 +35,10 @@ GOLDEN = load("expected.json")
 GRAPH = load("graph.json")["graph"][0]
 RESOURCE = load("resource.json")
 LAYER = load("resource-layer.json")
+# Nested nodegroups: an empty group, and a tile with no parent tile (also the
+# ORM scenarios' fixture).
+NESTED_GRAPH = load("../nested-groups/graph.json")["graph"][0]
+NESTED_RESOURCE = load("../nested-groups/resource.json")
 # resource.json with its descriptors in Arches' per-language form: its own under
 # "en", a decoy under "de" (which sorts first). Read as "en", it must give the
 # same resource (as output_parity_test.rs checks in core).
@@ -173,6 +177,20 @@ def routes():
         return core.to_json()
 
     out.append(("instance wrapper to_json", "instance:toJson", instance_to_json))
+
+    alizarin.register_graph(json.dumps(NESTED_GRAPH))
+    nested_text = json.dumps(NESTED_RESOURCE)
+    out.append(("tiles_to_tree (nested)", "nested:tree", lambda: alizarin.tiles_to_tree(nested_text)))
+
+    def nested_instance_to_json():
+        from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
+
+        alizarin.PyResourceModelWrapper(NESTED_GRAPH["graphid"], True)
+        core = RustResourceInstanceWrapperCore(NESTED_GRAPH["graphid"])
+        core.load_tiles_from_resource(nested_text)
+        return core.to_json()
+
+    out.append(("instance wrapper to_json (nested)", "nested:instance:toJson", nested_instance_to_json))
 
     def model_lookups():
         # Through the ORM's model wrapper, which takes its rules from core.

@@ -63,6 +63,10 @@ const backend = getBackend();
 const graphText = read("graph.json");
 const graphFixture = JSON.parse(graphText).graph[0];
 const resourceFixture = JSON.parse(read("resource.json"));
+/** Nested nodegroups: an empty group, and a tile with no parent tile (also
+ * the ORM scenarios' fixture). */
+const nestedGraphText = read("../nested-groups/graph.json");
+const nestedResourceFixture = JSON.parse(read("../nested-groups/resource.json"));
 const layerFixture = JSON.parse(read("resource-layer.json"));
 const RESOURCE_ID = resourceFixture.resourceinstance.resourceinstanceid;
 /** Arches' Standard lifecycle, as in graph.json. */
@@ -93,6 +97,7 @@ const GETTER_EXCEPTIONS: Record<string, Record<string, string>> = {
 };
 
 let graph: any;
+let nestedGraph: any;
 let model: any;
 let full: any;
 let fullByLanguage: any;
@@ -129,6 +134,22 @@ beforeAll(() => {
     }),
   );
   model = new ResourceModelWrapper(wkrm, graph, undefined, true);
+  nestedGraph = parseStaticGraph(nestedGraphText);
+  new ResourceModelWrapper(
+    createWKRM(
+      createStaticGraphMeta({
+        graphid: nestedGraph.graphid,
+        name: "Nested",
+        slug: "nested",
+        relatable_resource_model_ids: [],
+        resource_2_resource_constraints: [],
+        extra_fields: {},
+      }),
+    ),
+    nestedGraph,
+    undefined,
+    true,
+  );
   const registry = loadRegistry(resourceFixture);
   full = registry.getFull(RESOURCE_ID);
   (globalThis as any).__parityRegistry = registry;
@@ -496,6 +517,21 @@ function routes(): [string, string, () => any][] {
         backend === "napi"
           ? JSON.stringify(resourceFixture)
           : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+      );
+      return w.toJson();
+    },
+  ]);
+  const nestedText = JSON.stringify(nestedResourceFixture);
+  out.push(["tilesToTree (nested)", "nested:tree", () => tilesToTree(nestedText)]);
+  out.push([
+    "instance wrapper toJson (nested)",
+    "nested:instance:toJson",
+    () => {
+      const w = createInstanceWrapperForModel(nestedGraph.graphid);
+      w.loadTilesFromResource(
+        backend === "napi"
+          ? nestedText
+          : parseStaticResources(JSON.stringify({ business_data: { resources: [nestedResourceFixture] } }))[0],
       );
       return w.toJson();
     },

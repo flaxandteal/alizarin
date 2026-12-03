@@ -357,26 +357,53 @@ pub(crate) fn registered_graph_for(resource: &Value) -> Result<Arc<StaticGraph>,
         .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
 }
 
+/// The tiles of `tiles` whose `parenttile_id` names no tile among `tiles`. No
+/// read can place them, so every read leaves them out. (A nested tile with no
+/// `parenttile_id` is placed: under its parent nodegroup's tile, or, if that
+/// nodegroup has none, under a tile-less entry for it.)
+pub fn orphaned_tiles(tiles: &[StaticTile]) -> Vec<&StaticTile> {
+    let ids: HashSet<&str> = tiles.iter().filter_map(|t| t.tileid.as_deref()).collect();
+    tiles
+        .iter()
+        .filter(|tile| {
+            tile.parenttile_id
+                .as_deref()
+                .is_some_and(|parent| !ids.contains(parent))
+        })
+        .collect()
+}
+
 /// One resource (see [`resource_for_tree`]) as a node tree, its root carrying
-/// `resourceinstanceid` and `graph_id`.
-fn resource_to_tree(resource: &Value, graph: &StaticGraph) -> Result<Value, String> {
+/// `resourceinstanceid` and `graph_id`. Strict, an orphaned tile
+/// ([`orphaned_tiles`]) is an error; otherwise the tree leaves it out.
+fn resource_to_tree(resource: &Value, graph: &StaticGraph, strict: bool) -> Result<Value, String> {
     let resource = resource_for_tree(resource, graph)?;
     let tiles = resource
         .tiles
         .ok_or_else(|| "Resource has no tiles".to_string())?;
+    if strict {
+        if let Some(orphan) = orphaned_tiles(&tiles).first() {
+            return Err(format!(
+                "tile {} of nodegroup {} names parent tile {}, which isn't in the resource",
+                orphan.tileid.as_deref().unwrap_or("(no id)"),
+                orphan.nodegroup_id,
+                orphan.parenttile_id.as_deref().unwrap_or_default()
+            ));
+        }
+    }
     resource_tiles_to_tree(tiles, &resource.resourceinstance, graph)
 }
 
 /// One resource's JSON (see [`resource_for_tree`]) as a node tree, its root
 /// carrying `resourceinstanceid` and `graph_id`.
 pub fn tiles_to_tree_from_json(resource_json: &str, graph: &StaticGraph) -> Result<Value, String> {
-    resource_to_tree(&parse_resource_json(resource_json)?, graph)
+    resource_to_tree(&parse_resource_json(resource_json)?, graph, false)
 }
 
 /// [`tiles_to_tree_from_json`] against the registered graph the resource names.
 pub fn tiles_to_tree_from_json_registered(resource_json: &str) -> Result<Value, String> {
     let resource = parse_resource_json(resource_json)?;
-    resource_to_tree(&resource, &*registered_graph_for(&resource)?)
+    resource_to_tree(&resource, &*registered_graph_for(&resource)?, false)
 }
 
 /// What the bindings' batch tiles-to-trees returns. Every key is always
@@ -392,8 +419,9 @@ pub struct BatchTreesOutcome {
 
 /// Each resource of a JSON array (see [`resource_for_tree`]) as a node tree:
 /// against `graph`, or, given none, against the registered graph each names.
-/// Strict, the first failure (in input order) fails the batch; otherwise
-/// failures are collected as `"Resource {i}: ..."`.
+/// Strict, an orphaned tile fails its resource ([`resource_to_tree`]) and the
+/// first failure (in input order) fails the batch; otherwise failures are
+/// collected as `"Resource {i}: ..."`.
 pub fn batch_tiles_to_trees_from_json(
     resources_json: &str,
     graph: Option<&StaticGraph>,
@@ -403,8 +431,8 @@ pub fn batch_tiles_to_trees_from_json(
         .map_err(|e| format!("Failed to parse resources: {e}"))?;
     let convert_one = |i: usize, resource: &Value| -> Result<Value, String> {
         match graph {
-            Some(graph) => resource_to_tree(resource, graph),
-            None => resource_to_tree(resource, &*registered_graph_for(resource)?),
+            Some(graph) => resource_to_tree(resource, graph, strict),
+            None => resource_to_tree(resource, &*registered_graph_for(resource)?, strict),
         }
         .map_err(|e| format!("Resource {i}: {e}"))
     };
@@ -2547,6 +2575,40 @@ mod tests {
             "geometry should be nested under location_data. Got: {}",
             serde_json::to_string_pretty(location_data).unwrap()
         );
+    }
+
+    /// A tile naming a parent tile the resource doesn't have can't be placed:
+    /// strict, the conversion fails; otherwise the tree leaves it out.
+    #[test]
+    fn a_tile_with_a_missing_parent_tile_is_an_error_when_strict() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/data/nested-groups/"
+        );
+        let mut graph = serde_json::from_str::<crate::GraphWrapper>(
+            &std::fs::read_to_string(format!("{path}graph.json")).unwrap(),
+        )
+        .unwrap()
+        .graph
+        .remove(0);
+        graph.build_indices();
+        let mut resource: Value =
+            serde_json::from_str(&std::fs::read_to_string(format!("{path}resource.json")).unwrap())
+                .unwrap();
+        resource["tiles"][1]["parenttile_id"] =
+            serde_json::json!("0f0f0f0f-0000-4000-8000-00000000dead");
+        let batch = format!("[{resource}]");
+
+        let tiles: Vec<StaticTile> = serde_json::from_value(resource["tiles"].clone()).unwrap();
+        assert_eq!(orphaned_tiles(&tiles).len(), 1);
+
+        let err = batch_tiles_to_trees_from_json(&batch, Some(&graph), true).unwrap_err();
+        assert!(err.contains("isn't in the resource"), "{err}");
+
+        let lenient = batch_tiles_to_trees_from_json(&batch, Some(&graph), false).unwrap();
+        let tree = &lenient.results[0];
+        assert_eq!(tree["title"]["en"]["value"], "Fort");
+        assert!(tree.get("location").is_none(), "nothing to show: {tree}");
     }
 
     #[test]

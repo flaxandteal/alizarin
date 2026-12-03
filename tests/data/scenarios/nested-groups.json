@@ -1,0 +1,8 @@
+{
+  "_doc": "A tile whose nodegroup's parent has no tile (an address with no location tile, as some Arches exports have) is read under a tile-less value for the parent group, where the tree shows it (output-parity 'nested:tree'). See PARITY-RESEARCH B-13 and tests/data/scenarios/README.md.",
+  "fixture": "nested-groups",
+  "steps": [
+    { "read": "title", "forJson": "Fort", "str": "Fort" },
+    { "read": "location.address.0.full_address", "forJson": "1 Main St", "str": "1 Main St" }
+  ]
+}
