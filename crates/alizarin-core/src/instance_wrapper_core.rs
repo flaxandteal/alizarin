@@ -1005,16 +1005,22 @@ impl ResourceInstanceWrapperCore {
         }
     }
 
-    /// Drop every loaded tile `model` doesn't permit, with its index entry, as
-    /// every binding's `pruneResourceTiles` does. An error if no tiles are
-    /// loaded.
+    /// Drop every loaded tile `model` doesn't permit, and the tiles under it,
+    /// with their index entries, as every binding's `pruneResourceTiles` does.
+    /// An error if no tiles are loaded.
     pub fn prune_to_permitted(
         &mut self,
         model: &crate::graph_model_access::GraphModelAccess,
     ) -> Result<(), String> {
         let tiles = self.tiles.as_mut().ok_or("tiles not loaded")?;
-        tiles.retain(|_, tile| model.is_tile_permitted(tile));
-        let kept: HashSet<String> = tiles.keys().cloned().collect();
+        let kept: HashSet<String> = tiles
+            .iter()
+            .filter(|(_, tile)| {
+                model.is_tile_permitted_under(tile, |id| tiles.get(id).map(|t| t.as_ref()))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        tiles.retain(|id, _| kept.contains(id));
         for ids in self.nodegroup_index.values_mut() {
             ids.retain(|id| kept.contains(id));
         }
@@ -1155,13 +1161,45 @@ impl ResourceInstanceWrapperCore {
         model: &crate::graph_model_access::GraphModelAccess,
     ) {
         self.on_load_derived.clear();
-        self.load_tiles(
-            tiles
-                .into_iter()
-                .filter(|tile| model.is_tile_permitted(tile))
-                .collect(),
-        );
+        let mut tiles: Vec<StaticTile> = tiles.into_iter().collect();
+        model.retain_permitted_tiles(&mut tiles);
+        self.load_tiles(tiles);
         self.derive_on_load_with(model);
+    }
+
+    /// The tiles of `tiles` `model` permits where they sit
+    /// ([`is_tile_permitted_under`](crate::graph_model_access::GraphModelAccess::is_tile_permitted_under)),
+    /// each parent looked up among `tiles` and the tiles already loaded: what
+    /// the merges keep.
+    fn permitted_to_merge(
+        &self,
+        tiles: impl IntoIterator<Item = StaticTile>,
+        model: &crate::graph_model_access::GraphModelAccess,
+    ) -> Vec<StaticTile> {
+        let tiles: Vec<StaticTile> = tiles.into_iter().collect();
+        let keep: Vec<bool> = {
+            let by_id: HashMap<&str, &StaticTile> = tiles
+                .iter()
+                .filter_map(|t| Some((t.tileid.as_deref()?, t)))
+                .collect();
+            let loaded = self.tiles.as_ref();
+            tiles
+                .iter()
+                .map(|tile| {
+                    model.is_tile_permitted_under(tile, |id| {
+                        by_id
+                            .get(id)
+                            .copied()
+                            .or_else(|| loaded.and_then(|l| l.get(id)).map(|t| t.as_ref()))
+                    })
+                })
+                .collect()
+        };
+        tiles
+            .into_iter()
+            .zip(keep)
+            .filter_map(|(tile, keep)| keep.then_some(tile))
+            .collect()
     }
 
     /// [`merge_tiles`](Self::merge_tiles), keeping only the tiles `model`
@@ -1172,12 +1210,8 @@ impl ResourceInstanceWrapperCore {
         tiles: impl IntoIterator<Item = StaticTile>,
         model: &crate::graph_model_access::GraphModelAccess,
     ) {
-        self.merge_tiles(
-            tiles
-                .into_iter()
-                .filter(|tile| model.is_tile_permitted(tile))
-                .collect(),
-        );
+        let tiles = self.permitted_to_merge(tiles, model);
+        self.merge_tiles(tiles);
         self.derive_on_load_with(model);
     }
 
@@ -1192,12 +1226,8 @@ impl ResourceInstanceWrapperCore {
         nodegroup_id: Option<&str>,
         model: &crate::graph_model_access::GraphModelAccess,
     ) {
-        self.merge_tiles(
-            tiles
-                .into_iter()
-                .filter(|tile| model.is_tile_permitted(tile))
-                .collect(),
-        );
+        let tiles = self.permitted_to_merge(tiles, model);
+        self.merge_tiles(tiles);
         match nodegroup_id {
             Some(nodegroup_id) => self.mark_nodegroup_loaded(nodegroup_id),
             None => self.mark_all_nodegroups_loaded(model),

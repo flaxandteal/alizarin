@@ -900,9 +900,10 @@ pub fn tree_to_tiles_with_namespace(
         )?;
 
         // Filter tiles by the model's permissions, if a model is registered:
-        // each tile's nodegroup rule, else the model's default (O(1) per tile).
+        // each tile's nodegroup rule, else the model's default, and a dropped
+        // tile takes the tiles under it.
         if let (Some(model), Some(tiles)) = (&model, resource.tiles.as_mut()) {
-            tiles.retain(|tile| model.is_tile_permitted(tile));
+            model.retain_permitted_tiles(tiles);
         }
 
         resources.push(resource);
@@ -916,7 +917,7 @@ pub fn tree_to_tiles_with_namespace(
     if let Some(model) = &model {
         for (resource, changes) in resources.iter_mut().zip(&changes) {
             if let (false, Some(tiles)) = (changes.upserted.is_empty(), resource.tiles.as_mut()) {
-                tiles.retain(|tile| model.is_tile_permitted(tile));
+                model.retain_permitted_tiles(tiles);
             }
         }
     }

@@ -30,6 +30,13 @@ entries is tracked in `PARITY-RESEARCH.md`.
   empty if it has no cells, as tree-to-tiles does (PARITY-RESEARCH B-13).
   Before, a row filling a child nodegroup but not its parent made a child
   tile with no parent tile, which the ORM couldn't reach.
+- **Breaking**: a denied nodegroup or tile hides everything under it, as in
+  Arches' reads (PARITY-RESEARCH B-13). Tree-to-tiles, loading and merging a
+  resource's tiles, and `pruneResourceTiles` drop the tiles under a dropped
+  one, and every tile of a nodegroup under a denied nodegroup. Before, a
+  permitted child kept a `parenttile_id` naming a tile that was gone, and
+  every read lost it silently. New: `GraphModelAccess::is_tile_permitted_under`
+  and `retain_permitted_tiles` in core.
 
 ### Removed
 - **Breaking** (Python): `RustPseudoList(alias, is_single)`,

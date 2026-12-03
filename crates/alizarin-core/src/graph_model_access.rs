@@ -590,6 +590,63 @@ impl GraphModelAccess {
             .unwrap_or(self.default_allow)
     }
 
+    /// Whether `tile` is permitted where it sits: its own rule permits it, no
+    /// nodegroup above it is denied, and no tile above it that `lookup` finds
+    /// is denied. A denied group hides everything under it, as in Arches'
+    /// reads, so filtering never leaves a tile pointing at a dropped parent.
+    /// A parent `lookup` doesn't find (not loaded yet) counts as permitted.
+    pub fn is_tile_permitted_under<'t>(
+        &self,
+        tile: &'t StaticTile,
+        lookup: impl Fn(&str) -> Option<&'t StaticTile>,
+    ) -> bool {
+        // Nesting can't be deeper than the nodegroup count: the bound stops a
+        // malformed cycle (of nodegroups, or of parent tiles) looping forever.
+        let bound = self.graph.nodegroups.len();
+        let mut nodegroup = self.graph.get_nodegroup_by_id(&tile.nodegroup_id);
+        for _ in 0..bound {
+            let Some(parent) = nodegroup.and_then(|ng| ng.parentnodegroup_id.as_deref()) else {
+                break;
+            };
+            if !self.is_nodegroup_permitted(parent) {
+                return false;
+            }
+            nodegroup = self.graph.get_nodegroup_by_id(parent);
+        }
+        let mut current = tile;
+        for _ in 0..=bound {
+            if !self.is_tile_permitted(current) {
+                return false;
+            }
+            match current.parenttile_id.as_deref().and_then(&lookup) {
+                Some(parent) => current = parent,
+                None => break,
+            }
+        }
+        true
+    }
+
+    /// Keep the tiles of `tiles` this model permits, each judged by
+    /// [`is_tile_permitted_under`](Self::is_tile_permitted_under) against the
+    /// others: a dropped tile takes the tiles under it.
+    pub fn retain_permitted_tiles<T: std::borrow::Borrow<StaticTile>>(&self, tiles: &mut Vec<T>) {
+        let keep: Vec<bool> = {
+            let by_id: HashMap<&str, &StaticTile> = tiles
+                .iter()
+                .filter_map(|t| {
+                    let t = t.borrow();
+                    Some((t.tileid.as_deref()?, t))
+                })
+                .collect();
+            tiles
+                .iter()
+                .map(|t| self.is_tile_permitted_under(t.borrow(), |id| by_id.get(id).copied()))
+                .collect()
+        };
+        let mut keep = keep.into_iter();
+        tiles.retain(|_| keep.next().unwrap_or(false));
+    }
+
     /// Get the permission rule for a nodegroup.
     pub fn get_permission_rule(&self, nodegroup_id: &str) -> Option<&PermissionRule> {
         self.permitted_nodegroups.get(nodegroup_id)
@@ -1049,6 +1106,74 @@ mod tests {
 
         // Permissions should be preserved
         assert!(!access.is_nodegroup_permitted("ng1"));
+    }
+
+    /// The test graph with `ng2` nested in `ng1`.
+    fn nested_test_graph() -> StaticGraph {
+        let mut graph = create_test_graph();
+        for ng in &mut graph.nodegroups {
+            if ng.nodegroupid == "ng2" {
+                ng.parentnodegroup_id = Some("ng1".to_string());
+            }
+        }
+        graph
+    }
+
+    fn tile(
+        id: &str,
+        nodegroup_id: &str,
+        parent: Option<&str>,
+        data: serde_json::Value,
+    ) -> StaticTile {
+        let mut tile = StaticTile::new_empty(nodegroup_id.to_string());
+        tile.tileid = Some(id.to_string());
+        tile.parenttile_id = parent.map(str::to_string);
+        tile.data = serde_json::from_value(data).unwrap();
+        tile
+    }
+
+    fn kept_ids(tiles: &[StaticTile]) -> Vec<&str> {
+        tiles.iter().filter_map(|t| t.tileid.as_deref()).collect()
+    }
+
+    /// A denied nodegroup hides the nodegroups under it: their tiles go, with
+    /// or without a parent tile, so none is left pointing at a dropped one.
+    #[test]
+    fn a_denied_nodegroup_takes_the_tiles_under_it() {
+        let mut access = GraphModelAccess::from_graph(&nested_test_graph());
+        access.set_permitted_nodegroups_rules(HashMap::from([
+            ("ng1".to_string(), PermissionRule::Boolean(false)),
+            ("ng2".to_string(), PermissionRule::Boolean(true)),
+        ]));
+        let mut tiles = vec![
+            tile("p", "ng1", None, json!({})),
+            tile("c", "ng2", Some("p"), json!({})),
+            tile("orphan", "ng2", None, json!({})),
+        ];
+        access.retain_permitted_tiles(&mut tiles);
+        assert!(tiles.is_empty(), "kept {:?}", kept_ids(&tiles));
+    }
+
+    /// A conditional rule that drops one parent tile drops the tiles under it,
+    /// and only those.
+    #[test]
+    fn a_denied_tile_takes_the_tiles_under_it() {
+        let mut access = GraphModelAccess::from_graph(&nested_test_graph());
+        access.set_permitted_nodegroups_rules(HashMap::from([(
+            "ng1".to_string(),
+            PermissionRule::Conditional {
+                path: ".data.child-a-id".to_string(),
+                allowed: HashSet::from(["open".to_string()]),
+            },
+        )]));
+        let mut tiles = vec![
+            tile("open", "ng1", None, json!({"child-a-id": "open"})),
+            tile("shut", "ng1", None, json!({"child-a-id": "shut"})),
+            tile("under-open", "ng2", Some("open"), json!({})),
+            tile("under-shut", "ng2", Some("shut"), json!({})),
+        ];
+        access.retain_permitted_tiles(&mut tiles);
+        assert_eq!(kept_ids(&tiles), vec!["open", "under-open"]);
     }
 
     #[test]

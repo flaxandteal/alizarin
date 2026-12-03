@@ -80,9 +80,13 @@ Decided 1 Dec 2026:
       where a group has no tiles (the tree's blank `[{}]`/`{}`, which Arches
       never writes). The blanks also carry orphaned child tiles, which the
       CSV loader and permission filtering make. Decided 2 Dec 2026, in order:
-  - [ ] The CSV business-data loader makes the ancestor tiles.
-  - [ ] A tile dropped for permissions takes its subtree with it
-        (tree→tiles, `prune_to_permitted`).
+  - [x] The CSV business-data loader makes the ancestor tiles.
+  - [x] A tile dropped for permissions takes its subtree with it
+        (tree→tiles, loads and merges, `prune_to_permitted`). A merge looks
+        for parents among the tiles already loaded; one not loaded yet
+        counts as permitted. `ensure_nodegroup`'s own per-tile filter
+        (`instance_wrapper_core.rs:619`) is still per tile, over tiles the
+        load already filtered.
   - [ ] Reads warn on orphans (error when strict); the placeholders go, so an
         empty group is `[]`/`None` in every tree, with an output-parity case.
 - [x] Which release the removals land in: they shipped in alpha.152/153.
