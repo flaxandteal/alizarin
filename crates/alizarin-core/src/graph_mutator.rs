@@ -1782,6 +1782,10 @@ pub struct MutatorOptions {
     pub autocreate_widget: bool,
     /// Optional ontology validator for class/property validation
     pub ontology_validator: Option<crate::ontology::OntologyValidator>,
+    /// With a validator, refuse a link with no property, or an end (node,
+    /// parent, branch root) with no class, rather than skip checking it.
+    /// Off by default, for graphs authored without full ontology typing.
+    pub strict_ontology: bool,
     /// Skip stamping a new publication ID on the graph.
     /// Useful when applying collection assignments to a branch that has
     /// already been captured by a resource model via add_subgraph.
@@ -1800,6 +1804,7 @@ impl Default for MutatorOptions {
             autocreate_card: true,
             autocreate_widget: true,
             ontology_validator: None,
+            strict_ontology: false,
             skip_publication: false,
             published_time: None,
         }
@@ -2214,11 +2219,17 @@ fn apply_mutation_with_extensions(
     match mutation {
         GraphMutation::AddNode(params) => apply_add_node(graph, params, options),
         GraphMutation::AddNodegroup(params) => apply_add_nodegroup(graph, params, options),
-        GraphMutation::AddEdge(params) => apply_add_edge(graph, params),
+        GraphMutation::AddEdge(params) => apply_add_edge(graph, params, options),
         GraphMutation::AddCard(params) => apply_add_card(graph, params),
         GraphMutation::AddWidgetToCard(params) => apply_add_widget(graph, params),
-        GraphMutation::AddSubgraph(params) => apply_add_subgraph(graph, params),
-        GraphMutation::UpdateSubgraph(params) => apply_update_subgraph(graph, params),
+        GraphMutation::AddSubgraph(params) => {
+            validate_graft(graph, &params.subgraph, &params.target_node_id, &params.ontology_property, options)?;
+            apply_add_subgraph(graph, params)
+        }
+        GraphMutation::UpdateSubgraph(params) => {
+            validate_graft(graph, &params.subgraph, &params.target_node_id, &params.ontology_property, options)?;
+            apply_update_subgraph(graph, params)
+        }
         GraphMutation::ConceptChangeCollection(params) => apply_concept_change_collection(graph, params),
         GraphMutation::DeleteCard(params) => apply_delete_card(graph, params),
         GraphMutation::DeleteWidget(params) => apply_delete_widget(graph, params),
@@ -2255,6 +2266,101 @@ fn apply_mutation_with_extensions(
     }
 }
 
+/// Check one link against the ontology, if `options` has a validator: from a
+/// node classed `domain`, by `property`, to one classed `range`, `link` naming
+/// it in an error. A blank property or class list skips the check, or, with
+/// `strict_ontology`, is refused.
+fn validate_link(
+    options: &MutatorOptions,
+    domain: &[String],
+    property: &str,
+    range: &[String],
+    link: &str,
+) -> Result<(), MutationError> {
+    let Some(validator) = &options.ontology_validator else {
+        return Ok(());
+    };
+    if options.strict_ontology {
+        let classless = |classes: &[String]| classes.iter().all(|c| c.trim().is_empty());
+        let missing = if property.trim().is_empty() {
+            Some("no property")
+        } else if classless(domain) {
+            Some("no class at the start")
+        } else if classless(range) {
+            Some("no class at the end")
+        } else {
+            None
+        };
+        if let Some(missing) = missing {
+            return Err(MutationError::OntologyValidation(
+                crate::ontology::OntologyValidationDetail::Incomplete {
+                    link: link.to_string(),
+                    missing: missing.to_string(),
+                },
+            ));
+        }
+    }
+    validator
+        .validate_edge_multi(domain, property, range)
+        .map_err(MutationError::OntologyValidation)
+}
+
+/// Check a graft against the ontology, if `options` has a validator, before
+/// anything is added: the connecting edge (the attach node `target`, by
+/// `property`, to the branch root), and inside the branch every edge between
+/// its ends' classes. A branch published unchecked is checked here.
+fn validate_graft(
+    graph: &StaticGraph,
+    branch: &StaticGraph,
+    target: &str,
+    property: &str,
+    options: &MutatorOptions,
+) -> Result<(), MutationError> {
+    if options.ontology_validator.is_none() {
+        return Ok(());
+    }
+    let classes = |node: &StaticNode| node.ontologyclass.clone().unwrap_or_default();
+    let attach = graph
+        .find_node_by_alias(target)
+        .or_else(|| graph.nodes.iter().find(|n| n.nodeid == target))
+        .ok_or_else(|| MutationError::NodeNotFound(target.to_string()))?;
+    let root = branch
+        .nodes
+        .iter()
+        .find(|n| n.istopnode)
+        .unwrap_or(&branch.root);
+    let name = |node: &StaticNode| node.alias.clone().unwrap_or_else(|| node.nodeid.clone());
+    validate_link(
+        options,
+        &classes(attach),
+        property,
+        &classes(root),
+        &format!("graft of {} at {}", name(root), name(attach)),
+    )?;
+
+    let nodes: HashMap<&str, &StaticNode> = branch
+        .nodes
+        .iter()
+        .map(|n| (n.nodeid.as_str(), n))
+        .collect();
+    for edge in &branch.edges {
+        let (Some(from), Some(to)) = (
+            nodes.get(edge.domainnode_id.as_str()),
+            nodes.get(edge.rangenode_id.as_str()),
+        ) else {
+            continue;
+        };
+        validate_link(
+            options,
+            &classes(from),
+            edge.ontologyproperty.as_deref().unwrap_or_default(),
+            &classes(to),
+            &format!("branch edge {} to {}", name(from), name(to)),
+        )?;
+    }
+    Ok(())
+}
+
 fn apply_add_node(
     graph: &mut StaticGraph,
     params: AddNodeParams,
@@ -2281,13 +2387,13 @@ fn apply_add_node(
     let node_classes: Option<Vec<String>> = sanitize_class_list(params.ontology_class);
 
     // Validate ontology class and property if validator is present
-    if let Some(ref validator) = options.ontology_validator {
-        if let Some(ref classes) = node_classes {
-            validator
-                .validate_edge_multi(&parent_classes, &params.parent_property, classes)
-                .map_err(MutationError::OntologyValidation)?;
-        }
-    }
+    validate_link(
+        options,
+        &parent_classes,
+        &params.parent_property,
+        node_classes.as_deref().unwrap_or_default(),
+        &format!("node {}", params.alias),
+    )?;
 
     // Generate node ID
     let node_id = generate_uuid_v5(
@@ -2513,7 +2619,29 @@ fn apply_add_nodegroup(
     Ok(())
 }
 
-fn apply_add_edge(graph: &mut StaticGraph, params: AddEdgeParams) -> Result<(), MutationError> {
+fn apply_add_edge(
+    graph: &mut StaticGraph,
+    params: AddEdgeParams,
+    options: &MutatorOptions,
+) -> Result<(), MutationError> {
+    if options.ontology_validator.is_some() {
+        let classes = |id: &str| -> Result<Vec<String>, MutationError> {
+            graph
+                .nodes
+                .iter()
+                .find(|n| n.nodeid == id)
+                .map(|n| n.ontologyclass.clone().unwrap_or_default())
+                .ok_or_else(|| MutationError::NodeNotFound(id.to_string()))
+        };
+        validate_link(
+            options,
+            &classes(&params.from_node_id)?,
+            &params.ontology_property,
+            &classes(&params.to_node_id)?,
+            &format!("edge {} to {}", params.from_node_id, params.to_node_id),
+        )?;
+    }
+
     let edge_id = generate_uuid_v5(
         ("graph", Some(&graph.graphid)),
         &format!("edge-{}-{}", params.from_node_id, params.to_node_id),
@@ -4562,6 +4690,9 @@ pub struct MutationRequestOptions {
     /// Stamp the publication with this time rather than now
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub published_time: Option<String>,
+    /// [`MutatorOptions::strict_ontology`], for a caller that gives a validator
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub strict_ontology: bool,
 }
 
 fn default_true() -> bool {
@@ -4574,6 +4705,7 @@ impl From<MutationRequestOptions> for MutatorOptions {
             autocreate_card: opts.autocreate_card,
             autocreate_widget: opts.autocreate_widget,
             ontology_validator: None,
+            strict_ontology: opts.strict_ontology,
             skip_publication: opts.skip_publication,
             published_time: opts.published_time,
         }
@@ -4635,11 +4767,27 @@ pub fn apply_mutations_from_json_with_extensions(
     mutations_json: &str,
     registry: Option<&ExtensionMutationRegistry>,
 ) -> Result<StaticGraph, String> {
+    apply_mutations_from_json_validated(graph, mutations_json, None, registry)
+}
+
+/// [`apply_mutations_from_json_with_extensions`], checking classes and
+/// properties against `validator` (a validator can't travel in the JSON; its
+/// `strict_ontology` option can).
+pub fn apply_mutations_from_json_validated(
+    graph: &StaticGraph,
+    mutations_json: &str,
+    validator: Option<&crate::ontology::OntologyValidator>,
+    registry: Option<&ExtensionMutationRegistry>,
+) -> Result<StaticGraph, String> {
     // Parse the JSON request
     let request: MutationRequest = serde_json::from_str(mutations_json)
         .map_err(|e| format!("Failed to parse mutations JSON: {}", e))?;
+    let options = MutatorOptions {
+        ontology_validator: validator.cloned(),
+        ..request.options.into()
+    };
 
-    apply_mutations_with_extensions(graph, request.mutations, request.options.into(), registry)
+    apply_mutations_with_extensions(graph, request.mutations, options, registry)
 }
 
 /// Apply mutations that may start with a CreateGraph mutation
@@ -8876,6 +9024,7 @@ add_node,parent_group,other,Other,string,1,,,
             autocreate_card: true,
             autocreate_widget: false,
             ontology_validator: None,
+            strict_ontology: false,
             skip_publication: false,
             published_time: None,
         };

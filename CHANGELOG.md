@@ -17,8 +17,28 @@ entries is tracked in `PARITY-RESEARCH.md`.
   labels are not indexed: `find_by_label` and `search` don't match them.
 - `RdmConcept` derives `Default`, so a literal can end with
   `..Default::default()` and survive the next added field.
+- `strict_ontology` (`MutatorOptions`, the `strict_ontology` build option on
+  WASM and NAPI, Python's `build_graph_from_csv(..., strict_ontology=True)`):
+  with a validator, a link with no property, or an end with no class, is
+  refused instead of skipped. Off by default.
+- The ontology validator knows CIDOC CRM's six primitive value classes
+  (`E59_Primitive_Value`, `E60_Number`, `E61_Time_Primitive`, `E62_String`,
+  `E94_Space_Primitive`, `E95_Spacetime_Primitive`) when the CRM is loaded,
+  as literal classes: valid where a property's range is `rdfs:Literal` (as
+  `P3_has_note`'s), and nowhere an entity is. The published RDFS declares
+  none of them, so `E62_String` under `P3_has_note`, the usual typing of a
+  text field, was refused. Any class an ontology declares
+  `rdfs:subClassOf rdfs:Literal` behaves the same. `class_count` grows by six
+  for the CRM.
+- Core's `apply_mutations_from_json_validated`, mutations from JSON checked
+  against a validator.
 
 ### Changed
+- **Breaking**: with an ontology validator, `AddSubgraph` and
+  `UpdateSubgraph` check the graft (the attach node's class, the property,
+  the branch root's class) and every edge inside the branch, and `AddEdge`
+  checks its ends, as `AddNode` did. Before, the validator never reached
+  them, so any graft was accepted.
 - **Breaking**: a list view model's string is its items' strings, empty
   ones dropped, joined with `, `, on every binding (PARITY-RESEARCH G-7):
   concept, domain value and resource instance lists, and the clm and

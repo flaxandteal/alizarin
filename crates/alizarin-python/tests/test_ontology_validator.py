@@ -28,8 +28,10 @@ def validator():
 
 
 def test_knows_the_ontologys_classes(validator):
-    assert validator.class_count == 86
+    # 86 declared, and the six primitive value classes the RDFS leaves out.
+    assert validator.class_count == 92
     assert validator.is_valid_class(f"{CRM}E1_CRM_Entity")
+    assert validator.is_valid_class(f"{CRM}E62_String")
     assert not validator.is_valid_class(f"{CRM}E999")
 
 
@@ -48,3 +50,10 @@ def test_a_graph_built_with_it_is_validated_and_without_it_not(validator):
     with pytest.raises(ValueError, match="Ontology validation error: Class 'E53_Place' is not a valid range"):
         alizarin.build_graph_from_csv(instructions("E53_Place"), ontology_validator=validator)
     assert alizarin.build_graph_from_csv(instructions("E53_Place"))
+
+
+def test_strict_ontology_refuses_a_node_with_no_property_and_lenient_skips_it(validator):
+    no_property = instructions("E41_Appellation").replace(f"{CRM}P1_is_identified_by", "")
+    assert alizarin.build_graph_from_csv(no_property, ontology_validator=validator)
+    with pytest.raises(ValueError, match="no property, which a strict ontology check requires"):
+        alizarin.build_graph_from_csv(no_property, ontology_validator=validator, strict_ontology=True)

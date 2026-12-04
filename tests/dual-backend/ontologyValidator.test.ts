@@ -27,8 +27,10 @@ describe(`OntologyValidator [${backend} backend]`, () => {
   const validator = new module.OntologyValidator([rdfs]);
 
   test("knows the ontology's classes", () => {
-    expect(validator.classCount).toBe(86);
+    // 86 declared, and the six primitive value classes the RDFS leaves out.
+    expect(validator.classCount).toBe(92);
     expect(validator.isValidClass(`${CRM}E1_CRM_Entity`)).toBe(true);
+    expect(validator.isValidClass(`${CRM}E62_String`)).toBe(true);
     expect(validator.isValidClass(`${CRM}E999`)).toBe(false);
   });
 
@@ -46,6 +48,14 @@ describe(`OntologyValidator [${backend} backend]`, () => {
     );
     expect(module.buildGraphFromCsv(instructions("E53_Place"), null)).toBeTruthy();
     // The validator is borrowed, not consumed: it still works.
-    expect(validator.classCount).toBe(86);
+    expect(validator.classCount).toBe(92);
+  });
+
+  test("strict_ontology refuses a node with no property; lenient skips it", () => {
+    const noProperty = instructions("E41_Appellation").replace(`${CRM}P1_is_identified_by`, "");
+    expect(module.buildGraphFromCsvWithOntology(noProperty, null, validator)).toBeTruthy();
+    expect(() => module.buildGraphFromCsvWithOntology(noProperty, { strict_ontology: true }, validator)).toThrow(
+      "no property, which a strict ontology check requires",
+    );
   });
 });

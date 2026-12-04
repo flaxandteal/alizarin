@@ -142,5 +142,22 @@ Decided 1 Dec 2026:
 
 - [ ] Take tiles by value in `hydrate_tiles_with_labels` (~10%).
 - [ ] A handoff for alpha.152.
+- [ ] RM's branch-graft hand-off (`docs/alizarin-handoff-branch-graft.md`
+      in RM), decided 3-4 Dec 2026:
+  - [x] Validation (1, 3, 8, 11): the validator reaches grafts and edges;
+        `strict_ontology`; core's `apply_mutations_from_json_validated` (no
+        binding wraps it yet: a follow-up); CRM primitives as literal
+        classes.
+  - [ ] Graft identity, one breaking commit: branches get their own id
+        namespace, `"branch"` (4); grafted ids salted by the attach node and
+        `alias_suffix`, the same branch at the same node refused (2);
+        `MutatorOptions.alias_clash: Rename | Refuse`, the root included (5);
+        content-hash publication marks, the branch graph id beside them (6);
+        a public, stable `grafted_id` (7); `alias_suffix` documented (9).
+  - [ ] A warning when one resource id composes under two models (10).
+  - [ ] The reply in RM's hand-off.
+- [ ] Card trees as the primary addressing, over the flat alias namespace
+      (from the hand-off discussion: a clash in aliases is a storage
+      artefact authors shouldn't manage).
 
 Not here: spans bindings and rollups (`notes/spans-scope.md`), feature work.

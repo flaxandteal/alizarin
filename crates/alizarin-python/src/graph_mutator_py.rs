@@ -398,22 +398,28 @@ fn build_graph_from_instructions(instructions_json: &str) -> PyResult<String> {
 ///     autocreate_card: Whether to auto-create cards for nodegroups (default True)
 ///     autocreate_widget: Whether to auto-create widgets for nodes (default True)
 ///     ontology_validator: Optional OntologyValidator for class/property validation
+///     skip_publication: Leave the graph without a publication stamp (default False)
+///     strict_ontology: With a validator, refuse a link with no property or an
+///         end with no class, rather than skip it (default False; the
+///         `strict_ontology` option on WASM and NAPI)
 ///
 /// Returns:
 ///     The built graph as JSON string
 #[pyfunction]
-#[pyo3(signature = (csv_text, autocreate_card=true, autocreate_widget=true, ontology_validator=None, skip_publication=false))]
+#[pyo3(signature = (csv_text, autocreate_card=true, autocreate_widget=true, ontology_validator=None, skip_publication=false, strict_ontology=false))]
 fn build_graph_from_csv(
     csv_text: &str,
     autocreate_card: bool,
     autocreate_widget: bool,
     ontology_validator: Option<PyOntologyValidator>,
     skip_publication: bool,
+    strict_ontology: bool,
 ) -> PyResult<String> {
     let options = MutatorOptions {
         autocreate_card,
         autocreate_widget,
         ontology_validator: ontology_validator.map(|v| v.inner),
+        strict_ontology,
         skip_publication,
         published_time: None,
     };
@@ -523,6 +529,7 @@ fn build_graph_from_model_csvs(
         autocreate_card,
         autocreate_widget,
         ontology_validator: None,
+        strict_ontology: false,
         skip_publication: false,
         published_time: None,
     };

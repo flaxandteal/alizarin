@@ -21,6 +21,20 @@ const RDFS_SUBCLASS_OF: &str = "http://www.w3.org/2000/01/rdf-schema#subClassOf"
 const RDFS_DOMAIN: &str = "http://www.w3.org/2000/01/rdf-schema#domain";
 const RDFS_RANGE: &str = "http://www.w3.org/2000/01/rdf-schema#range";
 const RDF_PROPERTY: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property";
+const RDFS_LITERAL: &str = "http://www.w3.org/2000/01/rdf-schema#Literal";
+
+/// The CIDOC CRM namespace.
+const CRM_NS: &str = "http://www.cidoc-crm.org/cidoc-crm/";
+/// CRM's primitive value classes under `E59_Primitive_Value`. The published
+/// RDFS (6.2, 7.1.x) declares none of them, giving their properties the range
+/// `rdfs:Literal` instead (`P3_has_note`, for one).
+const CRM_PRIMITIVES: [&str; 5] = [
+    "E60_Number",
+    "E61_Time_Primitive",
+    "E62_String",
+    "E94_Space_Primitive",
+    "E95_Spacetime_Primitive",
+];
 
 /// Parsed from ontology_config.json (same format Arches uses)
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -66,6 +80,14 @@ pub enum OntologyValidationDetail {
         domain_class: String,
         /// The declared range classes for this property (from the ontology)
         expected_ranges: Vec<String>,
+    },
+    /// A strict check (`MutatorOptions::strict_ontology`) found a link with
+    /// no property, or an end with no class, which a lenient one skips.
+    Incomplete {
+        /// The link checked, as the mutation names it
+        link: String,
+        /// What it lacks
+        missing: String,
     },
 }
 
@@ -118,6 +140,12 @@ impl std::fmt::Display for OntologyValidationDetail {
                     short_uri(property),
                     short_uri(domain_class),
                     if expected.is_empty() { "none".to_string() } else { expected.join(", ") }
+                )
+            }
+            OntologyValidationDetail::Incomplete { link, missing } => {
+                write!(
+                    f,
+                    "{link}: {missing}, which a strict ontology check requires"
                 )
             }
         }
@@ -213,6 +241,35 @@ impl RdfsParseData {
             _ => {}
         }
     }
+
+    /// Declare CRM's primitive value classes, if the CRM is loaded: each a
+    /// subclass of `E59_Primitive_Value`, itself a subclass of `rdfs:Literal`.
+    /// A literal class (any `rdfs:subClassOf rdfs:Literal`, so these too) is
+    /// then valid exactly where a property's range is `rdfs:Literal`, and
+    /// nowhere an entity is expected, by the ordinary subclass rules.
+    fn declare_crm_primitives(&mut self) {
+        let crm_loaded = self
+            .classes
+            .iter()
+            .chain(&self.properties)
+            .any(|uri| uri.starts_with(CRM_NS));
+        if !crm_loaded {
+            return;
+        }
+        let e59 = format!("{CRM_NS}E59_Primitive_Value");
+        let mut declare = |class: String, parent: &str| {
+            self.classes.insert(class.clone());
+            self.classes.insert(parent.to_string());
+            self.subclass_of
+                .entry(class)
+                .or_default()
+                .insert(parent.to_string());
+        };
+        declare(e59.clone(), RDFS_LITERAL);
+        for primitive in CRM_PRIMITIVES {
+            declare(format!("{CRM_NS}{primitive}"), &e59);
+        }
+    }
 }
 
 /// Immutable ontology validator, constructed from parsed RDFS/XML files.
@@ -248,6 +305,7 @@ impl OntologyValidator {
                 })
                 .map_err(|e| OntologyError::ParseError(format!("{}", e)))?;
         }
+        data.declare_crm_primitives();
 
         // Compute transitive closure of subclass hierarchy
         // ancestors: class → all ancestor classes (transitive)
@@ -398,6 +456,8 @@ fn error_rank(detail: &OntologyValidationDetail) -> u8 {
         OntologyValidationDetail::UnknownProperty(_) => 1,
         OntologyValidationDetail::InvalidDomainForProperty { .. } => 2,
         OntologyValidationDetail::InvalidRangeForProperty { .. } => 3,
+        // Never ranked: a strict check refuses before any pair is tried.
+        OntologyValidationDetail::Incomplete { .. } => 4,
     }
 }
 
@@ -919,5 +979,56 @@ mod tests {
 
         // CRMdig classes should be available
         assert!(validator.is_valid_class("http://www.ics.forth.gr/isl/CRMdig/D1_Digital_Object"));
+    }
+
+    /// The CRM's RDFS declares no primitive value classes, ranging their
+    /// properties over `rdfs:Literal`: a primitive is valid exactly there, a
+    /// non-literal class isn't, and a primitive isn't where an entity is.
+    #[test]
+    fn crm_primitives_are_literal_classes() {
+        let base = include_str!("../../../tests/data/ontologies/cidoc_crm/cidoc_crm_v6.2.xml");
+        let validator = OntologyValidator::from_rdfs_xml(&[base]).unwrap();
+        let crm = |name: &str| format!("{CRM_NS}{name}");
+
+        for primitive in [
+            "E59_Primitive_Value",
+            "E60_Number",
+            "E62_String",
+            "E94_Space_Primitive",
+        ] {
+            assert!(validator.is_valid_class(&crm(primitive)), "{primitive}");
+        }
+        assert!(validator
+            .validate_edge(
+                &crm("E1_CRM_Entity"),
+                &crm("P3_has_note"),
+                &crm("E62_String")
+            )
+            .is_ok());
+        assert!(matches!(
+            validator.validate_edge(
+                &crm("E1_CRM_Entity"),
+                &crm("P3_has_note"),
+                &crm("E21_Person")
+            ),
+            Err(OntologyValidationDetail::InvalidRangeForProperty { .. })
+        ));
+        assert!(matches!(
+            validator.validate_edge(
+                &crm("E1_CRM_Entity"),
+                &crm("P1_is_identified_by"),
+                &crm("E62_String")
+            ),
+            Err(OntologyValidationDetail::InvalidRangeForProperty { .. })
+        ));
+    }
+
+    /// Outside the CRM nothing is declared: a literal class is one the
+    /// ontology says is `rdfs:subClassOf rdfs:Literal`.
+    #[test]
+    fn only_a_loaded_crm_gets_its_primitives() {
+        let validator = OntologyValidator::from_rdfs_xml(&[MINIMAL_ONTOLOGY]).unwrap();
+        assert!(!validator.is_valid_class(&format!("{CRM_NS}E62_String")));
+        assert_eq!(validator.class_count(), 4);
     }
 }
