@@ -195,6 +195,8 @@ class StaticNodegroup:
     parentnodegroup_id: Optional[str] = None
     legacygroupid: Optional[str] = None
     grouping_node_id: Optional[str] = None
+    # The branch graph a graft came from, on a graft root's nodegroup only.
+    sourcebranch_graph_id: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -203,6 +205,7 @@ class StaticNodegroup:
             "parentnodegroup_id": self.parentnodegroup_id,
             "legacygroupid": self.legacygroupid,
             "grouping_node_id": self.grouping_node_id,
+            "sourcebranch_graph_id": self.sourcebranch_graph_id,
         }
 
     @classmethod
@@ -213,6 +216,7 @@ class StaticNodegroup:
             parentnodegroup_id=data.get("parentnodegroup_id"),
             legacygroupid=data.get("legacygroupid"),
             grouping_node_id=data.get("grouping_node_id"),
+            sourcebranch_graph_id=data.get("sourcebranch_graph_id"),
         )
 
 

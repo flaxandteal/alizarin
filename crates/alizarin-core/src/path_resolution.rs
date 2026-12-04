@@ -398,6 +398,7 @@ mod tests {
                 legacygroupid: None,
                 parentnodegroup_id: None,
                 grouping_node_id: None,
+                sourcebranch_graph_id: None,
             })
         };
         nodegroups.insert("ng-building".into(), make_ng("ng-building", Some("1")));

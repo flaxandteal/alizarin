@@ -340,6 +340,7 @@ pub use graph_mutator::{
     apply_mutations,
     apply_mutations_create_from_json,
     apply_mutations_from_json,
+    apply_mutations_from_json_validated,
     apply_mutations_from_json_with_extensions,
     // Extension-aware mutation API
     apply_mutations_with_extensions,
@@ -351,6 +352,7 @@ pub use graph_mutator::{
     generate_uuid_v5,
     get_default_widget_for_datatype,
     get_mutation_schema,
+    grafted_id,
     mutations_to_json,
     parse_instructions_from_csv,
     slugify,
@@ -359,6 +361,8 @@ pub use graph_mutator::{
     AddNodeParams,
     AddNodegroupParams,
     AddWidgetParams,
+    // Grafting
+    AliasClash,
     CardComponent,
     CardOptions,
     // Utilities
@@ -368,6 +372,7 @@ pub use graph_mutator::{
     // Extension mutations
     ExtensionMutationParams,
     ExtensionMutationRegistry,
+    GraftedItem,
     // Instruction-based API
     GraphInstruction,
     // Mutation types (Command pattern)

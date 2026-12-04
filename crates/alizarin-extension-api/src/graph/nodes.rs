@@ -90,10 +90,15 @@ pub struct StaticNodegroup {
     pub parentnodegroup_id: Option<String>,
     #[serde(default)]
     pub legacygroupid: Option<String>,
-    // Arches-HER 2.0+ fields
-    /// Reference to the grouping/semantic node for this nodegroup
+    /// The nodegroup's grouping (semantic) node, whose id is the nodegroup's
+    /// (Arches 8.0's `NodeGroup.grouping_node`, migration 11613)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grouping_node_id: Option<String>,
+    /// The branch graph a graft came from, on the nodegroup of the grafted
+    /// branch root only (alizarin's; Arches' import ignores it). Each grafted
+    /// node's `sourcebranchpublication_id` says which version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sourcebranch_graph_id: Option<String>,
 }
 
 impl StaticNodegroup {

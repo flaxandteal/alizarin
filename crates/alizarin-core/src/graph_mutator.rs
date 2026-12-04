@@ -178,17 +178,29 @@
 //!
 //! **Parameters:**
 //! - `subgraph` (StaticGraph): The branch to add
-//! - `target_node_id` (String): Node to attach branch children to
-//! - `ontology_property` (String): Property for connecting edges
-//! - `alias_suffix` (Option<String>): Suffix for clashing aliases
-//! - `alias_prefix` (Option<String>): Prefix applied to all subgraph aliases
+//! - `target_node_id` (String): Node to attach the branch at
+//! - `ontology_property` (String): Property for the connecting edge
+//! - `alias_suffix` (Option<String>): Despite its name, a salt for ids, not
+//!   aliases: it tells a second copy of a branch at one attach node apart.
+//!   (Aliases are prefixed by `alias_prefix`, and clashes renamed or refused
+//!   by `MutatorOptions::alias_clash`.)
+//! - `alias_prefix` (Option<String>): Prefix applied to all subgraph aliases,
+//!   the root's included
 //! - `name_prefix` (Option<String>): Prefix applied to all subgraph display names
 //!
 //! **Behavior:**
-//! - Skips branch root; connects children directly to target
-//! - Regenerates: nodeid, nodegroupid, edgeid, cardid, constraint IDs
+//! - Keeps the branch root (demoted, a collector), connected to the target
+//!   by one edge
+//! - Regenerates: nodeid, nodegroupid, edgeid, cardid, constraint IDs, each
+//!   `grafted_id(host graph, item, branch item, attach node, alias_suffix)`,
+//!   stable across releases; refuses a branch already grafted at the same
+//!   node with the same suffix
 //! - Preserves: widget_id, component_id, function_id, ontology URIs
-//! - Sets `sourcebranchpublication_id` on added nodes
+//! - Sets `sourcebranchpublication_id` on added nodes (the branch version: a
+//!   branch's publication id follows its content), and
+//!   `sourcebranch_graph_id` on the branch root's nodegroup
+//! - With an ontology validator, checks the connecting edge and the branch's
+//!   own edges first
 //!
 //! **Instruction:** `add_subgraph` (subject: target_node_id, params.subgraph: JSON)
 //!
@@ -200,15 +212,18 @@
 //!
 //! **Parameters:**
 //! - `subgraph` (StaticGraph): Updated branch
-//! - `target_node_id` (String): Root node of existing branch
+//! - `target_node_id` (String): The node the branch was grafted at
 //! - `ontology_property` (String): Property for new connecting edges
-//! - `alias_suffix` (Option<String>): Suffix for aliases
+//! - `alias_suffix` (Option<String>): The id salt the graft was made with
 //! - `alias_prefix` (Option<String>): Prefix for matching/adding branch aliases
 //! - `name_prefix` (Option<String>): Prefix applied to new nodes' display names
 //! - `remove_orphaned` (bool): If true, removes nodes no longer in branch
 //!
 //! **Behavior:**
-//! - Updates existing nodes in place (preserves IDs)
+//! - Finds the earlier graft by its root's grafted id (or, for a graft made
+//!   before ids took the attach node, by the branch's graph-id mark)
+//! - Updates existing nodes in place (preserves IDs), marking them with the
+//!   new version
 //! - Adds new nodes from updated branch
 //! - Optionally removes orphaned nodes
 //!
@@ -943,6 +958,9 @@ pub enum MutationError {
     NoExtensionRegistry(String),
     /// Ontology validation failure
     OntologyValidation(crate::ontology::OntologyValidationDetail),
+    /// The branch is already grafted at this node with this suffix: its
+    /// grafted ids ([`grafted_id`]) are taken
+    BranchAlreadyGrafted { branch: String, attach: String },
     /// Generic error
     Other(String),
 }
@@ -1014,6 +1032,10 @@ impl std::fmt::Display for MutationError {
             MutationError::OntologyValidation(detail) => {
                 write!(f, "Ontology validation error: {}", detail)
             }
+            MutationError::BranchAlreadyGrafted { branch, attach } => write!(
+                f,
+                "Branch {branch} is already grafted at {attach}: a second copy there needs an alias_suffix"
+            ),
             MutationError::Other(msg) => write!(f, "{}", msg),
         }
     }
@@ -1129,11 +1151,12 @@ pub struct AddEdgeParams {
 pub struct AddSubgraphParams {
     /// The subgraph to add (branch)
     pub subgraph: StaticGraph,
-    /// Target node ID to attach the branch's children to
+    /// The node to attach the branch at (alias or id)
     pub target_node_id: String,
-    /// Ontology property for the connecting edges
+    /// Ontology property for the connecting edge
     pub ontology_property: String,
-    /// Optional suffix to add to all aliases from the subgraph
+    /// Despite its name, a salt for the grafted ids ([`grafted_id`]), not a
+    /// change to aliases: needed for a second copy of a branch at one node
     #[serde(default)]
     pub alias_suffix: Option<String>,
     /// Optional prefix for aliases (e.g. "monument" → alias "name" becomes "monument_name")
@@ -1159,7 +1182,7 @@ pub struct UpdateSubgraphParams {
     pub target_node_id: String,
     /// Ontology property for connecting edges (used for new nodes)
     pub ontology_property: String,
-    /// The suffix used when the branch was originally added (if any)
+    /// The id salt the branch was originally grafted with (if any)
     #[serde(default)]
     pub alias_suffix: Option<String>,
     /// Whether to remove nodes that are no longer in the branch (default: false)
@@ -1773,6 +1796,21 @@ impl GraphMutation {
 // Graph Mutator Options
 // =============================================================================
 
+/// What a graft (`AddSubgraph`, `UpdateSubgraph`) does when one of its
+/// aliases, prefixed if a prefix is given, is already in the host graph.
+/// Aliases are one flat namespace, so the same branch grafted at two places
+/// clashes in aliases though its ids don't.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AliasClash {
+    /// Take the next free `_n1`, `_n2`, ... (the default, for authors who
+    /// shouldn't have to manage the namespace)
+    #[default]
+    Rename,
+    /// Refuse the graft, naming the alias
+    Refuse,
+}
+
 /// Options for the GraphMutator
 #[derive(Debug, Clone)]
 pub struct MutatorOptions {
@@ -1786,6 +1824,8 @@ pub struct MutatorOptions {
     /// parent, branch root) with no class, rather than skip checking it.
     /// Off by default, for graphs authored without full ontology typing.
     pub strict_ontology: bool,
+    /// What a graft does when one of its (prefixed) aliases is taken.
+    pub alias_clash: AliasClash,
     /// Skip stamping a new publication ID on the graph.
     /// Useful when applying collection assignments to a branch that has
     /// already been captured by a resource model via add_subgraph.
@@ -1805,6 +1845,7 @@ impl Default for MutatorOptions {
             autocreate_widget: true,
             ontology_validator: None,
             strict_ontology: false,
+            alias_clash: AliasClash::Rename,
             skip_publication: false,
             published_time: None,
         }
@@ -2224,11 +2265,11 @@ fn apply_mutation_with_extensions(
         GraphMutation::AddWidgetToCard(params) => apply_add_widget(graph, params),
         GraphMutation::AddSubgraph(params) => {
             validate_graft(graph, &params.subgraph, &params.target_node_id, &params.ontology_property, options)?;
-            apply_add_subgraph(graph, params)
+            apply_add_subgraph_with(graph, params, options)
         }
         GraphMutation::UpdateSubgraph(params) => {
             validate_graft(graph, &params.subgraph, &params.target_node_id, &params.ontology_property, options)?;
-            apply_update_subgraph(graph, params)
+            apply_update_subgraph_with(graph, params, options)
         }
         GraphMutation::ConceptChangeCollection(params) => apply_concept_change_collection(graph, params),
         GraphMutation::DeleteCard(params) => apply_delete_card(graph, params),
@@ -2421,6 +2462,7 @@ fn apply_add_node(
             parentnodegroup_id: parent_nodegroup_id.clone(),
             legacygroupid: None,
             grouping_node_id: None,
+            sourcebranch_graph_id: None,
         };
         graph.push_nodegroup(nodegroup);
 
@@ -2584,6 +2626,7 @@ fn apply_add_nodegroup(
         parentnodegroup_id: parent_nodegroup_id,
         legacygroupid: None,
         grouping_node_id: None,
+        sourcebranch_graph_id: None,
     };
     graph.push_nodegroup(nodegroup);
 
@@ -3656,6 +3699,8 @@ fn apply_coppice_subgraph(
 struct IdRemapper {
     /// Target graph ID for UUID generation
     graph_id: String,
+    /// The node the branch is grafted at, salting every id ([`grafted_id`])
+    attach_node_id: String,
     /// Suffix for UUID generation (used in deterministic ID creation)
     suffix: String,
     /// Branch publication ID to set on added nodes
@@ -3676,10 +3721,71 @@ struct IdRemapper {
     alias_map: HashMap<String, String>,
 }
 
+/// What a [`grafted_id`] names: each kind of branch item gets its own ids.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GraftedItem {
+    Node,
+    Nodegroup,
+    Edge,
+    Card,
+    CardXNodeXWidget,
+    Constraint,
+    /// The edge from the attach node to the branch root (its item id is the
+    /// branch root's node id).
+    ConnectingEdge,
+}
+
+impl GraftedItem {
+    fn key(self) -> &'static str {
+        match self {
+            GraftedItem::Node => "node",
+            GraftedItem::Nodegroup => "ng",
+            GraftedItem::Edge => "edge",
+            GraftedItem::Card => "card",
+            GraftedItem::CardXNodeXWidget => "cxnxw",
+            GraftedItem::Constraint => "constraint",
+            GraftedItem::ConnectingEdge => "connect",
+        }
+    }
+}
+
+/// The id a branch's item gets when the branch is grafted (`AddSubgraph`)
+/// into the graph `host_graph_id` at the node `attach_node_id`, with
+/// `alias_suffix` if one was given. The same branch at two attach points
+/// gets two sets of ids; at one attach point, a second copy needs a suffix.
+///
+/// **Stable:** two parties grafting the same item at the same node with the
+/// same suffix compute the same id, and stored data depends on that, so any
+/// change to this derivation is a breaking change, announced as one.
+pub fn grafted_id(
+    host_graph_id: &str,
+    item: GraftedItem,
+    branch_item_id: &str,
+    attach_node_id: &str,
+    alias_suffix: Option<&str>,
+) -> String {
+    generate_uuid_v5(
+        ("graph", Some(host_graph_id)),
+        &format!(
+            "subgraph-{}-{}-{}-{}",
+            item.key(),
+            branch_item_id,
+            attach_node_id,
+            alias_suffix.unwrap_or("")
+        ),
+    )
+}
+
 impl IdRemapper {
-    fn new(graph_id: &str, suffix: Option<&str>, branch_publication_id: Option<String>) -> Self {
+    fn new(
+        graph_id: &str,
+        attach_node_id: &str,
+        suffix: Option<&str>,
+        branch_publication_id: Option<String>,
+    ) -> Self {
         Self {
             graph_id: graph_id.to_string(),
+            attach_node_id: attach_node_id.to_string(),
             suffix: suffix.unwrap_or("").to_string(),
             branch_publication_id,
             node_map: HashMap::new(),
@@ -3692,22 +3798,27 @@ impl IdRemapper {
         }
     }
 
+    /// This graft's id for the branch item `old_id` ([`grafted_id`])
+    fn grafted(&self, item: GraftedItem, old_id: &str) -> String {
+        grafted_id(
+            &self.graph_id,
+            item,
+            old_id,
+            &self.attach_node_id,
+            Some(&self.suffix),
+        )
+    }
+
     /// Generate a new node ID and store the mapping
     fn remap_node(&mut self, old_id: &str) -> String {
-        let new_id = generate_uuid_v5(
-            ("graph", Some(&self.graph_id)),
-            &format!("subgraph-node-{}-{}", old_id, self.suffix),
-        );
+        let new_id = self.grafted(GraftedItem::Node, old_id);
         self.node_map.insert(old_id.to_string(), new_id.clone());
         new_id
     }
 
     /// Generate a new nodegroup ID and store the mapping
     fn remap_nodegroup(&mut self, old_id: &str) -> String {
-        let new_id = generate_uuid_v5(
-            ("graph", Some(&self.graph_id)),
-            &format!("subgraph-ng-{}-{}", old_id, self.suffix),
-        );
+        let new_id = self.grafted(GraftedItem::Nodegroup, old_id);
         self.nodegroup_map
             .insert(old_id.to_string(), new_id.clone());
         new_id
@@ -3715,40 +3826,28 @@ impl IdRemapper {
 
     /// Generate a new edge ID and store the mapping
     fn remap_edge(&mut self, old_id: &str) -> String {
-        let new_id = generate_uuid_v5(
-            ("graph", Some(&self.graph_id)),
-            &format!("subgraph-edge-{}-{}", old_id, self.suffix),
-        );
+        let new_id = self.grafted(GraftedItem::Edge, old_id);
         self.edge_map.insert(old_id.to_string(), new_id.clone());
         new_id
     }
 
     /// Generate a new card ID and store the mapping
     fn remap_card(&mut self, old_id: &str) -> String {
-        let new_id = generate_uuid_v5(
-            ("graph", Some(&self.graph_id)),
-            &format!("subgraph-card-{}-{}", old_id, self.suffix),
-        );
+        let new_id = self.grafted(GraftedItem::Card, old_id);
         self.card_map.insert(old_id.to_string(), new_id.clone());
         new_id
     }
 
     /// Generate a new cxnxw ID and store the mapping
     fn remap_cxnxw(&mut self, old_id: &str) -> String {
-        let new_id = generate_uuid_v5(
-            ("graph", Some(&self.graph_id)),
-            &format!("subgraph-cxnxw-{}-{}", old_id, self.suffix),
-        );
+        let new_id = self.grafted(GraftedItem::CardXNodeXWidget, old_id);
         self.cxnxw_map.insert(old_id.to_string(), new_id.clone());
         new_id
     }
 
     /// Generate a new constraint ID and store the mapping
     fn remap_constraint(&mut self, old_id: &str) -> String {
-        let new_id = generate_uuid_v5(
-            ("graph", Some(&self.graph_id)),
-            &format!("subgraph-constraint-{}-{}", old_id, self.suffix),
-        );
+        let new_id = self.grafted(GraftedItem::Constraint, old_id);
         self.constraint_map
             .insert(old_id.to_string(), new_id.clone());
         new_id
@@ -3801,10 +3900,20 @@ fn make_name_unique(name: &str, existing: &HashSet<String>) -> String {
     }
 }
 
-/// Apply an AddSubgraph mutation to a graph
+/// [`apply_add_subgraph_with`] with the default options, for tests.
+#[cfg(test)]
 fn apply_add_subgraph(
     graph: &mut StaticGraph,
     params: AddSubgraphParams,
+) -> Result<(), MutationError> {
+    apply_add_subgraph_with(graph, params, &MutatorOptions::default())
+}
+
+/// Apply an AddSubgraph mutation to a graph
+fn apply_add_subgraph_with(
+    graph: &mut StaticGraph,
+    params: AddSubgraphParams,
+    options: &MutatorOptions,
 ) -> Result<(), MutationError> {
     let subgraph = params.subgraph;
     let target_node_id = params.target_node_id;
@@ -3832,6 +3941,10 @@ fn apply_add_subgraph(
         .ok_or_else(|| MutationError::NodeNotFound(target_node_id.clone()))?;
     let target_node_id = target_node.nodeid.clone();
     let target_nodegroup_id = target_node.nodegroup_id.clone();
+    let target_name = target_node
+        .alias
+        .clone()
+        .unwrap_or_else(|| target_node_id.clone());
 
     // 2. IDENTIFY ROOT: Find the root node of the subgraph
     let root_node = subgraph
@@ -3853,20 +3966,37 @@ fn apply_add_subgraph(
 
     // Build the remapper with branch publication ID for tracking
     let suffix_ref = alias_suffix.as_deref();
-    let mut remapper = IdRemapper::new(&graph.graphid, suffix_ref, Some(branch_publication_id));
+    let mut remapper = IdRemapper::new(
+        &graph.graphid,
+        &target_node_id,
+        suffix_ref,
+        Some(branch_publication_id),
+    );
 
-    // Process aliases from subgraph nodes (excluding root)
-    // Apply alias_prefix if set, then dedup with _n1, _n2 if clashing.
+    // The same branch at the same node with the same suffix would take the
+    // same ids: all derive from the attach node, so the root's says it.
+    let grafted_root = remapper.grafted(GraftedItem::Node, &root_node_id);
+    if graph.nodes.iter().any(|n| n.nodeid == grafted_root) {
+        return Err(MutationError::BranchAlreadyGrafted {
+            branch: subgraph.graphid.clone(),
+            attach: target_name,
+        });
+    }
+
+    // Process aliases from subgraph nodes, the root included: apply
+    // alias_prefix if set, then, if taken, rename or refuse (`alias_clash`).
     for node in &subgraph.nodes {
-        if node.nodeid == root_node_id {
-            continue; // Skip root node
-        }
         if let Some(ref alias) = node.alias {
             let prefixed_alias = if let Some(ref prefix) = params.alias_prefix {
                 format!("{}_{}", prefix, alias)
             } else {
                 alias.clone()
             };
+            if options.alias_clash == AliasClash::Refuse
+                && existing_aliases.contains(&prefixed_alias)
+            {
+                return Err(MutationError::AliasAlreadyExists(prefixed_alias));
+            }
             let new_alias = make_name_unique(&prefixed_alias, &existing_aliases);
             if new_alias != *alias {
                 // Alias was changed (prefix and/or clash) - record the mapping
@@ -4002,6 +4132,7 @@ fn apply_add_subgraph(
                 parentnodegroup_id: target_nodegroup_id.clone(),
                 legacygroupid: nodegroup.legacygroupid.clone(),
                 grouping_node_id: Some(new_root_id),
+                sourcebranch_graph_id: Some(subgraph.graphid.clone()),
             };
             graph.push_nodegroup(new_ng);
             continue;
@@ -4039,6 +4170,8 @@ fn apply_add_subgraph(
             parentnodegroup_id: new_parent_ng_id,
             legacygroupid: nodegroup.legacygroupid,
             grouping_node_id: new_grouping_node_id,
+            // A graft inside the branch keeps its own origin.
+            sourcebranch_graph_id: nodegroup.sourcebranch_graph_id,
         };
         graph.push_nodegroup(new_nodegroup);
     }
@@ -4051,13 +4184,7 @@ fn apply_add_subgraph(
             .get_node(&root_node_id)
             .ok_or_else(|| MutationError::InvalidSubgraph("Branch root not mapped".to_string()))?
             .clone();
-        let connect_edge_id = generate_uuid_v5(
-            ("graph", Some(&graph.graphid)),
-            &format!(
-                "subgraph-connect-{}-{}-{}",
-                target_node_id, new_root_id, remapper.suffix
-            ),
-        );
+        let connect_edge_id = remapper.grafted(GraftedItem::ConnectingEdge, &root_node_id);
         let connect_edge = StaticEdge {
             edgeid: connect_edge_id,
             domainnode_id: target_node_id.clone(),
@@ -4246,9 +4373,19 @@ fn apply_add_subgraph(
 ///
 /// This finds nodes previously added from a branch by traversing edges from
 /// the target node and using sourcebranchpublication_id for validation.
+/// [`apply_update_subgraph_with`] with the default options, for tests.
+#[cfg(test)]
 fn apply_update_subgraph(
     graph: &mut StaticGraph,
     params: UpdateSubgraphParams,
+) -> Result<(), MutationError> {
+    apply_update_subgraph_with(graph, params, &MutatorOptions::default())
+}
+
+fn apply_update_subgraph_with(
+    graph: &mut StaticGraph,
+    params: UpdateSubgraphParams,
+    options: &MutatorOptions,
 ) -> Result<(), MutationError> {
     let subgraph = params.subgraph;
     let target_node_id = params.target_node_id.clone();
@@ -4283,15 +4420,19 @@ fn apply_update_subgraph(
         .ok_or(MutationError::BranchHasNoRoot)?;
     let root_node_id = root_node.nodeid.clone();
 
-    // 3. TRAVERSE: Find existing branch nodes by following edges from target
-    // and validating sourcebranchpublication_id consistency
-    let existing_branch_nodes =
-        find_branch_nodes_by_traversal(graph, &target_node_id, &branch_publication_id)?;
+    // 3. FIND the earlier graft of this branch at this node with this suffix
+    let existing_branch_nodes = find_graft_nodes(
+        graph,
+        &subgraph.graphid,
+        &root_node_id,
+        &target_node_id,
+        params.alias_suffix.as_deref(),
+    )?;
 
     // If no nodes found, this might be a first-time add (fallback to AddSubgraph)
     if existing_branch_nodes.is_empty() {
         // No existing branch nodes - treat as new AddSubgraph
-        return apply_add_subgraph(
+        return apply_add_subgraph_with(
             graph,
             AddSubgraphParams {
                 subgraph,
@@ -4301,6 +4442,7 @@ fn apply_update_subgraph(
                 alias_prefix: params.alias_prefix,
                 name_prefix: params.name_prefix,
             },
+            options,
         );
     }
 
@@ -4399,8 +4541,21 @@ fn apply_update_subgraph(
             existing.sortorder = new_node.sortorder;
             existing.is_collector = new_node.is_collector;
             existing.is_immutable = new_node.is_immutable;
-            // Keep: nodeid, alias, nodegroup_id, graph_id, istopnode, sourcebranchpublication_id
+            // Now from this version of the branch.
+            existing.sourcebranchpublication_id = Some(branch_publication_id.clone());
+            // Keep: nodeid, alias, nodegroup_id, graph_id, istopnode
         }
+    }
+    // The root too, which isn't matched above but carries the graft's mark.
+    let grafted_root = grafted_id(
+        &graph.graphid,
+        GraftedItem::Node,
+        &root_node_id,
+        &target_node_id,
+        params.alias_suffix.as_deref(),
+    );
+    if let Some(root) = graph.nodes.iter_mut().find(|n| n.nodeid == grafted_root) {
+        root.sourcebranchpublication_id = Some(branch_publication_id.clone());
     }
 
     // 7. ADD NEW NODES (similar to AddSubgraph logic)
@@ -4426,11 +4581,13 @@ fn apply_update_subgraph(
         let suffix_ref = params.alias_suffix.as_deref();
         let mut remapper = IdRemapper::new(
             &graph.graphid,
+            &target_node_id,
             suffix_ref,
             Some(branch_publication_id.clone()),
         );
 
-        // Register aliases for new nodes — apply prefix if set, then dedup if clashing
+        // Register aliases for new nodes — apply prefix if set, then, if
+        // taken, rename or refuse (`alias_clash`)
         for node in &nodes_to_add {
             if let Some(ref alias) = node.alias {
                 let prefixed_alias = if let Some(ref prefix) = params.alias_prefix {
@@ -4438,6 +4595,11 @@ fn apply_update_subgraph(
                 } else {
                     alias.clone()
                 };
+                if options.alias_clash == AliasClash::Refuse
+                    && existing_aliases.contains(&prefixed_alias)
+                {
+                    return Err(MutationError::AliasAlreadyExists(prefixed_alias));
+                }
                 let new_alias = make_name_unique(&prefixed_alias, &existing_aliases);
                 if new_alias != *alias {
                     remapper.register_alias(alias, new_alias.clone());
@@ -4573,6 +4735,7 @@ fn apply_update_subgraph(
                 parentnodegroup_id: new_parent_ng_id,
                 legacygroupid: nodegroup.legacygroupid,
                 grouping_node_id: new_grouping_node_id,
+                sourcebranch_graph_id: nodegroup.sourcebranch_graph_id,
             };
             graph.push_nodegroup(new_nodegroup);
         }
@@ -4602,22 +4765,51 @@ fn apply_update_subgraph(
     Ok(())
 }
 
-/// Find branch nodes by traversing edges from target and validating sourcebranchpublication_id
+/// The nodes of an earlier graft of a branch (root `branch_root_id`, graph
+/// `branch_graph_id`) at `target_node_id` with `alias_suffix`, by id, with
+/// their aliases. A graft's root has the id [`grafted_id`] gives it, and the
+/// nodes it brought carry the root's mark (`sourcebranchpublication_id`, the
+/// branch version last grafted or updated). A graft made before ids took the
+/// attach node is found as before: under the attach node, by the mark a
+/// branch publication then had, derived from the branch's graph id alone.
+fn find_graft_nodes(
+    graph: &StaticGraph,
+    branch_graph_id: &str,
+    branch_root_id: &str,
+    target_node_id: &str,
+    alias_suffix: Option<&str>,
+) -> Result<HashMap<String, Option<String>>, MutationError> {
+    let grafted_root = grafted_id(
+        &graph.graphid,
+        GraftedItem::Node,
+        branch_root_id,
+        target_node_id,
+        alias_suffix,
+    );
+    if let Some(root) = graph.nodes.iter().find(|n| n.nodeid == grafted_root) {
+        let mark = root.sourcebranchpublication_id.clone().unwrap_or_default();
+        return find_branch_nodes_by_traversal(graph, vec![grafted_root], &mark);
+    }
+    let legacy_mark = generate_uuid_v5(("publication", Some(branch_graph_id)), branch_graph_id);
+    let children = graph
+        .edges
+        .iter()
+        .filter(|e| e.domainnode_id == target_node_id)
+        .map(|e| e.rangenode_id.clone())
+        .collect();
+    find_branch_nodes_by_traversal(graph, children, &legacy_mark)
+}
+
+/// The nodes reachable from `start` through nodes marked `expected_branch_id`
+/// (`sourcebranchpublication_id`), by id, with their aliases.
 fn find_branch_nodes_by_traversal(
     graph: &StaticGraph,
-    target_node_id: &str,
+    start: Vec<String>,
     expected_branch_id: &str,
 ) -> Result<HashMap<String, Option<String>>, MutationError> {
     let mut branch_nodes: HashMap<String, Option<String>> = HashMap::new();
     let mut visited: HashSet<String> = HashSet::new();
-    let mut queue: Vec<String> = Vec::new();
-
-    // Find immediate children of target node
-    for edge in &graph.edges {
-        if edge.domainnode_id == target_node_id {
-            queue.push(edge.rangenode_id.clone());
-        }
-    }
+    let mut queue: Vec<String> = start;
 
     while let Some(node_id) = queue.pop() {
         if visited.contains(&node_id) {
@@ -4693,6 +4885,13 @@ pub struct MutationRequestOptions {
     /// [`MutatorOptions::strict_ontology`], for a caller that gives a validator
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strict_ontology: bool,
+    /// [`MutatorOptions::alias_clash`]: `"rename"` (the default) or `"refuse"`
+    #[serde(default, skip_serializing_if = "is_default_alias_clash")]
+    pub alias_clash: AliasClash,
+}
+
+fn is_default_alias_clash(clash: &AliasClash) -> bool {
+    *clash == AliasClash::default()
 }
 
 fn default_true() -> bool {
@@ -4706,6 +4905,7 @@ impl From<MutationRequestOptions> for MutatorOptions {
             autocreate_widget: opts.autocreate_widget,
             ontology_validator: None,
             strict_ontology: opts.strict_ontology,
+            alias_clash: opts.alias_clash,
             skip_publication: opts.skip_publication,
             published_time: opts.published_time,
         }
@@ -4976,13 +5176,21 @@ const DEFAULT_PUBLISHED_TIME: &str = "1970-01-01T00:00:00.000";
 
 /// Stamp a graph with a new publication entry.
 ///
-/// The `publicationid` is derived deterministically from the graph id alone, so
-/// rebuilding the same graph always yields the same publication (this is what
-/// lets add_subgraph treat the graph as a stable subgraph source). `published_time`
-/// defaults to a fixed sentinel for reproducible builds; pass `Some(..)` to record
-/// a real build timestamp.
+/// The `publicationid` is deterministic, so rebuilding the same graph yields
+/// the same publication. A resource model's derives from its graph id alone.
+/// A branch's derives from its content too (everything but the publication),
+/// so it changes exactly when the branch does: each node grafted from it
+/// carries it (`sourcebranchpublication_id`), saying which version.
+/// `published_time` defaults to a fixed sentinel for reproducible builds;
+/// pass `Some(..)` to record a real build timestamp.
 fn stamp_publication(graph: &mut StaticGraph, published_time: Option<&str>) {
-    let publication_id = generate_uuid_v5(("publication", Some(&graph.graphid)), &graph.graphid);
+    let key = if graph.isresource == Some(false) {
+        graph.publication = None;
+        serde_json::to_string(graph).unwrap_or_else(|_| graph.graphid.clone())
+    } else {
+        graph.graphid.clone()
+    };
+    let publication_id = generate_uuid_v5(("publication", Some(&graph.graphid)), &key);
     let published_time = published_time.unwrap_or(DEFAULT_PUBLISHED_TIME);
 
     graph.publication = Some(serde_json::json!({
@@ -5035,8 +5243,10 @@ pub fn create_skeleton_graph(
     is_resource: bool,
     ontology_classes: Option<&[String]>,
 ) -> StaticGraph {
-    // Generate deterministic graph ID from name
-    let graphid = generate_uuid_v5(("skeleton", None), name);
+    // Generate deterministic graph ID from name; a branch's in its own
+    // namespace, so a branch and a model of one name are two graphs.
+    let namespace = if is_resource { "skeleton" } else { "branch" };
+    let graphid = generate_uuid_v5((namespace, None), name);
 
     // Generate root node ID
     let root_nodeid = generate_uuid_v5(("graph", Some(&graphid)), &format!("root-{}", root_alias));
@@ -9025,6 +9235,7 @@ add_node,parent_group,other,Other,string,1,,,
             autocreate_widget: false,
             ontology_validator: None,
             strict_ontology: false,
+            alias_clash: AliasClash::Rename,
             skip_publication: false,
             published_time: None,
         };

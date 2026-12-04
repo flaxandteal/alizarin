@@ -402,11 +402,15 @@ fn build_graph_from_instructions(instructions_json: &str) -> PyResult<String> {
 ///     strict_ontology: With a validator, refuse a link with no property or an
 ///         end with no class, rather than skip it (default False; the
 ///         `strict_ontology` option on WASM and NAPI)
+///     alias_clash: What a graft does when an alias is taken: "rename" (to
+///         the next free `_n1`, the default) or "refuse" (the
+///         `alias_clash` option on WASM and NAPI)
 ///
 /// Returns:
 ///     The built graph as JSON string
 #[pyfunction]
-#[pyo3(signature = (csv_text, autocreate_card=true, autocreate_widget=true, ontology_validator=None, skip_publication=false, strict_ontology=false))]
+#[pyo3(signature = (csv_text, autocreate_card=true, autocreate_widget=true, ontology_validator=None, skip_publication=false, strict_ontology=false, alias_clash="rename"))]
+#[allow(clippy::too_many_arguments)]
 fn build_graph_from_csv(
     csv_text: &str,
     autocreate_card: bool,
@@ -414,12 +418,18 @@ fn build_graph_from_csv(
     ontology_validator: Option<PyOntologyValidator>,
     skip_publication: bool,
     strict_ontology: bool,
+    alias_clash: &str,
 ) -> PyResult<String> {
+    let alias_clash =
+        serde_json::from_value(serde_json::Value::from(alias_clash)).map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("alias_clash: {e}"))
+        })?;
     let options = MutatorOptions {
         autocreate_card,
         autocreate_widget,
         ontology_validator: ontology_validator.map(|v| v.inner),
         strict_ontology,
+        alias_clash,
         skip_publication,
         published_time: None,
     };
@@ -530,6 +540,7 @@ fn build_graph_from_model_csvs(
         autocreate_widget,
         ontology_validator: None,
         strict_ontology: false,
+        alias_clash: Default::default(),
         skip_publication: false,
         published_time: None,
     };

@@ -148,12 +148,18 @@ Decided 1 Dec 2026:
         `strict_ontology`; core's `apply_mutations_from_json_validated` (no
         binding wraps it yet: a follow-up); CRM primitives as literal
         classes.
-  - [ ] Graft identity, one breaking commit: branches get their own id
+  - [x] Graft identity, one breaking commit: branches get their own id
         namespace, `"branch"` (4); grafted ids salted by the attach node and
         `alias_suffix`, the same branch at the same node refused (2);
         `MutatorOptions.alias_clash: Rename | Refuse`, the root included (5);
-        content-hash publication marks, the branch graph id beside them (6);
-        a public, stable `grafted_id` (7); `alias_suffix` documented (9).
+        content-hash publication marks for branches, the branch graph id on
+        the graft root's nodegroup (`sourcebranch_graph_id`) (6); a public,
+        stable `grafted_id` (7); `alias_suffix` documented (9). Not bound:
+        `grafted_id` and `apply_mutations_from_json_validated` are core-only
+        (RM calls Rust); binding them is a follow-up.
+  - [ ] `AddNode` sets `grouping_node_id` (Arches 8.0's
+        `NodeGroup.grouping_node`, `nodegroupid` by construction); it is
+        `None` today outside grafts. Changes every built graph's output.
   - [ ] A warning when one resource id composes under two models (10).
   - [ ] The reply in RM's hand-off.
 - [ ] Card trees as the primary addressing, over the flat alias namespace

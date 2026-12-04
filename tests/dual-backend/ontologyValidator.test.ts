@@ -58,4 +58,12 @@ describe(`OntologyValidator [${backend} backend]`, () => {
       "no property, which a strict ontology check requires",
     );
   });
+
+  test("alias_clash reaches core", () => {
+    // "rename" and "refuse" are core's; anything else is refused by core.
+    expect(module.buildGraphFromCsv(instructions("E41_Appellation"), { alias_clash: "refuse" })).toBeTruthy();
+    expect(() => module.buildGraphFromCsv(instructions("E41_Appellation"), { alias_clash: "sometimes" })).toThrow(
+      "unknown variant `sometimes`",
+    );
+  });
 });

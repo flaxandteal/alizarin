@@ -286,6 +286,7 @@ mod tests {
             parentnodegroup_id: parent.map(|s| s.to_string()),
             legacygroupid: None,
             grouping_node_id: None,
+            sourcebranch_graph_id: None,
         }
     }
 

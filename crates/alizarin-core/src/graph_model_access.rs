@@ -215,6 +215,7 @@ impl GraphModelAccess {
                             nodegroupid: ng_id.clone(),
                             parentnodegroup_id: None,
                             grouping_node_id: None,
+                            sourcebranch_graph_id: None,
                         }),
                     );
                 }
@@ -876,6 +877,7 @@ mod tests {
             nodegroupid: "ng1".to_string(),
             parentnodegroup_id: None,
             grouping_node_id: None,
+            sourcebranch_graph_id: None,
         };
         let ng2 = StaticNodegroup {
             cardinality: Some("1".to_string()),
@@ -883,6 +885,7 @@ mod tests {
             nodegroupid: "ng2".to_string(),
             parentnodegroup_id: None,
             grouping_node_id: None,
+            sourcebranch_graph_id: None,
         };
 
         let edge_root_a: StaticEdge = serde_json::from_value(json!({

@@ -34,6 +34,37 @@ entries is tracked in `PARITY-RESEARCH.md`.
   against a validator.
 
 ### Changed
+- **Breaking, graft identity** (Rós Madair's branch-graft hand-off, items 2,
+  4-7, 9). Ids derived before this release change; stored data keyed on them
+  must be rebuilt or mapped:
+  - A branch made by `create_skeleton_graph` gets its graph id in its own
+    namespace, `v5("branch", name)` (a model keeps `v5("skeleton", name)`),
+    so a branch and a model of one name are two graphs. Every id derived from
+    such a branch changes with it.
+  - Grafted ids are salted by the attach node as well as `alias_suffix`:
+    `grafted_id(host graph, item, branch item, attach node, suffix)`, now
+    public (`grafted_id`, `GraftedItem`) and stable across releases. One
+    branch grafted at two places gets two sets of ids (before: the same
+    ids); a second copy at one place is refused
+    (`MutationError::BranchAlreadyGrafted`) unless given a suffix (before:
+    accepted, with duplicate ids).
+  - A branch's publication id derives from its content, so it changes when
+    the branch does, and each grafted node's `sourcebranchpublication_id`
+    says which version (before: from the graph id alone, the same for every
+    version). A resource model's is unchanged.
+  - The graft's root nodegroup records the branch:
+    `StaticNodegroup.sourcebranch_graph_id` (absent elsewhere and from older
+    graphs; Arches' import ignores it).
+  - The branch root's alias is prefixed and de-duplicated like the others
+    (before: never, so two grafts left two nodes with one alias).
+  - `UpdateSubgraph` finds the earlier graft by its root's grafted id (a
+    graft made before this release: by the branch's graph-id mark, as
+    before), and marks the nodes it updates with the new version.
+  - `alias_suffix` is documented as what it is, an id salt.
+- `MutatorOptions.alias_clash` (`AliasClash::Rename`, the default, or
+  `Refuse`; the `alias_clash` build option on WASM and NAPI, Python's
+  `build_graph_from_csv(..., alias_clash=)`): what a graft does with an
+  alias already in the graph.
 - **Breaking**: with an ontology validator, `AddSubgraph` and
   `UpdateSubgraph` check the graft (the attach node's class, the property,
   the branch root's class) and every edge inside the branch, and `AddEdge`

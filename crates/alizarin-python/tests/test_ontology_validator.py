@@ -57,3 +57,10 @@ def test_strict_ontology_refuses_a_node_with_no_property_and_lenient_skips_it(va
     assert alizarin.build_graph_from_csv(no_property, ontology_validator=validator)
     with pytest.raises(ValueError, match="no property, which a strict ontology check requires"):
         alizarin.build_graph_from_csv(no_property, ontology_validator=validator, strict_ontology=True)
+
+
+def test_alias_clash_reaches_core():
+    # "rename" and "refuse" are core's; anything else is refused by core.
+    assert alizarin.build_graph_from_csv(instructions("E41_Appellation"), alias_clash="refuse")
+    with pytest.raises(ValueError, match="unknown variant `sometimes`"):
+        alizarin.build_graph_from_csv(instructions("E41_Appellation"), alias_clash="sometimes")
