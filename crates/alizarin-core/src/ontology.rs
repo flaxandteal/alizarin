@@ -91,12 +91,11 @@ pub enum OntologyValidationDetail {
     },
 }
 
-/// Shorten a URI for display: "http://www.cidoc-crm.org/cidoc-crm/E70_Thing" → "E70_Thing"
+/// Shorten a URI for display, after its last `/` or `#`:
+/// "http://www.cidoc-crm.org/cidoc-crm/E70_Thing" → "E70_Thing",
+/// "http://www.w3.org/2000/01/rdf-schema#Literal" → "Literal"
 fn short_uri(uri: &str) -> &str {
-    uri.rsplit_once('/')
-        .map(|(_, name)| name)
-        .or_else(|| uri.rsplit_once('#').map(|(_, name)| name))
-        .unwrap_or(uri)
+    uri.rsplit(['/', '#']).next().unwrap_or(uri)
 }
 
 impl std::fmt::Display for OntologyValidationDetail {
@@ -1005,14 +1004,23 @@ mod tests {
                 &crm("E62_String")
             )
             .is_ok());
-        assert!(matches!(
-            validator.validate_edge(
+        let not_literal = validator
+            .validate_edge(
                 &crm("E1_CRM_Entity"),
                 &crm("P3_has_note"),
-                &crm("E21_Person")
-            ),
-            Err(OntologyValidationDetail::InvalidRangeForProperty { .. })
+                &crm("E21_Person"),
+            )
+            .unwrap_err();
+        assert!(matches!(
+            not_literal,
+            OntologyValidationDetail::InvalidRangeForProperty { .. }
         ));
+        assert!(
+            not_literal
+                .to_string()
+                .ends_with("(declared range: Literal)"),
+            "{not_literal}"
+        );
         assert!(matches!(
             validator.validate_edge(
                 &crm("E1_CRM_Entity"),
