@@ -162,7 +162,8 @@ Decided 1 Dec 2026:
         `None` today outside grafts. Changes every built graph's output.
   - [x] A warning when one resource id composes under two models (10); an
         error when strict.
-  - [ ] The reply in RM's hand-off.
+  - [x] The reply in RM's hand-off (its "Reply from alizarin (4 Dec
+        2026)", uncommitted in RM).
 - [ ] Card trees as the primary addressing, over the flat alias namespace
       (from the hand-off discussion: a clash in aliases is a storage
       artefact authors shouldn't manage).
