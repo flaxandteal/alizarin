@@ -61,6 +61,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
     graft made before this release: by the branch's graph-id mark, as
     before), and marks the nodes it updates with the new version.
   - `alias_suffix` is documented as what it is, an id salt.
+- Composing one resource across layers that put it under different models
+  (graph ids) warns, naming them (`composeResourceLayers`' `warnings`); strict,
+  it is an error. Before, it composed under the topmost's model silently.
 - `MutatorOptions.alias_clash` (`AliasClash::Rename`, the default, or
   `Refuse`; the `alias_clash` build option on WASM and NAPI, Python's
   `build_graph_from_csv(..., alias_clash=)`): what a graft does with an

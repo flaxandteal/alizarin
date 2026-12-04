@@ -160,7 +160,8 @@ Decided 1 Dec 2026:
   - [ ] `AddNode` sets `grouping_node_id` (Arches 8.0's
         `NodeGroup.grouping_node`, `nodegroupid` by construction); it is
         `None` today outside grafts. Changes every built graph's output.
-  - [ ] A warning when one resource id composes under two models (10).
+  - [x] A warning when one resource id composes under two models (10); an
+        error when strict.
   - [ ] The reply in RM's hand-off.
 - [ ] Card trees as the primary addressing, over the flat alias namespace
       (from the hand-off discussion: a clash in aliases is a storage

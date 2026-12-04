@@ -2336,7 +2336,9 @@ pub fn unify_cardinality_one_tiles(
 ///    (whole-group override, no field-by-field inheritance from lower layers);
 ///    multi-valued nodegroups accumulate (append-only).
 ///
-/// `strict` turns a cross-layer conflict on a single-valued group into an error.
+/// `strict` turns a cross-layer conflict on a single-valued group into an error,
+/// and so layers that put the resource under different models (graph ids),
+/// which otherwise compose under the topmost's model with a warning.
 /// `graph` is any [`GraphLookup`](super::graph_lookup::GraphLookup) — pass a
 /// [`LayeredGraph`](super::layered_graph::LayeredGraph) to compose against the
 /// merged (overlaid) model. Returns the composed resource plus merge + unify
@@ -2346,10 +2348,26 @@ pub fn compose_resource_across_layers(
     graph: &impl super::graph_lookup::GraphLookup,
     strict: bool,
 ) -> Result<(StaticResource, Vec<String>), String> {
+    let models: Vec<&str> = layers
+        .iter()
+        .map(|r| r.resourceinstance.graph_id.as_str())
+        .collect();
+    let model_clash = models.iter().any(|m| *m != models[0]).then(|| {
+        format!(
+            "Layers put resource {} under different models ({}); composed under the topmost's, {}",
+            layers[0].resourceinstance.resourceinstanceid,
+            models.join(", "),
+            models[0]
+        )
+    });
+    if let (true, Some(clash)) = (strict, &model_clash) {
+        return Err(clash.clone());
+    }
     let MergeResult {
         resource: mut composed,
         mut warnings,
     } = merge_resources(layers)?;
+    warnings.extend(model_clash);
     let mut tiles = composed.tiles.take().unwrap_or_default();
     warnings.extend(unify_cardinality_one_tiles(
         &mut tiles,
@@ -2781,6 +2799,29 @@ mod tests {
         // multi (cardinality-n): both layers' members survive (append-only).
         let multi = tiles.iter().filter(|t| t.nodegroup_id == "multi").count();
         assert_eq!(multi, 2, "multi-valued nodegroups accumulate across layers");
+    }
+
+    /// One resource id under two models composes under the topmost's, with a
+    /// warning naming both; strict, it is an error.
+    #[test]
+    fn compose_warns_when_layers_disagree_on_the_model() {
+        let graph = layer_graph();
+        let topmost = mk_resource("r1", vec![t("c-multi", "multi", None, &[("m", 1)])]);
+        let mut base = mk_resource("r1", vec![t("b-multi", "multi", None, &[("m", 2)])]);
+        base.resourceinstance.graph_id = "other".to_string();
+
+        let (composed, warnings) =
+            compose_resource_across_layers(vec![topmost.clone(), base.clone()], &graph, false)
+                .expect("compose");
+        assert_eq!(composed.resourceinstance.graph_id, "g");
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.contains("different models (g, other)")),
+            "{warnings:?}"
+        );
+        let err = compose_resource_across_layers(vec![topmost, base], &graph, true).unwrap_err();
+        assert!(err.contains("different models"), "{err}");
     }
 
     #[test]
