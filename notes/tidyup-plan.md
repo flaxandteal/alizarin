@@ -157,7 +157,7 @@ Decided 1 Dec 2026:
         stable `grafted_id` (7); `alias_suffix` documented (9). Not bound:
         `grafted_id` and `apply_mutations_from_json_validated` are core-only
         (RM calls Rust); binding them is a follow-up.
-  - [ ] `AddNode` sets `grouping_node_id` (Arches 8.0's
+  - [x] `AddNode` sets `grouping_node_id` (Arches 8.0's
         `NodeGroup.grouping_node`, `nodegroupid` by construction); it is
         `None` today outside grafts. Changes every built graph's output.
   - [x] A warning when one resource id composes under two models (10); an

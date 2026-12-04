@@ -2461,7 +2461,9 @@ fn apply_add_node(
             cardinality: Some(params.cardinality.as_str().to_string()),
             parentnodegroup_id: parent_nodegroup_id.clone(),
             legacygroupid: None,
-            grouping_node_id: None,
+            // This node is the nodegroup's grouping node, as its id says
+            // (Arches 8.0's `NodeGroup.grouping_node`).
+            grouping_node_id: Some(ng_id.clone()),
             sourcebranch_graph_id: None,
         };
         graph.push_nodegroup(nodegroup);

@@ -61,6 +61,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
     graft made before this release: by the branch's graph-id mark, as
     before), and marks the nodes it updates with the new version.
   - `alias_suffix` is documented as what it is, an id salt.
+- A nodegroup `AddNode` makes names its grouping node
+  (`grouping_node_id`, the node, whose id it shares), as Arches 8.0's
+  `NodeGroup.grouping_node` does and its published graphs carry. Before, only
+  grafted nodegroups had it, so every built graph's nodegroups now gain it.
 - Composing one resource across layers that put it under different models
   (graph ids) warns, naming them (`composeResourceLayers`' `warnings`); strict,
   it is an error. Before, it composed under the topmost's model silently.
