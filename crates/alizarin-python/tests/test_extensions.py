@@ -138,6 +138,9 @@ def test_a_handler_is_reached_directly_through_the_extension_functions_on_every_
     assert alizarin.has_display_renderer("reference") is True
     assert alizarin.has_display_renderer("no-such-datatype") is False
     assert alizarin.extension_render_display("reference", reference, "en") == "Item 1>1"
+    # An id nothing resolves shows as the id, as in clm's in-process handler (G-15)
+    unresolved = json.dumps([{"uuid": "550e8400-e29b-41d4-a716-446655440000", "__needs_rdm_lookup": True}])
+    assert alizarin.extension_render_display("reference", unresolved, "en") == "550e8400-e29b-41d4-a716-446655440000"
     assert alizarin.extension_render_display("no-such-datatype", reference, "en") is None
     assert alizarin.extension_coerce("no-such-datatype", '"x"', None) is None
     with pytest.raises(ValueError, match="Pre-formed reference objects are not valid input"):

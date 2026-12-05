@@ -343,55 +343,74 @@ pub fn render_reference_display_value(
     }
 }
 
-/// Render display text from **tile data** (the WASM/browser lazy path),
-/// tolerating unresolved `__needs_rdm_label_lookup` markers by falling back to
-/// their `label`, and skipping bare `__needs_rdm_lookup` (uuid) markers.
-///
-/// Every binding renders through this: WASM's package directly, NAPI and
-/// Python through the C ABI (after resolving the markers they can, so a
-/// marker whose concept isn't cached still reaches here).
-pub fn render_reference_display_tile(value: &Value, lang: Option<&str>) -> String {
-    fn render_one(item: &Value, lang: Option<&str>) -> Option<String> {
-        match item {
-            // JSON-string-encoded reference (defensive: some tile data is stringified).
-            Value::String(s) => serde_json::from_str::<Value>(s)
-                .ok()
-                .and_then(|parsed| render_one(&parsed, lang)),
-            Value::Object(obj) => {
-                // Unresolved label marker → show the label placeholder.
-                if obj
-                    .get("__needs_rdm_label_lookup")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false)
-                {
-                    if let Some(Value::String(label)) = obj.get("label") {
-                        return Some(label.clone());
-                    }
+/// Render a reference value's display text, the one rule every path uses: a
+/// resolved reference by its label, an unresolved `__needs_rdm_label_lookup`
+/// marker by its `label`, and an id (a bare list-item id, or a
+/// `__needs_rdm_lookup` marker's `uuid`) through `resolve_id`, else as the id
+/// itself, so an unresolved value shows rather than vanishing (G-15).
+fn render_reference_display_with(
+    value: &Value,
+    lang: Option<&str>,
+    resolve_id: &dyn Fn(&str) -> Option<String>,
+) -> String {
+    let render_id = |id: &str| resolve_id(id).unwrap_or_else(|| id.to_string());
+    let render_one = |item: &Value| -> Option<String> {
+        // A reference stored as a JSON string (some tile data is stringified)
+        let parsed;
+        let item = match item {
+            Value::String(s) => match serde_json::from_str::<Value>(s) {
+                Ok(object @ Value::Object(_)) => {
+                    parsed = object;
+                    &parsed
                 }
-                // Otherwise a resolved StaticReference (uuid-only markers fail this
-                // and are dropped, matching the old handler).
-                serde_json::from_value::<StaticReference>(item.clone())
-                    .ok()
-                    .map(|r| r.to_display_string(lang))
-            }
-            _ => None,
+                _ => return Some(render_id(s)),
+            },
+            other => other,
+        };
+        let obj = item.as_object()?;
+        let label = || obj.get("label").and_then(Value::as_str).map(str::to_string);
+        if obj
+            .get("__needs_rdm_label_lookup")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            return label();
         }
-    }
+        if obj.contains_key("labels") {
+            return serde_json::from_value::<StaticReference>(item.clone())
+                .ok()
+                .map(|r| r.to_display_string(lang));
+        }
+        if let Some(id) = obj.get("uuid").and_then(Value::as_str) {
+            return Some(render_id(id));
+        }
+        label()
+    };
 
     match value {
         Value::Null => String::new(),
-        Value::Array(arr) => arr
+        Value::Array(items) => items
             .iter()
-            .filter_map(|item| render_one(item, lang))
+            .filter_map(render_one)
             .collect::<Vec<_>>()
             .join(", "),
-        other => render_one(other, lang).unwrap_or_default(),
+        other => render_one(other).unwrap_or_default(),
     }
 }
 
+/// Render display text from **tile data**, with nothing to resolve ids
+/// through (see [`render_reference_display_with`]).
+///
+/// WASM's package renders through this, and NAPI and Python through the C
+/// ABI, after resolving the markers they can (a marker whose concept isn't
+/// cached still reaches here, and shows its id).
+pub fn render_reference_display_tile(value: &Value, lang: Option<&str>) -> String {
+    render_reference_display_with(value, lang, &|_| None)
+}
+
 /// Render a reference value to a display string, resolving bare list-item UUIDs
-/// and `__needs_rdm_lookup` markers through `resolver` when the value has not
-/// already been resolved to a [`StaticReference`].
+/// and `__needs_rdm_lookup` markers through `resolver` (the in-process
+/// handler's), by the same rule as [`render_reference_display_tile`].
 #[cfg(feature = "core")]
 pub fn render_reference_display_value_resolved(
     tile_data: &Value,
@@ -399,51 +418,9 @@ pub fn render_reference_display_value_resolved(
     resolver: Option<&dyn ExternalResolver>,
     collection: Option<&str>,
 ) -> String {
-    fn resolve_id(
-        id: &str,
-        lang: Option<&str>,
-        resolver: Option<&dyn ExternalResolver>,
-        collection: Option<&str>,
-    ) -> String {
-        resolver
-            .and_then(|r| r.resolve_concept(collection.unwrap_or(""), id, lang.unwrap_or("en")))
-            .unwrap_or_else(|| id.to_string())
-    }
-
-    fn render_one(
-        value: &Value,
-        lang: Option<&str>,
-        resolver: Option<&dyn ExternalResolver>,
-        collection: Option<&str>,
-    ) -> Option<String> {
-        match value {
-            Value::Null => None,
-            Value::String(id) => Some(resolve_id(id, lang, resolver, collection)),
-            Value::Object(obj) => {
-                if obj.contains_key("labels") {
-                    serde_json::from_value::<StaticReference>(value.clone())
-                        .ok()
-                        .map(|r| r.to_display_string(lang))
-                } else if let Some(id) = obj.get("uuid").and_then(|v| v.as_str()) {
-                    Some(resolve_id(id, lang, resolver, collection))
-                } else {
-                    obj.get("label")
-                        .and_then(|v| v.as_str())
-                        .map(|label| label.to_string())
-                }
-            }
-            _ => None,
-        }
-    }
-
-    match tile_data {
-        Value::Array(items) => items
-            .iter()
-            .filter_map(|item| render_one(item, lang, resolver, collection))
-            .collect::<Vec<_>>()
-            .join(", "),
-        other => render_one(other, lang, resolver, collection).unwrap_or_default(),
-    }
+    render_reference_display_with(tile_data, lang, &|id| {
+        resolver.and_then(|r| r.resolve_concept(collection.unwrap_or(""), id, lang.unwrap_or("en")))
+    })
 }
 
 // =============================================================================
@@ -929,12 +906,21 @@ mod tests {
             "Pending Label"
         );
 
-        // A resolved reference renders; a bare uuid marker (no label) is dropped.
+        // A resolved reference renders; an unresolved uuid marker, or a bare
+        // id, shows its id, as the in-process handler's does (G-15).
         let mixed = json!([
             {"labels": [{"id": "1", "language_id": "en", "list_item_id": "i", "value": "Real", "valuetype_id": "prefLabel"}], "list_id": "l", "uri": "u"},
-            {"__needs_rdm_lookup": true, "uuid": "550e8400-e29b-41d4-a716-446655440000"}
+            {"__needs_rdm_lookup": true, "uuid": "550e8400-e29b-41d4-a716-446655440000"},
+            "550e8400-e29b-41d4-a716-446655440001"
         ]);
-        assert_eq!(render_reference_display_tile(&mixed, Some("en")), "Real");
+        assert_eq!(
+            render_reference_display_tile(&mixed, Some("en")),
+            "Real, 550e8400-e29b-41d4-a716-446655440000, 550e8400-e29b-41d4-a716-446655440001"
+        );
+        assert_eq!(
+            render_reference_display_tile(&mixed, Some("en")),
+            render_reference_display_value_resolved(&mixed, Some("en"), None, None)
+        );
 
         // Null → empty string.
         assert_eq!(render_reference_display_tile(&json!(null), None), "");

@@ -232,6 +232,9 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     expect(native.hasDisplayRenderer("reference")).toBe(true);
     expect(native.hasDisplayRenderer("no-such-datatype")).toBe(false);
     expect(native.extensionRenderDisplay("reference", REFERENCE, "en")).toBe("Item 1>1");
+    // An id nothing resolves shows as the id, as in clm's in-process handler (G-15)
+    const unresolved = [{ uuid: "550e8400-e29b-41d4-a716-446655440000", __needs_rdm_lookup: true }];
+    expect(native.extensionRenderDisplay("reference", unresolved, "en")).toBe("550e8400-e29b-41d4-a716-446655440000");
     expect(native.extensionRenderDisplay("no-such-datatype", REFERENCE, "en")).toBeNull();
     expect(native.extensionCoerce("no-such-datatype", "x", null)).toBeNull();
     expect(() => native.extensionCoerce("reference", REFERENCE[0], null)).toThrow(

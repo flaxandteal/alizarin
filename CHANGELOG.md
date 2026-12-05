@@ -8,6 +8,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Fixed
+- clm renders a reference id it can't resolve (a `__needs_rdm_lookup`
+  marker whose concept isn't cached, or a bare list-item id) as the id, on
+  every binding. WASM, NAPI and Python showed nothing; clm's in-process
+  handler showed the id. Both now render through one function, the
+  in-process one with its resolver (G-15).
 - The business-data CSV loader resolves a `domain-value` (and
   `domain-value-list`) cell from the node's own options, as Arches keeps
   them (`config.options`): an option's id, or its text in any language,
