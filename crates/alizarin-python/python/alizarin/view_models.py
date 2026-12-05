@@ -177,6 +177,17 @@ class AttrPromise:
         """Make this object awaitable"""
         return self._coro.__await__()
 
+    def __str__(self) -> str:
+        # Used as a string before it's awaited: always wrong (it can't wait
+        # for a lazy load), so it says so, as TypeScript's AttrPromise does
+        raise TypeError("This value isn't loaded yet: await it before using it as a string")
+
+    def __format__(self, spec: str) -> str:
+        return str(self)
+
+    def __repr__(self) -> str:
+        return "<AttrPromise (not awaited)>"
+
     def __getattr__(self, key: str):
         """
         Chain property access through promises.

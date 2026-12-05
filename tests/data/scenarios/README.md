@@ -32,6 +32,7 @@ unknown kind fails.
 | Step | Meaning |
 |---|---|
 | `{"read": path, "forJson": v, "str": s}` | Read the attribute, a view model: its JSON form is `v` and its string form `s` (each checked only when given). `path` is an alias, or aliases through nested groups with a number for one item of a list (`location.address.0.full_address`). |
+| `{"unawaited": path, "error": text}` | The attribute chain for `path`, not awaited, used as a string (a template literal, an f-string) must raise, its message containing `text`; it is awaited after. |
 | `{"pending": alias, "value": v}` | Read an attribute assigned since the last commit: the value as given, `v` (coercion happens at commit). |
 | `{"assign": alias, "value": v}` | Assign `v` (TypeScript `resource[alias] = v`, Python `setattr`). |
 | `{"assign_fails": alias, "value": v, "error": text}` | The assignment must raise where it is made, its message containing `text` (an edit the graph rules out). |

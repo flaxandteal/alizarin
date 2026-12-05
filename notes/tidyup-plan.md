@@ -107,6 +107,8 @@ Decided 1 Dec 2026:
 
 - [x] The domain-value CSV cell lookup (kept its old lookup in the concept
       rework; flawed). Now from the node's own options, id or text.
+- [x] An un-awaited attribute chain used as a string fails loudly on both
+      ORMs (it gave `[object Promise]` / `<coroutine …>`).
 - [ ] G-15: clm's bare-UUID reference displays differently across the C ABI
       (no resolver passed).
 - [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'

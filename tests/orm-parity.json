@@ -32,7 +32,12 @@
     "AttrPromise": {
       "ts": "AttrPromise",
       "python": "AttrPromise",
-      "members": []
+      "members": [
+        {
+          "ts": "toString",
+          "python": "__str__"
+        }
+      ]
     },
     "BaseRenderer": {
       "ts": "BaseRenderer",

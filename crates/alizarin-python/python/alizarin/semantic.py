@@ -322,13 +322,14 @@ class SemanticViewModel:
         if name.startswith("_"):
             raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
 
-        # Return an awaitable that gets the child value
+        from .view_models import AttrPromise
 
         async def get_child() -> Any:
             return await self.__get(name)
 
-        # Return a coroutine that can be awaited
-        return get_child()
+        # Awaitable and chainable, as TypeScript's AttrPromise:
+        # `await semantic.child.grandchild`
+        return AttrPromise(get_child())
 
     def __setattr__(self, name: str, value: Any) -> None:
         """

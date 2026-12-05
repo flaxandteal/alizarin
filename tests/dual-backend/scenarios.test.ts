@@ -123,6 +123,15 @@ const STEPS: Record<string, (step: any, ctx: Context) => Promise<void> | void> =
     const actual = Object.fromEntries(await Promise.all(checks.map(async (key) => [key, await READS[key](value)])));
     expect(actual, at).toEqual(Object.fromEntries(checks.map((key) => [key, step[key]])));
   },
+  async unawaited(step, { resource, at }) {
+    // The path's chain, not awaited: used as a string, it fails
+    let chain = resource;
+    for (const segment of step.unawaited.split(".")) {
+      chain = /^\d+$/.test(segment) ? chain[Number(segment)] : chain[segment];
+    }
+    expect(() => `${chain}`, at).toThrow(step.error);
+    await chain;
+  },
   async pending(step, { resource, at }) {
     // Assigned and not yet committed: the value as given.
     expect(plain(await resource[step.pending]), at).toEqual(step.value);

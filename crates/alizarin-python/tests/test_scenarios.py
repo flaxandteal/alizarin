@@ -96,6 +96,16 @@ async def read(step, resource, node_ids, at):
     assert actual == {key: step[key] for key in checks}, at
 
 
+async def unawaited(step, resource, node_ids, at):
+    # The path's chain, not awaited: used as a string, it fails
+    chain = resource
+    for segment in step["unawaited"].split("."):
+        chain = chain[int(segment)] if segment.isdigit() else getattr(chain, segment)
+    with pytest.raises(TypeError, match=step["error"]):
+        f"{chain}"
+    await chain
+
+
 async def pending(step, resource, node_ids, at):
     # Assigned and not yet committed: the value as given.
     assert plain(await getattr(resource, step["pending"])) == step["value"], at
@@ -177,6 +187,7 @@ STEPS = {
     f.__name__: f
     for f in (
         read,
+        unawaited,
         pending,
         assign,
         assign_fails,

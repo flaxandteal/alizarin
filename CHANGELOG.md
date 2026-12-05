@@ -39,6 +39,14 @@ entries is tracked in `PARITY-RESEARCH.md`.
   function agrees.
 
 ### Changed
+- An attribute chain used as a string before it's awaited throws, on both
+  ORMs: `${resource.group.node}` (TS `AttrPromise`'s `Symbol.toPrimitive`
+  and `toString`) and `f"{resource.group.node}"` (Python `AttrPromise`'s
+  `__str__`/`__format__`, `TypeError`). It gave `"[object Promise]"` or
+  `<coroutine …>`, wrong whether or not the resource is lazy. Await it
+  first: `${await resource.group.node}`. Python's semantic view models now
+  give an `AttrPromise` for a child, as TS's do, so `await
+  group.child.grandchild` chains there too (it was a bare coroutine).
 - A semantic view model's `forJson` (`for_json`) gives each child's JSON
   form, nested groups included, on both ORMs. TS gave its children's view
   models, and a nested group then serialised as `{}`; Python gave view

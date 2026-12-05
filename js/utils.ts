@@ -60,7 +60,19 @@ function slugify(name: string, maxLength: number = 100, useUnderscoreForHyphen: 
 
 class AttrPromise<T> extends Promise<T> implements IStringKeyedObject {
   [key: string | symbol]: any;
-  [Symbol.toPrimitive]: undefined;
+  /** Used as a string or number before it's awaited: always wrong (it can't
+   * wait for a lazy load), so it says so rather than giving
+   * "[object Promise]". */
+  [Symbol.toPrimitive](hint: string): never {
+    throw new Error(
+      `This value isn't loaded yet: await it before using it as a ${hint === "number" ? "number" : "string"}`,
+    );
+  }
+
+  /** As Python's `str()`: an explicit call fails the same way. */
+  toString(): never {
+    return this[Symbol.toPrimitive]("string");
+  }
   constructor(
     executor: (
       resolve: (value: T | PromiseLike<T>) => void,
