@@ -1394,7 +1394,12 @@ fn build_pseudo_values_from_json(
         // For list-type datatypes (concept-list, resource-instance-list, reference, etc.),
         // the array IS the value - don't iterate over it.
         // Extensions register their list datatypes via register_list_datatype().
-        let is_list_type = is_list_datatype(&child_node.datatype);
+        // So is any array on a leaf that holds one value (a node in another
+        // node's tile, or a cardinality-1 nodegroup's own): there's nowhere to
+        // put a second, so the array can't be several values. This keeps an
+        // unregistered list datatype (`reference` without clm) whole.
+        let is_list_type =
+            is_list_datatype(&child_node.datatype) || (is_single && !has_graph_children);
 
         if json_value.is_array() && !is_list_type {
             // SAFETY: is_array() check guarantees as_array() succeeds
