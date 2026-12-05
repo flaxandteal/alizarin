@@ -8,6 +8,14 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Fixed
+- The business-data CSV loader resolves a `domain-value` (and
+  `domain-value-list`) cell from the node's own options, as Arches keeps
+  them (`config.options`): an option's id, or its text in any language,
+  ignoring case. It looked labels up in the build's SKOS collections, so a
+  concept label could be stored as a domain value, and passed any UUID
+  through. A cell that is none of the options is a diagnostic (an error with
+  `strict_concepts`). `concept` cells are unchanged. New in core:
+  `NodeConfigDomain::from_config`, `value_from_label`.
 - Tree → tiles keeps a `reference` value's list when clm isn't loaded. A
   leaf that holds one value (a node in another node's tile, or a
   cardinality-1 nodegroup's own) takes an array as its value; it was read

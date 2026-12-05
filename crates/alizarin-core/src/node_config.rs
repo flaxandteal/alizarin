@@ -145,9 +145,36 @@ impl NodeConfigDomain {
         self.options.iter().find(|opt| opt.selected)
     }
 
+    /// Parse a node's `config` (its `options` and `i18n_config`)
+    pub fn from_config(config: &HashMap<String, serde_json::Value>) -> Self {
+        let options: Vec<StaticDomainValue> = config
+            .get("options")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+
+        let i18n_config = config
+            .get("i18n_config")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+
+        NodeConfigDomain {
+            options,
+            i18n_config,
+        }
+    }
+
     /// Find option by ID
     pub fn value_from_id(&self, id: &str) -> Option<&StaticDomainValue> {
         self.options.iter().find(|opt| opt.id == id)
+    }
+
+    /// Find an option by its text in any language, ignoring case and
+    /// surrounding space
+    pub fn value_from_label(&self, label: &str) -> Option<&StaticDomainValue> {
+        let label = label.trim().to_lowercase();
+        self.options
+            .iter()
+            .find(|opt| opt.text.values().any(|t| t.trim().to_lowercase() == label))
     }
 
     /// Get all option IDs
@@ -460,20 +487,7 @@ impl NodeConfigManager {
 
     /// Parse domain config from node.config HashMap
     fn parse_domain_config(&self, config: &HashMap<String, serde_json::Value>) -> NodeConfigDomain {
-        let options: Vec<StaticDomainValue> = config
-            .get("options")
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
-            .unwrap_or_default();
-
-        let i18n_config = config
-            .get("i18n_config")
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
-            .unwrap_or_default();
-
-        NodeConfigDomain {
-            options,
-            i18n_config,
-        }
+        NodeConfigDomain::from_config(config)
     }
 
     /// Parse concept config from node.config HashMap

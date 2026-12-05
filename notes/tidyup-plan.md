@@ -105,8 +105,8 @@ Decided 1 Dec 2026:
 
 ## 4. Correctness gaps
 
-- [ ] The domain-value CSV cell lookup (kept its old lookup in the concept
-      rework; flawed).
+- [x] The domain-value CSV cell lookup (kept its old lookup in the concept
+      rework; flawed). Now from the node's own options, id or text.
 - [ ] G-15: clm's bare-UUID reference displays differently across the C ABI
       (no resolver passed).
 - [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'

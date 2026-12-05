@@ -89,50 +89,6 @@ struct ColumnNode {
     datatype: String,
 }
 
-/// Build concept label→value-id lookup from collections.
-///
-/// Maps each prefLabel to that label's **value id** (`SkosValue.id`), NOT the
-/// concept id. Arches stores the matched value's id in a concept tile — and the
-/// ORM read side (`ConceptValueViewModel.getConceptValue`) indexes collection
-/// values by value id — so storing the value id is what lets a CSV-loaded concept
-/// resolve back on read (C1).
-fn build_concept_lookup(
-    collections: &[SkosCollection],
-) -> HashMap<String, HashMap<String, String>> {
-    // collection_id -> (lowercase_label -> value_id)
-    let mut lookup: HashMap<String, HashMap<String, String>> = HashMap::new();
-
-    for coll in collections {
-        let mut labels: HashMap<String, String> = HashMap::new();
-        for concept in coll.all_concepts.values() {
-            for pref_label in concept.pref_labels.values() {
-                labels.insert(pref_label.value.to_lowercase(), pref_label.id.clone());
-            }
-        }
-        lookup.insert(coll.id.clone(), labels);
-    }
-
-    lookup
-}
-
-/// Find which collection a `domain-value` node's labels are looked up in
-fn find_node_collection_id(node: &StaticNode, collections: &[SkosCollection]) -> Option<String> {
-    // Check node config for rdmCollection
-    if let Some(rdm_coll) = node.config.get("rdmCollection") {
-        if let Some(coll_id) = rdm_coll.as_str() {
-            if !coll_id.is_empty() {
-                return Some(coll_id.to_string());
-            }
-        }
-    }
-    // Fallback: if there's only one collection, use it (common in simple models)
-    // Otherwise, try to match by name convention
-    if collections.len() == 1 {
-        return Some(collections[0].id.clone());
-    }
-    None
-}
-
 /// Parse a header like "alias" or "alias (lang)" into (alias, Option<lang>)
 fn parse_header(header: &str) -> (String, Option<String>) {
     let trimmed = header.trim();
@@ -182,9 +138,6 @@ fn merge_string_language(
 
 /// Context for coercing CSV cell values
 struct CoerceContext<'a> {
-    collections: &'a [SkosCollection],
-    /// `domain-value` labels' lookup (lowercase label -> value id, per collection).
-    concept_lookup: &'a HashMap<String, HashMap<String, String>>,
     /// Where `concept`/`concept-list` values, and extension handlers' RDM
     /// markers, resolve: the supplied cache, the collections passed to the
     /// build, then the global RDM cache, per collection.
@@ -313,12 +266,12 @@ fn coerce_value(
             }
         },
         "concept" => resolve_concept_cell(raw, node, ctx).map(serde_json::Value::String),
-        "domain-value" => resolve_concept_label(raw, node, ctx).map(serde_json::Value::String),
+        "domain-value" => resolve_domain_value(raw, node, ctx).map(serde_json::Value::String),
         "concept-list" | "domain-value-list" => {
             let resolve_one = if datatype == "concept-list" {
                 resolve_concept_cell
             } else {
-                resolve_concept_label
+                resolve_domain_value
             };
             let ids: Vec<serde_json::Value> = raw
                 .split(',')
@@ -528,38 +481,26 @@ fn concept_diagnostic(ctx: &mut CoerceContext<'_>, node: &StaticNode, message: S
     });
 }
 
-/// Resolve a `domain-value` label to the id its tile stores, from the
-/// collections passed to the build. A value already supplied as a UUID passes
-/// through unchanged.
-fn resolve_concept_label(
-    label: &str,
+/// Resolve a `domain-value` cell to the option id its tile stores, from the
+/// node's own options (`config.options`, as Arches keeps them): an option's
+/// id, or its text in any language, ignoring case.
+fn resolve_domain_value(
+    cell: &str,
     node: &StaticNode,
     ctx: &mut CoerceContext<'_>,
 ) -> Option<String> {
-    let lower = label.to_lowercase();
-
-    // If it's already a UUID, return as-is (assumed to be a value id).
-    if uuid::Uuid::parse_str(label).is_ok() {
-        return Some(label.to_string());
+    let domain = crate::node_config::NodeConfigDomain::from_config(&node.config);
+    let found = domain
+        .value_from_id(cell.trim())
+        .or_else(|| domain.value_from_label(cell));
+    if let Some(option) = found {
+        return Some(option.id.clone());
     }
-
-    let coll_id = find_node_collection_id(node, ctx.collections);
-
-    // Collections-derived lookup, node's collection first, then any collection.
-    if let Some(cid) = &coll_id {
-        if let Some(labels) = ctx.concept_lookup.get(cid) {
-            if let Some(concept_id) = labels.get(&lower) {
-                return Some(concept_id.clone());
-            }
-        }
-    }
-    for labels in ctx.concept_lookup.values() {
-        if let Some(concept_id) = labels.get(&lower) {
-            return Some(concept_id.clone());
-        }
-    }
-
-    concept_diagnostic(ctx, node, format!("Cannot resolve concept label '{label}'"));
+    concept_diagnostic(
+        ctx,
+        node,
+        format!("'{cell}' is none of the domain's options"),
+    );
     None
 }
 
@@ -620,7 +561,6 @@ pub fn build_resources_from_business_csv_with_context(
         .collect();
 
     let concepts = ConceptSources::new(supplied, Some(collections));
-    let concept_lookup = build_concept_lookup(collections);
 
     // Parse CSV
     let mut reader = csv::ReaderBuilder::new()
@@ -845,8 +785,6 @@ pub fn build_resources_from_business_csv_with_context(
                 let node = alias_to_node.get(&mapping.alias).unwrap();
 
                 let mut ctx = CoerceContext {
-                    collections,
-                    concept_lookup: &concept_lookup,
                     concepts: &concepts,
                     diagnostics: &mut diagnostics,
                     line: *line,
@@ -1273,6 +1211,96 @@ john-1,John Smith,Preferred Name";
                 .unwrap_or(false)
         });
         assert!(has_concept, "name_type should be resolved to a UUID");
+    }
+
+    /// The test graph with `person_type` a `domain-value` node, options as
+    /// Arches keeps them in its config.
+    fn domain_graph() -> (StaticGraph, Vec<SkosCollection>, String) {
+        let (mut graph, collections) = build_test_graph();
+        let node = graph
+            .nodes
+            .iter_mut()
+            .find(|n| n.alias.as_deref() == Some("person_type"))
+            .unwrap();
+        node.datatype = "domain-value".to_string();
+        node.config.insert(
+            "options".to_string(),
+            serde_json::json!([
+                {"id": "5f6b0f2a-0000-4000-8000-000000000001", "selected": false,
+                 "text": {"en": "Historical", "ga": "Stairiúil"}},
+                {"id": "5f6b0f2a-0000-4000-8000-000000000002", "selected": false,
+                 "text": {"en": "Fictional"}}
+            ]),
+        );
+        let nodeid = node.nodeid.clone();
+        graph.build_indices();
+        (graph, collections, nodeid)
+    }
+
+    #[test]
+    fn a_domain_value_resolves_from_its_nodes_options() {
+        // By text in any language, ignoring case, or by option id; concept
+        // cells in the same row still resolve through their collection
+        let (graph, collections, nodeid) = domain_graph();
+        let csv = "\
+ResourceID,name_value,name_type,person_type
+a,A,Preferred Name,historical
+b,B,Preferred Name,Stairiúil
+c,C,Preferred Name,5f6b0f2a-0000-4000-8000-000000000002";
+        let resources = build_resources_from_business_csv(
+            csv,
+            &graph,
+            &collections,
+            BusinessDataCsvOptions {
+                strict_concepts: true,
+                ..Default::default()
+            },
+        )
+        .expect("every cell resolves");
+        let stored: Vec<_> = resources
+            .iter()
+            .map(|r| {
+                r.tiles
+                    .as_ref()
+                    .unwrap()
+                    .iter()
+                    .find_map(|t| t.data.get(&nodeid).cloned())
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            stored,
+            [
+                "5f6b0f2a-0000-4000-8000-000000000001",
+                "5f6b0f2a-0000-4000-8000-000000000001",
+                "5f6b0f2a-0000-4000-8000-000000000002",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_domain_value_that_is_none_of_the_options_is_an_error_when_strict() {
+        // Neither text nor id: a concept collection's label, and a UUID that
+        // isn't an option, used to pass
+        let (graph, collections, _) = domain_graph();
+        for cell in ["Historical Figure", "5f6b0f2a-0000-4000-8000-0000000000ff"] {
+            let csv = format!("ResourceID,name_value,person_type\na,A,{cell}");
+            let err = build_resources_from_business_csv(
+                &csv,
+                &graph,
+                &collections,
+                BusinessDataCsvOptions {
+                    strict_concepts: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+            assert!(
+                err.to_string()
+                    .contains(&format!("'{cell}' is none of the domain's options")),
+                "{err}"
+            );
+        }
     }
 
     #[test]
