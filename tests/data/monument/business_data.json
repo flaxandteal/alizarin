@@ -4440,8 +4440,8 @@
           "createdtime": "2026-12-05T00:00:00Z",
           "descriptors": {
             "en": {
-              "description": "Undefined",
-              "map_popup": "Undefined",
+              "description": "<Description>",
+              "map_popup": "<Description>",
               "name": "monument_name of orphans"
             }
           },
@@ -4831,8 +4831,8 @@
           "createdtime": "2026-12-05T00:00:00Z",
           "descriptors": {
             "en": {
-              "description": "Undefined",
-              "map_popup": "Undefined",
+              "description": "<Description>",
+              "map_popup": "<Description>",
               "name": "monument_name of sparse"
             }
           },

@@ -17,6 +17,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `inverseOntologyProperty` and `resourceXresourceId` (`resource-instance`
   and `resource-instance-list`); it kept only `resourceId`. Other keys are
   still dropped.
+- Tree → tiles reads an outer node (a value with child nodes) written as its
+  own value alone, as the tree writes one with nothing under it
+  (`flatten_empty_outer_nodes`). A `reference` with an empty `*_metatype`
+  child failed with "Unknown field 'labels'". For an outer node, an object
+  is an entry if all its keys are `_` or children's aliases, its own value if
+  none are, and, when strict, an error if it mixes them.
+- Descriptors as Arches exports them: a node in a tile with no value gives
+  `""` (it kept the placeholder), and a blank descriptor is `"Undefined"`.
+  A nodegroup with no tile, or a semantic node, still keeps its placeholder,
+  as Arches does. Not the slug, which is alizarin's own. Checked against a
+  real Arches 8.2 export: every descriptor from the primary descriptors
+  function agrees.
 
 ### Changed
 - A semantic node in its parent's tile with nothing under it is left out of

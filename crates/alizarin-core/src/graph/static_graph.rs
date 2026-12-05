@@ -728,6 +728,9 @@ impl StaticGraph {
 
         for (descriptor_type, type_config) in &config.descriptor_types {
             let mut template = type_config.string_template.clone();
+            // Arches' descriptors (not the slug, alizarin's own, which can
+            // make resource ids: "Undefined" would give many the same one)
+            let arches_rule = descriptor_type != "slug";
 
             let placeholders = Self::extract_placeholders(&template);
             if placeholders.is_empty() {
@@ -765,6 +768,13 @@ impl StaticGraph {
                     ) {
                         template = template.replace(placeholder, &value);
                     } else {
+                        // A node with no value in a tile Arches has (it
+                        // writes every non-semantic node's key) is "", as in
+                        // Arches; a semantic node, or one whose nodegroup has
+                        // no tile, keeps its placeholder
+                        if arches_rule && !node_tiles.is_empty() && node.datatype != "semantic" {
+                            template = template.replace(placeholder, "");
+                        }
                         let available_keys: Vec<_> =
                             node_tiles.iter().flat_map(|t| t.data.keys()).collect();
                         warnings.push(format!(
@@ -778,6 +788,13 @@ impl StaticGraph {
                         descriptor_type, node_name
                     ));
                 }
+            }
+
+            // As Arches' primary descriptors function writes them: a blank
+            // result is "Undefined". (Its "no tile gives \"\"" applies only on
+            // a tile's deletion; exports keep the placeholder, B-14.)
+            if arches_rule && template.trim().is_empty() {
+                template = "Undefined".to_string();
             }
 
             match descriptor_type.as_str() {

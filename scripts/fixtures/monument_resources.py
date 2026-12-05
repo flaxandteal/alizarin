@@ -133,15 +133,15 @@ def resource(graph, name, nodegroup_aliases, parents):
                 "data": data,
             }
         )
-    # As Arches' primary descriptors function writes them: Monument's
-    # templates are <Monument Name> and <Description>, and a nodegroup with
-    # no tile gives "", which is then "Undefined"
+    # As Arches' exports have them: Monument's templates are <Monument Name>
+    # and <Description>, and a nodegroup with no tile keeps its placeholder
+    # (PARITY-RESEARCH.md, B-14)
     node = {n["alias"]: n for n in graph["nodes"]}
     title = value(node["monument_name"], name, {})["en"]["value"]
     if "descriptions" in nodegroup_aliases:
         description = value(node["description"], name, {})["en"]["value"]
     else:
-        description = "Undefined"
+        description = "<Description>"
     return {
         "resourceinstance": {
             "resourceinstanceid": resource_id,

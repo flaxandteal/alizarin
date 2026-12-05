@@ -67,22 +67,13 @@ fn alias_of<'a>(graph: &'a StaticGraph, nodeid: &str) -> &'a str {
 #[test]
 fn a_real_graphs_tiles_survive_a_round_trip_through_the_tree() {
     let graph = monument();
+    // The descriptors too: the fixture's are as Arches exports them, the
+    // placeholder where there's no descriptions tile (B-14)
     for resource in resources() {
-        let name = resource["resourceinstance"]["name"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        let mut tree = tree_of(&resource, &graph);
+        let name = &resource["resourceinstance"]["name"];
+        let tree = tree_of(&resource, &graph);
         let back = round_trip(&tree, &graph);
-        let mut again = tree_of(&serde_json::to_value(&back).unwrap(), &graph);
-        // Arches stores "Undefined" for a descriptor whose nodegroup has no
-        // tile; alizarin leaves the template's placeholder (B-14, open)
-        if !name.ends_with("of full") {
-            assert_eq!(again["_description"], "<Description>", "{name}");
-            for t in [&mut tree, &mut again] {
-                t.as_object_mut().unwrap().remove("_description");
-            }
-        }
+        let again = tree_of(&serde_json::to_value(&back).unwrap(), &graph);
         assert_eq!(tree, again, "{name}");
     }
 }
@@ -104,6 +95,57 @@ fn a_reference_without_clm_stays_a_list() {
         }
     }
     assert!(references > 0);
+}
+
+#[test]
+fn an_outer_node_with_nothing_under_it_round_trips_as_its_own_value() {
+    // monument_name_type (a reference) has a child, monument_name_metatype;
+    // with the child empty the tree writes the type's value alone, not
+    // {"_": ...}, and tree → tiles must read it back as that value
+    let graph = monument();
+    let mut resource = resources()[2].clone();
+    let metatype = graph
+        .nodes
+        .iter()
+        .find(|n| n.alias.as_deref() == Some("monument_name_metatype"))
+        .unwrap()
+        .nodeid
+        .clone();
+    resource["tiles"][0]["data"]
+        .as_object_mut()
+        .unwrap()
+        .remove(&metatype);
+    let tree = tree_of(&resource, &graph);
+    assert!(tree["monument_names"][0]["monument_name_type"].is_array());
+    let back = round_trip(&tree, &graph);
+    let again = tree_of(&serde_json::to_value(&back).unwrap(), &graph);
+    assert_eq!(tree, again);
+}
+
+#[test]
+fn a_mixed_outer_node_entry_is_an_error_when_strict() {
+    // Neither an entry (a key no child has) nor the node's own value (a key
+    // a child has): strict refuses it, naming the stray key
+    let graph = monument();
+    let mut tree = tree_of(&resources()[2], &graph);
+    tree["monument_names"][0]["monument_name_type"] =
+        serde_json::json!({"monument_name_metatype": null, "stray": 1});
+    let err = tree_to_tiles_with_options(
+        &tree,
+        &graph,
+        true,
+        None,
+        false,
+        true,
+        true,
+        None,
+        ValidationMode::Off,
+    )
+    .unwrap_err();
+    assert!(
+        err.contains("Unknown field 'stray' in 'monument_name_type'"),
+        "{err}"
+    );
 }
 
 #[test]

@@ -113,7 +113,8 @@ def test_without_a_descriptor_function_the_name_is_the_stored_one():
 
 def test_a_template_missing_its_tile_stays_visibly_stale(loaded):
     # Group's descriptor template names a node the resource has no tile for:
-    # the template's placeholder, not the stored name, so the gap shows.
+    # the template's placeholder, as Arches' exports keep it, not the stored
+    # name, so the gap shows.
     _, _, resource, graph = loaded
     unnamed = dict(resource, tiles=resource["tiles"][1:])
     unnamed["resourceinstance"] = dict(resource["resourceinstance"], name="Stored name")

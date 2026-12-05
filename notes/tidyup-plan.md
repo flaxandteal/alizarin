@@ -123,8 +123,9 @@ Decided 1 Dec 2026:
 - [ ] C-5: tsc and mypy in CI against baselines; with C-2 (`.pyi` stubs),
       C-3/C-4 (duplicate TS interfaces), C-6.
 - [ ] B-6: more real fixtures. Done: arches-her's graphs (Monument kept),
-      resources made against Monument, three fixes. Left: B-14 (descriptors
-      as Arches gives them, a decision), a real business-data export.
+      resources made against Monument, three fixes; checked in place against
+      a client's real Arches export (not in the repo): B-14 and the outer
+      node fix. Left: a publishable real export.
 - [ ] Lint: 27 clippy errors in test code (`--tests` only), 46 allowed eslint
       warnings, `scripts/` unlinted.
 
