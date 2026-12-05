@@ -1376,7 +1376,7 @@ fn build_pseudo_values_from_json(
         // Outer nodes use "_" key for their own value
         let is_outer_node = has_graph_children && child_node.datatype != "semantic";
 
-        let valid_child_aliases: std::collections::HashSet<&str> = if strict && has_graph_children {
+        let valid_child_aliases: std::collections::HashSet<&str> = if has_graph_children {
             let mut aliases: std::collections::HashSet<&str> = child_child_ids
                 .iter()
                 .filter_map(|id| node_by_id(graph, nodes_by_alias, id))
@@ -1398,8 +1398,45 @@ fn build_pseudo_values_from_json(
         // node's tile, or a cardinality-1 nodegroup's own): there's nowhere to
         // put a second, so the array can't be several values. This keeps an
         // unregistered list datatype (`reference` without clm) whole.
-        let is_list_type =
-            is_list_datatype(&child_node.datatype) || (is_single && !has_graph_children);
+        // An outer node with nothing under it is written as its own value
+        // alone (`flatten_empty_outer_nodes`). So for one, an object is an
+        // entry if its keys are "_" or children's aliases, its own value if
+        // none are, and, when strict, an error if it mixes the two; an array
+        // on one holding a single value is its value unless it holds entries.
+        let is_child_key = |k: &str| {
+            valid_child_aliases.contains(k)
+                || (from_camel && valid_child_aliases.contains(crate::camel_to_snake(k).as_str()))
+        };
+        let is_entry = |v: &Value| -> Result<bool, String> {
+            let Some(obj) = v.as_object() else {
+                return Ok(false);
+            };
+            if !is_outer_node {
+                return Ok(true);
+            }
+            let children = obj.keys().filter(|k| is_child_key(k)).count();
+            if strict && children > 0 && children < obj.len() {
+                let unknown = obj.keys().find(|k| !is_child_key(k)).expect("counted");
+                return Err(format!(
+                    "Unknown field '{}' in '{}' - valid fields: {:?}",
+                    unknown, child_alias, valid_child_aliases
+                ));
+            }
+            Ok(children == obj.len())
+        };
+        let own_array = match json_value.as_array() {
+            Some(items) if is_outer_node && is_single => {
+                let mut all_entries = true;
+                for item in items {
+                    all_entries &= is_entry(item)?;
+                }
+                !all_entries
+            }
+            _ => false,
+        };
+        let is_list_type = is_list_datatype(&child_node.datatype)
+            || (is_single && !has_graph_children)
+            || own_array;
 
         if json_value.is_array() && !is_list_type {
             // SAFETY: is_array() check guarantees as_array() succeeds
@@ -1408,7 +1445,7 @@ fn build_pseudo_values_from_json(
                 // Use array index as sortorder (0 = primary/first)
                 let sortorder = Some(idx as i32);
 
-                if has_graph_children {
+                if has_graph_children && (!is_outer_node || is_entry(item)?) {
                     if let Some(item_obj) = item.as_object() {
                         if strict {
                             for key in item_obj.keys() {
@@ -1485,7 +1522,7 @@ fn build_pseudo_values_from_json(
                     values.push(pv);
                 }
             }
-        } else if has_graph_children && json_value.is_object() {
+        } else if has_graph_children && is_entry(json_value)? {
             // SAFETY: is_object() check guarantees as_object() succeeds
             let item_obj = json_value.as_object().expect("checked is_object()");
 
