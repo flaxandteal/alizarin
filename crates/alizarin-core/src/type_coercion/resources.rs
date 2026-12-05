@@ -4,6 +4,26 @@ use super::helpers::{is_valid_uuid, value_type_name};
 use super::result::CoercionResult;
 use serde_json::Value;
 
+/// The fields Arches keeps on a link besides `resourceId`.
+const LINK_FIELDS: [&str; 3] = [
+    "ontologyProperty",
+    "inverseOntologyProperty",
+    "resourceXresourceId",
+];
+
+/// A link's tile entry: `resourceId`, and whichever of Arches' other link
+/// fields the input carries.
+fn link_entry(resource_id: &str, obj: &serde_json::Map<String, Value>) -> Value {
+    let mut entry = serde_json::Map::new();
+    entry.insert("resourceId".into(), Value::String(resource_id.to_string()));
+    for field in LINK_FIELDS {
+        if let Some(v) = obj.get(field) {
+            entry.insert(field.into(), v.clone());
+        }
+    }
+    Value::Object(entry)
+}
+
 /// Coerce a value to a resource instance.
 ///
 /// Tile data format: `[{resourceId: "uuid"}]` (array with single object)
@@ -11,7 +31,8 @@ use serde_json::Value;
 /// Input: UUID string, object with `resourceId`, or array with single element
 /// Config: Not used (relationship properties are populated at a higher level from node config)
 ///
-/// Returns: tile_data is `[{resourceId: uuid}]`, display_value is the UUID string
+/// Returns: tile_data is `[{resourceId: uuid}]` (with an object's own link
+/// fields kept, `LINK_FIELDS`), display_value is the UUID string
 #[allow(clippy::only_used_in_recursion)]
 pub fn coerce_resource_instance(value: &Value, config: Option<&Value>) -> CoercionResult {
     match value {
@@ -38,8 +59,7 @@ pub fn coerce_resource_instance(value: &Value, config: Option<&Value>) -> Coerci
                         resource_id
                     ));
                 }
-                // Normalize to [{resourceId: uuid}]
-                let tile_data = Value::Array(vec![serde_json::json!({"resourceId": resource_id})]);
+                let tile_data = Value::Array(vec![link_entry(resource_id, obj)]);
                 CoercionResult::success(tile_data, Value::String(resource_id.to_string()))
             } else {
                 CoercionResult::error("Resource instance object must have 'resourceId' field")
@@ -72,7 +92,8 @@ pub fn coerce_resource_instance(value: &Value, config: Option<&Value>) -> Coerci
 /// Input: Array of UUIDs or objects with `resourceId`
 /// Config: Not used (relationship properties are populated at a higher level from node config)
 ///
-/// Returns: tile_data is array of `{resourceId: uuid}` objects
+/// Returns: tile_data is array of `{resourceId: uuid}` objects (with an
+/// object's own link fields kept, `LINK_FIELDS`)
 pub fn coerce_resource_instance_list(value: &Value, _config: Option<&Value>) -> CoercionResult {
     match value {
         Value::Null => CoercionResult::success_same(Value::Null),
@@ -100,7 +121,7 @@ pub fn coerce_resource_instance_list(value: &Value, _config: Option<&Value>) -> 
                                     i, resource_id
                                 ));
                             } else {
-                                tile_data.push(serde_json::json!({"resourceId": resource_id}));
+                                tile_data.push(link_entry(resource_id, obj));
                                 display_values.push(Value::String(resource_id.to_string()));
                             }
                         } else {
@@ -268,5 +289,22 @@ mod tests {
         assert!(!result.is_error());
         let arr = result.tile_data.as_array().unwrap();
         assert_eq!(arr.len(), 2);
+    }
+
+    #[test]
+    fn a_links_arches_fields_are_kept_and_others_dropped() {
+        let link = json!({
+            "resourceId": "550e8400-e29b-41d4-a716-446655440000",
+            "ontologyProperty": "http://www.cidoc-crm.org/cidoc-crm/P67_refers_to",
+            "inverseOntologyProperty": "",
+            "resourceXresourceId": "6f1c3a52-6b1e-4c8f-9a7e-2d1b0c9e8f70",
+            "displayValue": "not tile data"
+        });
+        let mut expected = link.clone();
+        expected.as_object_mut().unwrap().remove("displayValue");
+        let single = coerce_resource_instance(&json!([link.clone()]), None);
+        assert_eq!(single.tile_data, json!([expected.clone()]));
+        let list = coerce_resource_instance_list(&json!([link]), None);
+        assert_eq!(list.tile_data, json!([expected]));
     }
 }
