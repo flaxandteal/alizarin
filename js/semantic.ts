@@ -40,6 +40,17 @@ export function logTimingStats(label: string = '') {
   console.log(`[timing-stats] ${label} wasm: ${stats.wasmCalls} calls, ${stats.wasmTotalMs.toFixed(1)}ms total (${stats.wasmAvgMs.toFixed(2)}ms avg) | wrap: ${stats.wrapCalls} calls, ${stats.wrapTotalMs.toFixed(1)}ms total`);
 }
 
+/** A child's JSON form: its own forJson, or each item's for a list. */
+async function jsonOf(value: any): Promise<any> {
+  if (typeof value?.forJson === "function") {
+    return value.forJson();
+  }
+  if (Array.isArray(value)) {
+    return Promise.all(value.map(jsonOf));
+  }
+  return value;
+}
+
 class SemanticViewModel implements IStringKeyedObject, IViewModel {
   [key: string | symbol]: any;
   _: IViewModel | Promise<IViewModel> | undefined = undefined;
@@ -62,9 +73,14 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null);
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
 
-  /** The children's values, as toObject gives them. */
+  /** Each child's JSON form, by alias, as Python's for_json gives. */
   async forJson() {
-    return this.toObject();
+    const children = await this.toObject();
+    const out: Record<string, any> = {};
+    for (const [alias, value] of Object.entries(children)) {
+      out[alias] = await jsonOf(value);
+    }
+    return out;
   }
 
   constructor(
@@ -111,9 +127,10 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     });
   }
 
-  async toString(): Promise<string> {
-    const entries = [...this.__childValues.entries()].map(([k, v]) => `${k}: ${v}`);
-    return `[[${entries.join(",")}]]`;
+  /** The group, by its node's alias, as Python's str: never its children,
+   * which may not be loaded yet (lazy resources); `forJson` gives those. */
+  toString(): string {
+    return `[${this.__node.alias ?? this.__node.nodeid}]`;
   }
 
   async toObject() {

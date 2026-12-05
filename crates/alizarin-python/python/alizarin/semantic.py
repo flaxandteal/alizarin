@@ -20,6 +20,17 @@ if TYPE_CHECKING:
     from .pseudos import PseudoValue, IPseudo
 
 
+async def _json_of(value: Any) -> Any:
+    """A child's JSON form: its own for_json, awaited where it is async, or
+    each item's for a list."""
+    if hasattr(value, "for_json"):
+        result = value.for_json()
+        return await result if hasattr(result, "__await__") else result
+    if isinstance(value, list):
+        return [await _json_of(v) for v in value]
+    return value
+
+
 # =============================================================================
 # SemanticViewModel
 # =============================================================================
@@ -76,10 +87,11 @@ class SemanticViewModel:
         tile_id = self.__tile.tileid if self.__tile else "no-tile"
         return f"<SemanticViewModel {alias} tile={tile_id}>"
 
-    async def __str__(self) -> str:
-        """String representation with child values."""
-        entries = [f"{k}: {v}" for k, v in self.__child_values.items()]
-        return f"[[{', '.join(entries)}]]"
+    def __str__(self) -> str:
+        """The group, by its node's alias, as TypeScript's toString: never its
+        children, which may not be loaded yet (lazy resources); for_json gives
+        those."""
+        return f"[{self.__node.alias or self.__node.nodeid}]"
 
     def __for_json_cache(self) -> None:
         """Semantic nodes don't have cache entries."""
@@ -272,9 +284,10 @@ class SemanticViewModel:
         """
         Convert to JSON-serializable format.
 
-        Returns all child values as a dictionary.
+        Returns each child's JSON form by alias, as TypeScript's forJson gives
+        once JSON.stringify has called each child's toJSON.
         """
-        return await self.to_object()
+        return {alias: await _json_of(value) for alias, value in (await self.to_object()).items()}
 
     @staticmethod
     async def _create(

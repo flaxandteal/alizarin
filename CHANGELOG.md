@@ -31,6 +31,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   function agrees.
 
 ### Changed
+- A semantic view model's `forJson` (`for_json`) gives each child's JSON
+  form, nested groups included, on both ORMs. TS gave its children's view
+  models, and a nested group then serialised as `{}`; Python gave view
+  models.
+- A semantic view model's string form is its node's alias, `[location]`,
+  synchronously, on both ORMs: never its children, which may not be loaded
+  yet on a lazy resource (`forJson` gives those). TS's `toString` returned a
+  Promise (`String(vm)` was `"[object Promise]"`) and Python's `__str__` a
+  coroutine (`str(vm)` raised).
 - A semantic node in its parent's tile with nothing under it is left out of
   the tree and the ORM's toJson, as Arches' label-based graph does; it was
   `{}`. (Seen when tree → tiles writes the empty parent tile over orphans.)

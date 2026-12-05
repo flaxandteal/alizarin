@@ -94,8 +94,9 @@ Decided 1 Dec 2026:
         tiles→tree. Golden `nested:*`, scenario `nested-groups.json`.
   - [ ] A load warning for orphans: needs a diagnostics channel on every
         binding.
-  - [ ] Python's `SemanticViewModel.for_json` doesn't cascade, and its
-        `__str__` returns a coroutine (found on the way).
+  - [x] Python's `SemanticViewModel.for_json` doesn't cascade, and its
+        `__str__` returns a coroutine (found on the way). TS had both too;
+        fixed on both ORMs, the string form an identity (`[alias]`).
 - [x] Which release the removals land in: they shipped in alpha.152/153.
 - [x] J-1: `latest` stays as it is until 2.0 is stable; 2.0 installs with
       `@alpha`, as the docs say. (Reconsidered: moving `latest` to alphas

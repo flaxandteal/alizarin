@@ -3,6 +3,7 @@
   "fixture": "nested-groups",
   "steps": [
     { "read": "title", "forJson": "Fort", "str": "Fort" },
+    { "read": "location", "forJson": { "address": [{ "full_address": "1 Main St" }] }, "str": "[location]" },
     { "read": "location.address.0.full_address", "forJson": "1 Main St", "str": "1 Main St" }
   ]
 }
