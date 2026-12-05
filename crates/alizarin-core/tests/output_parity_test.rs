@@ -678,6 +678,43 @@ fn outputs() -> BTreeMap<String, String> {
         );
     }
 
+    // A real Arches 8 graph (arches-her's Monument) and resources made against
+    // it (`../monument/`, B-6): each resource's tree, and the orphans' (a
+    // geometry tile with no location_data tile) as the instance wrapper's
+    // toJson.
+    {
+        let monument = serde_json::from_str::<GraphWrapper>(&read("../models/Monument.json"))
+            .unwrap()
+            .graph
+            .remove(0);
+        let file: serde_json::Value =
+            serde_json::from_str(&read("../monument/business_data.json")).unwrap();
+        let resources = file["business_data"]["resources"].as_array().unwrap();
+        let trees: Vec<_> = resources
+            .iter()
+            .map(|r| tiles_to_tree_from_json(&r.to_string(), &monument).unwrap())
+            .collect();
+        put("monument:tree".into(), canonical(&trees));
+
+        let orphans: StaticResource = serde_json::from_value(resources[1].clone()).unwrap();
+        let model =
+            alizarin_core::GraphModelAccess::new_eager(std::sync::Arc::new(monument.clone()), true);
+        let mut core = alizarin_core::ResourceInstanceWrapperCore::new(monument.graphid.clone());
+        core.load_resource(orphans, &model, true);
+        core.ensure_populated(&model).unwrap();
+        let cache = core.pseudo_cache.read().unwrap();
+        let ctx = alizarin_core::pseudo_value_core::VisitorContext::new(
+            &cache,
+            model.get_nodes_by_alias_internal().unwrap(),
+            model.get_edges_internal().unwrap(),
+        );
+        let root = cache.get(monument.root.alias.as_deref().unwrap()).unwrap();
+        put(
+            "monument:instance:toJson".into(),
+            canonical(&root.to_json(&ctx)),
+        );
+    }
+
     // The model wrapper's graph lookups: every node's children (aliases, in
     // order), every alias's node id, the nodegroups (in order) and their names,
     // and the root.

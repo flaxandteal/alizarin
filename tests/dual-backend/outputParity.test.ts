@@ -67,6 +67,10 @@ const resourceFixture = JSON.parse(read("resource.json"));
  * the ORM scenarios' fixture). */
 const nestedGraphText = read("../nested-groups/graph.json");
 const nestedResourceFixture = JSON.parse(read("../nested-groups/resource.json"));
+/** A real Arches 8 graph (arches-her's Monument) and resources made against
+ * it: every nodegroup filled, orphans, names only. */
+const monumentGraphText = JSON.stringify(JSON.parse(read("../models/Monument.json")).graph[0]);
+const monumentResources: any[] = JSON.parse(read("../monument/business_data.json")).business_data.resources;
 const layerFixture = JSON.parse(read("resource-layer.json"));
 const RESOURCE_ID = resourceFixture.resourceinstance.resourceinstanceid;
 /** Arches' Standard lifecycle, as in graph.json. */
@@ -98,6 +102,7 @@ const GETTER_EXCEPTIONS: Record<string, Record<string, string>> = {
 
 let graph: any;
 let nestedGraph: any;
+let monumentGraph: any;
 let model: any;
 let full: any;
 let fullByLanguage: any;
@@ -147,6 +152,22 @@ beforeAll(() => {
       }),
     ),
     nestedGraph,
+    undefined,
+    true,
+  );
+  monumentGraph = parseStaticGraph(monumentGraphText);
+  new ResourceModelWrapper(
+    createWKRM(
+      createStaticGraphMeta({
+        graphid: monumentGraph.graphid,
+        name: "Monument",
+        slug: "monument",
+        relatable_resource_model_ids: [],
+        resource_2_resource_constraints: [],
+        extra_fields: {},
+      }),
+    ),
+    monumentGraph,
     undefined,
     true,
   );
@@ -532,6 +553,25 @@ function routes(): [string, string, () => any][] {
         backend === "napi"
           ? nestedText
           : parseStaticResources(JSON.stringify({ business_data: { resources: [nestedResourceFixture] } }))[0],
+      );
+      return w.toJson();
+    },
+  ]);
+  out.push([
+    "tilesToTree (Monument)",
+    "monument:tree",
+    () => monumentResources.map((r) => tilesToTree(JSON.stringify(r))),
+  ]);
+  out.push([
+    "instance wrapper toJson (Monument's orphans)",
+    "monument:instance:toJson",
+    () => {
+      const orphans = monumentResources[1];
+      const w = createInstanceWrapperForModel(monumentGraph.graphid);
+      w.loadTilesFromResource(
+        backend === "napi"
+          ? JSON.stringify(orphans)
+          : parseStaticResources(JSON.stringify({ business_data: { resources: [orphans] } }))[0],
       );
       return w.toJson();
     },

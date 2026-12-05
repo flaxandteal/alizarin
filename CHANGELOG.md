@@ -5,6 +5,24 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Fixed
+- Tree → tiles keeps a `reference` value's list when clm isn't loaded. A
+  leaf that holds one value (a node in another node's tile, or a
+  cardinality-1 nodegroup's own) takes an array as its value; it was read
+  as several values, the last kept as a bare object. Any list datatype no
+  extension registers is kept the same way.
+- Tree → tiles keeps a resource link's `ontologyProperty`,
+  `inverseOntologyProperty` and `resourceXresourceId` (`resource-instance`
+  and `resource-instance-list`); it kept only `resourceId`. Other keys are
+  still dropped.
+
+### Changed
+- A semantic node in its parent's tile with nothing under it is left out of
+  the tree and the ORM's toJson, as Arches' label-based graph does; it was
+  `{}`. (Seen when tree → tiles writes the empty parent tile over orphans.)
+
 ## 2.0.0-alpha.154
 
 ### Added

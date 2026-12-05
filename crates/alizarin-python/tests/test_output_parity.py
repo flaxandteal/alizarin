@@ -39,6 +39,10 @@ LAYER = load("resource-layer.json")
 # ORM scenarios' fixture).
 NESTED_GRAPH = load("../nested-groups/graph.json")["graph"][0]
 NESTED_RESOURCE = load("../nested-groups/resource.json")
+# A real Arches 8 graph (arches-her's Monument) and resources made against it:
+# every nodegroup filled, orphans, names only.
+MONUMENT_GRAPH = load("../models/Monument.json")["graph"][0]
+MONUMENT_RESOURCES = load("../monument/business_data.json")["business_data"]["resources"]
 # resource.json with its descriptors in Arches' per-language form: its own under
 # "en", a decoy under "de" (which sorts first). Read as "en", it must give the
 # same resource (as output_parity_test.rs checks in core).
@@ -191,6 +195,25 @@ def routes():
         return core.to_json()
 
     out.append(("instance wrapper to_json (nested)", "nested:instance:toJson", nested_instance_to_json))
+
+    alizarin.register_graph(json.dumps(MONUMENT_GRAPH))
+    out.append(
+        (
+            "tiles_to_tree (Monument)",
+            "monument:tree",
+            lambda: [alizarin.tiles_to_tree(json.dumps(r)) for r in MONUMENT_RESOURCES],
+        )
+    )
+
+    def monument_orphans_to_json():
+        from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
+
+        alizarin.PyResourceModelWrapper(MONUMENT_GRAPH["graphid"], True)
+        core = RustResourceInstanceWrapperCore(MONUMENT_GRAPH["graphid"])
+        core.load_tiles_from_resource(json.dumps(MONUMENT_RESOURCES[1]))
+        return core.to_json()
+
+    out.append(("instance wrapper to_json (Monument's orphans)", "monument:instance:toJson", monument_orphans_to_json))
 
     def model_lookups():
         # Through the ORM's model wrapper, which takes its rules from core.
