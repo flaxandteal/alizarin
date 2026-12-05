@@ -1030,14 +1030,19 @@ where
         }
 
         let child_ctx = ctx.child();
-        // A value to show: not null, and not a tile-less placeholder (for a
-        // nodegroup with no tiles) with nothing under it, which Arches never
-        // writes. A placeholder holding orphaned child tiles is shown.
+        // A value to show: not null, and not an empty object that has no tile
+        // of its own: a tile-less placeholder (for a nodegroup with no tiles),
+        // or a semantic node in its parent's tile, with nothing under it.
+        // Arches writes neither (label-based graph v2's
+        // `is_valid_semantic_node`). A placeholder holding orphaned child
+        // tiles is shown.
+        let semantic_in_parent_tile = child_node.datatype == "semantic"
+            && child_node.nodegroup_id.as_deref() != Some(child_node.nodeid.as_str());
         let shown = |v: &V| -> Option<Value> {
             let json = to_json_generic(v, &child_ctx);
-            let empty_placeholder =
-                v.tile().is_none() && json.as_object().is_some_and(Map::is_empty);
-            (!json.is_null() && !empty_placeholder).then_some(json)
+            let empty_without_tile = (v.tile().is_none() || semantic_in_parent_tile)
+                && json.as_object().is_some_and(Map::is_empty);
+            (!json.is_null() && !empty_without_tile).then_some(json)
         };
 
         if pseudo_list.is_single() {
