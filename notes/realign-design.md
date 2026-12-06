@@ -1,9 +1,10 @@
-# Realigning a schema: data rules, move and retire, term lists as mutations
+# Realigning a schema: data rules, moving nodes, term lists as mutations
 
 *Design note, 6 Dec 2026. For review before any code. Answers Rós Madair's
 realign hand-off (`docs/alizarin-handoff-realign.md`, RM branch
 `docs/alizarin-handoff-realign`), items 1, 2 and 5. Items 3, 4 and 6 are done
-(`a5cd676`, `2ea004c`). Decisions that are the owner's are marked **DECIDE**.*
+(`a5cd676`, `2ea004c`). The owner's decisions (6 Dec 2026) are written in
+where they apply.*
 
 ## What is being asked
 
@@ -95,7 +96,8 @@ and checks; `apply_tile_transform` only moves values.
 
 `ChangeCardinality` `1` → `n` needs no rule; `n` → `1` must have `Collapse`.
 `ChangeNodeType` on a node that may hold values must have `Map`, `Convert`
-or `Drop`. `DeleteNode` must have `Drop` (or be a `RetireNode`).
+or `Drop`. `DeleteNode` must have `Drop`, or follow a `Merge` or `Move` that
+carried its values elsewhere.
 
 `Map` and `Convert` are kept apart so a journal line says which happened:
 "these decisions were made" or "this function was applied". `Map` stays
@@ -198,9 +200,10 @@ those it applies to. A transform made for one version can't move the values of
 data written against another. Which layers get which transforms, and when, is
 the caller's (RM's journal).
 
-**DECIDE:** composing a resource whose layers are on different publications
-of its model: an error under strict, a warning otherwise, as composing under
-two models already is. It catches a layer that wasn't realigned. I'd say yes.
+Composing a resource whose layers are on different publications of its model
+is an error under strict, and a warning otherwise, as composing under two
+models already is (decided 6 Dec 2026): it catches a layer that wasn't
+realigned.
 
 ### Data layers
 
@@ -218,7 +221,7 @@ only its own tiles, so which layer a value came from is kept:
   precedence decides, as it does today for any single-valued group;
 - the report is per layer.
 
-## Item 2: move, retire, merge
+## Item 2: move and merge
 
 ### `MoveNode { node, parent, property }`
 
@@ -242,30 +245,24 @@ node keeps its id.
   the resource's one tile of the new parent group, or `Refuse` if it has
   several and nothing says which.
 
-**DECIDE:** whether a move that would leave the old group empty also retires
-it. I'd say no: say so as a second step.
+A move that leaves its old group empty does nothing more to it (decided 6 Dec
+2026): emptying a group and removing it are two steps, each stated.
 
-### `RetireNode { node, replaced_by }`
+### No retiring (decided 6 Dec 2026)
 
-The node stays in the graph, marked, so data filed under it can still be
-read and attributed; nothing offers it for new data. Proposal:
+RM asked for a retired state: a node kept and marked, its data still read and
+attributed, nothing offering it for new data. It isn't added: Arches has no
+such state, and a marked node is a departure from its format that every
+reader would have to learn. A node is in the graph or deleted, as in Arches.
 
-- a `retired: Option<Retired>` field on `StaticNode` (`{ since, replaced_by }`,
-  `since` the graph's publication id at retirement). Arches' importer ignores
-  keys it doesn't know (checked for nodes and nodegroups on 8.0.3), so a
-  retired node round-trips through Arches as an ordinary node.
-- **Effects:** tree → tiles and `ResourceEdit` refuse a new value for it; the
-  tree and the ORM still read it, marked retired (the tree: under its alias as
-  now; **DECIDE** whether also flagged, e.g. `_retired: [aliases]` on the
-  resource); cards hide its widget; `DeleteNode` on it is allowed later.
-- `replaced_by` names where its data went, if anywhere (a merge).
+So `DeleteNode` on a node that may hold values needs a data rule saying where
+the values go: `Drop`, or a `Merge` or `Move` that carried them elsewhere in
+an earlier step. A consumer that must explain old facts filed under a deleted
+node keeps its definition itself (RM's journal already does:
+`NodeDefinition` gives it in a stable form).
 
-**Merge** is `Merge` data rule + `RetireNode { replaced_by: into }`. No
-merge mutation of its own.
-
-**DECIDE:** retire on the node (above), or a separate list on the graph
-(`retired_nodes`). The node field travels with the node through grafts and
-copies; the list keeps `StaticNode` unchanged.
+**Merge** is the `Merge` data rule, then `DeleteNode` on `from`. No merge
+mutation of its own.
 
 ## Item 5: term lists as mutations
 
@@ -278,32 +275,34 @@ replayable sequence:
 | Mutation | Does |
 |---|---|
 | `CreateCollection { id?, name }` | a collection; id from the name in the RDM namespace if not given (as today) |
-| `AddConcept { collection, key?, labels, broader? }` | a concept, under `broader` if given |
+| `AddConcept { collection, id?, labels, broader? }` | a concept, under `broader` if given; its id derived from the label if not given, as now |
 | `MoveConcept { concept, broader }` | re-parent (or to the top with none) |
 | `RelabelConcept { concept, labels }` | new labels, **same concept id and same value ids** |
-| `RetireConcept { concept, replaced_by? }` | kept, marked, not offered (as `RetireNode`) |
+| `DeleteConcept { concept }` | removed, with a data rule for tiles that hold it (`Map` to another term, or `Drop`); no retired state, as for nodes |
 
-### Ids that survive a relabel
+### Ids as Arches has them (decided 6 Dec 2026)
 
-Today a concept's id is uuid5(collection, label), and its label's *value* id
-is uuid5(concept id, text, language). Arches' `concept` tiles store the value
-id; clm's `reference` tiles store the concept id **and** a copy of its labels.
-So a relabel today breaks both kinds of tile.
+Today alizarin derives a concept's id from its label, uuid5(collection,
+label), and its label's *value* id from the text, uuid5(concept id, text,
+language). Arches' `concept` tiles store the value id; clm's `reference` tiles
+store the concept id **and** a copy of its labels. If ids were re-derived from
+labels, a relabel would break both kinds of tile.
 
-Proposal:
+Arches treats ids as identifiers, not functions of a label: a concept and each
+of its values get an id when made, and editing a label edits that value in
+place, keeping its id. alizarin does the same:
 
-- A concept's id is uuid5(collection, **key**), the key given at creation,
-  defaulting to the first label's text (so **existing ids don't change**).
-  After that the label is free to change.
-- A relabel keeps the existing value id for each language it relabels, and
-  derives a new one only for a language that had no label. Value ids are
-  stored on the label already; they stop being re-derived from text.
+- an id is made once, when the concept or value is created. alizarin's
+  derivation from the label stays the default way of making it (so **existing
+  ids don't change**), and an explicit id is taken as now (`add_from_label`'s
+  `id`);
+- after that, nothing re-derives it: a relabel keeps the concept id and, for
+  each language it relabels, the value id (value ids are stored on each label
+  already); only a language that had no label gets a new value id;
+- no key is stored or exposed. Two parties who make "the same" term
+  independently may get different ids, as in Arches; reconciling them is a
+  `Map` between the two, decided by whoever merges them.
 - `RefreshLabels` rewrites the label copies in clm reference tiles.
-
-**DECIDE:** whether a concept's key is visible (stored on the concept, so a
-later party can derive the same id), or only used at creation. Visible is
-what lets two parties make the same term independently and agree; I'd store
-it.
 
 ## What RM can rely on once this lands
 
@@ -326,8 +325,8 @@ it.
    `ChangeCardinality`, `DeleteNode`. RM can journal from here.
 2. `Convert` with the canonical kinds and a first catalogue: single ↔ list,
    localised ↔ plain text with a language, date ↔ EDTF, number ↔ text with a
-   format. `MoveNode` and `Move` placement; `RetireNode`; `Merge` and `Fill`.
-3. `CollectionMutation`, key-derived concept ids, value ids kept on relabel,
+   format. `MoveNode` and `Move` placement; `Merge` and `Fill`.
+3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
 4. Extension conversions (the handler's kinds, an ABI bump).
 
