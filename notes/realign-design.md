@@ -58,10 +58,20 @@ pub struct Realignment {
     pub transform: TileTransform,    // the data rules, resolved to node ids
 }
 
-/// Apply to one resource: its new tiles, and what couldn't be placed
+/// Per node, the distinct values the transform's rules don't settle: what
+/// the caller must decide before applying (see "Deciding first")
+pub fn undecided_values(
+    tiles: &[StaticTile],
+    transform: &TileTransform,
+) -> BTreeMap<String, Vec<Value>>;
+
+/// Apply to one resource (one layer of it, `context` the other layers, read
+/// only): its new tiles, and the report. Decides nothing: an undecided value
+/// is an error
 pub fn apply_tile_transform(
     tiles: &[StaticTile],
     transform: &TileTransform,
+    context: Option<&[StaticTile]>,
 ) -> Result<(Vec<StaticTile>, TransformReport), String>;
 ```
 
@@ -74,21 +84,139 @@ and checks; `apply_tile_transform` only moves values.
 | Rule | For | Says |
 |---|---|---|
 | `Keep` | most steps | nothing to move (the default where no value can be affected) |
-| `Drop { node }` | delete, a retype with nothing to map | values are discarded; counted in the report |
+| `Drop { node }` | delete, a retype that keeps nothing | values are discarded; counted in the report |
+| `Map { node, table }` | categorical values: text → term, term → term, domain value → term | the table **is** the rule: old value → new value, for every value the field holds; a value not in it is an error |
+| `Convert { node, via, exceptions }` | open types: numbers, dates, strings, geometries, links | `via`: a named, versioned conversion with its parameters (see "Conversions"); `exceptions`: values the caller decided where `via` can't (`"about forty"` → 40); a value that fails `via` and isn't an exception is an error |
 | `Move { node, placement }` | `MoveNode` | where a value goes: see "Moving between groups" |
-| `MapValues { node, map, unmapped }` | text → term, term → term, retype | `map`: old value → new (a string to a concept value id, an old id to a new one); `unmapped`: `Keep`, `Drop` or `Refuse` |
 | `Merge { from, into, conflict }` | two fields that are one | `from`'s values join `into`'s; `conflict` (both set, `into` single-valued): `PreferInto`, `PreferFrom`, `Refuse` |
 | `Collapse { node, keep }` | cardinality `n` → `1` | which tile survives: `First` (by sortorder), `Last`, `Refuse` if more than one |
 | `Fill { node, value }` | a specific field becoming a general group | a fixed value for a new field on each moved entry (RM's "the kind of role") |
 | `RefreshLabels { collection }` | relabelling a term | rewrite label copies embedded in tiles (clm's references carry their labels) |
 
 `ChangeCardinality` `1` → `n` needs no rule; `n` → `1` must have `Collapse`.
-`ChangeNodeType` on a node that may hold values must have `MapValues` or
-`Drop`. `DeleteNode` must have `Drop` (or be a `RetireNode`).
+`ChangeNodeType` on a node that may hold values must have `Map`, `Convert`
+or `Drop`. `DeleteNode` must have `Drop` (or be a `RetireNode`).
 
-**DECIDE:** whether `MapValues` coerces what it doesn't map (e.g. a number
-field to a string), or only maps. I'd only map and make coercion a separate,
-explicit `Coerce` rule, so a journal line says exactly what happened.
+`Map` and `Convert` are kept apart so a journal line says which happened:
+"these decisions were made" or "this function was applied". `Map` stays
+strict (no pass-through); a partial conversion's leftovers go in `Convert`'s
+`exceptions`, explicitly the caller's.
+
+### Deciding first, then applying data
+
+Nothing in `apply` decides a value by default, and the caller doesn't decide
+value by value through a callback (a call across the binding per value costs
+microseconds, and its logic can't be journalled: its answers would have to be
+recorded as a table anyway). Instead:
+
+1. `undecided_values(tiles, transform)` (pure, per resource or streamed):
+   per node, the **distinct** values a `Map` table lacks, or that fail a
+   `Convert` and aren't in its exceptions. Distinct values are few where it
+   matters (text → term).
+2. The caller decides them with whatever it likes: its own term matching, a
+   person, an agent, or alizarin helpers that **propose** (a `Map` from two
+   collections, a conversion's best effort). What it decides goes into the
+   rule as data.
+3. `apply_tile_transform` is pure; anything still undecided is an error.
+
+## Conversions
+
+### What may be a conversion
+
+A conversion is admitted only if it is **determined**: given the value and its
+stated parameters, an external standard fixes the one correct answer.
+
+- In: a date string → EDTF (ISO 8601, EDTF); a number → text with a stated
+  precision and decimal mark; localised text → plain text in a stated language
+  (BCP 47); one link → a one-element list; a polygon → its centroid, with
+  "centroid" as the stated method (GeoJSON).
+- Out (each needs judgement, so it is a `Map` or exceptions, decided by the
+  caller): text → term; `"about forty"` → 40; `"early 1850s"` → a date; which
+  language to keep when none is stated.
+- Anything that needs **outside state** (a collection, the RDM cache, the
+  current language) is not a conversion: a helper may propose a `Map` from it,
+  and the map is what's recorded.
+
+A choice inside a conversion (which end of a range, which language, how many
+decimal places) is a **parameter with no default**, least of all one taken
+from the environment.
+
+Conversions are not core's coercion: coercion is tolerant of input and
+depends on the language, the RDM cache and the alizarin version. A conversion
+may reuse coercion's code, but its behaviour is its spec, pinned by golden
+tests on every binding, and a change of behaviour is a new version
+(`string-to-number@2`). A transform names the version it used, and replays
+with it.
+
+### Canonical kinds, not pairs
+
+Datatypes don't convert to each other pairwise (that grows as the square of
+the datatypes). Each converts to and from a few **canonical kinds**:
+
+| Kind | Datatypes that express it |
+|---|---|
+| Text (with language) | string, non-localised string; concept and reference labels, out only |
+| Number | number |
+| Time (instant or interval) | date, EDTF |
+| Boolean | boolean |
+| Link | resource-instance, resource-instance-list |
+| Geometry | geojson-feature-collection, BNG centre point |
+| List of one of these | the list datatypes |
+
+A datatype supplies `to_kind` and `from_kind` for the kinds it can express. A
+conversion is A's `to_kind`, a kind-to-kind step only if the kinds differ
+(Number → Text, with its format parameters), then B's `from_kind`. Work grows
+linearly with datatypes; the kind-to-kind steps are a fixed set over about
+seven kinds, most of them absent (nothing converts Geometry to Number).
+
+Categories (concept, domain value, clm reference) are deliberately not a kind
+that converts: whether two terms are the same depends on how their
+collections correspond, which is state. Between them, a helper proposes a
+`Map`.
+
+### Extension datatypes
+
+An extension's datatype joins the same way: its handler declares the kinds it
+can express, with `to_kind` and `from_kind`. In Rust, trait methods with
+"none" as the default; across the C ABI, by-pointer functions (an ABI bump);
+on WASM, functions given to `registerExtensionHandler`. clm's `reference` →
+Text (out only) is determined, as a reference tile carries its labels.
+
+An extension's conversions are named and versioned by it
+(`clm/reference→text@1`). A replay needs an extension that still offers that
+version; if none is loaded, it is an error naming the conversion, never a
+fallback.
+
+## Layers
+
+### Graph layers
+
+A realignment changes one version of a model, so a `TileTransform` carries
+its `from` and `to` publication ids, and `apply` refuses a resource whose
+`graph_publication_id` isn't `from` (reports it, lenient), and sets `to` on
+those it applies to. A transform made for one version can't move the values of
+data written against another. Which layers get which transforms, and when, is
+the caller's (RM's journal).
+
+**DECIDE:** composing a resource whose layers are on different publications
+of its model: an error under strict, a warning otherwise, as composing under
+two models already is. It catches a layer that wasn't realigned. I'd say yes.
+
+### Data layers
+
+A resource composed from layers (`compose_resource_across_layers`:
+concatenate tiles, the topmost layer wins each single-valued group, parent
+tiles re-pointed across layers) is transformed **per layer**, each writing
+only its own tiles, so which layer a value came from is kept:
+
+- per-tile rules (`Map`, `Convert`, `Drop`, `Fill`) need nothing else;
+- rules that need the whole resource read the other layers as context only.
+  A `Move` into a parent tile held by another layer writes a new tile in this
+  layer whose parent is that tile (composition already resolves parents
+  across layers: it concatenates before re-pointing). `Collapse` and `Merge`
+  resolve within each layer by their rule; across layers, composition's
+  precedence decides, as it does today for any single-valued group;
+- the report is per layer.
 
 ## Item 2: move, retire, merge
 
@@ -181,19 +309,31 @@ it.
 
 - The form: `RealignStep` and `TileTransform` as above, serialised JSON,
   stable once released (changes announced as breaking, as `grafted_id`).
+  Conversions named and versioned; a transform replays with the versions it
+  names.
 - Existing concept ids don't change (item 5).
 - A realignment either plans completely or is refused before anything
-  applies; `apply_tile_transform` is per resource and reports, never drops
-  silently.
+  applies; `apply_tile_transform` is per resource (per layer), decides
+  nothing, and reports; it never drops silently.
+- Every judgement is RM's, recorded as data (`Map` tables, `Convert`
+  exceptions, conversion parameters); alizarin's helpers only propose.
 
 ## Phasing
 
-1. `RealignStep`, `plan_realignment`, `TileTransform` with `Keep`, `Drop`,
-   `MapValues`, `Collapse`; the rule requirement on `ChangeNodeType`,
+1. `RealignStep`, `plan_realignment`, `TileTransform`, `undecided_values`,
+   `apply_tile_transform` (per layer, with the publication guard); `Keep`,
+   `Drop`, `Map`, `Collapse`; the rule requirement on `ChangeNodeType`,
    `ChangeCardinality`, `DeleteNode`. RM can journal from here.
-2. `MoveNode` and `Move` placement; `RetireNode`; `Merge` and `Fill`.
+2. `Convert` with the canonical kinds and a first catalogue: single ↔ list,
+   localised ↔ plain text with a language, date ↔ EDTF, number ↔ text with a
+   format. `MoveNode` and `Move` placement; `RetireNode`; `Merge` and `Fill`.
 3. `CollectionMutation`, key-derived concept ids, value ids kept on relabel,
-   `RefreshLabels`.
+   `RefreshLabels`; the `Map` proposal helper between collections.
+4. Extension conversions (the handler's kinds, an ABI bump).
+
+Not planned: rules that combine or split fields (two dates into one range, a
+name into given and family parts). Several values in, several out: a
+different shape of rule, for later.
 
 Each phase on every binding (a `planRealignment` / `applyTileTransform` pair
 taking and giving JSON), with the parity tests and a scenario per rule.
