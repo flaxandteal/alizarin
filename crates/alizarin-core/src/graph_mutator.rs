@@ -4136,11 +4136,13 @@ pub fn grafted_id(
 
 /// The id `AddNode` gives a node aliased `alias` in the graph `graph_id`.
 ///
-/// **A node's alias is its identity** in its model: one model has one field
-/// of a name, and its id survives a change of class, property, datatype or
-/// place (what a review of a schema changes). Two parties that each add a
-/// field of one name to one model get one id even if they mean different
-/// fields; [`NodeDefinition`] tells them whether they do.
+/// **A node's identity is the alias it was added with** in its model: one
+/// model has one field of a name, and its id survives a change of class,
+/// property, datatype or place (what a review of a schema changes), and of
+/// alias (`RenameNode` keeps the id, so after a rename this is no longer the
+/// node's id). Two parties that each add a field of one name to one model get
+/// one id even if they mean different fields; [`NodeDefinition`] tells them
+/// whether they do.
 ///
 /// **Stable**, as [`grafted_id`]: stored data depends on it.
 pub fn added_node_id(graph_id: &str, alias: &str) -> String {
