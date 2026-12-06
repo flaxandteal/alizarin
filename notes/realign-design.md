@@ -262,9 +262,19 @@ learn.
   under a deleted node keeps its definition itself (`NodeDefinition` gives it
   a stable form).
 - **Retire:** keep the node and hide it with Arches' own flags: the widget's
-  `visible`, the card's `visible`, `active` and `is_editable`. Nothing sets
-  those after creation today; phase 2 adds `UpdateWidget { node, visible }` and
-  `UpdateCard { nodegroup, visible, active, is_editable }`.
+  `visible` (one field) or the card's `visible` (its group). Nothing sets those
+  after creation today; phase 2 adds `UpdateWidget { node, visible }` and
+  `UpdateCard { nodegroup, visible }`.
+
+  What Arches (8.2) does with them, checked in its source: a hidden widget
+  isn't rendered in the card form or the card report; a hidden card is left
+  out of the editor's card tree and of reports. **UI only**: tile saves, the
+  API and the importer don't check them, so a hidden field still takes values
+  by any other path, and its old values are hidden from Arches' reports too
+  (kept in the tiles and the API). Retiring this way is "archived", not
+  "read-only". (The card's `active` is stored but nothing in 8.2 acts on it;
+  `is_editable` is not a flag but a computed graph check, "no resources yet",
+  that Arches strips from serialised cards. Neither is used.)
 
 **Merge** is the `Merge` data rule, then removing or retiring `from`, as the
 caller decides. No merge mutation of its own.
