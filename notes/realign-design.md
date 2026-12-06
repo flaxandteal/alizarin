@@ -248,36 +248,28 @@ node keeps its id.
 A move that leaves its old group empty does nothing more to it (decided 6 Dec
 2026): emptying a group and removing it are two steps, each stated.
 
-### Remove or retire: the caller's decision (decided 6 Dec 2026)
+### Removal, not retiring (decided 6 Dec 2026)
 
-Whether a field goes, or stays readable while taking no new data, is a
-judgement about the data, so it is the caller's, per realignment. alizarin
-offers both, and adds no "retired" state of its own: Arches has none, and a new
-marked state is a departure from its format that every reader would have to
-learn.
+A field that a realignment takes out of use is **removed**: `DeleteNode`, with
+a data rule saying where its values go (`Drop`, or a `Merge` or `Move` that
+carried them elsewhere in an earlier step). alizarin offers no retired state
+and no hiding as a stand-in for one.
 
-- **Remove:** `DeleteNode`. On a node that may hold values it needs a data rule
-  saying where they go: `Drop`, or a `Merge` or `Move` that carried them
-  elsewhere in an earlier step. A consumer that must explain old facts filed
-  under a deleted node keeps its definition itself (`NodeDefinition` gives it
-  a stable form).
-- **Retire:** keep the node and hide it with Arches' own flags: the widget's
-  `visible` (one field) or the card's `visible` (its group). Nothing sets those
-  after creation today; phase 2 adds `UpdateWidget { node, visible }` and
-  `UpdateCard { nodegroup, visible }`.
+Why: Arches has no retired state, and its nearest thing, the widget's or
+card's `visible` flag, is UI only (checked in Arches 8.2's source: a hidden
+field isn't rendered in the editor or reports, but tile saves, the API and the
+importer don't check the flag). A field hidden after a `Merge` or `Move` would
+keep its old values, submerged, beside the copies the realignment made: the
+API, alizarin and possibly search would still return both, and later edits to
+the visible copy would let them diverge. Removal leaves one copy, and any loss
+is stated in a `Drop` rule.
 
-  What Arches (8.2) does with them, checked in its source: a hidden widget
-  isn't rendered in the card form or the card report; a hidden card is left
-  out of the editor's card tree and of reports. **UI only**: tile saves, the
-  API and the importer don't check them, so a hidden field still takes values
-  by any other path, and its old values are hidden from Arches' reports too
-  (kept in the tiles and the API). Retiring this way is "archived", not
-  "read-only". (The card's `active` is stored but nothing in 8.2 acts on it;
-  `is_editable` is not a flag but a computed graph check, "no resources yet",
-  that Arches strips from serialised cards. Neither is used.)
+A consumer that must explain old facts filed under a removed node keeps its
+definition itself, as RM's journal does (`NodeDefinition` gives it a stable
+form).
 
-**Merge** is the `Merge` data rule, then removing or retiring `from`, as the
-caller decides. No merge mutation of its own.
+**Merge** is the `Merge` data rule, then `DeleteNode` on `from`. No merge
+mutation of its own.
 
 ## Item 5: term lists as mutations
 
@@ -293,7 +285,7 @@ replayable sequence:
 | `AddConcept { collection, id?, labels, broader? }` | a concept, under `broader` if given; its id derived from the label if not given, as now |
 | `MoveConcept { concept, broader }` | re-parent (or to the top with none) |
 | `RelabelConcept { concept, labels }` | new labels, **same concept id and same value ids** |
-| `DeleteConcept { concept }` | removed, with a data rule for tiles that hold it (`Map` to another term, or `Drop`); no retired state, as for nodes |
+| `DeleteConcept { concept }` | removed, with a data rule for tiles that hold it (`Map` to another term, or `Drop`); no retired state, as for nodes (removal, for the same reason) |
 
 ### Ids as Arches has them (decided 6 Dec 2026)
 
@@ -340,8 +332,7 @@ place, keeping its id. alizarin does the same:
    `ChangeCardinality`, `DeleteNode`. RM can journal from here.
 2. `Convert` with the canonical kinds and a first catalogue: single ↔ list,
    localised ↔ plain text with a language, date ↔ EDTF, number ↔ text with a
-   format. `MoveNode` and `Move` placement; `Merge` and `Fill`;
-   `UpdateWidget` / `UpdateCard` for the visibility flags (retiring).
+   format. `MoveNode` and `Move` placement; `Merge` and `Fill`.
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
 4. Extension conversions (the handler's kinds, an ABI bump).
