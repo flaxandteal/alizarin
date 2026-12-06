@@ -8,6 +8,7 @@ use alizarin_core::graph_mutator::{
 };
 use alizarin_core::{OntologyValidator, StaticGraph};
 use serde_json::json;
+use std::sync::Arc;
 
 const TOY: &str = "http://example.org/toy/";
 
@@ -37,8 +38,8 @@ fn toy(name: &str) -> String {
     format!("{TOY}{name}")
 }
 
-fn validator() -> OntologyValidator {
-    OntologyValidator::from_rdfs_xml(&[ONTOLOGY]).unwrap()
+fn validator() -> Arc<OntologyValidator> {
+    Arc::new(OntologyValidator::from_rdfs_xml(&[ONTOLOGY]).unwrap())
 }
 
 fn add_node(parent: &str, alias: &str, class: Option<&str>, property: &str) -> serde_json::Value {
@@ -94,7 +95,7 @@ fn graft(
         }}],
         "options": {"strict_ontology": strict}
     });
-    apply_mutations_from_json_validated(&host(), &request.to_string(), Some(&validator()), None)
+    apply_mutations_from_json_validated(&host(), &request.to_string(), Some(validator()), None)
 }
 
 #[test]
@@ -129,7 +130,7 @@ fn strict_refuses_what_lenient_skips() {
 fn nodes_and_edges_take_the_same_rule() {
     let apply = |mutation: serde_json::Value, strict: bool| {
         let request = json!({"mutations": [mutation], "options": {"strict_ontology": strict}});
-        apply_mutations_from_json_validated(&host(), &request.to_string(), Some(&validator()), None)
+        apply_mutations_from_json_validated(&host(), &request.to_string(), Some(validator()), None)
     };
     // A node with a class and no property.
     let node = add_node("person", "sign", Some("Sign"), "");
@@ -223,7 +224,7 @@ fn retype(mutation: serde_json::Value, strict: bool) -> Result<StaticGraph, Stri
     apply_mutations_from_json_validated(
         &host_with_sign(),
         &request.to_string(),
-        Some(&validator()),
+        Some(validator()),
         None,
     )
 }

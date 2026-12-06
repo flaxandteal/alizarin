@@ -1041,7 +1041,8 @@ pub fn build_graph_from_csv_with_ontology(
 /// extensions after), as WASM's and Python's `OntologyValidator`.
 #[napi]
 pub struct OntologyValidator {
-    inner: alizarin_core::OntologyValidator,
+    /// Shared with each build it's given to, not copied
+    inner: std::sync::Arc<alizarin_core::OntologyValidator>,
 }
 
 #[napi]
@@ -1050,7 +1051,9 @@ impl OntologyValidator {
     pub fn new(rdfs_xml: Vec<String>) -> Result<Self> {
         let texts: Vec<&str> = rdfs_xml.iter().map(String::as_str).collect();
         alizarin_core::OntologyValidator::from_rdfs_xml(&texts)
-            .map(|inner| OntologyValidator { inner })
+            .map(|inner| OntologyValidator {
+                inner: std::sync::Arc::new(inner),
+            })
             .map_err(|e| napi::Error::from_reason(e.to_string()))
     }
 

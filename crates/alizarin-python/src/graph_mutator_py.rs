@@ -450,12 +450,16 @@ fn build_graph_from_csv(
 #[pyclass(name = "OntologyValidator")]
 #[derive(Clone)]
 pub struct PyOntologyValidator {
-    inner: OntologyValidator,
+    /// Shared with each build it's given to (and each clone of this): a
+    /// clone copies the pointer, not the ontology
+    inner: std::sync::Arc<OntologyValidator>,
 }
 
 impl PyOntologyValidator {
     pub fn from_inner(validator: OntologyValidator) -> Self {
-        Self { inner: validator }
+        Self {
+            inner: std::sync::Arc::new(validator),
+        }
     }
 }
 
@@ -484,7 +488,7 @@ impl PyOntologyValidator {
         let validator = OntologyValidator::from_rdfs_xml(&refs)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("{}", e)))?;
 
-        Ok(Self { inner: validator })
+        Ok(Self::from_inner(validator))
     }
 
     /// Check if a class URI is known in the loaded ontology.

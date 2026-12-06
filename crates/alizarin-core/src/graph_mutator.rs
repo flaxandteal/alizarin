@@ -1818,8 +1818,9 @@ pub struct MutatorOptions {
     pub autocreate_card: bool,
     /// Automatically add default widgets to cards
     pub autocreate_widget: bool,
-    /// Optional ontology validator for class/property validation
-    pub ontology_validator: Option<crate::ontology::OntologyValidator>,
+    /// Optional ontology validator for class/property validation, shared: a
+    /// CRM validator takes ~40 ms to copy, so no call should copy it
+    pub ontology_validator: Option<std::sync::Arc<crate::ontology::OntologyValidator>>,
     /// With a validator, refuse a link with no property, or an end (node,
     /// parent, branch root) with no class, rather than skip checking it.
     /// Off by default, for graphs authored without full ontology typing.
@@ -5149,18 +5150,18 @@ pub fn apply_mutations_from_json_with_extensions(
 
 /// [`apply_mutations_from_json_with_extensions`], checking classes and
 /// properties against `validator` (a validator can't travel in the JSON; its
-/// `strict_ontology` option can).
+/// `strict_ontology` option can). The validator is shared, not copied.
 pub fn apply_mutations_from_json_validated(
     graph: &StaticGraph,
     mutations_json: &str,
-    validator: Option<&crate::ontology::OntologyValidator>,
+    validator: Option<std::sync::Arc<crate::ontology::OntologyValidator>>,
     registry: Option<&ExtensionMutationRegistry>,
 ) -> Result<StaticGraph, String> {
     // Parse the JSON request
     let request: MutationRequest = serde_json::from_str(mutations_json)
         .map_err(|e| format!("Failed to parse mutations JSON: {}", e))?;
     let options = MutatorOptions {
-        ontology_validator: validator.cloned(),
+        ontology_validator: validator,
         ..request.options.into()
     };
 

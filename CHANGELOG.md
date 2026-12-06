@@ -7,6 +7,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Performance
+- A validated graph build shares its ontology validator instead of copying
+  it: every validated build or mutation on NAPI, WASM and Python, and core's
+  `apply_mutations_from_json_validated`, deep-copied the validator first.
+  With the CRM (6.2 and five extensions) that copy was ≈29 ms; a small
+  validated build now takes ≈40 µs (Python, measured against the previous
+  commit, validating and refusing as before). **Breaking (Rust):**
+  `MutatorOptions::ontology_validator` is `Option<Arc<OntologyValidator>>`,
+  and `apply_mutations_from_json_validated` takes
+  `Option<Arc<OntologyValidator>>`: wrap a validator in `Arc::new` once, and
+  clone the `Arc`.
+
 ### Added
 - `added_node_id(graph_id, alias)`, the id `AddNode` gives a node, stated
   as a contract: **a node's alias is its identity** in its model, kept
