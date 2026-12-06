@@ -134,6 +134,32 @@ def test_a_reference_label_becomes_arches_reference_from_a_csv_and_from_a_tree(r
         alizarin.clear_global_rdm_cache()
 
 
+def test_clms_own_mutation_is_held_to_the_target_check(record):
+    # Pointing a reference node at another list with clm's mutation, across
+    # the C ABI: the mutator checks the list as it checks a concept node's,
+    # through clm's collection_id (Rós Madair's realign hand-off, item 4)
+    _, graph = record
+    alizarin.clear_global_rdm_cache()
+    alizarin.add_collection_to_global_rdm_cache({"id": LIST_ID, "name": "List", "concepts": []})
+
+    def change(list_id, strict):
+        return alizarin.apply_mutations_with_extensions(json.dumps(graph), json.dumps({
+            "mutations": [{"Extension": {
+                "name": "clm.reference_change_collection",
+                "params": {"node_id": "kind", "collection_id": list_id},
+            }}],
+            "options": {"strict_ontology": strict},
+        }))
+
+    try:
+        assert change(LIST_ID, True)
+        assert change("no-such-list", False)
+        with pytest.raises(ValueError, match="no-such-list"):
+            change("no-such-list", True)
+    finally:
+        alizarin.clear_global_rdm_cache()
+
+
 def test_both_handlers_are_registered():
     assert alizarin.has_extension_handler("reference")
     assert alizarin.has_extension_handler("file-list")

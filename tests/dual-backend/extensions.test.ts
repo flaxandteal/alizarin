@@ -328,6 +328,11 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     const mutated = JSON.parse(JSON.stringify(native.applyMutationsWithExtensions(graph, JSON.stringify(request))));
     const kind = mutated.nodes.find((n: any) => n.alias === "kind");
     expect(kind.config).toEqual({ controlledList: "new-list", multiValue: true });
+
+    // Strict, a list no store holds is refused: the mutator checks it through
+    // clm's collection_id, as it checks a concept node's (realign item 4)
+    const strict = { ...request, options: { strict_ontology: true } };
+    expect(() => native.applyMutationsWithExtensions(graph, JSON.stringify(strict))).toThrow(/new-list/);
   });
 
   test("an edit is coerced by the handler before it is stored", async () => {

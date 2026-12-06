@@ -1364,4 +1364,54 @@ mod tests {
             Some("list-1".to_string())
         );
     }
+
+    /// A reference node's list is one of the targets the graph mutator checks
+    /// (Rós Madair's realign hand-off, item 4), through this handler's
+    /// `collection_id`: one no store holds is refused under strict_ontology.
+    /// (clm's own mutation, through the C ABI: the Python binding's tests.)
+    #[test]
+    fn the_mutator_refuses_a_reference_node_whose_list_is_unknown() {
+        use alizarin_core::graph_mutator::{
+            apply_mutations, create_skeleton_graph, MutatorOptions,
+        };
+        use alizarin_core::{RdmCache, RdmCollection};
+
+        let mut registry = alizarin_core::extension_type_registry::ExtensionTypeRegistry::new();
+        register(&mut registry);
+        alizarin_core::set_global_extension_registry(registry);
+
+        const LIST: &str = "5f6b0f2a-0000-4000-8000-0000000000d1";
+        let add = |list: &str| {
+            json!([{"AddNode": {
+                "parent_alias": "thing", "alias": "kind", "name": "kind", "cardinality": "1",
+                "datatype": "reference", "ontology_class": null, "parent_property": "",
+                "description": null, "config": {"controlledList": list, "multiValue": false},
+                "options": {}
+            }}])
+        };
+        let options = |with_list: bool| MutatorOptions {
+            autocreate_widget: false,
+            strict_ontology: true,
+            target_concepts: with_list.then(|| {
+                let mut cache = RdmCache::new();
+                cache.add_collection(
+                    RdmCollection::from_concepts_json(LIST.to_string(), "[]").unwrap(),
+                );
+                std::sync::Arc::new(cache)
+            }),
+            ..MutatorOptions::default()
+        };
+        let graph = create_skeleton_graph("Thing", "thing", true, None);
+        let apply = |graph, mutations: serde_json::Value, with_list| {
+            apply_mutations(
+                graph,
+                serde_json::from_value(mutations).unwrap(),
+                options(with_list),
+            )
+        };
+
+        assert!(apply(&graph, add(LIST), true).is_ok(), "a known list");
+        let refused = apply(&graph, add(LIST), false).unwrap_err().to_string();
+        assert!(refused.contains(LIST), "{refused}");
+    }
 }

@@ -285,6 +285,8 @@ pub struct OntologyValidator {
     property_domains: HashMap<String, HashSet<String>>,
     /// Original declared ranges per property (before subclass expansion)
     property_ranges: HashMap<String, HashSet<String>>,
+    /// Each class's ancestors (transitive)
+    ancestors: HashMap<String, HashSet<String>>,
 }
 
 impl OntologyValidator {
@@ -321,12 +323,18 @@ impl OntologyValidator {
             class_rules,
             property_domains: data.property_domains,
             property_ranges: data.property_ranges,
+            ancestors,
         })
     }
 
     /// Check if a class URI is known in the loaded ontology.
     pub fn is_valid_class(&self, class_uri: &str) -> bool {
         self.known_classes.contains(class_uri)
+    }
+
+    /// Whether `class` is `of` or beneath it (a subclass, transitively)
+    pub fn is_class_or_beneath(&self, class: &str, of: &str) -> bool {
+        class == of || self.ancestors.get(class).is_some_and(|a| a.contains(of))
     }
 
     /// Validate that a property is valid between domain and range classes.

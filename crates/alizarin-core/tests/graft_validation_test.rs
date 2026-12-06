@@ -6,7 +6,7 @@ use alizarin_core::graph_mutator::{
     added_node_id, apply_mutations, apply_mutations_from_json_validated, create_skeleton_graph,
     MutatorOptions, NodeDefinition,
 };
-use alizarin_core::{OntologyValidator, StaticGraph};
+use alizarin_core::{OntologyValidator, RdmCache, RdmCollection, StaticGraph};
 use serde_json::json;
 use std::sync::Arc;
 
@@ -198,6 +198,107 @@ fn retyping_keeps_a_nodes_id_and_changes_its_fingerprint() {
     let fingerprint =
         |graph: &StaticGraph| NodeDefinition::of(graph, "home").unwrap().fingerprint();
     assert_ne!(fingerprint(&before), fingerprint(&after));
+}
+
+// What a field points at: the realign hand-off, item 4. A link field's models
+// and a term field's collection must be in a store (the caller's, core's
+// registry or RDM cache); an unknown one is refused under strict_ontology, and
+// a model rooted in a class that isn't the node's or beneath it is refused.
+
+const LIST: &str = "5f6b0f2a-0000-4000-8000-0000000000c1";
+
+/// A model rooted in `class`, its id `id`.
+fn model(id: &str, class: &str) -> Arc<StaticGraph> {
+    let mut graph = create_skeleton_graph(id, id, true, Some(&[toy(class)]));
+    graph.graphid = id.to_string();
+    Arc::new(graph)
+}
+
+fn targets(strict: bool, models: &[Arc<StaticGraph>], with_list: bool) -> MutatorOptions {
+    let target_concepts = with_list.then(|| {
+        let mut cache = RdmCache::new();
+        cache.add_collection(RdmCollection::from_concepts_json(LIST.to_string(), "[]").unwrap());
+        Arc::new(cache)
+    });
+    MutatorOptions {
+        ontology_validator: Some(validator()),
+        strict_ontology: strict,
+        target_graphs: models.to_vec(),
+        target_concepts,
+        ..MutatorOptions::default()
+    }
+}
+
+fn link_to(model_id: &str) -> serde_json::Value {
+    json!({"AddNode": {
+        "parent_alias": "person", "alias": "home_link", "name": "home_link", "cardinality": "1",
+        "datatype": "resource-instance", "ontology_class": toy("Place"),
+        "parent_property": toy("lives_at"), "description": null,
+        "config": {"graphs": [{"graphid": model_id, "name": "Target"}]}, "options": {}
+    }})
+}
+
+fn term_from(collection: &str) -> serde_json::Value {
+    json!({"AddNode": {
+        "parent_alias": "person", "alias": "kind", "name": "kind", "cardinality": "1",
+        "datatype": "concept", "ontology_class": toy("Sign"),
+        "parent_property": toy("has_sign"), "description": null,
+        "config": {"rdmCollection": collection}, "options": {}
+    }})
+}
+
+fn apply_with(mutation: serde_json::Value, options: MutatorOptions) -> Result<StaticGraph, String> {
+    apply_mutations(
+        &host(),
+        serde_json::from_value(json!([mutation])).unwrap(),
+        options,
+    )
+    .map_err(|e| e.to_string())
+}
+
+const PLACES: &str = "0d0d0d0d-0000-4000-8000-0000000000a1";
+const BEINGS: &str = "0d0d0d0d-0000-4000-8000-0000000000a2";
+const NOWHERE: &str = "0d0d0d0d-0000-4000-8000-0000000000a3";
+
+#[test]
+fn a_link_fields_model_is_rooted_in_its_class() {
+    let models = [model(PLACES, "Place"), model(BEINGS, "Being")];
+    assert!(apply_with(link_to(PLACES), targets(false, &models, false)).is_ok());
+    let wrong = apply_with(link_to(BEINGS), targets(false, &models, false)).unwrap_err();
+    assert!(
+        wrong.contains("home_link") && wrong.contains(BEINGS),
+        "{wrong}"
+    );
+}
+
+#[test]
+fn an_unknown_target_is_refused_when_strict_and_passed_otherwise() {
+    assert!(apply_with(link_to(NOWHERE), targets(false, &[], false)).is_ok());
+    let model = apply_with(link_to(NOWHERE), targets(true, &[], false)).unwrap_err();
+    assert!(
+        model.contains("model") && model.contains(NOWHERE),
+        "{model}"
+    );
+
+    assert!(apply_with(term_from(LIST), targets(true, &[], true)).is_ok());
+    let collection = apply_with(term_from(LIST), targets(true, &[], false)).unwrap_err();
+    assert!(
+        collection.contains("collection") && collection.contains(LIST),
+        "{collection}"
+    );
+
+    // Pointing an existing term field at another collection: the same rule
+    let change =
+        json!({"ConceptChangeCollection": {"node_id": "kind", "collection_id": "not-an-id"}});
+    let graph = apply_with(term_from(LIST), targets(true, &[], true)).unwrap();
+    let refused = apply_mutations(
+        &graph,
+        serde_json::from_value(json!([change])).unwrap(),
+        targets(true, &[], true),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(refused.contains("not-an-id"), "{refused}");
 }
 
 // Retyping a node: Rós Madair's hand-off on realigning a schema, item 3.

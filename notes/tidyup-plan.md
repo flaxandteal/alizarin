@@ -177,7 +177,11 @@ Decided 1 Dec 2026:
         set a property on the edge too).
   - [x] 6: alias is identity (`added_node_id`), `NodeDefinition` and its
         fingerprint. Core only; binding them is with `grafted_id`'s.
-  - [ ] 4: check what link and term fields point at (needs clarifying).
+  - [x] 4: check what link and term fields point at: core's stores (graph
+        registry, `ConceptSources`) with the caller's ahead of them; unknown
+        refused under strict; clm through its `collection_id`.
+  - [x] Found on the way: validated builds copied the ontology validator
+        per call (≈29 ms with the CRM); now shared (`Arc`).
   - [ ] 1, 2, 5: data rules for mutations; move and retire; term-list edits
         as mutations, relabel-stable concept ids. A design note first.
   - [ ] The reply in RM's hand-off.

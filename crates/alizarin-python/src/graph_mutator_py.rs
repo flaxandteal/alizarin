@@ -431,7 +431,7 @@ fn build_graph_from_csv(
         strict_ontology,
         alias_clash,
         skip_publication,
-        published_time: None,
+        ..MutatorOptions::default()
     };
 
     // Core's, with the registered extension mutations, as on WASM and NAPI.
@@ -542,11 +542,7 @@ fn build_graph_from_model_csvs(
     let options = MutatorOptions {
         autocreate_card,
         autocreate_widget,
-        ontology_validator: None,
-        strict_ontology: false,
-        alias_clash: Default::default(),
-        skip_publication: false,
-        published_time: None,
+        ..MutatorOptions::default()
     };
 
     let result: alizarin_core::GraphFromCsvs = csv_model_loader::build_graph_from_model_csvs(

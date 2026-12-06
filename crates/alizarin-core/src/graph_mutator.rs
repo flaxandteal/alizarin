@@ -961,6 +961,16 @@ pub enum MutationError {
     /// The branch is already grafted at this node with this suffix: its
     /// grafted ids ([`grafted_id`]) are taken
     BranchAlreadyGrafted { branch: String, attach: String },
+    /// A node's link or term field points at a model or collection that none
+    /// of the stores holds (refused under `strict_ontology`)
+    UnknownTarget {
+        node: String,
+        kind: String,
+        id: String,
+    },
+    /// A link field's target model is rooted in a class that isn't the
+    /// node's class or beneath it
+    TargetClass { node: String, model: String },
     /// Generic error
     Other(String),
 }
@@ -1035,6 +1045,14 @@ impl std::fmt::Display for MutationError {
             MutationError::BranchAlreadyGrafted { branch, attach } => write!(
                 f,
                 "Branch {branch} is already grafted at {attach}: a second copy there needs an alias_suffix"
+            ),
+            MutationError::UnknownTarget { node, kind, id } => write!(
+                f,
+                "Node {node} points at {kind} {id}, which isn't registered or given"
+            ),
+            MutationError::TargetClass { node, model } => write!(
+                f,
+                "Node {node} links to model {model}, whose class isn't the node's class or beneath it"
             ),
             MutationError::Other(msg) => write!(f, "{}", msg),
         }
@@ -1837,6 +1855,12 @@ pub struct MutatorOptions {
     /// time. The `publicationid` is always derived from the graph id alone, so
     /// it is deterministic regardless of this value.
     pub published_time: Option<String>,
+    /// Models a link field may point at, looked up before core's registry
+    /// (for a caller that keeps its models itself)
+    pub target_graphs: Vec<std::sync::Arc<StaticGraph>>,
+    /// Collections a term field may point at, looked up before core's global
+    /// RDM cache, as concept coercion looks them up
+    pub target_concepts: Option<std::sync::Arc<crate::rdm_cache::RdmCache>>,
 }
 
 impl Default for MutatorOptions {
@@ -1849,6 +1873,8 @@ impl Default for MutatorOptions {
             alias_clash: AliasClash::Rename,
             skip_publication: false,
             published_time: None,
+            target_graphs: Vec::new(),
+            target_concepts: None,
         }
     }
 }
@@ -2258,6 +2284,18 @@ fn apply_mutation_with_extensions(
     options: &MutatorOptions,
     registry: Option<&ExtensionMutationRegistry>,
 ) -> Result<(), MutationError> {
+    // What its link and term fields point at, checked once it has applied
+    let watch = TargetWatch::before(graph, &mutation);
+    apply_mutation_unwatched(graph, mutation, options, registry)?;
+    watch.check(graph, options)
+}
+
+fn apply_mutation_unwatched(
+    graph: &mut StaticGraph,
+    mutation: GraphMutation,
+    options: &MutatorOptions,
+    registry: Option<&ExtensionMutationRegistry>,
+) -> Result<(), MutationError> {
     match mutation {
         GraphMutation::AddNode(params) => apply_add_node(graph, params, options),
         GraphMutation::AddNodegroup(params) => apply_add_nodegroup(graph, params, options),
@@ -2396,6 +2434,213 @@ fn validate_node_links(
         }
     }
     Ok(())
+}
+
+/// What a node's field points at: the models a link field names
+/// (`config.graphs`), or the collection a term field draws from
+/// (`config.rdmCollection`, or an extension datatype's, through its handler's
+/// `collection_id`, as clm's `controlledList`).
+enum Targets {
+    Models(Vec<String>),
+    Collection(String),
+    None,
+}
+
+fn node_targets(node: &StaticNode) -> Targets {
+    match node.datatype.as_str() {
+        "resource-instance" | "resource-instance-list" => Targets::Models(
+            node.config
+                .get("graphs")
+                .and_then(serde_json::Value::as_array)
+                .map(|graphs| {
+                    graphs
+                        .iter()
+                        .filter_map(|g| g.get("graphid").and_then(|id| id.as_str()).or(g.as_str()))
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default(),
+        ),
+        "concept" | "concept-list" => node
+            .config
+            .get("rdmCollection")
+            .and_then(serde_json::Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map_or(Targets::None, |id| Targets::Collection(id.to_string())),
+        datatype => crate::get_global_extension_registry()
+            .and_then(|registry| {
+                let handler = registry.get(datatype)?;
+                let config = serde_json::Value::Object(node.config.clone().into_iter().collect());
+                handler.collection_id(&config)
+            })
+            .filter(|id| !id.is_empty())
+            .map_or(Targets::None, Targets::Collection),
+    }
+}
+
+/// Check what a node's link or term field points at (Rós Madair's realign
+/// hand-off, item 4). Each target must be in a store: the caller's
+/// (`target_graphs`, `target_concepts`), core's graph registry or global RDM
+/// cache, or, for a model, the graph itself. One that isn't is refused under
+/// `strict_ontology`, and passed otherwise (a batch may add it later). A model
+/// that is found, given a validator, must be rooted in the node's class or a
+/// class beneath it.
+fn validate_node_targets(
+    graph: &StaticGraph,
+    node_id: &str,
+    options: &MutatorOptions,
+) -> Result<(), MutationError> {
+    let Some(node) = graph.nodes.iter().find(|n| n.nodeid == node_id) else {
+        return Ok(());
+    };
+    let name = || node.alias.clone().unwrap_or_else(|| node.nodeid.clone());
+    let unknown = |kind: &str, id: &str| {
+        if options.strict_ontology {
+            Err(MutationError::UnknownTarget {
+                node: name(),
+                kind: kind.to_string(),
+                id: id.to_string(),
+            })
+        } else {
+            Ok(())
+        }
+    };
+    match node_targets(node) {
+        Targets::Models(ids) => {
+            let classes = node.ontologyclass.clone().unwrap_or_default();
+            for id in ids {
+                let found = options
+                    .target_graphs
+                    .iter()
+                    .find(|g| g.graphid == id)
+                    .cloned()
+                    .or_else(|| crate::registry::get_graph(&id));
+                let root_classes = match (&found, id == graph.graphid) {
+                    (Some(model), _) => model.get_root().ontologyclass.clone(),
+                    (None, true) => graph.get_root().ontologyclass.clone(),
+                    (None, false) => {
+                        unknown("model", &id)?;
+                        continue;
+                    }
+                };
+                let (Some(validator), Some(roots)) = (&options.ontology_validator, root_classes)
+                else {
+                    continue;
+                };
+                let beneath = roots.iter().any(|root| {
+                    classes
+                        .iter()
+                        .any(|class| validator.is_class_or_beneath(root, class))
+                });
+                if !classes.is_empty() && !roots.is_empty() && !beneath {
+                    return Err(MutationError::TargetClass {
+                        node: name(),
+                        model: id,
+                    });
+                }
+            }
+            Ok(())
+        }
+        Targets::Collection(id) => {
+            let sources = crate::label_resolution::ConceptSources::new(
+                options.target_concepts.as_deref(),
+                None,
+            );
+            match sources.cache_for(&id) {
+                Some(_) => Ok(()),
+                None => unknown("collection", &id),
+            }
+        }
+        Targets::None => Ok(()),
+    }
+}
+
+/// Which nodes a mutation may change the targets of, noted before it runs
+/// and checked after (`validate_node_targets`): the one it names, or, for one
+/// that can change any node (a graft, an extension's), every node that is
+/// new or whose datatype or config changed.
+enum TargetWatch {
+    Node(String),
+    /// Every node's datatype by id, and the datatype and config of those that
+    /// can have targets (few: links, terms, extension datatypes)
+    Changed {
+        datatypes: HashMap<String, String>,
+        targeting: HashMap<String, (String, HashMap<String, serde_json::Value>)>,
+    },
+    Nothing,
+}
+
+impl TargetWatch {
+    fn before(graph: &StaticGraph, mutation: &GraphMutation) -> Self {
+        match mutation {
+            GraphMutation::AddNode(p) => TargetWatch::Node(p.alias.clone()),
+            GraphMutation::UpdateNode(p) => TargetWatch::Node(p.node_id.clone()),
+            GraphMutation::ChangeNodeType(p) => TargetWatch::Node(p.node_id.clone()),
+            GraphMutation::ConceptChangeCollection(p) => TargetWatch::Node(p.node_id.clone()),
+            GraphMutation::AddSubgraph(_)
+            | GraphMutation::UpdateSubgraph(_)
+            | GraphMutation::Extension(_) => {
+                let registry = crate::get_global_extension_registry();
+                let may_target = |datatype: &str| {
+                    matches!(
+                        datatype,
+                        "resource-instance" | "resource-instance-list" | "concept" | "concept-list"
+                    ) || registry.as_ref().is_some_and(|r| r.get(datatype).is_some())
+                };
+                TargetWatch::Changed {
+                    datatypes: graph
+                        .nodes
+                        .iter()
+                        .map(|n| (n.nodeid.clone(), n.datatype.clone()))
+                        .collect(),
+                    targeting: graph
+                        .nodes
+                        .iter()
+                        .filter(|n| may_target(&n.datatype))
+                        .map(|n| (n.nodeid.clone(), (n.datatype.clone(), n.config.clone())))
+                        .collect(),
+                }
+            }
+            _ => TargetWatch::Nothing,
+        }
+    }
+
+    fn check(self, graph: &StaticGraph, options: &MutatorOptions) -> Result<(), MutationError> {
+        match self {
+            TargetWatch::Node(alias_or_id) => {
+                let id = graph
+                    .nodes
+                    .iter()
+                    .find(|n| n.alias.as_deref() == Some(&alias_or_id) || n.nodeid == alias_or_id)
+                    .map(|n| n.nodeid.clone());
+                match id {
+                    Some(id) => validate_node_targets(graph, &id, options),
+                    None => Ok(()),
+                }
+            }
+            TargetWatch::Changed {
+                datatypes,
+                targeting,
+            } => {
+                for node in &graph.nodes {
+                    // New; targeting before and changed since; or its
+                    // datatype changed (to one that may target)
+                    let changed = match (datatypes.get(&node.nodeid), targeting.get(&node.nodeid)) {
+                        (None, _) => true,
+                        (Some(_), Some((datatype, config))) => {
+                            *datatype != node.datatype || *config != node.config
+                        }
+                        (Some(datatype), None) => *datatype != node.datatype,
+                    };
+                    if changed {
+                        validate_node_targets(graph, &node.nodeid, options)?;
+                    }
+                }
+                Ok(())
+            }
+            TargetWatch::Nothing => Ok(()),
+        }
+    }
 }
 
 /// A node's property: its parent edge's (what Arches reads), else its own
@@ -5086,6 +5331,7 @@ impl From<MutationRequestOptions> for MutatorOptions {
             alias_clash: opts.alias_clash,
             skip_publication: opts.skip_publication,
             published_time: opts.published_time,
+            ..MutatorOptions::default()
         }
     }
 }
@@ -9409,13 +9655,8 @@ add_node,parent_group,other,Other,string,1,,,
         let mut graph = create_skeleton_graph("Test", "test", false, None);
         // Disable autocreate_widget so we can change type
         let options = MutatorOptions {
-            autocreate_card: true,
             autocreate_widget: false,
-            ontology_validator: None,
-            strict_ontology: false,
-            alias_clash: AliasClash::Rename,
-            skip_publication: false,
-            published_time: None,
+            ..MutatorOptions::default()
         };
 
         // Add a semantic node (no widget)

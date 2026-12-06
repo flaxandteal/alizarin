@@ -20,6 +20,21 @@ entries is tracked in `PARITY-RESEARCH.md`.
   clone the `Arc`.
 
 ### Added
+- The graph mutator checks what a node's field points at (Rós Madair's
+  realign hand-off, item 4), after any mutation that may change it
+  (`AddNode`, `UpdateNode`, `ChangeNodeType`, `ConceptChangeCollection`,
+  grafts and extension mutations, clm's `reference_change_collection`
+  included): a link field's models (`config.graphs`) and a term field's
+  collection (`config.rdmCollection`, or an extension datatype's, through
+  its handler's `collection_id`, as clm's `controlledList`). Each is looked
+  up where everything else is: the caller's (`MutatorOptions::target_graphs`,
+  `target_concepts`), then core's graph registry or global RDM cache, or the
+  graph itself. Under `strict_ontology`, one that isn't found is refused
+  (lenient, it passes: a batch may add it later); with a validator, a model
+  whose root class isn't the node's class or beneath it is refused. New:
+  `OntologyValidator::is_class_or_beneath`, `MutationError::UnknownTarget`
+  and `TargetClass`. **Breaking (Rust):** a `MutatorOptions` literal needs
+  `..MutatorOptions::default()`.
 - `added_node_id(graph_id, alias)`, the id `AddNode` gives a node, stated
   as a contract: **a node's alias is its identity** in its model, kept
   through a change of class, property, datatype or place. Stable, as
