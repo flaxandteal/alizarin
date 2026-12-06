@@ -7,6 +7,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- `added_node_id(graph_id, alias)`, the id `AddNode` gives a node, stated
+  as a contract: **a node's alias is its identity** in its model, kept
+  through a change of class, property, datatype or place. Stable, as
+  `grafted_id`. And `NodeDefinition` (parent, property, sorted classes,
+  datatype, nodegroup cardinality), `NodeDefinition::of(graph, node)` and
+  `fingerprint()`: two parties with a field of one name compare them to tell
+  whether it is the same field (Rós Madair's realign hand-off, item 6).
+  Core only for now.
+
 ### Changed
 - **Breaking (extension ABI 9; rebuild every extension).** Marker resolution
   passes everything by pointer: `ResolveMarkersFn` takes the value and the
@@ -28,6 +38,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
   node's config as a `Value`, built once with the graph's indices.
 
 ### Fixed
+- `UpdateNode` and `ChangeNodeType` re-check a node's links against the
+  ontology when they change its class or property, as `AddNode` checks a new
+  node's: the link from its parent with the class and property as they'll
+  be, and, if the class changes, each link to its children. On whenever a
+  validator is given; `strict_ontology` also refuses a blank class or
+  property. Before, a graph that passed as it was built could be retyped
+  into one that wouldn't (`ChangeNodeType` wasn't given the validator at
+  all). Rós Madair's realign hand-off, item 3.
+- A changed property is set on the node's parent edge too
+  (`ontologyproperty`, what Arches reads); `UpdateNode` and
+  `ChangeNodeType` set only the node's `parentproperty`, leaving the edge
+  naming the old one.
 - clm resolves a bare list-item id in the node's collection (from its
   config) on every binding, as its in-process handler did (G-15). The
   bindings left it unresolved: their marker step was never given the node's

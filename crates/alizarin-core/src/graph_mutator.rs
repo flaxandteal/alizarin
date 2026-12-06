@@ -2280,7 +2280,7 @@ fn apply_mutation_with_extensions(
         GraphMutation::DeleteNode(params) => apply_delete_node(graph, params),
         GraphMutation::DeleteNodegroup(params) => apply_delete_nodegroup(graph, params),
         GraphMutation::UpdateNode(params) => apply_update_node(graph, params, options),
-        GraphMutation::ChangeNodeType(params) => apply_change_node_type(graph, params),
+        GraphMutation::ChangeNodeType(params) => apply_change_node_type(graph, params, options),
         GraphMutation::ChangeCardinality(params) => apply_change_cardinality(graph, params),
         GraphMutation::RenameNode(params) => apply_rename_node(graph, params),
         GraphMutation::RenameCard(params) => apply_rename_card(graph, params),
@@ -2344,6 +2344,82 @@ fn validate_link(
     validator
         .validate_edge_multi(domain, property, range)
         .map_err(MutationError::OntologyValidation)
+}
+
+/// Check a node's links against the ontology, if `options` has a validator,
+/// with its class and property as a change would leave them: the link from
+/// its parent, by `property`, and, if `class_changes`, each link to its
+/// children. As `AddNode` checks a new node's, so a graph that passed as it
+/// was built can't be retyped into one that wouldn't.
+fn validate_node_links(
+    graph: &StaticGraph,
+    node_id: &str,
+    classes: &[String],
+    property: &str,
+    class_changes: bool,
+    options: &MutatorOptions,
+) -> Result<(), MutationError> {
+    if options.ontology_validator.is_none() {
+        return Ok(());
+    }
+    let node = |id: &str| graph.nodes.iter().find(|n| n.nodeid == id);
+    let classes_of = |n: &StaticNode| n.ontologyclass.clone().unwrap_or_default();
+    let name = |n: &StaticNode| n.alias.clone().unwrap_or_else(|| n.nodeid.clone());
+    let this = node(node_id).ok_or_else(|| MutationError::NodeNotFound(node_id.to_string()))?;
+    if let Some(parent) = graph
+        .edges
+        .iter()
+        .find(|e| e.rangenode_id == node_id)
+        .and_then(|e| node(&e.domainnode_id))
+    {
+        validate_link(
+            options,
+            &classes_of(parent),
+            property,
+            classes,
+            &format!("node {}", name(this)),
+        )?;
+    }
+    if class_changes {
+        for edge in graph.edges.iter().filter(|e| e.domainnode_id == node_id) {
+            let Some(child) = node(&edge.rangenode_id) else {
+                continue;
+            };
+            validate_link(
+                options,
+                classes,
+                edge.ontologyproperty.as_deref().unwrap_or_default(),
+                &classes_of(child),
+                &format!("node {}", name(child)),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// A node's property: its parent edge's (what Arches reads), else its own
+/// `parentproperty`.
+fn node_property(graph: &StaticGraph, node: &StaticNode) -> String {
+    graph
+        .edges
+        .iter()
+        .find(|e| e.rangenode_id == node.nodeid)
+        .and_then(|e| e.ontologyproperty.clone())
+        .or_else(|| node.parentproperty.clone())
+        .unwrap_or_default()
+}
+
+/// Set a node's property where both copies are: its `parentproperty`, and its
+/// parent edge's `ontologyproperty` (left stale before, so the graph said one
+/// property on the node and another on the edge).
+fn set_node_property(graph: &mut StaticGraph, node_id: &str, property: &str) {
+    let property = (!property.is_empty()).then(|| property.to_string());
+    if let Some(node) = graph.nodes.iter_mut().find(|n| n.nodeid == node_id) {
+        node.parentproperty = property.clone();
+    }
+    if let Some(edge) = graph.edges.iter_mut().find(|e| e.rangenode_id == node_id) {
+        edge.ontologyproperty = property;
+    }
 }
 
 /// Check a graft against the ontology, if `options` has a validator, before
@@ -2436,11 +2512,8 @@ fn apply_add_node(
         &format!("node {}", params.alias),
     )?;
 
-    // Generate node ID
-    let node_id = generate_uuid_v5(
-        ("graph", Some(&graph.graphid)),
-        &format!("node-{}", params.alias),
-    );
+    // A node's alias is its identity (added_node_id)
+    let node_id = added_node_id(&graph.graphid, &params.alias);
 
     // Determine nodegroup
     // All nodes except root must have a nodegroup. Create a new one if:
@@ -3246,6 +3319,26 @@ fn apply_update_node(
         }
     }
 
+    // A changed class or property re-checks the node's links as they'll be
+    if class_update.is_some() || params.parent_property.is_some() {
+        let classes = match &class_update {
+            Some(classes) => classes.clone().unwrap_or_default(),
+            None => node.ontologyclass.clone().unwrap_or_default(),
+        };
+        let property = params
+            .parent_property
+            .clone()
+            .unwrap_or_else(|| node_property(graph, node));
+        validate_node_links(
+            graph,
+            &node_id,
+            &classes,
+            &property,
+            class_update.is_some(),
+            options,
+        )?;
+    }
+
     // Find the mutable node and update its fields
     let node_mut = graph
         .nodes
@@ -3259,13 +3352,6 @@ fn apply_update_node(
     }
     if let Some(new_classes) = class_update {
         node_mut.ontologyclass = new_classes;
-    }
-    if let Some(parent_property) = params.parent_property {
-        node_mut.parentproperty = if parent_property.is_empty() {
-            None
-        } else {
-            Some(parent_property)
-        };
     }
     if let Some(description) = params.description {
         node_mut.description = Some(StaticTranslatableString::from_string(&description));
@@ -3297,6 +3383,9 @@ fn apply_update_node(
     if let Some(sortorder) = params.options.sortorder {
         node_mut.sortorder = Some(sortorder);
     }
+    if let Some(parent_property) = params.parent_property {
+        set_node_property(graph, &node_id, &parent_property);
+    }
 
     Ok(())
 }
@@ -3304,6 +3393,7 @@ fn apply_update_node(
 fn apply_change_node_type(
     graph: &mut StaticGraph,
     params: ChangeNodeTypeParams,
+    options: &MutatorOptions,
 ) -> Result<(), MutationError> {
     // Find node by alias first, then by ID
     let node = graph
@@ -3324,6 +3414,30 @@ fn apply_change_node_type(
         return Err(MutationError::NodeHasDependentWidgets(params.node_id));
     }
 
+    // A changed class or property re-checks the node's links as they'll be,
+    // as update_node does
+    let class_update: Option<Option<Vec<String>>> = params
+        .ontology_class
+        .map(|classes| sanitize_class_list(Some(classes)));
+    if class_update.is_some() || params.parent_property.is_some() {
+        let classes = match &class_update {
+            Some(classes) => classes.clone().unwrap_or_default(),
+            None => node.ontologyclass.clone().unwrap_or_default(),
+        };
+        let property = params
+            .parent_property
+            .clone()
+            .unwrap_or_else(|| node_property(graph, node));
+        validate_node_links(
+            graph,
+            &node_id,
+            &classes,
+            &property,
+            class_update.is_some(),
+            options,
+        )?;
+    }
+
     // Find the mutable node and update its fields
     let node_mut = graph
         .nodes
@@ -3338,15 +3452,8 @@ fn apply_change_node_type(
     if let Some(name) = params.name {
         node_mut.name = name;
     }
-    if let Some(classes) = params.ontology_class {
-        node_mut.ontologyclass = sanitize_class_list(Some(classes));
-    }
-    if let Some(parent_property) = params.parent_property {
-        node_mut.parentproperty = if parent_property.is_empty() {
-            None
-        } else {
-            Some(parent_property)
-        };
+    if let Some(classes) = class_update {
+        node_mut.ontologyclass = classes;
     }
     if let Some(description) = params.description {
         node_mut.description = Some(StaticTranslatableString::from_string(&description));
@@ -3375,6 +3482,9 @@ fn apply_change_node_type(
     }
     if let Some(sortorder) = params.options.sortorder {
         node_mut.sortorder = Some(sortorder);
+    }
+    if let Some(parent_property) = params.parent_property {
+        set_node_property(graph, &node_id, &parent_property);
     }
 
     Ok(())
@@ -3776,6 +3886,71 @@ pub fn grafted_id(
             alias_suffix.unwrap_or("")
         ),
     )
+}
+
+/// The id `AddNode` gives a node aliased `alias` in the graph `graph_id`.
+///
+/// **A node's alias is its identity** in its model: one model has one field
+/// of a name, and its id survives a change of class, property, datatype or
+/// place (what a review of a schema changes). Two parties that each add a
+/// field of one name to one model get one id even if they mean different
+/// fields; [`NodeDefinition`] tells them whether they do.
+///
+/// **Stable**, as [`grafted_id`]: stored data depends on it.
+pub fn added_node_id(graph_id: &str, alias: &str) -> String {
+    generate_uuid_v5(("graph", Some(graph_id)), &format!("node-{}", alias))
+}
+
+/// What a node is, apart from its name, which its id doesn't say (see
+/// [`added_node_id`]): where it hangs, by what property, its classes, its
+/// datatype and its nodegroup's cardinality. Two parties with a field of one
+/// name compare definitions (or their [`fingerprint`](Self::fingerprint)s)
+/// to tell whether it is the same field, and which part differs if not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodeDefinition {
+    /// The parent node's id (none for the root)
+    pub parent_id: Option<String>,
+    /// The property from the parent (the parent edge's, as Arches reads it)
+    pub property: Option<String>,
+    /// The node's classes, sorted
+    pub classes: Vec<String>,
+    pub datatype: String,
+    /// Its nodegroup's cardinality
+    pub cardinality: Option<String>,
+}
+
+impl NodeDefinition {
+    /// The definition of the node `node` (an alias or an id) in `graph`
+    pub fn of(graph: &StaticGraph, node: &str) -> Option<Self> {
+        let node = graph
+            .find_node_by_alias(node)
+            .or_else(|| graph.nodes.iter().find(|n| n.nodeid == node))?;
+        let mut classes = node.ontologyclass.clone().unwrap_or_default();
+        classes.sort();
+        let property = node_property(graph, node);
+        Some(NodeDefinition {
+            parent_id: graph
+                .edges
+                .iter()
+                .find(|e| e.rangenode_id == node.nodeid)
+                .map(|e| e.domainnode_id.clone()),
+            property: (!property.is_empty()).then_some(property),
+            classes,
+            datatype: node.datatype.clone(),
+            cardinality: node
+                .nodegroup_id
+                .as_deref()
+                .and_then(|ng| graph.get_nodegroup_by_id(ng))
+                .and_then(|ng| ng.cardinality.clone()),
+        })
+    }
+
+    /// A stable fingerprint of the definition: equal definitions give equal
+    /// fingerprints, on any binding or machine.
+    pub fn fingerprint(&self) -> String {
+        let canonical = serde_json::to_string(self).expect("a definition serialises");
+        generate_uuid_v5(("node-definition", None), &canonical)
+    }
 }
 
 impl IdRemapper {

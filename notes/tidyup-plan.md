@@ -171,6 +171,16 @@ Decided 1 Dec 2026:
         error when strict.
   - [x] The reply in RM's hand-off (its "Reply from alizarin (4 Dec
         2026)", uncommitted in RM).
+- [ ] RM's realign hand-off (`docs/alizarin-handoff-realign.md`, RM branch
+      `docs/alizarin-handoff-realign`, 5 Dec 2026):
+  - [x] 3: `UpdateNode` / `ChangeNodeType` re-check the node's links (and
+        set a property on the edge too).
+  - [x] 6: alias is identity (`added_node_id`), `NodeDefinition` and its
+        fingerprint. Core only; binding them is with `grafted_id`'s.
+  - [ ] 4: check what link and term fields point at (needs clarifying).
+  - [ ] 1, 2, 5: data rules for mutations; move and retire; term-list edits
+        as mutations, relabel-stable concept ids. A design note first.
+  - [ ] The reply in RM's hand-off.
 - [ ] Card trees as the primary addressing, over the flat alias namespace
       (from the hand-off discussion: a clash in aliases is a storage
       artefact authors shouldn't manage).

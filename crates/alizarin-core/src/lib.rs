@@ -336,6 +336,7 @@ pub use rdm_namespace::{
 
 // Graph mutator types (builder pattern for graph construction)
 pub use graph_mutator::{
+    added_node_id,
     apply_instructions,
     apply_mutations,
     apply_mutations_create_from_json,
@@ -385,6 +386,7 @@ pub use graph_mutator::{
     MutationRequest,
     MutationRequestOptions,
     MutatorOptions,
+    NodeDefinition,
     NodeOptions,
     RenameGraphParams,
     RenameNodeParams,
