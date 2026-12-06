@@ -147,9 +147,10 @@ wasmReady.then(() => {
     // and refuses the same values NAPI and Python do.
     coerce: (value: unknown, config: unknown) => coerceReference(value, config),
     // Its markers resolve to references as the native handlers' do, the
-    // concepts looked up through the host's `lookups` (the call's caches).
-    resolveMarkers: (tileData: unknown, language: string, lookups: unknown) =>
-      resolveReferenceMarkers(tileData, language, lookups),
+    // concepts looked up through the host's `lookups` (the call's caches); a
+    // bare id in the node's collection (`config`).
+    resolveMarkers: (tileData: unknown, language: string, lookups: unknown, config: unknown) =>
+      resolveReferenceMarkers(tileData, language, lookups, config ?? null),
     renderDisplay: (tileData: unknown, language: string) =>
       renderReferenceDisplay(tileData, language) ?? null,
     // The reference node config, supplied to core at runtime (core models only

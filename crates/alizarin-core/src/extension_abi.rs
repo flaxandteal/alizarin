@@ -287,77 +287,56 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         &self,
         tile_data: &serde_json::Value,
         language: &str,
+        config: Option<&serde_json::Value>,
         concepts: &crate::label_resolution::ConceptSources,
-    ) -> Result<serde_json::Value, ExtensionError> {
+    ) -> Result<Option<serde_json::Value>, ExtensionError> {
         let handlers = TYPE_HANDLERS.read().unwrap();
+        let Some((resolve_fn, free_fn)) = handlers
+            .get(&self.type_name)
+            .and_then(|h| h.resolve_markers_fn.zip(h.free_resolve_markers_fn))
+        else {
+            return Ok(None);
+        };
 
-        if let Some(handler) = handlers.get(&self.type_name) {
-            if let (Some(resolve_fn), Some(free_fn)) =
-                (handler.resolve_markers_fn, handler.free_resolve_markers_fn)
-            {
-                let tile_json = serde_json::to_string(tile_data).map_err(|e| {
-                    ExtensionError::new(format!("Failed to serialize tile_data: {}", e))
-                })?;
+        // SAFETY: the extension's AbiFingerprint matched at load, so the value
+        // and config pointers (borrowed for the call) are `serde_json::Value`s
+        // it reads in place. sources_ptr points to `concepts`, borrowed for the
+        // call; the RDM callbacks (rdm_has_collection, rdm_lookup_by_id, ...)
+        // are extern "C" functions in this crate that read it back as a
+        // `ConceptSources`. The result is the extension's, read here and then
+        // freed with its free_fn.
+        unsafe {
+            let sources_ptr =
+                concepts as *const crate::label_resolution::ConceptSources as *mut c_void;
+            let result = resolve_fn(
+                tile_data as *const serde_json::Value as *const c_void,
+                value_ptr(config),
+                language.as_ptr(),
+                language.len(),
+                rdm_has_collection,
+                rdm_lookup_by_id,
+                rdm_lookup_by_label,
+                free_concept_json,
+                sources_ptr,
+            );
 
-                // SAFETY: Calling resolve_markers FFI function pointer registered via PyCapsule.
-                // sources_ptr points to `concepts`, borrowed for the duration of this
-                // call; the RDM callback fn pointers (rdm_has_collection,
-                // rdm_lookup_by_id, etc.) are safe extern "C" functions defined in this
-                // crate, which read it back as a `ConceptSources`. Result memory is
-                // freed via free_fn before returning.
-                unsafe {
-                    let sources_ptr =
-                        concepts as *const crate::label_resolution::ConceptSources as *mut c_void;
-
-                    // The resolve_fn expects: (json_ptr, json_len, config_ptr, config_len,
-                    //                          has_collection_fn, lookup_by_id_fn, lookup_by_label_fn,
-                    //                          free_concept_fn, user_data)
-                    // We pass language as the config (it's used for localization)
-                    let result = resolve_fn(
-                        tile_json.as_ptr(),
-                        tile_json.len(),
-                        language.as_ptr(),
-                        language.len(),
-                        rdm_has_collection,
-                        rdm_lookup_by_id,
-                        rdm_lookup_by_label,
-                        free_concept_json,
-                        sources_ptr,
-                    );
-
-                    if result.error_ptr.is_null() {
-                        if result.modified && !result.json_ptr.is_null() {
-                            let resolved_json = std::str::from_utf8_unchecked(
-                                std::slice::from_raw_parts(result.json_ptr, result.json_len),
-                            );
-
-                            let resolved: serde_json::Value = serde_json::from_str(resolved_json)
-                                .map_err(|e| {
-                                ExtensionError::new(format!("Failed to parse resolved: {}", e))
-                            })?;
-
-                            free_fn(result);
-                            Ok(resolved)
-                        } else {
-                            free_fn(result);
-                            Ok(tile_data.clone())
-                        }
-                    } else {
-                        let error_msg = std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-                            result.error_ptr,
-                            result.error_len,
-                        ))
-                        .to_string();
-
-                        free_fn(result);
-                        Err(ExtensionError::new(error_msg))
-                    }
-                }
+            let outcome = if !result.error_ptr.is_null() {
+                Err(ExtensionError::new(
+                    std::str::from_utf8_unchecked(std::slice::from_raw_parts(
+                        result.error_ptr,
+                        result.error_len,
+                    ))
+                    .to_string(),
+                ))
+            } else if result.modified && !result.value_ptr.is_null() {
+                Ok(Some(
+                    (*(result.value_ptr as *const serde_json::Value)).clone(),
+                ))
             } else {
-                Ok(tile_data.clone())
-            }
-        } else {
-            Ok(tile_data.clone())
+                Ok(None)
+            };
+            free_fn(result);
+            outcome
         }
     }
 
@@ -809,8 +788,7 @@ unsafe extern "C" fn rdm_lookup_by_id(
     collection_id_len: usize,
     concept_id_ptr: *const u8,
     concept_id_len: usize,
-    concept_json_ptr: *mut *mut u8,
-    concept_json_len: *mut usize,
+    concept_ptr: *mut *const c_void,
 ) -> bool {
     let collection_id = match std::str::from_utf8(std::slice::from_raw_parts(
         collection_id_ptr,
@@ -830,20 +808,19 @@ unsafe extern "C" fn rdm_lookup_by_id(
         };
 
     match cache.lookup_concept(collection_id, concept_id) {
-        Some(concept) => write_concept_json(concept, concept_json_ptr, concept_json_len),
+        Some(concept) => write_concept(concept, concept_ptr),
         None => false,
     }
 }
 
-/// Hand an extension `concept` as JSON, through the lookup callbacks' out
-/// pointers (freed by [`free_concept_json`]). Its stored URI goes with it, so
-/// the extension keeps it rather than synthesising one.
-unsafe fn write_concept_json(
+/// Hand an extension `concept` as a `serde_json::Value`, through the lookup
+/// callbacks' out pointer (freed by [`free_concept_json`]). Its stored URI
+/// goes with it, so the extension keeps it rather than synthesising one.
+unsafe fn write_concept(
     concept: &crate::rdm_cache::RdmConcept,
-    concept_json_ptr: *mut *mut u8,
-    concept_json_len: *mut usize,
+    concept_ptr: *mut *const c_void,
 ) -> bool {
-    let json = serde_json::json!({
+    let value = serde_json::json!({
         "id": concept.id,
         "uri": concept.uri,
         "pref_label": concept.pref_label,
@@ -851,14 +828,8 @@ unsafe fn write_concept_json(
         "scope_notes": concept.scope_note,
         "narrower": concept.narrower,
     });
-    match serde_json::to_vec(&json) {
-        Ok(json_bytes) => {
-            *concept_json_len = json_bytes.len();
-            *concept_json_ptr = Box::into_raw(json_bytes.into_boxed_slice()) as *mut u8;
-            true
-        }
-        Err(_) => false,
-    }
+    *concept_ptr = Box::into_raw(Box::new(value)) as *const c_void;
+    true
 }
 
 /// C ABI callback to look up a concept by label in the RDM cache
@@ -870,8 +841,7 @@ unsafe extern "C" fn rdm_lookup_by_label(
     collection_id_len: usize,
     label_ptr: *const u8,
     label_len: usize,
-    concept_json_ptr: *mut *mut u8,
-    concept_json_len: *mut usize,
+    concept_ptr: *mut *const c_void,
 ) -> bool {
     let collection_id = match std::str::from_utf8(std::slice::from_raw_parts(
         collection_id_ptr,
@@ -890,15 +860,15 @@ unsafe extern "C" fn rdm_lookup_by_label(
     };
 
     match cache.lookup_by_label(collection_id, label) {
-        Some(concept) => write_concept_json(concept, concept_json_ptr, concept_json_len),
+        Some(concept) => write_concept(concept, concept_ptr),
         None => false,
     }
 }
 
-/// C ABI callback to free concept JSON returned by lookup functions
-unsafe extern "C" fn free_concept_json(ptr: *mut u8, len: usize) {
-    if !ptr.is_null() {
-        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(ptr, len));
+/// C ABI callback to free a concept returned by lookup functions
+unsafe extern "C" fn free_concept_json(concept_ptr: *const c_void) {
+    if !concept_ptr.is_null() {
+        let _ = Box::from_raw(concept_ptr as *mut serde_json::Value);
     }
 }
 

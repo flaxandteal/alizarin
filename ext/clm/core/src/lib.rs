@@ -454,87 +454,127 @@ pub fn build_reference_from_concept_json(
 ///   the concept returned by `lookup_by_id`;
 /// - `__needs_rdm_label_lookup{label, controlledList}` -> full `StaticReference` built
 ///   from the concept returned by `lookup_by_label`;
-/// - a bare id string -> unchanged;
+/// - a bare id string -> full `StaticReference`, looked up as a uuid marker is,
+///   in `collection` (the node's, from its config); unchanged without one (G-15);
 /// - anything already resolved (e.g. a `StaticReference` object) -> left as-is.
 ///
-/// A lookup *miss* (concept not in the cache) leaves the marker in place — that
-/// is expected and fine. A concept that IS found but is *malformed* (e.g. a
+/// A marker names its own collection; `collection` is the fallback. A lookup
+/// *miss* (concept not in the cache) leaves the marker in place — that is
+/// expected and fine. A concept that IS found but is *malformed* (e.g. a
 /// non-UUID id) returns `Err`: that is an input problem and must fail the build,
 /// not silently produce bad data for a downstream fixer to clean up.
+///
+/// `Ok(None)` when nothing changes (most values on a load): nothing is copied
+/// until an element does.
 pub fn resolve_reference_markers_with_lookups<F1, F2>(
     tile_data: &Value,
     _language: &str,
+    collection: Option<&str>,
     lookup_by_id: F1,
     lookup_by_label: F2,
-) -> Result<Value, String>
+) -> Result<Option<Value>, String>
 where
     F1: Fn(&str, &str) -> Option<Value>,
     F2: Fn(&str, &str) -> Option<Value>,
 {
-    // Ok(Some(v)) -> keep v; Ok(None) -> drop the element; Err -> malformed input.
-    let resolve_one = |v: &Value| -> Result<Option<Value>, String> {
+    enum Element {
+        Same,
+        Changed(Value),
+        Dropped,
+    }
+    fn marker_collection<'a>(
+        obj: &'a serde_json::Map<String, Value>,
+        fallback: Option<&'a str>,
+    ) -> Option<&'a str> {
+        obj.get("controlledList")
+            .and_then(Value::as_str)
+            .or(fallback)
+    }
+    let by_id = |coll_id: &str, id: &str| -> Result<Element, String> {
+        match lookup_by_id(coll_id, id) {
+            // Found: build it. A build failure is malformed data.
+            Some(concept) => Ok(Element::Changed(build_reference_from_concept_json(
+                &concept, coll_id,
+            )?)),
+            // Miss: leave it to be resolved later.
+            None => Ok(Element::Same),
+        }
+    };
+    let resolve_one = |v: &Value| -> Result<Element, String> {
         match v {
-            Value::Null => Ok(None),
-            Value::String(_) => Ok(Some(v.clone())),
+            Value::Null => Ok(Element::Dropped),
+            Value::String(id) => match collection {
+                Some(coll_id) => by_id(coll_id, id),
+                None => Ok(Element::Same),
+            },
             Value::Object(obj) => {
                 if obj.get("__needs_rdm_lookup").is_some() {
-                    let Some(uuid) = obj.get("uuid").and_then(|u| u.as_str()) else {
-                        return Ok(None);
+                    let Some(uuid) = obj.get("uuid").and_then(Value::as_str) else {
+                        return Ok(Element::Dropped);
                     };
-                    let collection = obj.get("controlledList").and_then(|c| c.as_str());
-
-                    if let Some(coll_id) = collection {
-                        if let Some(concept_json) = lookup_by_id(coll_id, uuid) {
-                            // Found: build it. A build failure is malformed data.
-                            return Ok(Some(build_reference_from_concept_json(
-                                &concept_json,
-                                coll_id,
-                            )?));
-                        }
-                    }
-                    // Miss: leave the marker to be resolved later.
-                    return Ok(Some(v.clone()));
+                    return match marker_collection(obj, collection) {
+                        Some(coll_id) => by_id(coll_id, uuid),
+                        None => Ok(Element::Same),
+                    };
                 }
                 if obj.get("__needs_rdm_label_lookup").is_some() {
-                    let Some(label) = obj.get("label").and_then(|l| l.as_str()) else {
-                        return Ok(None);
+                    let Some(label) = obj.get("label").and_then(Value::as_str) else {
+                        return Ok(Element::Dropped);
                     };
-                    let Some(collection) = obj.get("controlledList").and_then(|c| c.as_str())
-                    else {
-                        return Ok(None);
+                    let Some(coll_id) = marker_collection(obj, collection) else {
+                        return Ok(Element::Dropped);
                     };
-                    if let Some(concept_json) = lookup_by_label(collection, label) {
-                        return Ok(Some(build_reference_from_concept_json(
-                            &concept_json,
-                            collection,
-                        )?));
-                    }
-                    return Ok(Some(v.clone()));
+                    return match lookup_by_label(coll_id, label) {
+                        Some(concept) => Ok(Element::Changed(build_reference_from_concept_json(
+                            &concept, coll_id,
+                        )?)),
+                        None => Ok(Element::Same),
+                    };
                 }
-                Ok(Some(v.clone()))
+                Ok(Element::Same)
             }
-            _ => Ok(Some(v.clone())),
+            _ => Ok(Element::Same),
         }
     };
 
     match tile_data {
         Value::Array(items) => {
-            let mut out = Vec::with_capacity(items.len());
-            for item in items {
-                if let Some(r) = resolve_one(item)? {
-                    out.push(r);
+            // Copy-on-write: the output starts at the first element that changes
+            let mut out: Option<Vec<Value>> = None;
+            for (i, item) in items.iter().enumerate() {
+                let element = resolve_one(item)?;
+                if out.is_none() && !matches!(element, Element::Same) {
+                    out = Some(items[..i].to_vec());
+                }
+                if let Some(out) = out.as_mut() {
+                    match element {
+                        Element::Same => out.push(item.clone()),
+                        Element::Changed(value) => out.push(value),
+                        Element::Dropped => {}
+                    }
                 }
             }
-            Ok(Value::Array(out))
+            Ok(out.map(Value::Array))
         }
-        Value::Null => Ok(Value::Null),
-        other => Ok(resolve_one(other)?.unwrap_or(Value::Null)),
+        Value::Null => Ok(None),
+        other => match resolve_one(other)? {
+            Element::Same => Ok(None),
+            Element::Changed(value) => Ok(Some(value)),
+            Element::Dropped => Ok(Some(Value::Null)),
+        },
     }
+}
+
+/// The collection a reference node's config names (`controlledList`), read in
+/// place: no copy of the config.
+pub fn config_collection(config: Option<&Value>) -> Option<&str> {
+    config?.get("controlledList")?.as_str()
 }
 
 /// Resolve reference markers against `concepts`: each collection in the first
 /// source holding it (the caller's cache, the global RDM cache, or a CSV
-/// build's collections), as core's own `concept` coercion does.
+/// build's collections), as core's own `concept` coercion does. `config` is
+/// the node's raw config: its `controlledList` is where a bare id resolves.
 ///
 /// Convenience wrapper around `resolve_reference_markers_with_lookups`, for
 /// standalone (non-FFI) use where core is in the same binary.
@@ -542,8 +582,9 @@ where
 pub fn resolve_reference_markers(
     tile_data: &Value,
     language: &str,
+    config: Option<&Value>,
     concepts: &alizarin_core::label_resolution::ConceptSources,
-) -> Result<Value, String> {
+) -> Result<Option<Value>, String> {
     let concept_json = |c: &alizarin_core::rdm_cache::RdmConcept| {
         serde_json::json!({
             "id": c.id,
@@ -554,6 +595,7 @@ pub fn resolve_reference_markers(
     resolve_reference_markers_with_lookups(
         tile_data,
         language,
+        config_collection(config),
         |collection_id, concept_id| {
             concepts
                 .cache_for(collection_id)?
@@ -732,9 +774,11 @@ impl ExtensionTypeHandler for ReferenceTypeHandler {
         &self,
         tile_data: &Value,
         language: &str,
+        config: Option<&Value>,
         concepts: &alizarin_core::label_resolution::ConceptSources,
-    ) -> Result<Value, ExtensionError> {
-        resolve_reference_markers(tile_data, language, concepts).map_err(ExtensionError::new)
+    ) -> Result<Option<Value>, ExtensionError> {
+        resolve_reference_markers(tile_data, language, config, concepts)
+            .map_err(ExtensionError::new)
     }
 
     fn node_config(&self, config: &Value) -> Option<Value> {
@@ -1029,9 +1073,12 @@ mod tests {
 
         // Label marker → full StaticReference
         let label_marker = json!([{"__needs_rdm_label_lookup": true, "label": "noun", "controlledList": "coll-pos"}]);
-        let resolved = handler
-            .resolve_markers(&label_marker, "en", &concepts)
-            .unwrap();
+        let resolve = |value: &Value, config: Option<&Value>| {
+            handler
+                .resolve_markers(value, "en", config, &concepts)
+                .unwrap()
+        };
+        let resolved = resolve(&label_marker, None).expect("resolved");
         let resolved_arr = resolved.as_array().unwrap();
         assert_eq!(resolved_arr.len(), 1);
         assert!(
@@ -1047,33 +1094,27 @@ mod tests {
         // UUID marker with controlledList → full StaticReference
         let uuid_marker =
             json!([{"__needs_rdm_lookup": true, "uuid": NOUN, "controlledList": "coll-pos"}]);
-        let uuid_resolved = handler
-            .resolve_markers(&uuid_marker, "en", &concepts)
-            .unwrap();
+        let uuid_resolved = resolve(&uuid_marker, None).expect("resolved");
         assert!(
             uuid_resolved[0].get("labels").is_some(),
             "Should be StaticReference"
         );
         assert_eq!(reference_index_keys(&uuid_resolved), vec![NOUN.to_string()]);
 
-        // Bare UUID string passes through unchanged
-        assert_eq!(
-            handler
-                .resolve_markers(&json!([NOUN]), "en", &concepts)
-                .unwrap(),
-            json!([NOUN])
-        );
+        // Bare UUID string: unchanged with no node config; resolved in the
+        // node's collection with one, as a uuid marker is (G-15)
+        assert_eq!(resolve(&json!([NOUN]), None), None);
+        let node_config = json!({"controlledList": "coll-pos", "multiValue": true});
+        let bare_resolved = resolve(&json!([NOUN]), Some(&node_config)).expect("resolved");
+        assert_eq!(bare_resolved, uuid_resolved);
 
-        // Missing label → marker passed through (not dropped)
+        // Missing label → marker passed through (not dropped): unchanged
         let miss = json!([{"__needs_rdm_label_lookup": true, "label": "verb", "controlledList": "coll-pos"}]);
-        let miss_resolved = handler.resolve_markers(&miss, "en", &concepts).unwrap();
-        let miss_arr = miss_resolved.as_array().unwrap();
-        assert_eq!(miss_arr.len(), 1);
+        assert_eq!(resolve(&miss, None), None);
+        // A null is dropped, a change like any other
         assert_eq!(
-            miss_arr[0]
-                .get("__needs_rdm_label_lookup")
-                .and_then(|v| v.as_bool()),
-            Some(true)
+            resolve(&json!([null, NOUN]), Some(&node_config)),
+            Some(json!([bare_resolved[0]]))
         );
 
         // Coerced label → resolves to StaticReference
@@ -1082,9 +1123,7 @@ mod tests {
             ..Default::default()
         };
         let (from_name, _) = coerce_reference_value(&json!("noun"), &cfg).unwrap();
-        let from_name_resolved = handler
-            .resolve_markers(&from_name, "en", &concepts)
-            .unwrap();
+        let from_name_resolved = resolve(&from_name, None).expect("resolved");
         assert!(from_name_resolved[0].get("labels").is_some());
         assert_eq!(
             reference_index_keys(&from_name_resolved),
@@ -1094,7 +1133,7 @@ mod tests {
         // Coerced UUID → resolves to StaticReference (now includes controlledList)
         let (from_id, _) = coerce_reference_value(&json!(NOUN), &cfg).unwrap();
         assert!(from_id.is_array());
-        let from_id_resolved = handler.resolve_markers(&from_id, "en", &concepts).unwrap();
+        let from_id_resolved = resolve(&from_id, None).expect("resolved");
         assert!(from_id_resolved[0].get("labels").is_some());
         assert_eq!(
             reference_index_keys(&from_id_resolved),
@@ -1249,11 +1288,12 @@ mod tests {
         let out = resolve_reference_markers_with_lookups(
             &marker,
             "en",
+            None,
             |_, _| None, // miss
             |_, _| None,
         )
         .expect("a miss must not error");
-        assert_eq!(out, marker, "marker should pass through unchanged");
+        assert_eq!(out, None, "marker should pass through unchanged");
     }
 
     // Resolve path — a FOUND but malformed concept (non-UUID id) is an input
@@ -1264,6 +1304,7 @@ mod tests {
         let err = resolve_reference_markers_with_lookups(
             &marker,
             "en",
+            None,
             |_, _| Some(json!({"id": "not-a-uuid", "pref_label": {}})),
             |_, _| None,
         )
@@ -1279,6 +1320,7 @@ mod tests {
         let out = resolve_reference_markers_with_lookups(
             &marker,
             "en",
+            None,
             |_, _| {
                 Some(json!({
                     "id": ITEM,
@@ -1288,7 +1330,8 @@ mod tests {
             },
             |_, _| None,
         )
-        .unwrap();
+        .unwrap()
+        .expect("resolved");
         assert_eq!(out[0]["uri"], "https://vocab.example/aat/300021147");
     }
 

@@ -211,6 +211,12 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
       const tree = { resourceinstanceid: RESOURCE_ID, kind: [item.value] };
       const fromTree = treeToTiles(JSON.stringify(tree), graphId).business_data.resources[0];
       expect(references(fromTree)).toEqual(expected);
+
+      // A bare list item id resolves in the node's collection, given its
+      // config; without one it can't know where to look (G-15)
+      const bare = [item.list_item_id];
+      expect(native.extensionResolveMarkers("reference", bare, "en", kindNode.config)).toEqual(expected);
+      expect(native.extensionResolveMarkers("reference", bare, "en")).toEqual(bare);
     } finally {
       native.clearGlobalRdmCache();
     }

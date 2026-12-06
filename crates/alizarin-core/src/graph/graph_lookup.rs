@@ -48,6 +48,10 @@ pub trait GraphLookup {
 
     fn get_node_by_id(&self, id: &str) -> Option<&StaticNode>;
 
+    /// A node's `config` as one `serde_json::Value` (none if empty), built
+    /// once with the graph's indices
+    fn node_config_value(&self, node_id: &str) -> Option<&serde_json::Value>;
+
     fn get_node_by_alias(&self, alias: &str) -> Option<&StaticNode>;
 
     fn find_node_by_alias(&self, alias: &str) -> Option<&StaticNode>;

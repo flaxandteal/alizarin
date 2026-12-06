@@ -421,11 +421,12 @@ mod tests {
             }
             fn resolve_markers(
                 &self,
-                td: &Value,
+                _: &Value,
                 _: &str,
+                _: Option<&Value>,
                 _: &crate::label_resolution::ConceptSources,
-            ) -> Result<Value, ExtensionError> {
-                Ok(td.clone())
+            ) -> Result<Option<Value>, ExtensionError> {
+                Ok(None)
             }
             fn description(&self) -> &str {
                 "test"
@@ -489,11 +490,12 @@ mod tests {
             }
             fn resolve_markers(
                 &self,
-                td: &Value,
+                _: &Value,
                 _: &str,
+                _: Option<&Value>,
                 _: &crate::label_resolution::ConceptSources,
-            ) -> Result<Value, ExtensionError> {
-                Ok(td.clone())
+            ) -> Result<Option<Value>, ExtensionError> {
+                Ok(None)
             }
             fn description(&self) -> &str {
                 "test"
@@ -558,11 +560,12 @@ mod tests {
             }
             fn resolve_markers(
                 &self,
-                td: &Value,
+                _: &Value,
                 _: &str,
+                _: Option<&Value>,
                 _: &crate::label_resolution::ConceptSources,
-            ) -> Result<Value, ExtensionError> {
-                Ok(td.clone())
+            ) -> Result<Option<Value>, ExtensionError> {
+                Ok(None)
             }
             fn description(&self) -> &str {
                 "test"
@@ -627,11 +630,12 @@ mod tests {
             }
             fn resolve_markers(
                 &self,
-                td: &Value,
+                _: &Value,
                 _: &str,
+                _: Option<&Value>,
                 _: &crate::label_resolution::ConceptSources,
-            ) -> Result<Value, ExtensionError> {
-                Ok(td.clone())
+            ) -> Result<Option<Value>, ExtensionError> {
+                Ok(None)
             }
             fn description(&self) -> &str {
                 "test"

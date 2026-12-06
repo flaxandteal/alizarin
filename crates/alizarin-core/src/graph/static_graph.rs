@@ -123,6 +123,24 @@ struct Indices {
     nodegroup_by_id: HashMap<String, usize>,
     nodes_by_alias_arc: HashMap<String, Arc<StaticNode>>,
     card_index: Option<super::card_index::CardIndex>,
+    node_config_values: HashMap<String, serde_json::Value>,
+}
+
+/// Each node's non-empty `config` as one `serde_json::Value`, by node id: built
+/// once with a graph's indices, so a handler can be lent a node's config per
+/// value (extension marker resolution) without building it per value.
+pub(crate) fn node_config_values(nodes: &[StaticNode]) -> HashMap<String, serde_json::Value> {
+    nodes
+        .iter()
+        .filter(|n| !n.config.is_empty())
+        .map(|n| {
+            let config = n.config.iter().map(|(k, v)| (k.clone(), v.clone()));
+            (
+                n.nodeid.clone(),
+                serde_json::Value::Object(config.collect()),
+            )
+        })
+        .collect()
 }
 
 impl StaticGraph {
@@ -223,7 +241,14 @@ impl StaticGraph {
             nodegroup_by_id,
             nodes_by_alias_arc,
             card_index,
+            node_config_values: node_config_values(&self.nodes),
         }
+    }
+
+    /// A node's `config` as one `serde_json::Value` (none if empty), from the
+    /// graph's indices
+    pub fn node_config_value(&self, node_id: &str) -> Option<&serde_json::Value> {
+        self.indices().node_config_values.get(node_id)
     }
 
     pub fn invalidate_indices(&mut self) {
@@ -1018,6 +1043,10 @@ impl GraphLookup for StaticGraph {
 
     fn get_node_by_id(&self, id: &str) -> Option<&StaticNode> {
         StaticGraph::get_node_by_id(self, id)
+    }
+
+    fn node_config_value(&self, node_id: &str) -> Option<&serde_json::Value> {
+        StaticGraph::node_config_value(self, node_id)
     }
 
     fn get_node_by_alias(&self, alias: &str) -> Option<&StaticNode> {

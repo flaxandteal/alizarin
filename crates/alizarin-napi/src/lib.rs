@@ -1289,20 +1289,29 @@ pub fn extension_render_display(
         .map_err(|e| napi::Error::from_reason(e.message))
 }
 
-/// Resolve markers in tile data using the extension handler.
+/// Resolve markers in tile data using the extension handler, given the node's
+/// `config` (where a bare id's collection is), if any.
 ///
-/// Returns the resolved tile data value.
+/// Returns the resolved tile data value (unchanged if nothing resolves).
 #[napi(js_name = "extensionResolveMarkers")]
 pub fn extension_resolve_markers(
     datatype: String,
     #[napi(ts_arg_type = "any")] tile_data: JsonArg,
     language: String,
+    #[napi(ts_arg_type = "any")] config: Option<JsonArg>,
 ) -> Result<serde_json::Value> {
     let concepts = alizarin_core::ConceptSources::new(None, None);
-    let registry = extension_registry();
-    registry
-        .resolve_markers(&datatype, &tile_data.0, &language, &concepts)
-        .map_err(|e| napi::Error::from_reason(e.message))
+    let config = config.map(|c| c.0);
+    let resolved = extension_registry()
+        .resolve_markers(
+            &datatype,
+            &tile_data.0,
+            &language,
+            config.as_ref(),
+            &concepts,
+        )
+        .map_err(|e| napi::Error::from_reason(e.message))?;
+    Ok(resolved.unwrap_or(tile_data.0))
 }
 
 /// Check if an extension handler is registered for the given datatype.

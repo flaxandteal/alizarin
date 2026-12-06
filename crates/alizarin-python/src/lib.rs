@@ -152,25 +152,32 @@ fn render_display_with_extension(
 }
 
 /// Resolve the RDM markers in tile data (JSON) using a registered extension
-/// handler
+/// handler, given the node's `config` (JSON; where a bare id's collection is),
+/// if any
 ///
 /// Returns the tile data with its markers resolved, or unchanged if no
 /// handler resolves them (as WASM's and NAPI's extensionResolveMarkers).
 #[pyfunction]
+#[pyo3(signature = (datatype, tile_data, language, config=None))]
 fn extension_resolve_markers(
     py: Python,
     datatype: &str,
     tile_data: &str,
     language: &str,
+    config: Option<&str>,
 ) -> PyResult<PyObject> {
-    let tile_data: serde_json::Value = serde_json::from_str(tile_data).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
-    })?;
+    let parse = |json: &str| {
+        serde_json::from_str::<serde_json::Value>(json).map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
+        })
+    };
+    let tile_data = parse(tile_data)?;
+    let config = config.map(parse).transpose()?;
     let concepts = alizarin_core::ConceptSources::new(None, None);
     let resolved = build_extension_registry()
-        .resolve_markers(datatype, &tile_data, language, &concepts)
+        .resolve_markers(datatype, &tile_data, language, config.as_ref(), &concepts)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
-    pythonize::pythonize(py, &resolved)
+    pythonize::pythonize(py, resolved.as_ref().unwrap_or(&tile_data))
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 

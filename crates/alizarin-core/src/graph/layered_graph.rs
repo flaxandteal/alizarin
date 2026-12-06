@@ -49,6 +49,7 @@ struct MergedSlices {
     node_pos_by_id: HashMap<String, usize>,
     node_pos_by_alias: HashMap<String, usize>,
     nodes_by_alias_arc: HashMap<String, Arc<StaticNode>>,
+    node_config_values: HashMap<String, serde_json::Value>,
 }
 
 /// Points to a specific item in a specific layer.
@@ -340,6 +341,7 @@ impl LayeredGraph {
             node_pos_by_id: node_idx_by_id,
             node_pos_by_alias,
             nodes_by_alias_arc,
+            node_config_values: super::static_graph::node_config_values(&all_nodes),
             all_nodes,
             all_nodegroups,
             all_edges,
@@ -387,6 +389,10 @@ impl GraphLookup for LayeredGraph {
         // cross-layer ontology-class union, not just the topmost layer's classes.
         let slices = self.merged_slices();
         slices.node_pos_by_id.get(id).map(|&i| &slices.all_nodes[i])
+    }
+
+    fn node_config_value(&self, node_id: &str) -> Option<&serde_json::Value> {
+        self.merged_slices().node_config_values.get(node_id)
     }
 
     fn get_node_by_alias(&self, alias: &str) -> Option<&StaticNode> {

@@ -373,9 +373,10 @@ fn coerce_value(
                         datatype,
                         &result.tile_data,
                         language,
+                        Some(&cfg),
                         ctx.concepts,
                     ) {
-                        Ok(resolved) => resolved,
+                        Ok(resolved) => resolved.unwrap_or(result.tile_data),
                         Err(e) => {
                             concept_diagnostic(ctx, node, e.message);
                             result.tile_data

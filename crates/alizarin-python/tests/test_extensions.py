@@ -123,6 +123,13 @@ def test_a_reference_label_becomes_arches_reference_from_a_csv_and_from_a_tree(r
             json.dumps({"kind": [item["value"]]}), graph_id, RESOURCE_ID, strict=True,
         )
         as_expected(references(from_tree["business_data"]["resources"][0]))
+
+        # A bare list item id resolves in the node's collection, given its
+        # config; without one it can't know where to look (G-15)
+        bare = json.dumps([item["list_item_id"]])
+        config = json.dumps(next(n for n in graph["nodes"] if n.get("alias") == "kind")["config"])
+        as_expected(alizarin.extension_resolve_markers("reference", bare, "en", config))
+        assert alizarin.extension_resolve_markers("reference", bare, "en") == [item["list_item_id"]]
     finally:
         alizarin.clear_global_rdm_cache()
 

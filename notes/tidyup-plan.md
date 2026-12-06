@@ -109,8 +109,9 @@ Decided 1 Dec 2026:
       rework; flawed). Now from the node's own options, id or text.
 - [x] An un-awaited attribute chain used as a string fails loudly on both
       ORMs (it gave `[object Promise]` / `<coroutine …>`).
-- [ ] G-15: clm's bare-UUID reference displays differently across the C ABI
-      (no resolver passed).
+- [x] G-15: clm's bare-UUID reference displays differently across the C ABI
+      (no resolver passed). One renderer; marker resolution by pointer with
+      the node config (ABI 9), measured.
 - [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'
       lazy loading went).
 - [ ] WASM's cache methods can't take the global cache (no `Option<&T>` in

@@ -9,10 +9,9 @@
 //! Extensions register a [`TypeHandlerInfo`] via PyCapsule at import time. It
 //! carries an [`AbiFingerprint`] (checked by the host at load) plus up to six
 //! optional capabilities — coerce, display render, marker resolution, validate,
-//! search render, and index spec — each called directly from Rust. The three
-//! newer capabilities (validate, search render, index spec) pass the tile value
-//! by pointer (`*const serde_json::Value`); coerce/render_display/resolve_markers
-//! marshal JSON bytes.
+//! search render, and index spec — each called directly from Rust. Validate,
+//! search render, index spec and resolve markers pass the tile value by pointer
+//! (`*const serde_json::Value`); coerce and render_display marshal JSON bytes.
 //!
 //! # Custom Mutations
 //!
@@ -44,7 +43,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 8;
+pub const ABI_VERSION: u32 = 9;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -252,9 +251,10 @@ pub type FreeDisplayFn = unsafe extern "C" fn(result: RenderDisplayResult);
 /// to full resolved values (e.g., StaticReference with embedded labels).
 #[repr(C)]
 pub struct ResolveMarkersResult {
-    /// Resolved JSON (null if error or no change)
-    pub json_ptr: *mut u8,
-    pub json_len: usize,
+    /// The resolved value, a `Box<serde_json::Value>` the extension owns
+    /// (null if error or no change). The host reads it, then frees it with
+    /// the extension's free function: no JSON either way.
+    pub value_ptr: *mut c_void,
 
     /// Whether the value was modified (false if no markers found)
     pub modified: bool,
@@ -266,13 +266,9 @@ pub struct ResolveMarkersResult {
 
 impl ResolveMarkersResult {
     /// Create a successful result with resolved value
-    pub fn success(json: Vec<u8>) -> Self {
-        let len = json.len();
-        let ptr = Box::into_raw(json.into_boxed_slice()) as *mut u8;
-
+    pub fn success(value: serde_json::Value) -> Self {
         ResolveMarkersResult {
-            json_ptr: ptr,
-            json_len: len,
+            value_ptr: Box::into_raw(Box::new(value)) as *mut c_void,
             modified: true,
             error_ptr: std::ptr::null_mut(),
             error_len: 0,
@@ -282,8 +278,7 @@ impl ResolveMarkersResult {
     /// Create a result indicating no modification was needed
     pub fn unchanged() -> Self {
         ResolveMarkersResult {
-            json_ptr: std::ptr::null_mut(),
-            json_len: 0,
+            value_ptr: std::ptr::null_mut(),
             modified: false,
             error_ptr: std::ptr::null_mut(),
             error_len: 0,
@@ -297,8 +292,7 @@ impl ResolveMarkersResult {
         let ptr = Box::into_raw(bytes.into_boxed_slice()) as *mut u8;
 
         ResolveMarkersResult {
-            json_ptr: std::ptr::null_mut(),
-            json_len: 0,
+            value_ptr: std::ptr::null_mut(),
             modified: false,
             error_ptr: ptr,
             error_len: len,
@@ -713,8 +707,9 @@ pub struct RowSinkInfo {
 
 /// Callback to lookup a concept by ID in the RDM cache
 ///
-/// Returns true if concept was found, false otherwise.
-/// If found, writes concept JSON to output pointers.
+/// Returns true if concept was found, false otherwise. If found, writes to
+/// `concept_ptr` a `*const serde_json::Value` the host owns (`{id, uri,
+/// pref_label, ...}`), valid until passed to the [`FreeConceptJsonFn`].
 pub type ConceptLookupByIdFn = unsafe extern "C" fn(
     user_data: *mut c_void,
     collection_id_ptr: *const u8,
@@ -722,14 +717,12 @@ pub type ConceptLookupByIdFn = unsafe extern "C" fn(
     concept_id_ptr: *const u8,
     concept_id_len: usize,
     // Output
-    concept_json_ptr: *mut *mut u8,
-    concept_json_len: *mut usize,
+    concept_ptr: *mut *const c_void,
 ) -> bool;
 
 /// Callback to lookup a concept by label in the RDM cache
 ///
-/// Returns true if concept was found, false otherwise.
-/// If found, writes concept JSON to output pointers.
+/// As [`ConceptLookupByIdFn`], by label.
 pub type ConceptLookupByLabelFn = unsafe extern "C" fn(
     user_data: *mut c_void,
     collection_id_ptr: *const u8,
@@ -737,12 +730,11 @@ pub type ConceptLookupByLabelFn = unsafe extern "C" fn(
     label_ptr: *const u8,
     label_len: usize,
     // Output
-    concept_json_ptr: *mut *mut u8,
-    concept_json_len: *mut usize,
+    concept_ptr: *mut *const c_void,
 ) -> bool;
 
-/// Callback to free concept JSON returned by lookup functions
-pub type FreeConceptJsonFn = unsafe extern "C" fn(ptr: *mut u8, len: usize);
+/// Callback to free a concept a lookup function returned
+pub type FreeConceptJsonFn = unsafe extern "C" fn(concept_ptr: *const c_void);
 
 /// Callback to check if a collection exists in the RDM cache
 ///
@@ -760,24 +752,29 @@ pub type HasCollectionFn = unsafe extern "C" fn(
 /// Extensions implement this to resolve markers (e.g., `__needs_rdm_lookup`)
 /// in coerced values to fully resolved objects.
 ///
+/// Everything goes by pointer: it runs once per value of the datatype on a
+/// load, so nothing is serialised either way (the `AbiFingerprint` check at
+/// load makes the shared `serde_json::Value` layout safe).
+///
 /// # Arguments
-/// * `value_ptr` - JSON string of the value (may contain markers)
-/// * `value_len` - Length of value JSON
-/// * `config_ptr` - JSON string of node config (contains collection ID)
-/// * `config_len` - Length of config JSON
+/// * `value_ptr` - `*const serde_json::Value`, the value (may contain markers)
+/// * `config_ptr` - `*const serde_json::Value`, the node's config (where a
+///   bare id's collection is), or null for none
+/// * `lang_ptr`, `lang_len` - The language, UTF-8
 /// * `has_collection` - Callback to check if collection is in cache
 /// * `lookup_by_id` - Callback to lookup concept by ID
 /// * `lookup_by_label` - Callback to lookup concept by label
-/// * `free_concept_json` - Callback to free concept JSON from lookups
+/// * `free_concept_json` - Callback to free a concept from lookups
 /// * `lookup_user_data` - Opaque pointer passed to lookup callbacks
 ///
 /// # Returns
-/// * `ResolveMarkersResult` - The resolved value or unchanged/error
+/// * `ResolveMarkersResult` - The resolved value, or unchanged (nothing to
+///   copy or compare), or an error
 pub type ResolveMarkersFn = unsafe extern "C" fn(
-    value_ptr: *const u8,
-    value_len: usize,
-    config_ptr: *const u8,
-    config_len: usize,
+    value_ptr: *const c_void,
+    config_ptr: *const c_void,
+    lang_ptr: *const u8,
+    lang_len: usize,
     has_collection: HasCollectionFn,
     lookup_by_id: ConceptLookupByIdFn,
     lookup_by_label: ConceptLookupByLabelFn,
@@ -798,11 +795,8 @@ pub type FreeResolveMarkersFn = unsafe extern "C" fn(result: ResolveMarkersResul
 /// undefined behavior.
 #[no_mangle]
 pub unsafe extern "C" fn alizarin_free_resolve_markers_result(result: ResolveMarkersResult) {
-    if !result.json_ptr.is_null() {
-        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
-            result.json_ptr,
-            result.json_len,
-        ));
+    if !result.value_ptr.is_null() {
+        let _ = Box::from_raw(result.value_ptr as *mut serde_json::Value);
     }
     if !result.error_ptr.is_null() {
         let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(

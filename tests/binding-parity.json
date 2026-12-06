@@ -4951,6 +4951,10 @@
         [
           "language",
           false
+        ],
+        [
+          "config",
+          true
         ]
       ]
     },

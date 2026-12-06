@@ -404,20 +404,22 @@ pub trait ExtensionTypeHandler: Send + Sync {
     /// # Arguments
     /// * `tile_data` - The tile data potentially containing markers
     /// * `language` - The language code for localization
+    /// * `config` - The node's raw config (where a collection is named), if any
     /// * `concepts` - Where a collection's concepts are looked up
     ///   ([`ConceptSources::cache_for`](crate::label_resolution::ConceptSources::cache_for)):
     ///   the caller's cache, the global RDM cache, or a CSV build's collections
     ///
     /// # Returns
-    /// The resolved tile data (may be unchanged if no markers)
+    /// The resolved tile data, or `None` if nothing changed (most values:
+    /// nothing to copy or compare)
     fn resolve_markers(
         &self,
-        tile_data: &Value,
+        _tile_data: &Value,
         _language: &str,
+        _config: Option<&Value>,
         _concepts: &crate::label_resolution::ConceptSources,
-    ) -> Result<Value, ExtensionError> {
-        // Default: return unchanged
-        Ok(tile_data.clone())
+    ) -> Result<Option<Value>, ExtensionError> {
+        Ok(None)
     }
 
     /// Get a description of this handler (for debugging/documentation).
@@ -628,20 +630,22 @@ impl ExtensionTypeRegistry {
     /// Resolve markers using the registered handler, if any.
     ///
     /// # Returns
-    /// - `Ok(resolved)` if handler resolved markers (or passed through)
+    /// - `Ok(Some(resolved))` if the handler changed the value
+    /// - `Ok(None)` if nothing changed, or no handler resolves markers
     /// - `Err(e)` if handler failed
     pub fn resolve_markers(
         &self,
         datatype: &str,
         tile_data: &Value,
         language: &str,
+        config: Option<&Value>,
         concepts: &crate::label_resolution::ConceptSources,
-    ) -> Result<Value, ExtensionError> {
+    ) -> Result<Option<Value>, ExtensionError> {
         match self.handlers.get(datatype) {
             Some(handler) if handler.capabilities().can_resolve_markers => {
-                handler.resolve_markers(tile_data, language, concepts)
+                handler.resolve_markers(tile_data, language, config, concepts)
             }
-            _ => Ok(tile_data.clone()),
+            _ => Ok(None),
         }
     }
 }

@@ -1763,31 +1763,24 @@ pub fn resolve_extension_markers(
     language: &str,
     concepts: &crate::label_resolution::ConceptSources,
 ) -> Result<(), String> {
-    let node_map: HashMap<&str, &str> = graph
-        .nodes_slice()
-        .iter()
-        .map(|n| (n.nodeid.as_str(), n.datatype.as_str()))
-        .collect();
-
+    // Per value: the node by id and its config, both from the graph's indices
+    // (built once per graph), the config lent to the handler; an unchanged
+    // value is left alone.
     if let Some(ref mut tiles) = resource.tiles {
         for tile in tiles.iter_mut() {
-            let updates: Vec<(String, Value)> = tile
-                .data
-                .iter()
-                .filter_map(|(node_id, value)| {
-                    let datatype = *node_map.get(node_id.as_str())?;
-                    if !registry.has(datatype) {
-                        return None;
-                    }
-                    match registry.resolve_markers(datatype, value, language, concepts) {
-                        Ok(resolved) if resolved != *value => Some((node_id.clone(), resolved)),
-                        _ => None,
-                    }
-                })
-                .collect();
-
-            for (node_id, resolved) in updates {
-                tile.data.insert(node_id, resolved);
+            for (node_id, value) in tile.data.iter_mut() {
+                let Some(node) = graph.get_node_by_id(node_id) else {
+                    continue;
+                };
+                if !registry.has(&node.datatype) {
+                    continue;
+                }
+                let config = graph.node_config_value(node_id);
+                if let Ok(Some(resolved)) =
+                    registry.resolve_markers(&node.datatype, value, language, config, concepts)
+                {
+                    *value = resolved;
+                }
             }
         }
     }

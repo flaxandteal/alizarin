@@ -7,7 +7,31 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Changed
+- **Breaking (extension ABI 9; rebuild every extension).** Marker resolution
+  passes everything by pointer: `ResolveMarkersFn` takes the value and the
+  node's config as `*const serde_json::Value` and the language as its own
+  argument (the host used to pass the language in the config slot), concept
+  lookups lend a `Value`, and `ResolveMarkersResult` carries a
+  `Box<Value>` or *unchanged*. No JSON on the per-value path: on a load,
+  resolving a value with nothing to change went from ≈2.4 µs to ≈0.6 µs, one
+  with five references to resolve from ≈12.9 µs to ≈11.0 µs (Python, 20,000
+  values).
+- **Breaking (Rust).** `ExtensionTypeHandler::resolve_markers` and
+  `ExtensionTypeRegistry::resolve_markers` take the node's config and return
+  `Option<Value>`, `None` when nothing changed. clm's
+  `resolve_reference_markers_with_lookups` takes the node's collection and
+  returns `Option<Value>`.
+- `extensionResolveMarkers` / `extension_resolve_markers` take an optional
+  node `config` on every binding; a JS handler's `resolveMarkers` gets it as
+  a fourth argument. New in core: `GraphLookup::node_config_value`, each
+  node's config as a `Value`, built once with the graph's indices.
+
 ### Fixed
+- clm resolves a bare list-item id in the node's collection (from its
+  config) on every binding, as its in-process handler did (G-15). The
+  bindings left it unresolved: their marker step was never given the node's
+  config.
 - clm renders a reference id it can't resolve (a `__needs_rdm_lookup`
   marker whose concept isn't cached, or a bare list-item id) as the id, on
   every binding. WASM, NAPI and Python showed nothing; clm's in-process

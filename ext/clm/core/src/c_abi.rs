@@ -101,7 +101,8 @@ unsafe extern "C" fn render_reference_display(
 // Marker Resolution (delegates to core's resolve_reference_markers)
 // =========================================================================
 
-/// Call an FFI concept lookup callback and parse the returned JSON.
+/// Call an FFI concept lookup callback: the host lends the concept as a
+/// `serde_json::Value`, copied here before it's freed (no JSON).
 ///
 /// # Safety
 /// All pointer arguments must be valid for the lifetime of this call.
@@ -112,38 +113,28 @@ unsafe fn call_concept_lookup(
         usize,
         *const u8,
         usize,
-        *mut *mut u8,
-        *mut usize,
+        *mut *const c_void,
     ) -> bool,
     free_fn: FreeConceptJsonFn,
     user_data: *mut c_void,
     collection_id: &str,
     key: &str,
 ) -> Option<Value> {
-    let mut json_ptr: *mut u8 = std::ptr::null_mut();
-    let mut json_len: usize = 0;
-
+    let mut concept_ptr: *const c_void = std::ptr::null();
     let found = lookup_fn(
         user_data,
         collection_id.as_ptr(),
         collection_id.len(),
         key.as_ptr(),
         key.len(),
-        &mut json_ptr,
-        &mut json_len,
+        &mut concept_ptr,
     );
-
-    if !found || json_ptr.is_null() || json_len == 0 {
+    if !found || concept_ptr.is_null() {
         return None;
     }
-
-    let json_slice = std::slice::from_raw_parts(json_ptr, json_len);
-    let result = std::str::from_utf8(json_slice)
-        .ok()
-        .and_then(|s| serde_json::from_str(s).ok());
-
-    free_fn(json_ptr, json_len);
-    result
+    let concept = (*(concept_ptr as *const Value)).clone();
+    free_fn(concept_ptr);
+    Some(concept)
 }
 
 /// C ABI marker resolution function for reference type.
@@ -153,8 +144,8 @@ unsafe fn call_concept_lookup(
 /// RDM cache, so we must use the callbacks from the alizarin Python binding
 /// which has the populated cache).
 unsafe extern "C" fn resolve_reference_markers(
-    value_ptr: *const u8,
-    value_len: usize,
+    value_ptr: *const c_void,
+    config_ptr: *const c_void,
     lang_ptr: *const u8,
     lang_len: usize,
     _has_collection: HasCollectionFn,
@@ -163,16 +154,13 @@ unsafe extern "C" fn resolve_reference_markers(
     free_concept_json: FreeConceptJsonFn,
     lookup_user_data: *mut c_void,
 ) -> ResolveMarkersResult {
-    let value_slice = std::slice::from_raw_parts(value_ptr, value_len);
-    let value_str = match std::str::from_utf8(value_slice) {
-        Ok(s) => s,
-        Err(e) => return ResolveMarkersResult::error(format!("Invalid UTF-8 in value: {}", e)),
-    };
-
-    let value: Value = match serde_json::from_str(value_str) {
-        Ok(v) => v,
-        Err(e) => return ResolveMarkersResult::error(format!("Invalid JSON value: {}", e)),
-    };
+    // Borrowed from the host for the call (the AbiFingerprint matched at
+    // load): read in place, nothing parsed.
+    if value_ptr.is_null() {
+        return ResolveMarkersResult::error("null value pointer".to_string());
+    }
+    let value = &*(value_ptr as *const Value);
+    let config = (!config_ptr.is_null()).then(|| &*(config_ptr as *const Value));
 
     let language = if lang_len > 0 && !lang_ptr.is_null() {
         std::str::from_utf8(std::slice::from_raw_parts(lang_ptr, lang_len)).unwrap_or("en")
@@ -181,8 +169,9 @@ unsafe extern "C" fn resolve_reference_markers(
     };
 
     let resolved = match crate::resolve_reference_markers_with_lookups(
-        &value,
+        value,
         language,
+        crate::config_collection(config),
         |collection_id, concept_id| unsafe {
             call_concept_lookup(
                 lookup_by_id,
@@ -208,15 +197,9 @@ unsafe extern "C" fn resolve_reference_markers(
         Err(e) => return ResolveMarkersResult::error(e),
     };
 
-    if resolved == value {
-        ResolveMarkersResult::unchanged()
-    } else {
-        match serde_json::to_vec(&resolved) {
-            Ok(json) => ResolveMarkersResult::success(json),
-            Err(e) => {
-                ResolveMarkersResult::error(format!("Failed to serialize resolved value: {}", e))
-            }
-        }
+    match resolved {
+        Some(value) => ResolveMarkersResult::success(value),
+        None => ResolveMarkersResult::unchanged(),
     }
 }
 

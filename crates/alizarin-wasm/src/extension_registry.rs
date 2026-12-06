@@ -362,20 +362,24 @@ pub fn extension_render_display(
 }
 
 /// Resolve the RDM markers in tile data with the extension handler for
-/// `datatype`; unchanged if none resolves them.
+/// `datatype`, given the node's `config` (where a bare id's collection is), if
+/// any; unchanged if none resolves them.
 #[wasm_bindgen(js_name = extensionResolveMarkers)]
 pub fn extension_resolve_markers(
     datatype: &str,
     tile_data: JsValue,
     language: &str,
+    config: Option<js_sys::Object>,
 ) -> Result<JsValue, JsError> {
     let tile_data: Value =
         crate::js_json::from_value(tile_data).map_err(|e| JsError::new(&e.to_string()))?;
+    let config = config.and_then(|c| js_to_json(&c));
     let concepts = alizarin_core::ConceptSources::new(None, None);
     let resolved = build_extension_registry()
-        .resolve_markers(datatype, &tile_data, language, &concepts)
+        .resolve_markers(datatype, &tile_data, language, config.as_ref(), &concepts)
         .map_err(|e| JsError::new(&e.message))?;
-    crate::js_json::to_value(&resolved).map_err(|e| JsError::new(&e.to_string()))
+    crate::js_json::to_value(resolved.as_ref().unwrap_or(&tile_data))
+        .map_err(|e| JsError::new(&e.to_string()))
 }
 
 // Core's datatype and widget registries, as NAPI's and Python's. An extension
@@ -707,70 +711,64 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
         })
     }
 
-    /// A JS handler's `resolveMarkers(tileData, language, lookups)` gets
-    /// `lookups.byId(collectionId, conceptId)` and
+    /// A JS handler's `resolveMarkers(tileData, language, lookups, config)`
+    /// gets `lookups.byId(collectionId, conceptId)` and
     /// `lookups.byLabel(collectionId, label)`, each giving a concept
     /// (`{id, uri, pref_label, alt_labels, scope_notes, narrower}`) or null:
     /// the C ABI's RDM callbacks for JS, against the same `concepts` core's
-    /// own coercion uses. They work only during the call.
+    /// own coercion uses. They work only during the call. `config` is the
+    /// node's raw config, or null.
     fn resolve_markers(
         &self,
         tile_data: &Value,
         language: &str,
+        config: Option<&Value>,
         concepts: &alizarin_core::label_resolution::ConceptSources,
-    ) -> Result<Value, ExtensionError> {
+    ) -> Result<Option<Value>, ExtensionError> {
         JS_TYPE_HANDLERS.with(|handlers| {
             let handlers = handlers.borrow();
+            let Some(resolve_fn) = handlers
+                .get(&self.datatype)
+                .and_then(|cbs| cbs.resolve_markers_fn.as_ref())
+            else {
+                return Ok(None);
+            };
 
-            if let Some(cbs) = handlers.get(&self.datatype) {
-                if let Some(ref resolve_fn) = cbs.resolve_markers_fn {
-                    let js_tile_data = serde_json::to_string(tile_data)
-                        .map_err(|e| {
-                            ExtensionError::new(format!("Failed to serialize tile_data: {}", e))
-                        })
-                        .and_then(|json| {
-                            js_sys::JSON::parse(&json).map_err(|_| {
-                                ExtensionError::new(
-                                    "Failed to parse serialized tile_data as JS".to_string(),
-                                )
-                            })
-                        })?;
-
-                    let js_language = JsValue::from_str(language);
-                    let lookups = ConceptLookups::new(concepts);
-
-                    match resolve_fn.call3(
-                        &JsValue::NULL,
-                        &js_tile_data,
-                        &js_language,
-                        &lookups.object,
-                    ) {
-                        Ok(result) => {
-                            let json = js_sys::JSON::stringify(&result)
-                                .map_err(|_| {
-                                    ExtensionError::new(
-                                        "Failed to stringify resolveMarkers result".to_string(),
-                                    )
-                                })?
-                                .as_string()
-                                .ok_or_else(|| {
-                                    ExtensionError::new(
-                                        "resolveMarkers result was not a string".to_string(),
-                                    )
-                                })?;
-
-                            serde_json::from_str(&json).map_err(|e| {
-                                ExtensionError::new(format!("Failed to parse resolved data: {}", e))
-                            })
-                        }
-                        Err(e) => Err(callback_error(&e, "resolveMarkers")),
-                    }
-                } else {
-                    Ok(tile_data.clone())
-                }
-            } else {
-                Ok(tile_data.clone())
+            let to_js = |json: &str| {
+                js_sys::JSON::parse(json)
+                    .map_err(|_| ExtensionError::new("Failed to parse as JS".to_string()))
+            };
+            let tile_json = serde_json::to_string(tile_data).map_err(|e| {
+                ExtensionError::new(format!("Failed to serialize tile_data: {}", e))
+            })?;
+            let js_config = match config {
+                Some(c) => to_js(&c.to_string())?,
+                None => JsValue::NULL,
+            };
+            let lookups = ConceptLookups::new(concepts);
+            let args = js_sys::Array::of4(
+                &to_js(&tile_json)?,
+                &JsValue::from_str(language),
+                &lookups.object,
+                &js_config,
+            );
+            let result = resolve_fn
+                .apply(&JsValue::NULL, &args)
+                .map_err(|e| callback_error(&e, "resolveMarkers"))?;
+            let json = js_sys::JSON::stringify(&result)
+                .ok()
+                .and_then(|s| s.as_string())
+                .ok_or_else(|| {
+                    ExtensionError::new("resolveMarkers result was not JSON".to_string())
+                })?;
+            // The value went in as `tile_json`, so an untouched one comes back
+            // as the same text: unchanged, nothing to parse
+            if json == tile_json {
+                return Ok(None);
             }
+            serde_json::from_str(&json)
+                .map(Some)
+                .map_err(|e| ExtensionError::new(format!("Failed to parse resolved data: {}", e)))
         })
     }
 

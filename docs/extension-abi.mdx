@@ -57,7 +57,7 @@ which pointers are present.
 |---|---|---|
 | coerce | `coerce_fn` / `free_fn` | raw value (JSON bytes) → `CoerceResult` (tile + display). `None` ⇒ core keeps coercion. |
 | display render | `render_display_fn` / `free_display_fn` | resolved value + language → display string |
-| resolve markers | `resolve_markers_fn` / `free_resolve_markers_fn` | resolve `__needs_rdm_lookup` etc. after coercion |
+| resolve markers | `resolve_markers_fn` / `free_resolve_markers_fn` | value **by pointer** + node config **by pointer** (null for none) + language → the resolved value (a `Box<Value>` the extension frees) or *unchanged*; concepts come from the host's lookup callbacks, lent by pointer. Resolves `__needs_rdm_lookup` etc. after coercion, and a bare id in the node's collection |
 | validate | `validate_fn` / `free_validate_fn` | value **by pointer** + config → `ValidationResult` |
 | search render | `render_search_fn` / `free_render_search_fn` | value **by pointer** + language → `Option<Value>` (search-indexable JSON) |
 | index spec | `index_spec_fn` / `free_index_spec_fn` | value **by pointer** + config → `Option<IndexSpec>` (semantic `IndexClass` + **raw** keys) |
@@ -66,7 +66,7 @@ which pointers are present.
 | fold | `fold_identity_fn`, `fold_fn`, `fold_merge_fn`, `fold_remove_fn` / `free_fold_fn` | reduce many values into a summary (for [aggregate functions](/docs/functions#aggregate-functions)). A summary from `fold_identity_fn` opts in, and then `fold_fn` and `fold_merge_fn` are required; `fold_remove_fn` is optional (`null` ⇒ host re-folds). Values pass **by pointer**, a batch as an array of pointers |
 | fold match | `fold_may_match_fn` (no free) | summary + predicate **by pointer** → `bool`; conservative, `false` only when nothing folded can match |
 
-Everything after the first three capabilities passes values **by pointer** (`*const
+Everything but coerce and display render passes values **by pointer** (`*const
 serde_json::Value`) — no per-value serialization on the hot path. The small
 result (a serialized struct or an error string) is the only thing marshalled
 back, and it is freed via the paired `free_*` pointer (where there is one).
@@ -146,6 +146,12 @@ and cut a coordinated release.
   language); `MutationHandlerInfo` carries an `AbiFingerprint`, which gained
   `mutation_info_size`. The extension side of derive moved from
   `alizarin_core::derive_abi` to `alizarin-extension-api`.
+- **8** — `TypeHandlerInfo` gained `declarations` (a datatype's list flag and
+  widgets, applied by the host at registration).
+- **9** — `resolve_markers_fn` passes everything by pointer: the value, the
+  node's config (it passed the language in the config slot, so an extension
+  couldn't see the node's collection) and, from the lookup callbacks, each
+  concept; it returns a `Box<Value>` or *unchanged*. No JSON either way.
 
 ## Derive providers
 

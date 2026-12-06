@@ -113,15 +113,24 @@ pub fn coerce_reference(value: JsValue, config: JsValue) -> Result<JsValue, JsEr
 /// references, as the native handlers' `resolve_markers` does: the same Rust,
 /// looking concepts up through the host's `lookups` (`byId(collectionId,
 /// conceptId)`, `byLabel(collectionId, label)`), which the host's
-/// `resolveMarkers` call hands the handler. A marker nothing matches stays.
+/// `resolveMarkers` call hands the handler. A marker nothing matches stays. A
+/// bare id resolves in the node's collection, `config.controlledList` (G-15).
+/// Unchanged, the tile data comes back as it went in.
 #[wasm_bindgen(js_name = resolveReferenceMarkers)]
 pub fn resolve_reference_markers(
     tile_data: JsValue,
     language: &str,
     lookups: JsValue,
+    config: JsValue,
 ) -> Result<JsValue, JsError> {
-    let tile_data: serde_json::Value = alizarin_extension_api::js_json::from_value(tile_data)
-        .map_err(|e| JsError::new(&format!("Failed to parse tile data: {e}")))?;
+    let value: serde_json::Value =
+        alizarin_extension_api::js_json::from_value(tile_data.clone())
+            .map_err(|e| JsError::new(&format!("Failed to parse tile data: {e}")))?;
+    // Only the collection is needed: read it off the JS object, no conversion
+    let collection = (!config.is_null() && !config.is_undefined())
+        .then(|| js_sys::Reflect::get(&config, &JsValue::from_str("controlledList")).ok())
+        .flatten()
+        .and_then(|c| c.as_string());
     let lookup = |name: &str| -> Result<js_sys::Function, JsError> {
         js_sys::Reflect::get(&lookups, &JsValue::from_str(name))
             .ok()
@@ -136,14 +145,18 @@ pub fn resolve_reference_markers(
             .and_then(|v| alizarin_extension_api::js_json::from_value(v).ok())
     };
     let resolved = alizarin_clm_core::resolve_reference_markers_with_lookups(
-        &tile_data,
+        &value,
         language,
+        collection.as_deref(),
         |collection_id, concept_id| call(&by_id, collection_id, concept_id),
         |collection_id, label| call(&by_label, collection_id, label),
     )
     .map_err(|e| JsError::new(&e))?;
-    alizarin_extension_api::js_json::to_value(&resolved)
-        .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
+    match resolved {
+        Some(resolved) => alizarin_extension_api::js_json::to_value(&resolved)
+            .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}"))),
+        None => Ok(tile_data),
+    }
 }
 
 /// What the `reference` datatype brings with it (its value is a list; its

@@ -264,11 +264,12 @@ export declare function extensionCoerce(datatype: string, value: any, config?: a
  */
 export declare function extensionRenderDisplay(datatype: string, tileData: any, language: string): string | null
 /**
- * Resolve markers in tile data using the extension handler.
+ * Resolve markers in tile data using the extension handler, given the node's
+ * `config` (where a bare id's collection is), if any.
  *
- * Returns the resolved tile data value.
+ * Returns the resolved tile data value (unchanged if nothing resolves).
  */
-export declare function extensionResolveMarkers(datatype: string, tileData: any, language: string): any
+export declare function extensionResolveMarkers(datatype: string, tileData: any, language: string, config?: any): any
 /** Check if an extension handler is registered for the given datatype. */
 export declare function hasExtensionHandler(datatype: string): boolean
 /** Whether the extension handler for the given datatype renders display strings. */
