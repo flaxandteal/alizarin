@@ -194,7 +194,9 @@ fallback.
 ### Graph layers
 
 A realignment changes one version of a model, so a `TileTransform` carries
-its `from` and `to` publication ids, and `apply` refuses a resource whose
+its `from` and `to` publication ids (a model's publication id derives from its
+content, so it changes whenever the model does; decided 7 Dec 2026, it had
+derived from the graph id alone), and `apply` refuses a resource whose
 `graph_publication_id` isn't `from` (reports it, lenient), and sets `to` on
 those it applies to. A transform made for one version can't move the values of
 data written against another. Which layers get which transforms, and when, is

@@ -7,6 +7,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Changed
+- **Breaking (output).** A resource model's publication id derives from its
+  content, as a branch's already did, so it changes exactly when the model
+  does. It derived from the graph id alone, so a changed model kept its id and
+  nothing could tell which version of a model a resource was written against
+  (`graph_publication_id`), what realignment checks. Still deterministic: the
+  same model gives the same id. Every built model's publication id changes
+  once; snapshots that pin one (golden `csv:graph`, Rós Madair's) are re-taken.
+
 ### Performance
 - A validated graph build shares its ontology validator instead of copying
   it: every validated build or mutation on NAPI, WASM and Python, and core's

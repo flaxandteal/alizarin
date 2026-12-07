@@ -1852,8 +1852,8 @@ pub struct MutatorOptions {
     /// Explicit `published_time` to stamp on the publication. When `None`,
     /// a fixed deterministic sentinel is used so that identical inputs produce
     /// byte-identical graphs (see C5). Pass `Some(..)` to record a real build
-    /// time. The `publicationid` is always derived from the graph id alone, so
-    /// it is deterministic regardless of this value.
+    /// time. The `publicationid` is always derived from the graph's content,
+    /// not this value, so it is deterministic regardless of it.
     pub published_time: Option<String>,
     /// Models a link field may point at, looked up before core's registry
     /// (for a caller that keeps its models itself)
@@ -5603,19 +5603,17 @@ const DEFAULT_PUBLISHED_TIME: &str = "1970-01-01T00:00:00.000";
 /// Stamp a graph with a new publication entry.
 ///
 /// The `publicationid` is deterministic, so rebuilding the same graph yields
-/// the same publication. A resource model's derives from its graph id alone.
-/// A branch's derives from its content too (everything but the publication),
-/// so it changes exactly when the branch does: each node grafted from it
-/// carries it (`sourcebranchpublication_id`), saying which version.
-/// `published_time` defaults to a fixed sentinel for reproducible builds;
-/// pass `Some(..)` to record a real build timestamp.
+/// the same publication. It derives from the graph's content (everything but
+/// the publication), resource model and branch alike, so it changes exactly
+/// when the graph does: a resource's `graph_publication_id` says which version
+/// of its model it was written against (what a realignment's transform checks),
+/// and each node grafted from a branch carries the branch's
+/// (`sourcebranchpublication_id`). `published_time` defaults to a fixed
+/// sentinel for reproducible builds; pass `Some(..)` to record a real build
+/// timestamp.
 fn stamp_publication(graph: &mut StaticGraph, published_time: Option<&str>) {
-    let key = if graph.isresource == Some(false) {
-        graph.publication = None;
-        serde_json::to_string(graph).unwrap_or_else(|_| graph.graphid.clone())
-    } else {
-        graph.graphid.clone()
-    };
+    graph.publication = None;
+    let key = serde_json::to_string(graph).unwrap_or_else(|_| graph.graphid.clone());
     let publication_id = generate_uuid_v5(("publication", Some(&graph.graphid)), &key);
     let published_time = published_time.unwrap_or(DEFAULT_PUBLISHED_TIME);
 
@@ -10309,8 +10307,38 @@ add_node,parent_group,other,Other,string,1,,,
     }
 
     /// C5: building the same graph twice must yield byte-identical publication
-    /// metadata — the publicationid is derived from the graph id (no clock) and
+    /// metadata — the publicationid is derived from the graph's content (no clock) and
     /// published_time defaults to a fixed sentinel, not `now()`.
+    /// A resource model's publication id follows its content, as a branch's
+    /// does: unchanged by an empty batch, changed by a change to the model
+    #[test]
+    fn a_models_publication_id_changes_with_the_model() {
+        let skeleton = create_skeleton_graph("Versioned", "root", true, None);
+        let id = |graph: &StaticGraph| graph.publication.as_ref().unwrap()["publicationid"].clone();
+        let apply = |graph: &StaticGraph, mutations| {
+            apply_mutations_with_extensions(graph, mutations, MutatorOptions::default(), None)
+                .unwrap()
+        };
+        let first = apply(&skeleton, vec![]);
+        assert_eq!(id(&first), id(&apply(&first, vec![])));
+        let added = apply(
+            &first,
+            vec![GraphMutation::AddNode(AddNodeParams {
+                parent_alias: Some("root".to_string()),
+                alias: "name".to_string(),
+                name: "Name".to_string(),
+                cardinality: Cardinality::One,
+                datatype: "string".to_string(),
+                ontology_class: None,
+                parent_property: String::new(),
+                description: None,
+                config: None,
+                options: NodeOptions::default(),
+            })],
+        );
+        assert_ne!(id(&first), id(&added));
+    }
+
     #[test]
     fn test_publication_is_deterministic() {
         let build = || {
