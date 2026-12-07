@@ -42,6 +42,7 @@ pub mod quantize;
 pub mod rdm_cache;
 pub mod rdm_editing;
 pub mod rdm_namespace;
+pub mod realign;
 pub mod registry;
 pub mod resource_edit;
 pub mod row_sink_abi;

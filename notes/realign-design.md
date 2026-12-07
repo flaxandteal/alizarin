@@ -66,15 +66,19 @@ pub fn undecided_values(
     transform: &TileTransform,
 ) -> BTreeMap<String, Vec<Value>>;
 
-/// Apply to one resource (one layer of it, `context` the other layers, read
-/// only): its new tiles, and the report. Decides nothing: an undecided value
-/// is an error
+/// Apply to one resource (or one layer of it): the resource after, naming the
+/// new model version, and the report. Decides nothing: an undecided value is
+/// an error. Refuses a resource written against another model version, and,
+/// when strict, one that names none
 pub fn apply_tile_transform(
-    tiles: &[StaticTile],
+    resource: &StaticResource,
     transform: &TileTransform,
-    context: Option<&[StaticTile]>,
-) -> Result<(Vec<StaticTile>, TransformReport), String>;
+    strict: bool,
+) -> Result<(StaticResource, TransformReport), String>;
 ```
+
+(As built in phase 1, `crates/alizarin-core/src/realign.rs`. Phase 2's `Move`
+adds the other layers' tiles as read-only context.)
 
 `TileTransform` is what RM journals: plain JSON, every node named by id, so
 it replays without the graph that made it. `plan_realignment` resolves aliases
