@@ -1,0 +1,52 @@
+{
+  "decided": {
+    "steps": [
+      {
+        "Graph": {
+          "mutation": {"DeleteWidget": {"widget_mapping_id": "0a0a0a0a-0000-4000-8000-000000000a22"}},
+          "data": null
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"ChangeNodeType": {"node_id": "part_label", "datatype": "concept"}},
+          "data": {
+            "Map": {
+              "node": "part_label",
+              "table": [
+                {
+                  "from": {"en": {"value": "North wall", "direction": "ltr"}},
+                  "to": "0e0e0e0e-0000-4000-8000-0000000000d1"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"ChangeCardinality": {"node_id": "part", "cardinality": "1"}},
+          "data": {"Collapse": {"node": "part", "keep": "First"}}
+        }
+      }
+    ],
+    "options": {"published_time": "2026-01-01T00:00:00"}
+  },
+  "partial": {
+    "steps": [
+      {
+        "Graph": {
+          "mutation": {"DeleteWidget": {"widget_mapping_id": "0a0a0a0a-0000-4000-8000-000000000a22"}},
+          "data": null
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"ChangeNodeType": {"node_id": "part_label", "datatype": "concept"}},
+          "data": {"Map": {"node": "part_label", "table": []}}
+        }
+      }
+    ],
+    "options": {"published_time": "2026-01-01T00:00:00"}
+  }
+}

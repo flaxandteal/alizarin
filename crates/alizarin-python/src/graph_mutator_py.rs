@@ -165,6 +165,66 @@ fn get_mutation_schema(py: Python) -> PyResult<PyObject> {
     Ok(py_dict.to_object(py))
 }
 
+/// Plan a realignment of a graph, with the registered extension mutations.
+///
+/// Args:
+///     graph: The source graph as JSON string
+///     request_json: JSON string containing a RealignRequest (`{steps, options}`)
+///
+/// Returns:
+///     `{graph, transform}`: the realigned graph and the transform for its
+///     resources (core's, as on WASM and NAPI)
+#[pyfunction]
+fn plan_realignment(py: Python, graph: &str, request_json: &str) -> PyResult<PyObject> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let graph = CoreStaticGraph::from_json_string(graph).map_err(value_error)?;
+    let planned = mutation_abi::with_extension_mutations(|registry| {
+        alizarin_core::realign::plan_realignment_json(&graph, request_json, None, Some(registry))
+    })
+    .and_then(|planned| planned)
+    .map_err(value_error)?;
+    pythonize::pythonize(py, &planned).map_err(|e| value_error(e.to_string()))
+}
+
+/// Apply a realignment's transform to one resource. Decides nothing: a value
+/// the transform doesn't settle is an error.
+///
+/// Args:
+///     resource_json: The resource as JSON string
+///     transform_json: The transform, from `plan_realignment`, as JSON string
+///
+/// Returns:
+///     `{resource, report}` (core's, as on WASM and NAPI)
+#[pyfunction]
+fn apply_tile_transform(
+    py: Python,
+    resource_json: &str,
+    transform_json: &str,
+) -> PyResult<PyObject> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let done =
+        alizarin_core::realign::apply_tile_transform_from_json(resource_json, transform_json)
+            .map_err(value_error)?;
+    pythonize::pythonize(py, &done).map_err(|e| value_error(e.to_string()))
+}
+
+/// The distinct values a realignment's transform doesn't settle for one
+/// resource: what to decide before applying it.
+///
+/// Args:
+///     resource_json: The resource as JSON string
+///     transform_json: The transform, from `plan_realignment`, as JSON string
+///
+/// Returns:
+///     The values by node id (core's, as on WASM and NAPI)
+#[pyfunction]
+fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> PyResult<PyObject> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let values = alizarin_core::realign::undecided_values_from_json(resource_json, transform_json)
+        .map_err(value_error)?;
+    pythonize::pythonize(py, &values).map_err(|e| value_error(e.to_string()))
+}
+
 /// Apply mutations with extension support.
 ///
 /// This version uses the global extension mutation registry to handle
@@ -657,6 +717,9 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(apply_mutations_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(apply_mutations_create, m)?)?;
     m.add_function(wrap_pyfunction!(apply_mutations_with_extensions, m)?)?;
+    m.add_function(wrap_pyfunction!(plan_realignment, m)?)?;
+    m.add_function(wrap_pyfunction!(apply_tile_transform, m)?)?;
+    m.add_function(wrap_pyfunction!(undecided_values, m)?)?;
     m.add_function(wrap_pyfunction!(register_extension_mutation, m)?)?;
     m.add_function(wrap_pyfunction!(unregister_extension_mutation, m)?)?;
     m.add_function(wrap_pyfunction!(has_extension_mutation, m)?)?;

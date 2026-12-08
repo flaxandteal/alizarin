@@ -681,6 +681,21 @@ function routes(): [string, string, () => any][] {
     "lifecycle:transition:resolve",
     () => transitionResourceLifecycle(composed(), lifecycle, ACTIVE, false),
   ]);
+  // Realigning: `part_label` becomes a term by a decided map and `part` one
+  // tile; a partial map leaves its value undecided.
+  const requests = JSON.parse(read("realign-request.json"));
+  const plan = (request: any) => native.planRealignment(parseStaticGraph(graphText), JSON.stringify(request));
+  out.push(["planRealignment", "realign:plan", () => plan(requests.decided)]);
+  out.push([
+    "applyTileTransform",
+    "realign:apply",
+    () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.decided).transform)),
+  ]);
+  out.push([
+    "undecidedValues",
+    "realign:undecided",
+    () => native.undecidedValues(resourceText, JSON.stringify(plan(requests.partial).transform)),
+  ]);
   return out;
 }
 

@@ -29,6 +29,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
   clone the `Arc`.
 
 ### Added
+- Realigning a model and its data, phase 1 (`notes/realign-design.md`; Rós
+  Madair's realign hand-off): `planRealignment` / `plan_realignment` takes
+  realign steps, each a graph mutation with a data rule (`Keep`, `Drop`,
+  `Map`, `Collapse`), and gives the new graph and a `TileTransform` from the
+  old model version to the new. A step that may leave values behind
+  (`DeleteNode`, `ChangeNodeType` of a value node, `ChangeCardinality` to one)
+  is refused without a rule. `undecidedValues` lists what a transform doesn't
+  settle for a resource; `applyTileTransform` applies it to one resource,
+  deciding nothing, and stamps the new version. It refuses a resource on
+  another version, or with tiles not loaded; one naming no version, as in
+  Arches' exports, is taken to be on the transform's and reported. On WASM,
+  NAPI and Python.
 - The graph mutator checks what a node's field points at (Rós Madair's
   realign hand-off, item 4), after any mutation that may change it
   (`AddNode`, `UpdateNode`, `ChangeNodeType`, `ConceptChangeCollection`,

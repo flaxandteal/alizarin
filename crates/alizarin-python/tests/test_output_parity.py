@@ -660,6 +660,29 @@ def routes():
             lambda: alizarin.transition_resource_lifecycle(composed(), lifecycle, ACTIVE, strict=False),
         ),
     ]
+
+    # Realigning: `part_label` becomes a term by a decided map and `part` one
+    # tile; a partial map leaves its value undecided.
+    from alizarin.alizarin import apply_tile_transform, plan_realignment, undecided_values
+
+    requests = load("realign-request.json")
+
+    def plan(request):
+        return plan_realignment(json.dumps({"graph": [GRAPH]}), json.dumps(request))
+
+    out += [
+        ("plan_realignment", "realign:plan", lambda: plan(requests["decided"])),
+        (
+            "apply_tile_transform",
+            "realign:apply",
+            lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(plan(requests["decided"])["transform"])),
+        ),
+        (
+            "undecided_values",
+            "realign:undecided",
+            lambda: undecided_values(json.dumps(RESOURCE), json.dumps(plan(requests["partial"])["transform"])),
+        ),
+    ]
     return out
 
 

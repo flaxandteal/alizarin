@@ -131,12 +131,12 @@ fn text_becomes_a_term_by_a_map_the_caller_decides() {
     // A partial table: what's left is the caller's to decide
     let partial = plan(&graph, &[retype_status(vec![("dead", DECEASED)])]).unwrap();
     assert_ne!(partial.from_publication, partial.to_publication);
-    let undecided = undecided_values(&resource, &partial);
+    let undecided = undecided_values(&resource, &partial).unwrap();
     assert_eq!(
         undecided.get(&id(&graph, "status")),
         Some(&vec![text("leads the Brackenfolk")])
     );
-    let refused = apply_tile_transform(&resource, &partial, true).unwrap_err();
+    let refused = apply_tile_transform(&resource, &partial).unwrap_err();
     assert!(refused.contains("undecided"), "{refused}");
 
     // Decided: applied, and the resource now names the new model version
@@ -148,8 +148,8 @@ fn text_becomes_a_term_by_a_map_the_caller_decides() {
         ])],
     )
     .unwrap();
-    assert!(undecided_values(&resource, &full).is_empty());
-    let (after, report) = apply_tile_transform(&resource, &full, true).unwrap();
+    assert!(undecided_values(&resource, &full).unwrap().is_empty());
+    let (after, report) = apply_tile_transform(&resource, &full).unwrap();
     let status = after.tiles.as_ref().unwrap()[0].data[&id(&graph, "status")].clone();
     assert_eq!(status, json!(LEADER));
     assert_eq!(report.rules[0].values_mapped, 1);
@@ -166,15 +166,20 @@ fn a_transform_applies_only_to_its_model_version() {
 
     let mut other = resource(&graph, "dead");
     other.resourceinstance.graph_publication_id = Some("another-version".to_string());
-    assert!(apply_tile_transform(&other, &transform, false)
+    assert!(apply_tile_transform(&other, &transform)
         .unwrap_err()
         .contains("another-version"));
 
+    // No version named, as Arches exports have it: the caller's choice of
+    // transform states it
     let mut unversioned = resource(&graph, "dead");
     unversioned.resourceinstance.graph_publication_id = None;
-    assert!(apply_tile_transform(&unversioned, &transform, true).is_err());
-    let (_, report) = apply_tile_transform(&unversioned, &transform, false).unwrap();
+    let (after, report) = apply_tile_transform(&unversioned, &transform).unwrap();
     assert!(report.unversioned);
+    assert_eq!(
+        after.resourceinstance.graph_publication_id,
+        transform.to_publication
+    );
 }
 
 #[test]
@@ -199,7 +204,7 @@ fn delete_drops_and_collapse_keeps_one() {
         )],
     )
     .unwrap();
-    let (after, report) = apply_tile_transform(&resource, &delete, true).unwrap();
+    let (after, report) = apply_tile_transform(&resource, &delete).unwrap();
     assert!(tiles_of(&after, "aliases").is_empty());
     assert_eq!(tiles_of(&after, "status"), ["t-status"]);
     assert_eq!(
@@ -221,11 +226,25 @@ fn delete_drops_and_collapse_keeps_one() {
         )
         .unwrap()
     };
-    let (first, _) = apply_tile_transform(&resource, &collapse(CollapseKeep::First), true).unwrap();
+    let (first, _) = apply_tile_transform(&resource, &collapse(CollapseKeep::First)).unwrap();
     assert_eq!(tiles_of(&first, "aliases"), ["t-alias-0"]);
-    let (last, _) = apply_tile_transform(&resource, &collapse(CollapseKeep::Last), true).unwrap();
+    let (last, _) = apply_tile_transform(&resource, &collapse(CollapseKeep::Last)).unwrap();
     assert_eq!(tiles_of(&last, "aliases"), ["t-alias-1"]);
-    assert!(apply_tile_transform(&resource, &collapse(CollapseKeep::Refuse), true).is_err());
+    assert!(apply_tile_transform(&resource, &collapse(CollapseKeep::Refuse)).is_err());
+}
+
+#[test]
+fn a_resource_whose_tiles_arent_all_loaded_is_refused() {
+    // Lazily loaded: transforming the tiles in memory and stamping the new
+    // model version would leave the rest unrealigned
+    let graph = person();
+    let mut lazy = resource(&graph, "dead");
+    lazy.tiles_loaded = Some(false);
+    let transform = plan(&graph, &[retype_status(vec![("dead", DECEASED)])]).unwrap();
+    assert!(apply_tile_transform(&lazy, &transform)
+        .unwrap_err()
+        .contains("not loaded"));
+    assert!(undecided_values(&lazy, &transform).is_err());
 }
 
 #[test]
@@ -243,6 +262,6 @@ fn a_tile_whose_parent_is_in_another_layer_is_left_alone() {
         )],
     )
     .unwrap();
-    let (after, _) = apply_tile_transform(&layer, &delete, true).unwrap();
+    let (after, _) = apply_tile_transform(&layer, &delete).unwrap();
     assert_eq!(after.tiles.as_ref().unwrap().len(), 1);
 }

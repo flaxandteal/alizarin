@@ -4309,6 +4309,21 @@
         ]
       ]
     },
+    "apply_tile_transform": {
+      "wasm": "applyTileTransform",
+      "napi": "applyTileTransform",
+      "python": "apply_tile_transform",
+      "params": [
+        [
+          "resource_json",
+          false
+        ],
+        [
+          "transform_json",
+          false
+        ]
+      ]
+    },
     "batch_merge_resources": {
       "wasm": "batchMergeResources",
       "napi": "batchMergeResources",
@@ -5499,6 +5514,21 @@
         ]
       ]
     },
+    "plan_realignment": {
+      "wasm": "planRealignment",
+      "napi": "planRealignment",
+      "python": "plan_realignment",
+      "params": [
+        [
+          "graph",
+          false
+        ],
+        [
+          "request_json",
+          false
+        ]
+      ]
+    },
     "print_rscv_timings": {
       "wasm": "printRscvTimings",
       "napi": null,
@@ -5839,6 +5869,21 @@
         [
           "tile_namespace",
           true
+        ]
+      ]
+    },
+    "undecided_values": {
+      "wasm": "undecidedValues",
+      "napi": "undecidedValues",
+      "python": "undecided_values",
+      "params": [
+        [
+          "resource_json",
+          false
+        ],
+        [
+          "transform_json",
+          false
         ]
       ]
     },

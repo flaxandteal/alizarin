@@ -109,6 +109,52 @@ pub fn apply_mutations_with_extensions(
     .map_err(napi::Error::from_reason)
 }
 
+/// Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
+/// registered extension mutations: `{graph, transform}`, core's, as on WASM
+/// and Python.
+#[napi(js_name = "planRealignment")]
+pub fn plan_realignment(
+    graph: &NapiStaticGraph,
+    request_json: String,
+) -> Result<serde_json::Value> {
+    alizarin_core::mutation_abi::with_extension_mutations(|registry| {
+        alizarin_core::realign::plan_realignment_json(
+            &graph.inner,
+            &request_json,
+            None,
+            Some(registry),
+        )
+    })
+    .and_then(|planned| planned)
+    .and_then(|planned| serde_json::to_value(planned).map_err(|e| e.to_string()))
+    .map_err(napi::Error::from_reason)
+}
+
+/// Apply a realignment's transform to one resource (JSON): `{resource,
+/// report}`. Decides nothing. As on WASM and Python.
+#[napi(js_name = "applyTileTransform")]
+pub fn apply_tile_transform(
+    resource_json: String,
+    transform_json: String,
+) -> Result<serde_json::Value> {
+    alizarin_core::realign::apply_tile_transform_from_json(&resource_json, &transform_json)
+        .and_then(|done| serde_json::to_value(done).map_err(|e| e.to_string()))
+        .map_err(napi::Error::from_reason)
+}
+
+/// The distinct values, by node, a realignment's transform doesn't settle for
+/// one resource (JSON): what to decide before applying it. As on WASM and
+/// Python.
+#[napi(js_name = "undecidedValues")]
+pub fn undecided_values(
+    resource_json: String,
+    transform_json: String,
+) -> Result<serde_json::Value> {
+    alizarin_core::realign::undecided_values_from_json(&resource_json, &transform_json)
+        .and_then(|values| serde_json::to_value(values).map_err(|e| e.to_string()))
+        .map_err(napi::Error::from_reason)
+}
+
 /// Whether a derive provider is registered under `providerId`. As on WASM
 /// and Python.
 #[napi(js_name = "hasDeriveProvider")]

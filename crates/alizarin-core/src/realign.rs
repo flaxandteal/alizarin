@@ -301,10 +301,76 @@ pub fn plan_realignment(
     })
 }
 
+/// A realignment request as the bindings take it: the steps, and the options a
+/// mutation request takes (`strict_ontology`, `alias_clash`, ...)
+#[derive(Debug, Clone, Deserialize)]
+pub struct RealignRequest {
+    pub steps: Vec<RealignStep>,
+    #[serde(default)]
+    pub options: crate::graph_mutator::MutationRequestOptions,
+}
+
+/// [`plan_realignment`] at the JSON boundary: `request_json` is a
+/// [`RealignRequest`]; the result is the serialised [`Realignment`]
+/// (`{graph, transform}`). Each binding's `planRealignment` is this.
+pub fn plan_realignment_json(
+    graph: &StaticGraph,
+    request_json: &str,
+    validator: Option<std::sync::Arc<crate::ontology::OntologyValidator>>,
+    registry: Option<&ExtensionMutationRegistry>,
+) -> Result<Realignment, String> {
+    let request: RealignRequest = serde_json::from_str(request_json)
+        .map_err(|e| format!("Invalid realignment request: {e}"))?;
+    let options = MutatorOptions {
+        ontology_validator: validator,
+        ..request.options.into()
+    };
+    plan_realignment(graph, &request.steps, &options, registry).map_err(|e| e.to_string())
+}
+
+/// The resource after a transform, and what it did: the result of
+/// [`apply_tile_transform_from_json`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Transformed {
+    pub resource: StaticResource,
+    pub report: TransformReport,
+}
+
+/// [`apply_tile_transform`] at the JSON boundary (a resource and a transform)
+pub fn apply_tile_transform_from_json(
+    resource_json: &str,
+    transform_json: &str,
+) -> Result<Transformed, String> {
+    let (resource, transform) = parse_resource_and_transform(resource_json, transform_json)?;
+    apply_tile_transform(&resource, &transform)
+        .map(|(resource, report)| Transformed { resource, report })
+}
+
+/// [`undecided_values`] at the JSON boundary (a resource and a transform)
+pub fn undecided_values_from_json(
+    resource_json: &str,
+    transform_json: &str,
+) -> Result<BTreeMap<String, Vec<Value>>, String> {
+    let (resource, transform) = parse_resource_and_transform(resource_json, transform_json)?;
+    undecided_values(&resource, &transform)
+}
+
+fn parse_resource_and_transform(
+    resource_json: &str,
+    transform_json: &str,
+) -> Result<(StaticResource, TileTransform), String> {
+    let resource =
+        serde_json::from_str(resource_json).map_err(|e| format!("Invalid resource: {e}"))?;
+    let transform =
+        serde_json::from_str(transform_json).map_err(|e| format!("Invalid transform: {e}"))?;
+    Ok((resource, transform))
+}
+
 /// What applying a transform to one resource did, by rule (in order)
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct TransformReport {
-    /// The resource named no model version, so the guard couldn't check it
+    /// The resource named no model version, so it was taken to be on the
+    /// transform's
     pub unversioned: bool,
     pub rules: Vec<RuleReport>,
 }
@@ -316,34 +382,52 @@ pub struct RuleReport {
     pub values_mapped: usize,
 }
 
+/// A realignment acts on all of a resource's tiles or none: one whose tiles
+/// are fetched on demand (`tiles_loaded: false`) would be transformed in part
+/// and stamped with the new model version all the same.
+fn require_all_tiles(resource: &StaticResource) -> Result<(), String> {
+    if resource.tiles_loaded == Some(false) {
+        return Err(format!(
+            "resource {} has tiles not loaded (tiles_loaded: false): load all its tiles before realigning it",
+            resource.resourceinstance.resourceinstanceid
+        ));
+    }
+    Ok(())
+}
+
 /// Per node, the distinct values `transform`'s rules don't settle for this
-/// resource: what the caller decides (into the rules) before applying.
+/// resource: what the caller decides (into the rules) before applying. An
+/// error for a resource whose tiles aren't all loaded, as for applying.
 pub fn undecided_values(
     resource: &StaticResource,
     transform: &TileTransform,
-) -> BTreeMap<String, Vec<Value>> {
+) -> Result<BTreeMap<String, Vec<Value>>, String> {
+    require_all_tiles(resource)?;
     let mut undecided: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
     let tiles = resource.tiles.clone().unwrap_or_default();
     // Undecided values are collected, not errors; a Collapse that would refuse
     // doesn't stop the listing
     let _ = run(tiles, transform, Some(&mut undecided));
-    undecided
+    Ok(undecided
         .into_iter()
         .map(|(node, values)| (node, values.into_values().collect()))
-        .collect()
+        .collect())
 }
 
 /// Apply `transform` to one resource (or one layer of one): its tiles after,
-/// and the report. Decides nothing: a value a `Map` doesn't list, or a
+/// and the report. All its tiles must be loaded (`tiles_loaded` not `false`):
+/// a partly loaded resource is refused, not half transformed. Decides
+/// nothing: a value a `Map` doesn't list, or a
 /// `Collapse` that refuses, is an error. A resource written against another
 /// version of the model (`graph_publication_id` not the transform's
-/// `from_publication`) is refused; one that names no version is refused when
-/// `strict`, and reported otherwise. The result names `to_publication`.
+/// `from_publication`) is refused. One that names no version, as in Arches'
+/// exports, is taken to be on the version the caller chose the transform for,
+/// and reported. The result names `to_publication`.
 pub fn apply_tile_transform(
     resource: &StaticResource,
     transform: &TileTransform,
-    strict: bool,
 ) -> Result<(StaticResource, TransformReport), String> {
+    require_all_tiles(resource)?;
     let id = &resource.resourceinstance.resourceinstanceid;
     let unversioned = match (
         &resource.resourceinstance.graph_publication_id,
@@ -352,11 +436,6 @@ pub fn apply_tile_transform(
         (Some(have), Some(from)) if have != from => {
             return Err(format!(
                 "resource {id} was written against model version {have}, not {from}: this transform is for another version"
-            ))
-        }
-        (None, Some(_)) if strict => {
-            return Err(format!(
-                "resource {id} names no model version (graph_publication_id), so it can't be checked against this transform"
             ))
         }
         (None, Some(_)) => true,

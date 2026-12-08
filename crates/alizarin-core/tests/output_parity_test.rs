@@ -16,6 +16,9 @@
 use alizarin_core::graph::{
     compose_resource_layers_from_json, lifecycle_state_from_json, transition_from_json,
 };
+use alizarin_core::realign::{
+    apply_tile_transform_from_json, plan_realignment_json, undecided_values_from_json,
+};
 use alizarin_core::{
     batch_tiles_to_trees_from_json, cards_to_tree_from_json, tiles_to_tree_from_json, GraphWrapper,
     StaticPublication, StaticResource, StaticTile, StaticTranslatableString,
@@ -855,6 +858,30 @@ fn outputs() -> BTreeMap<String, String> {
     put(
         "lifecycle:transition:resolve".into(),
         canonical(&transition_from_json(&composed_json, &lifecycle, ACTIVE, false).unwrap()),
+    );
+
+    // Realigning: `part_label` becomes a term by a decided map and `part` one
+    // tile; a partial map leaves its value undecided.
+    let requests: serde_json::Value = serde_json::from_str(&read("realign-request.json")).unwrap();
+    let realigned =
+        plan_realignment_json(&graph, &requests["decided"].to_string(), None, None).unwrap();
+    put("realign:plan".into(), canonical(&realigned));
+    let transform = serde_json::to_string(&realigned.transform).unwrap();
+    put(
+        "realign:apply".into(),
+        canonical(&apply_tile_transform_from_json(&resource_json, &transform).unwrap()),
+    );
+    let partial =
+        plan_realignment_json(&graph, &requests["partial"].to_string(), None, None).unwrap();
+    put(
+        "realign:undecided".into(),
+        canonical(
+            &undecided_values_from_json(
+                &resource_json,
+                &serde_json::to_string(&partial.transform).unwrap(),
+            )
+            .unwrap(),
+        ),
     );
 
     // A translatable string with several languages: the key order must not

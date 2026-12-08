@@ -308,6 +308,43 @@ pub fn apply_mutations_with_extensions(
         .map_err(|e| JsError::new(&e))
 }
 
+/// Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
+/// registered extension mutations: `{graph, transform}`, core's, as on NAPI
+/// and Python.
+#[wasm_bindgen(js_name = planRealignment)]
+pub fn plan_realignment(graph: &StaticGraph, request_json: &str) -> Result<JsValue, JsError> {
+    let core_graph: &CoreStaticGraph = graph;
+    let registry = build_mutation_registry();
+    let planned = alizarin_core::realign::plan_realignment_json(
+        core_graph,
+        request_json,
+        None,
+        Some(&registry),
+    )
+    .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&planned).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// Apply a realignment's transform to one resource (JSON): `{resource,
+/// report}`. Decides nothing. As on NAPI and Python.
+#[wasm_bindgen(js_name = applyTileTransform)]
+pub fn apply_tile_transform(resource_json: &str, transform_json: &str) -> Result<JsValue, JsError> {
+    let done =
+        alizarin_core::realign::apply_tile_transform_from_json(resource_json, transform_json)
+            .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&done).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// The distinct values, by node, a realignment's transform doesn't settle for
+/// one resource (JSON): what to decide before applying it. As on NAPI and
+/// Python.
+#[wasm_bindgen(js_name = undecidedValues)]
+pub fn undecided_values(resource_json: &str, transform_json: &str) -> Result<JsValue, JsError> {
+    let values = alizarin_core::realign::undecided_values_from_json(resource_json, transform_json)
+        .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&values).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// Apply mutations that may create a new graph.
 ///
 /// If `graph` is null/undefined, the first mutation must be CreateGraph which

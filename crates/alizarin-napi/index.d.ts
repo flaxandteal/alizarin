@@ -101,6 +101,23 @@ export declare function getRegisteredExtensionMutations(): Array<string>
  */
 export declare function applyMutationsWithExtensions(graph: NapiStaticGraph, mutationsJson: string): NapiStaticGraph
 /**
+ * Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
+ * registered extension mutations: `{graph, transform}`, core's, as on WASM
+ * and Python.
+ */
+export declare function planRealignment(graph: NapiStaticGraph, requestJson: string): any
+/**
+ * Apply a realignment's transform to one resource (JSON): `{resource,
+ * report}`. Decides nothing. As on WASM and Python.
+ */
+export declare function applyTileTransform(resourceJson: string, transformJson: string): any
+/**
+ * The distinct values, by node, a realignment's transform doesn't settle for
+ * one resource (JSON): what to decide before applying it. As on WASM and
+ * Python.
+ */
+export declare function undecidedValues(resourceJson: string, transformJson: string): any
+/**
  * Whether a derive provider is registered under `providerId`. As on WASM
  * and Python.
  */
