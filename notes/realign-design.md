@@ -68,12 +68,11 @@ pub fn undecided_values(
 
 /// Apply to one resource (or one layer of it): the resource after, naming the
 /// new model version, and the report. Decides nothing: an undecided value is
-/// an error. Refuses a resource written against another model version, and,
-/// when strict, one that names none
+/// an error. Refuses a resource written against another model version; one
+/// that names none is taken to be on the transform's, and reported
 pub fn apply_tile_transform(
     resource: &StaticResource,
     transform: &TileTransform,
-    strict: bool,
 ) -> Result<(StaticResource, TransformReport), String>;
 ```
 
@@ -201,15 +200,17 @@ A realignment changes one version of a model, so a `TileTransform` carries
 its `from` and `to` publication ids (a model's publication id derives from its
 content, so it changes whenever the model does; decided 7 Dec 2026, it had
 derived from the graph id alone), and `apply` refuses a resource whose
-`graph_publication_id` isn't `from` (reports it, lenient), and sets `to` on
-those it applies to. A transform made for one version can't move the values of
-data written against another. Which layers get which transforms, and when, is
+`graph_publication_id` names a version other than `from`, and sets `to` on
+those it applies to. A resource that names no version (Arches' exports carry
+null) is taken to be on `from`, the caller having chosen the transform for it,
+and reported as unversioned (decided 8 Dec 2026). A transform made for one
+version can't move the values of data written against another. Which layers get which transforms, and when, is
 the caller's (RM's journal).
 
-Composing a resource whose layers are on different publications of its model
-is an error under strict, and a warning otherwise, as composing under two
-models already is (decided 6 Dec 2026): it catches a layer that wasn't
-realigned.
+Layers aren't compared with each other by publication (a guard that did so
+was withdrawn on 8 Dec 2026): a layer's version comes from the layer, and
+overlay graphs have their own publications, so layers on different ids can be
+correct. A layer is checked against its own graph instead (2.1, below).
 
 ### Data layers
 
@@ -317,6 +318,83 @@ place, keeping its id. alizarin does the same:
   `Map` between the two, decided by whoever merges them.
 - `RefreshLabels` rewrites the label copies in clm reference tiles.
 
+## Realigning in place: a layer with steps (deferred to 2.1)
+
+Phase 1 migrates a store in one pass: each resource is loaded whole,
+transformed, and written out. This section is for reading an old store through
+the new model without migrating it first. It is a bigger change in how layers
+behave than an alpha should carry, so it waits for a minor version (decided 8
+Dec 2026).
+
+### The shape
+
+A layer declares its graphs, one per graph id, so the version of every
+resource in it is implied by the layer and not read from the resource (Arches
+exports carry `graph_publication_id` as null, and Arches restamps it on save).
+A layer can then gain realign steps:
+
+- its graph in memory is the declared graph with the steps applied
+  (`plan_realignment`, one transform per step, so a step added later only
+  transforms tiles already loaded by that step);
+- tiles are transformed as they enter a resource, before anything reads them.
+  This happens where core takes tiles into a resource, which every binding
+  goes through, not in a `TileSource` wrapper (JS sources fetch through their
+  own callbacks and would miss it);
+- edits are made in the new shape, in the same layer, and stay in memory;
+- how the stack is built is the caller's.
+
+Neither the tile schema nor `trees_to_tiles` changes.
+
+### Writing out and compacting
+
+A layer with steps can't be written back to its own store: its data would no
+longer match its declared graph, and a commit's delta is per tile, so one
+resource would mix shapes. Leaving the layer goes one way only:
+
+1. **Writeout** (the caller's, RM's): every resource through the layer, out
+   whole to a new store, strictly.
+2. **Compaction** (`compact(new_source)`): one call that points the layer at
+   the new store and makes the mutated graph its declared graph, clearing the
+   steps. Taking the source as an argument means compaction can't happen
+   before the swap, which would read old-shape tiles without the steps.
+
+A model's publication id is its content hash, so a transformed resource is
+stamped with the mutated graph's id before compaction: the id compaction will
+declare. Nothing is restamped.
+
+### Guards against misuse
+
+1. **A resource taken out of the layer and written to the old store** (through
+   the ORM, then `trees_to_tiles` or an export) bypasses the layer. The stamp
+   survives every JSON boundary, so the guard goes on writes: core gives a
+   check that a resource is on a graph's publication, and a store's writer
+   refuses mismatches. A resource created in the layer is stamped too, and an
+   edit never clears a stamp. A null stamp is refused when strict.
+2. **Exports from the layer**, and its row sinks, are refused while it has
+   steps, as is a commit's delta. The writeout is the one way out.
+3. **Strict by default** for a layer with steps; the writeout is always
+   strict. A value dropped at fetch is still in the old store, but one dropped
+   in the writeout is lost.
+4. **Edits lost to a reload.** The layer keeps the ids of resources with
+   unwritten edits. Reloading one from the source is an error, not an
+   overwrite, and compaction refuses while any are unwritten.
+5. **Stale view models.** Each step bumps the layer's generation. Access
+   through a wrapper made before that throws, as an un-awaited AttrPromise
+   does.
+6. **The layer rule** (one graph per graph id) is checked when the layer is
+   built. Steps are only accepted through the layer, so they are always
+   planned against its declared graph.
+
+The caller still owns two things alizarin can't see: a writeout that stopped
+partway (alizarin doesn't know every id a lazy store holds), and other writers
+to the old store during the window.
+
+### Lazy loading
+
+`Map` and `Drop` act tile by tile. `Collapse` needs a group's sibling tiles,
+which a per-nodegroup fetch returns together. `Move` and `Merge` (phase 2) span
+groups, so a layer with either loads each resource whole.
+
 ## What RM can rely on once this lands
 
 - The form: `RealignStep` and `TileTransform` as above, serialised JSON,
@@ -342,6 +420,8 @@ place, keeping its id. alizarin does the same:
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
 4. Extension conversions (the handler's kinds, an ABI bump).
+5. (2.1) A layer with steps, the writeout and compaction, and the guards
+   above.
 
 Not planned: rules that combine or split fields (two dates into one range, a
 name into given and family parts). Several values in, several out: a
