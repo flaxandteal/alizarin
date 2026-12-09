@@ -204,7 +204,12 @@ derived from the graph id alone), and `apply` refuses a resource whose
 those it applies to. A resource that names no version (Arches' exports carry
 null) is taken to be on `from`, the caller having chosen the transform for it,
 and reported as unversioned (decided 8 Dec 2026). A transform made for one
-version can't move the values of data written against another. Which layers get which transforms, and when, is
+version can't move the values of data written against another.
+
+alizarin stamps a resource when it writes one (tree to tiles, the business
+data CSV loader) with its graph's publication id, as Arches stamps on save;
+never when it reads one, which would label old-shape data as current (decided
+8 Dec 2026). Which layers get which transforms, and when, is
 the caller's (RM's journal).
 
 Layers aren't compared with each other by publication (a guard that did so
@@ -368,8 +373,9 @@ declare. Nothing is restamped.
    the ORM, then `trees_to_tiles` or an export) bypasses the layer. The stamp
    survives every JSON boundary, so the guard goes on writes: core gives a
    check that a resource is on a graph's publication, and a store's writer
-   refuses mismatches. A resource created in the layer is stamped too, and an
-   edit never clears a stamp. A null stamp is refused when strict.
+   refuses mismatches. alizarin's write paths already stamp (above); a
+   resource created through the ORM in the layer must be too, and an edit
+   never clears a stamp. A null stamp is refused when strict.
 2. **Exports from the layer**, and its row sinks, are refused while it has
    steps, as is a commit's delta. The writeout is the one way out.
 3. **Strict by default** for a layer with steps; the writeout is always

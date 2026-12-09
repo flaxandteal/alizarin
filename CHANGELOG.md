@@ -15,6 +15,13 @@ entries is tracked in `PARITY-RESEARCH.md`.
   (`graph_publication_id`), what realignment checks. Still deterministic: the
   same model gives the same id. Every built model's publication id changes
   once; snapshots that pin one (golden `csv:graph`, Rós Madair's) are re-taken.
+- **Breaking (output).** A resource alizarin writes names the version of the
+  model it was written against, as Arches stamps a resource on save:
+  `treeToTiles` / `tree_to_tiles` (and their batch forms) and the business
+  data CSV loader set `resourceinstance.graph_publication_id` to the graph's
+  publication id. It was left out. Reading is unchanged: a resource keeps the
+  stamp it has, null included. Arches' importer ignores the field and sets its
+  own on save.
 
 ### Performance
 - A validated graph build shares its ontology validator instead of copying

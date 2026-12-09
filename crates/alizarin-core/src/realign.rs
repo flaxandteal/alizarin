@@ -128,15 +128,6 @@ impl std::fmt::Display for RealignError {
 
 impl std::error::Error for RealignError {}
 
-fn publication_id(graph: &StaticGraph) -> Option<String> {
-    graph
-        .publication
-        .as_ref()?
-        .get("publicationid")?
-        .as_str()
-        .map(str::to_string)
-}
-
 fn find_node<'a>(
     graph: &'a StaticGraph,
     alias_or_id: &str,
@@ -182,7 +173,7 @@ pub fn plan_realignment(
     options: &MutatorOptions,
     registry: Option<&ExtensionMutationRegistry>,
 ) -> Result<Realignment, RealignError> {
-    let from_publication = publication_id(graph);
+    let from_publication = graph.publication_id();
     let mut current = graph.clone();
     let mut rules = Vec::new();
 
@@ -294,7 +285,7 @@ pub fn plan_realignment(
     Ok(Realignment {
         transform: TileTransform {
             from_publication,
-            to_publication: publication_id(&current),
+            to_publication: current.publication_id(),
             rules,
         },
         graph: current,

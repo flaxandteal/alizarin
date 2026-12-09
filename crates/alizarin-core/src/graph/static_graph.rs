@@ -144,6 +144,16 @@ pub(crate) fn node_config_values(nodes: &[StaticNode]) -> HashMap<String, serde_
 }
 
 impl StaticGraph {
+    /// This version of the model: its publication's id, which a resource
+    /// written against it carries as `graph_publication_id`
+    pub fn publication_id(&self) -> Option<String> {
+        self.publication
+            .as_ref()?
+            .get("publicationid")?
+            .as_str()
+            .map(str::to_string)
+    }
+
     /// Load a graph from a JSON string
     /// Handles both direct graph objects and wrapped format: {"graph": [...]}
     pub fn from_json_string(json_str: &str) -> Result<StaticGraph, String> {

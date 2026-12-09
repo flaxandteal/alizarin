@@ -1162,7 +1162,9 @@ fn single_tree_to_resource(
             publication_id: None,
             principaluser_id: None,
             legacyid,
-            graph_publication_id: None,
+            // Written against this version of the model, as Arches stamps a
+            // resource on save
+            graph_publication_id: graph.publication_id(),
             createdtime: None,
             lastmodified: None,
             resource_instance_lifecycle_state_id: None,

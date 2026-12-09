@@ -982,7 +982,9 @@ pub fn build_resources_from_business_csv_with_context(
                 descriptors: StaticResourceDescriptors::default(),
                 publication_id: None,
                 principaluser_id: None,
-                graph_publication_id: None,
+                // Written against this version of the model, as Arches
+                // stamps a resource on save
+                graph_publication_id: graph.publication_id(),
                 createdtime: None,
                 lastmodified: None,
                 resource_instance_lifecycle_state_id: None,
