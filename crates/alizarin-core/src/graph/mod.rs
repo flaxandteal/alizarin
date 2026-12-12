@@ -88,8 +88,8 @@ pub use resources::{
 };
 pub use static_graph::{GraphWrapper, StaticGraph};
 pub use tile::{
-    allocate_multi_tile_id, canonical_tile_id, multi_tile_id, tile_namespace, StaticTile,
-    TILE_NAMESPACE_URI,
+    allocate_multi_tile_id, canonical_tile_id, multi_tile_id, new_tile_id, tile_namespace,
+    StaticTile, TILE_NAMESPACE_URI,
 };
 
 /// Datatypes that represent iterable/list values

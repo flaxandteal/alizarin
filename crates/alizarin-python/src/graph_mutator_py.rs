@@ -204,21 +204,28 @@ fn plan_realignment(
 /// the transform doesn't settle is an error.
 ///
 /// Args:
-///     resource_json: The resource as JSON string
+///     resource_json: The resource (or one layer of it) as JSON string
 ///     transform_json: The transform, from `plan_realignment`, as JSON string
+///     context_json: The resource's other tiles, read only, as a JSON array
+///         string, when applying to one layer
 ///
 /// Returns:
 ///     `{resource, report}` (core's, as on WASM and NAPI)
 #[pyfunction]
+#[pyo3(signature = (resource_json, transform_json, context_json=None))]
 fn apply_tile_transform(
     py: Python,
     resource_json: &str,
     transform_json: &str,
+    context_json: Option<&str>,
 ) -> PyResult<PyObject> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
-    let done =
-        alizarin_core::realign::apply_tile_transform_from_json(resource_json, transform_json)
-            .map_err(value_error)?;
+    let done = alizarin_core::realign::apply_tile_transform_from_json(
+        resource_json,
+        transform_json,
+        context_json,
+    )
+    .map_err(value_error)?;
     pythonize::pythonize(py, &done).map_err(|e| value_error(e.to_string()))
 }
 

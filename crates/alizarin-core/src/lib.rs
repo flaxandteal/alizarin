@@ -86,6 +86,7 @@ pub use graph::{
     merge_resources,
     merge_resources_from_json,
     multi_tile_id,
+    new_tile_id,
     parse_resources_from_json_str,
     // Graph pruning
     prune_graph,

@@ -32,6 +32,35 @@
     ],
     "options": {"published_time": "2026-01-01T00:00:00"}
   },
+  "move": {
+    "steps": [
+      {
+        "Graph": {
+          "mutation": {
+            "AddNode": {
+              "parent_alias": "parity", "alias": "place", "name": "Place", "cardinality": "n",
+              "datatype": "semantic", "ontology_class": null, "parent_property": "",
+              "description": null, "config": null, "options": {}
+            }
+          },
+          "data": null
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"MoveNode": {"node_id": "name", "parent_id": "place", "parent_property": ""}},
+          "data": {"Move": {"node": "name", "placement": "ParentTile"}}
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"MoveNode": {"node_id": "part_label", "parent_id": "place", "parent_property": ""}},
+          "data": {"Move": {"node": "part_label", "placement": "NewTile"}}
+        }
+      }
+    ],
+    "options": {"published_time": "2026-01-01T00:00:00"}
+  },
   "partial": {
     "steps": [
       {

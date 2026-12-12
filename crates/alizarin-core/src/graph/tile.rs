@@ -168,6 +168,27 @@ pub fn allocate_multi_tile_id(
     }
 }
 
+/// The id a new tile of `nodegroup_id` gets under `parent_tileid`, as every
+/// writer numbers tiles: a single-valued group's [`canonical_tile_id`], so
+/// there is one place it can be; a multi-valued group's first free
+/// [`multi_tile_id`] slot at `start` or above (see
+/// [`allocate_multi_tile_id`]). The ORM's `add_tile` and realignment's
+/// `Move` make tiles with it.
+pub fn new_tile_id(
+    resource_id: &str,
+    nodegroup_id: &str,
+    parent_tileid: Option<&str>,
+    single: bool,
+    start: u32,
+    is_taken: impl Fn(&str) -> bool,
+) -> String {
+    if single {
+        canonical_tile_id(resource_id, nodegroup_id, parent_tileid)
+    } else {
+        allocate_multi_tile_id(None, resource_id, nodegroup_id, start, is_taken).0
+    }
+}
+
 /// Defined in the extension API, so an extension's derive provider needs no
 /// core to build one.
 pub use alizarin_extension_api::StaticTile;

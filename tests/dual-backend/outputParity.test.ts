@@ -691,6 +691,19 @@ function routes(): [string, string, () => any][] {
     "realign:apply",
     () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.decided).transform)),
   ]);
+  // A move: `name`'s group under a new `place` group (renumbered), and
+  // `part_label`'s values into new `place` tiles
+  out.push(["planRealignment(move)", "realign:move:plan", () => plan(requests.move).transform]);
+  out.push([
+    "applyTileTransform(move)",
+    "realign:move:apply",
+    () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.move).transform)),
+  ]);
+  out.push([
+    "applyTileTransform(move, empty context)",
+    "realign:move:apply",
+    () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.move).transform), "[]"),
+  ]);
   out.push([
     "undecidedValues",
     "realign:undecided",

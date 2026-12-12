@@ -968,7 +968,7 @@ pub fn build_resources_from_business_csv_with_context(
         // parenttile_id of their children. Mirrors json_conversion::tree_to_tiles.
         crate::json_conversion::assign_canonical_tile_ids(
             &mut tiles,
-            graph,
+            crate::json_conversion::cardinality_one(graph),
             &resourceinstanceid,
             crate::json_conversion::MultiTileIds::Keep,
         );

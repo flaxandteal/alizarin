@@ -230,24 +230,25 @@ impl ResourceEdit {
         self.check_loaded(&nodegroup_id)?;
         let parent = self.check_parent(&nodegroup_id, parent_tile_id, model)?;
 
-        let id = if is_single(&nodegroup_id, model) {
-            if self.slot_tile(&nodegroup_id, parent.as_deref()).is_some() {
-                return Err(format!(
-                    "{alias} is single-valued and already has a tile here: set its values"
-                ));
-            }
-            crate::canonical_tile_id(&self.resource_id, &nodegroup_id, parent.as_deref())
-        } else {
-            let siblings = self
-                .tiles
-                .values()
-                .filter(|t| t.nodegroup_id == nodegroup_id)
-                .count() as u32;
-            crate::allocate_multi_tile_id(None, &self.resource_id, &nodegroup_id, siblings, |id| {
-                self.tiles.contains_key(id) || self.original.contains_key(id)
-            })
-            .0
-        };
+        let single = is_single(&nodegroup_id, model);
+        if single && self.slot_tile(&nodegroup_id, parent.as_deref()).is_some() {
+            return Err(format!(
+                "{alias} is single-valued and already has a tile here: set its values"
+            ));
+        }
+        let siblings = self
+            .tiles
+            .values()
+            .filter(|t| t.nodegroup_id == nodegroup_id)
+            .count() as u32;
+        let id = crate::new_tile_id(
+            &self.resource_id,
+            &nodegroup_id,
+            parent.as_deref(),
+            single,
+            siblings,
+            |id| self.tiles.contains_key(id) || self.original.contains_key(id),
+        );
         let sortorder = self
             .tiles
             .values()

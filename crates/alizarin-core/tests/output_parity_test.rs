@@ -870,7 +870,22 @@ fn outputs() -> BTreeMap<String, String> {
     let transform = serde_json::to_string(&realigned.transform).unwrap();
     put(
         "realign:apply".into(),
-        canonical(&apply_tile_transform_from_json(&resource_json, &transform).unwrap()),
+        canonical(&apply_tile_transform_from_json(&resource_json, &transform, None).unwrap()),
+    );
+    // A move: `name`'s group under a new `place` group (renumbered), and
+    // `part_label`'s values into new `place` tiles
+    let moved = plan_realignment_json(&graph, &requests["move"].to_string(), None, None).unwrap();
+    put("realign:move:plan".into(), canonical(&moved.transform));
+    put(
+        "realign:move:apply".into(),
+        canonical(
+            &apply_tile_transform_from_json(
+                &resource_json,
+                &serde_json::to_string(&moved.transform).unwrap(),
+                None,
+            )
+            .unwrap(),
+        ),
     );
     let partial =
         plan_realignment_json(&graph, &requests["partial"].to_string(), None, None).unwrap();

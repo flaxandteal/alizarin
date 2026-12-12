@@ -325,13 +325,21 @@ pub fn plan_realignment(graph: &StaticGraph, request_json: &str) -> Result<JsVal
     crate::js_json::to_value(&planned).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// Apply a realignment's transform to one resource (JSON): `{resource,
-/// report}`. Decides nothing. As on NAPI and Python.
+/// Apply a realignment's transform to one resource (JSON), or one layer of
+/// it with `contextJson` (a JSON array of the resource's other tiles, read
+/// only): `{resource, report}`. Decides nothing. As on NAPI and Python.
 #[wasm_bindgen(js_name = applyTileTransform)]
-pub fn apply_tile_transform(resource_json: &str, transform_json: &str) -> Result<JsValue, JsError> {
-    let done =
-        alizarin_core::realign::apply_tile_transform_from_json(resource_json, transform_json)
-            .map_err(|e| JsError::new(&e))?;
+pub fn apply_tile_transform(
+    resource_json: &str,
+    transform_json: &str,
+    context_json: Option<String>,
+) -> Result<JsValue, JsError> {
+    let done = alizarin_core::realign::apply_tile_transform_from_json(
+        resource_json,
+        transform_json,
+        context_json.as_deref(),
+    )
+    .map_err(|e| JsError::new(&e))?;
     crate::js_json::to_value(&done).map_err(|e| JsError::new(&e.to_string()))
 }
 

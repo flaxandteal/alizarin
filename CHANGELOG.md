@@ -20,6 +20,27 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `ontology_validator` keyword on Python's `apply_mutations_with_extensions`
   and `plan_realignment`. Core's `apply_mutations_from_json_validated` was
   core-only.
+- Realignment phase 2, moving (`notes/realign-design.md`, "Moving between
+  groups"; Ros Madair's realign hand-off, item 2). A `MoveNode` mutation:
+  a node and its subtree under another parent, keeping its id, its link
+  checked as `AddNode`'s. A value node joins its new parent's group (its
+  widgets go to that group's card); a group's root takes its group. A
+  `MoveNode` that changes a node's group needs a `Move { node, placement }`
+  rule (`ParentTile` or `NewTile`), and the transform moves the values, or
+  re-parents the group's tiles. Tiles it makes are numbered as every writer
+  numbers them; a single-valued tile that moves to a new parent is
+  renumbered, with the single-valued tiles under it, and the report lists
+  each rename (`tiles_renamed`). `applyTileTransform` / `apply_tile_transform`
+  take an optional third argument, the resource's other layers' tiles, read
+  only. On WASM, NAPI and Python.
+- `new_tile_id` in core: the id a new tile gets (single-valued groups'
+  canonical id, multi-valued ones' first free slot), shared by the ORM's
+  `add_tile` and the `Move` rule.
+
+### Changed
+- **(output)** The realignment report's per-rule counts gain
+  `values_moved`, `tiles_created`, `tiles_reparented` and `tiles_renamed`
+  (zero or empty where a rule has none).
 
 ## 2.0.0-alpha.155
 

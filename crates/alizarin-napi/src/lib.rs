@@ -131,16 +131,22 @@ pub fn plan_realignment(
     .map_err(napi::Error::from_reason)
 }
 
-/// Apply a realignment's transform to one resource (JSON): `{resource,
-/// report}`. Decides nothing. As on WASM and Python.
+/// Apply a realignment's transform to one resource (JSON), or one layer of
+/// it with `contextJson` (a JSON array of the resource's other tiles, read
+/// only): `{resource, report}`. Decides nothing. As on WASM and Python.
 #[napi(js_name = "applyTileTransform")]
 pub fn apply_tile_transform(
     resource_json: String,
     transform_json: String,
+    context_json: Option<String>,
 ) -> Result<serde_json::Value> {
-    alizarin_core::realign::apply_tile_transform_from_json(&resource_json, &transform_json)
-        .and_then(|done| serde_json::to_value(done).map_err(|e| e.to_string()))
-        .map_err(napi::Error::from_reason)
+    alizarin_core::realign::apply_tile_transform_from_json(
+        &resource_json,
+        &transform_json,
+        context_json.as_deref(),
+    )
+    .and_then(|done| serde_json::to_value(done).map_err(|e| e.to_string()))
+    .map_err(napi::Error::from_reason)
 }
 
 /// The distinct values, by node, a realignment's transform doesn't settle for

@@ -1428,6 +1428,18 @@ pub struct ChangeCardinalityParams {
     pub cardinality: Cardinality,
 }
 
+/// Parameters for moving a node, and everything under it, under another
+/// parent. The node keeps its id.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MoveNodeParams {
+    /// Node ID or alias of the node to move
+    pub node_id: String,
+    /// Node ID or alias of its new parent: a semantic node, not beneath it
+    pub parent_id: String,
+    /// The property from the new parent to the node
+    pub parent_property: String,
+}
+
 /// Parameters for creating a new graph from scratch
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateGraphParams {
@@ -1745,6 +1757,8 @@ pub enum GraphMutation {
     UpdateNode(UpdateNodeParams),
     ChangeNodeType(ChangeNodeTypeParams),
     ChangeCardinality(ChangeCardinalityParams),
+    /// Move a node and its subtree under another parent, keeping its id
+    MoveNode(MoveNodeParams),
     RenameNode(RenameNodeParams),
     /// Rename/update a card's display name and description
     RenameCard(RenameCardParams),
@@ -1791,6 +1805,7 @@ impl GraphMutation {
             GraphMutation::UpdateNode(_) => MutationConformance::BranchConformant,
             GraphMutation::ChangeNodeType(_) => MutationConformance::BranchConformant,
             GraphMutation::ChangeCardinality(_) => MutationConformance::BranchConformant,
+            GraphMutation::MoveNode(_) => MutationConformance::BranchConformant,
             GraphMutation::RenameNode(_) => MutationConformance::AlwaysConformant,
             GraphMutation::RenameCard(_) => MutationConformance::AlwaysConformant,
             GraphMutation::RealignCardFromNode(_) => MutationConformance::AlwaysConformant,
@@ -2321,6 +2336,7 @@ fn apply_mutation_unwatched(
         GraphMutation::UpdateNode(params) => apply_update_node(graph, params, options),
         GraphMutation::ChangeNodeType(params) => apply_change_node_type(graph, params, options),
         GraphMutation::ChangeCardinality(params) => apply_change_cardinality(graph, params),
+        GraphMutation::MoveNode(params) => apply_move_node(graph, params, options),
         GraphMutation::RenameNode(params) => apply_rename_node(graph, params),
         GraphMutation::RenameCard(params) => apply_rename_card(graph, params),
         GraphMutation::RealignCardFromNode(params) => apply_realign_card_from_node(graph, params),
@@ -3384,18 +3400,8 @@ fn apply_delete_node(
 
     let root_id = node.nodeid.clone();
 
-    // Cascade: collect all descendant nodes by traversing edges
-    let mut nodes_to_delete = vec![root_id.clone()];
-    let mut i = 0;
-    while i < nodes_to_delete.len() {
-        let current = &nodes_to_delete[i].clone();
-        for edge in &graph.edges {
-            if edge.domainnode_id == *current && !nodes_to_delete.contains(&edge.rangenode_id) {
-                nodes_to_delete.push(edge.rangenode_id.clone());
-            }
-        }
-        i += 1;
-    }
+    // Cascade: the node and all its descendants
+    let nodes_to_delete = subtree_ids(graph, &root_id);
 
     // Check none of the cascaded descendants is a root node
     for nid in &nodes_to_delete {
@@ -3793,6 +3799,153 @@ fn apply_change_cardinality(
 
     nodegroup_mut.cardinality = Some(params.cardinality.as_str().to_string());
 
+    Ok(())
+}
+
+/// A node and everything under it, by id, each once, from the edges (so it
+/// holds mid-mutation, with indices stale): deleting, moving and realigning
+/// a node take the same subtree
+pub(crate) fn subtree_ids(graph: &StaticGraph, root: &str) -> Vec<String> {
+    let mut out = vec![root.to_string()];
+    let mut i = 0;
+    while i < out.len() {
+        let parent = out[i].clone();
+        for edge in graph.edges.iter().filter(|e| e.domainnode_id == parent) {
+            if !out.contains(&edge.rangenode_id) {
+                out.push(edge.rangenode_id.clone());
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Move a node and its subtree under another parent, checked as `AddNode`
+/// checks a new node's link. The node keeps its id.
+///
+/// - A group's root takes its group with it: the nodegroup hangs from the new
+///   parent's group (none, under the graph's root).
+/// - A value node moving into another group takes the part of its subtree in
+///   its old group into the new parent's group; groups nested under it hang
+///   from the new group, and its widgets go to that group's card (or are
+///   removed, if the group has none). A value node can't move under the
+///   graph's root, which has no group: add a group and move it there.
+///
+/// Where the data under it goes is the realignment's `Move` rule.
+fn apply_move_node(
+    graph: &mut StaticGraph,
+    params: MoveNodeParams,
+    options: &MutatorOptions,
+) -> Result<(), MutationError> {
+    let find = |graph: &StaticGraph, key: &str| {
+        graph
+            .find_node_by_alias(key)
+            .or_else(|| graph.nodes.iter().find(|n| n.nodeid == key))
+            .cloned()
+            .ok_or_else(|| MutationError::NodeNotFound(key.to_string()))
+    };
+    let node = find(graph, &params.node_id)?;
+    let parent = find(graph, &params.parent_id)?;
+    let name = |n: &StaticNode| n.alias.clone().unwrap_or_else(|| n.nodeid.clone());
+    if node.istopnode {
+        return Err(MutationError::Other(
+            "The root node can't be moved".to_string(),
+        ));
+    }
+    let moved = subtree_ids(graph, &node.nodeid);
+    if moved.contains(&parent.nodeid) {
+        return Err(MutationError::Other(format!(
+            "Node '{}' can't move under '{}', which is beneath it",
+            name(&node),
+            name(&parent)
+        )));
+    }
+    if parent.datatype != "semantic" {
+        return Err(MutationError::Other(format!(
+            "Node '{}' can't move under '{}': only a semantic node has children",
+            name(&node),
+            name(&parent)
+        )));
+    }
+    validate_link(
+        options,
+        &parent.ontologyclass.clone().unwrap_or_default(),
+        &params.parent_property,
+        &node.ontologyclass.clone().unwrap_or_default(),
+        &format!("node {}", name(&node)),
+    )?;
+
+    let old_group = node.nodegroup_id.clone();
+    let is_group_root = old_group.as_deref() == Some(node.nodeid.as_str());
+    // The group a child of the new parent is in: the parent's own (none for
+    // the graph's root)
+    let parent_group = parent.nodegroup_id.clone();
+    if !is_group_root && parent_group.is_none() {
+        return Err(MutationError::Other(format!(
+            "Node '{}' holds values in its group; under the root it would need a group of its own: add a group, and move it there",
+            name(&node)
+        )));
+    }
+
+    let edge = graph
+        .edges
+        .iter_mut()
+        .find(|e| e.rangenode_id == node.nodeid)
+        .ok_or_else(|| {
+            MutationError::Other(format!("Node '{}' has no parent edge", name(&node)))
+        })?;
+    edge.domainnode_id = parent.nodeid.clone();
+    set_node_property(graph, &node.nodeid, &params.parent_property);
+
+    if is_group_root {
+        if let Some(ng) = graph
+            .nodegroups
+            .iter_mut()
+            .find(|ng| ng.nodegroupid == node.nodeid)
+        {
+            ng.parentnodegroup_id = parent_group;
+        }
+    } else if let (Some(from), Some(to)) = (old_group, parent_group) {
+        if from != to {
+            let in_old_group: HashSet<String> = graph
+                .nodes
+                .iter()
+                .filter(|n| {
+                    moved.contains(&n.nodeid) && n.nodegroup_id.as_deref() == Some(from.as_str())
+                })
+                .map(|n| n.nodeid.clone())
+                .collect();
+            for n in graph
+                .nodes
+                .iter_mut()
+                .filter(|n| in_old_group.contains(&n.nodeid))
+            {
+                n.nodegroup_id = Some(to.clone());
+            }
+            for ng in graph.nodegroups.iter_mut().filter(|ng| {
+                moved.contains(&ng.nodegroupid)
+                    && ng.parentnodegroup_id.as_deref() == Some(from.as_str())
+            }) {
+                ng.parentnodegroup_id = Some(to.clone());
+            }
+            let card = graph
+                .cards
+                .as_ref()
+                .and_then(|cards| cards.iter().find(|c| c.nodegroup_id == to))
+                .map(|c| c.cardid.clone());
+            if let Some(widgets) = graph.cards_x_nodes_x_widgets.as_mut() {
+                match card {
+                    Some(card) => widgets
+                        .iter_mut()
+                        .filter(|w| in_old_group.contains(&w.node_id))
+                        .for_each(|w| w.card_id = card.clone()),
+                    None => widgets.retain(|w| !in_old_group.contains(&w.node_id)),
+                }
+            }
+        }
+    }
+
+    graph.invalidate_indices();
     Ok(())
 }
 

@@ -4349,6 +4349,10 @@
         [
           "transform_json",
           false
+        ],
+        [
+          "context_json",
+          true
         ]
       ]
     },

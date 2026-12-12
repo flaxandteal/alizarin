@@ -13,6 +13,7 @@ use crate::graph_mutator::{
     apply_mutations_with_extensions, Cardinality, ExtensionMutationRegistry, GraphMutation,
     MutatorOptions,
 };
+use crate::tile_positions::TilePositions;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -40,6 +41,21 @@ pub enum DataRule {
     /// Cardinality `n` to `1`: which tile of the node's group survives under
     /// each parent tile
     Collapse { node: String, keep: CollapseKeep },
+    /// `MoveNode` into another group (or of a group's root under another
+    /// group): where the values, or the group's tiles, go
+    Move { node: String, placement: Placement },
+}
+
+/// Where a moved value goes, in the new group (or which tile a moved group's
+/// tile hangs from, in the new parent group)
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum Placement {
+    /// The new group's tile in the same place: under the tile of its parent
+    /// group that the old tile is under (or is). Made if there is none; an
+    /// error if there are several.
+    ParentTile,
+    /// A new tile of the new group for each old tile, in the same place
+    NewTile,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -82,6 +98,31 @@ pub enum TileRule {
         nodegroup: String,
         keep: CollapseKeep,
     },
+    /// The values of `nodes` leave their tiles of `from_nodegroup` for a
+    /// tile of `to_nodegroup` (single-valued if `to_single`), whose parent
+    /// group is `to_parent` (none: a top-level group)
+    MoveValues {
+        nodes: Vec<String>,
+        from_nodegroup: String,
+        to_nodegroup: String,
+        to_single: bool,
+        to_parent: Option<String>,
+        placement: Placement,
+    },
+    /// Each tile of `nodegroup` hangs from a tile of `to_parent` (none: the
+    /// resource; single-valued if `to_parent_single`), whose own parent group
+    /// is `to_grandparent`. A single-valued tile's id is keyed on its parent,
+    /// so the moved tiles and those under them are renumbered as tree to
+    /// tiles numbers them; `single_nodegroups` are the single-valued groups
+    /// among them.
+    Reparent {
+        nodegroup: String,
+        to_parent: Option<String>,
+        to_parent_single: bool,
+        to_grandparent: Option<String>,
+        placement: Placement,
+        single_nodegroups: Vec<String>,
+    },
 }
 
 /// The realigned model and the transform for its data
@@ -106,6 +147,13 @@ pub enum RealignError {
     UnknownNode { step: usize, node: String },
     /// A `Map` table lists one value twice
     DuplicateMapEntry { step: usize, value: Value },
+    /// A rule given with a mutation it doesn't go with (`Move` without
+    /// `MoveNode`)
+    MisplacedRule {
+        step: usize,
+        rule: &'static str,
+        goes_with: &'static str,
+    },
 }
 
 impl std::fmt::Display for RealignError {
@@ -122,6 +170,11 @@ impl std::fmt::Display for RealignError {
             RealignError::DuplicateMapEntry { step, value } => {
                 write!(f, "step {step}: the Map table lists {value} twice")
             }
+            RealignError::MisplacedRule {
+                step,
+                rule,
+                goes_with,
+            } => write!(f, "step {step}: a {rule} rule goes with a {goes_with} step"),
         }
     }
 }
@@ -138,22 +191,26 @@ fn find_node<'a>(
         .find(|n| n.alias.as_deref() == Some(alias_or_id) || n.nodeid == alias_or_id)
 }
 
-/// The node and everything under it, by id
-fn subtree(graph: &StaticGraph, root: &str) -> Vec<String> {
-    let mut out = vec![root.to_string()];
-    let mut i = 0;
-    while i < out.len() {
-        let parent = out[i].clone();
-        out.extend(
-            graph
-                .edges
-                .iter()
-                .filter(|e| e.domainnode_id == parent)
-                .map(|e| e.rangenode_id.clone()),
-        );
-        i += 1;
-    }
-    out
+use crate::graph_mutator::subtree_ids as subtree;
+
+/// A nodegroup's parent group (none: top-level, or no such group)
+fn parent_group(graph: &StaticGraph, nodegroup: &str) -> Option<String> {
+    graph
+        .nodegroups
+        .iter()
+        .find(|ng| ng.nodegroupid == nodegroup)
+        .and_then(|ng| ng.parentnodegroup_id.clone())
+}
+
+/// Whether a nodegroup is single-valued (cardinality not `n`), as the ORM
+/// reads it
+fn is_single(graph: &StaticGraph, nodegroup: &str) -> bool {
+    graph
+        .nodegroups
+        .iter()
+        .find(|ng| ng.nodegroupid == nodegroup)
+        .and_then(|ng| ng.cardinality.as_deref())
+        .is_none_or(|c| c != "n")
 }
 
 /// A canonical key for a value (serde_json's maps are sorted)
@@ -188,7 +245,8 @@ pub fn plan_realignment(
             DataRule::Keep => None,
             DataRule::Drop { node }
             | DataRule::Map { node, .. }
-            | DataRule::Collapse { node, .. } => Some(node.clone()),
+            | DataRule::Collapse { node, .. }
+            | DataRule::Move { node, .. } => Some(node.clone()),
         };
         // The rule a mutation needs, if it may leave values behind, and the
         // node it's about
@@ -208,6 +266,18 @@ pub fn plan_realignment(
             GraphMutation::ChangeCardinality(p) if p.cardinality == Cardinality::One => {
                 Some((p.node_id.as_str(), "Collapse"))
             }
+            // A move within a group changes no tile; one that changes the
+            // node's group (or a group root's parent group) moves data
+            GraphMutation::MoveNode(p) => {
+                let node = resolve(&p.node_id)?;
+                let parent = resolve(&p.parent_id)?;
+                let changes_group = if node.nodegroup_id.as_deref() == Some(node.nodeid.as_str()) {
+                    parent_group(&current, &node.nodeid) != parent.nodegroup_id
+                } else {
+                    node.nodegroup_id != parent.nodegroup_id
+                };
+                changes_group.then_some((p.node_id.as_str(), "Move"))
+            }
             _ => None,
         };
         if let Some((node, needs)) = needed {
@@ -216,6 +286,7 @@ pub fn plan_realignment(
                 let kind_fits = match needs {
                     "Drop" => matches!(rule, DataRule::Drop { .. }),
                     "Map or Drop" => matches!(rule, DataRule::Map { .. } | DataRule::Drop { .. }),
+                    "Move" => matches!(rule, DataRule::Move { .. }),
                     _ => matches!(rule, DataRule::Collapse { .. }),
                 };
                 kind_fits
@@ -233,7 +304,9 @@ pub fn plan_realignment(
             }
         }
 
-        // Resolve the rule against the graph as the step finds it
+        // Resolve the rule against the graph as the step finds it (a Move,
+        // against the graph as the step leaves it, below)
+        let mut pending_move = None;
         match data {
             None | Some(DataRule::Keep) => {}
             Some(DataRule::Drop { node }) => {
@@ -271,6 +344,17 @@ pub fn plan_realignment(
                     keep: *keep,
                 });
             }
+            Some(DataRule::Move { node, placement }) => {
+                if !matches!(mutation, GraphMutation::MoveNode(_)) {
+                    return Err(RealignError::MisplacedRule {
+                        step,
+                        rule: "Move",
+                        goes_with: "MoveNode",
+                    });
+                }
+                let node = resolve(node)?;
+                pending_move = Some((node.nodeid.clone(), node.nodegroup_id.clone(), *placement));
+            }
         }
 
         current = apply_mutations_with_extensions(
@@ -280,6 +364,50 @@ pub fn plan_realignment(
             registry,
         )
         .map_err(|error| RealignError::Mutation { step, error })?;
+
+        if let Some((node, before, placement)) = pending_move {
+            let after = find_node(&current, &node).and_then(|n| n.nodegroup_id.clone());
+            if before.as_deref() == Some(node.as_str()) {
+                // A group's root: its tiles hang from the new parent group's
+                let to_parent = parent_group(&current, &node);
+                let to_grandparent = to_parent.as_deref().and_then(|p| parent_group(&current, p));
+                let single_nodegroups = subtree(&current, &node)
+                    .into_iter()
+                    .filter(|id| {
+                        current.nodegroups.iter().any(|ng| &ng.nodegroupid == id)
+                            && is_single(&current, id)
+                    })
+                    .collect();
+                rules.push(TileRule::Reparent {
+                    nodegroup: node,
+                    to_parent_single: to_parent.as_deref().is_some_and(|p| is_single(&current, p)),
+                    to_parent,
+                    to_grandparent,
+                    placement,
+                    single_nodegroups,
+                });
+            } else if let (Some(from), Some(to)) = (before, after) {
+                if from != to {
+                    // The moved nodes now in the new group are the ones that
+                    // were in the old (nested groups keep their own)
+                    let nodes = subtree(&current, &node)
+                        .into_iter()
+                        .filter(|id| {
+                            find_node(&current, id)
+                                .is_some_and(|n| n.nodegroup_id.as_deref() == Some(to.as_str()))
+                        })
+                        .collect();
+                    rules.push(TileRule::MoveValues {
+                        nodes,
+                        from_nodegroup: from,
+                        to_single: is_single(&current, &to),
+                        to_parent: parent_group(&current, &to),
+                        to_nodegroup: to,
+                        placement,
+                    });
+                }
+            }
+        }
     }
 
     Ok(Realignment {
@@ -327,13 +455,22 @@ pub struct Transformed {
     pub report: TransformReport,
 }
 
-/// [`apply_tile_transform`] at the JSON boundary (a resource and a transform)
+/// [`apply_tile_transform_in_context`] at the JSON boundary: a resource (or
+/// one layer of it), a transform, and optionally the resource's other tiles
+/// (a JSON array) as read-only context
 pub fn apply_tile_transform_from_json(
     resource_json: &str,
     transform_json: &str,
+    context_json: Option<&str>,
 ) -> Result<Transformed, String> {
     let (resource, transform) = parse_resource_and_transform(resource_json, transform_json)?;
-    apply_tile_transform(&resource, &transform)
+    let context: Vec<StaticTile> = match context_json {
+        Some(json) => {
+            serde_json::from_str(json).map_err(|e| format!("Invalid context tiles: {e}"))?
+        }
+        None => Vec::new(),
+    };
+    apply_tile_transform_in_context(&resource, &transform, &context)
         .map(|(resource, report)| Transformed { resource, report })
 }
 
@@ -371,6 +508,13 @@ pub struct RuleReport {
     pub values_dropped: usize,
     pub tiles_dropped: usize,
     pub values_mapped: usize,
+    pub values_moved: usize,
+    pub tiles_created: usize,
+    pub tiles_reparented: usize,
+    /// Tiles given a new id by a `Move` (old id to new): a single-valued
+    /// tile's id is keyed on its parent, so a moved one is renumbered, with
+    /// the single-valued tiles under it
+    pub tiles_renamed: BTreeMap<String, String>,
 }
 
 /// A realignment acts on all of a resource's tiles or none: one whose tiles
@@ -398,7 +542,7 @@ pub fn undecided_values(
     let tiles = resource.tiles.clone().unwrap_or_default();
     // Undecided values are collected, not errors; a Collapse that would refuse
     // doesn't stop the listing
-    let _ = run(tiles, transform, Some(&mut undecided));
+    let _ = run(tiles, &[], transform, Some(&mut undecided));
     Ok(undecided
         .into_iter()
         .map(|(node, values)| (node, values.into_values().collect()))
@@ -418,6 +562,18 @@ pub fn apply_tile_transform(
     resource: &StaticResource,
     transform: &TileTransform,
 ) -> Result<(StaticResource, TransformReport), String> {
+    apply_tile_transform_in_context(resource, transform, &[])
+}
+
+/// [`apply_tile_transform`] for one layer of a resource, with the resource's
+/// tiles in other layers as `context`: read, never written. A `Move` finds
+/// where a value goes among both, and refuses to write into a context tile
+/// (that tile is another layer's).
+pub fn apply_tile_transform_in_context(
+    resource: &StaticResource,
+    transform: &TileTransform,
+    context: &[StaticTile],
+) -> Result<(StaticResource, TransformReport), String> {
     require_all_tiles(resource)?;
     let id = &resource.resourceinstance.resourceinstanceid;
     let unversioned = match (
@@ -432,7 +588,12 @@ pub fn apply_tile_transform(
         (None, Some(_)) => true,
         _ => false,
     };
-    let (tiles, mut report) = run(resource.tiles.clone().unwrap_or_default(), transform, None)?;
+    let (tiles, mut report) = run(
+        resource.tiles.clone().unwrap_or_default(),
+        context,
+        transform,
+        None,
+    )?;
     report.unversioned = unversioned;
     let mut out = resource.clone();
     out.tiles = Some(tiles);
@@ -446,6 +607,7 @@ pub fn apply_tile_transform(
 /// collected there and left as it was; without, it is an error.
 fn run(
     mut tiles: Vec<StaticTile>,
+    context: &[StaticTile],
     transform: &TileTransform,
     mut undecided: Option<&mut BTreeMap<String, BTreeMap<String, Value>>>,
 ) -> Result<(Vec<StaticTile>, TransformReport), String> {
@@ -539,10 +701,392 @@ fn run(
                         || t.tileid.as_ref().is_none_or(|id| !removed.contains(id))
                 });
             }
+            TileRule::MoveValues {
+                nodes,
+                from_nodegroup,
+                to_nodegroup,
+                to_single,
+                to_parent,
+                placement,
+            } => move_values(
+                &mut tiles,
+                context,
+                nodes,
+                from_nodegroup,
+                Destination {
+                    nodegroup: to_nodegroup,
+                    single: *to_single,
+                    parent_group: to_parent.as_deref(),
+                    placement: *placement,
+                },
+                &mut done,
+            )?,
+            TileRule::Reparent {
+                nodegroup,
+                to_parent,
+                to_parent_single,
+                to_grandparent,
+                placement,
+                single_nodegroups,
+            } => {
+                let destination = to_parent.as_deref().map(|to_parent| Destination {
+                    nodegroup: to_parent,
+                    single: *to_parent_single,
+                    parent_group: to_grandparent.as_deref(),
+                    placement: *placement,
+                });
+                let moved = reparent(&mut tiles, context, nodegroup, destination, &mut done)?;
+                done.tiles_renamed = renumber(&mut tiles, context, &moved, single_nodegroups)?;
+            }
         }
         report.rules.push(done);
     }
     Ok((tiles, report))
+}
+
+/// Where a `Move` puts a value (or hangs a moved group's tile): a tile of
+/// `nodegroup`, whose parent group is `parent_group`, chosen by `placement`
+struct Destination<'a> {
+    nodegroup: &'a str,
+    single: bool,
+    parent_group: Option<&'a str>,
+    placement: Placement,
+}
+
+/// The context's tiles then the layer's, as one list for [`TilePositions`]:
+/// the context first, so tiles the layer gains don't move any position
+struct View<'a> {
+    context: &'a [StaticTile],
+    layer: &'a [StaticTile],
+}
+
+impl<'a> View<'a> {
+    fn new(context: &'a [StaticTile], layer: &'a [StaticTile]) -> Self {
+        View { context, layer }
+    }
+
+    fn index(&self) -> TilePositions {
+        TilePositions::of(self.context.iter().chain(self.layer).map(Some))
+    }
+
+    fn get(&self, position: usize) -> &StaticTile {
+        match position.checked_sub(self.context.len()) {
+            Some(layer) => &self.layer[layer],
+            None => &self.context[position],
+        }
+    }
+
+    /// The tile with id `start` and the tiles above it, nearest first
+    fn chain(&self, index: &TilePositions, start: Option<&str>) -> Vec<usize> {
+        let mut out: Vec<usize> = Vec::new();
+        let mut at = start.and_then(|id| index.with_id(id).first().copied());
+        while let Some(position) = at.filter(|p| !out.contains(p)) {
+            out.push(position);
+            at = self
+                .get(position)
+                .parenttile_id
+                .as_deref()
+                .and_then(|id| index.with_id(id).first().copied());
+        }
+        out
+    }
+
+    /// Every tile of `nodegroup`, by position
+    fn of_nodegroup(&self, nodegroup: &str) -> Vec<usize> {
+        (0..self.context.len() + self.layer.len())
+            .filter(|p| self.get(*p).nodegroup_id == nodegroup)
+            .collect()
+    }
+
+    /// The nearest tile of `nodegroup` in `chain`
+    fn nearest(&self, chain: &[usize], nodegroup: &str) -> Option<usize> {
+        chain
+            .iter()
+            .copied()
+            .find(|p| self.get(*p).nodegroup_id == nodegroup)
+    }
+}
+
+/// An existing tile (by position in the [`View`]), or one to make under a
+/// parent tile
+enum Target {
+    Existing(usize),
+    Make(Option<String>),
+}
+
+/// The destination tile for a tile whose chain above it is `above`: the
+/// tile of the destination's parent group in that chain is the parent; under
+/// it, `ParentTile` takes the one destination tile (an error if several) or
+/// makes one, and `NewTile` makes one (not in a single-valued group)
+fn target(
+    view: &View,
+    index: &TilePositions,
+    above: &[usize],
+    tile: &str,
+    to: &Destination,
+) -> Result<Target, String> {
+    // The parent: the tile of the parent group above this one, else the
+    // resource's one tile of that group (moving across branches)
+    let parent = match to.parent_group {
+        None => None,
+        Some(pg) => {
+            let found = match view.nearest(above, pg) {
+                Some(found) => found,
+                None => match view.of_nodegroup(pg).as_slice() {
+                    [one] => *one,
+                    others => {
+                        return Err(format!(
+                            "tile {tile} has no tile of nodegroup {pg} above it, and the resource has {} of them: nodegroup {}'s tile has no one place to hang from",
+                            others.len(),
+                            to.nodegroup
+                        ))
+                    }
+                },
+            };
+            view.get(found).tileid.clone()
+        }
+    };
+    match to.placement {
+        Placement::NewTile if to.single => Err(format!(
+            "nodegroup {} is single-valued, so it has one tile under each parent: use ParentTile",
+            to.nodegroup
+        )),
+        Placement::NewTile => Ok(Target::Make(parent)),
+        Placement::ParentTile => {
+            let there: Vec<usize> = index
+                .under(parent.as_ref())
+                .iter()
+                .copied()
+                .filter(|p| view.get(*p).nodegroup_id == to.nodegroup)
+                .collect();
+            match there.as_slice() {
+                [] => Ok(Target::Make(parent)),
+                [one] => Ok(Target::Existing(*one)),
+                many => Err(format!(
+                    "tile {tile}: nodegroup {} has {} tiles where one is needed; use NewTile, or Collapse first",
+                    to.nodegroup,
+                    many.len()
+                )),
+            }
+        }
+    }
+}
+
+/// Make a tile of the destination group under `parent`, numbered as every
+/// writer numbers tiles ([`crate::new_tile_id`]), so a replay makes the same
+/// one. `ParentTile` makes one per parent and reuses it (`made`). Its
+/// position in `layer`.
+fn make_tile(
+    layer: &mut Vec<StaticTile>,
+    context: &[StaticTile],
+    resource: &str,
+    to: &Destination,
+    parent: Option<String>,
+    made: &mut HashMap<Option<String>, usize>,
+    done: &mut RuleReport,
+) -> usize {
+    if to.placement == Placement::ParentTile {
+        if let Some(at) = made.get(&parent) {
+            return *at;
+        }
+    }
+    let siblings = layer
+        .iter()
+        .filter(|t| t.nodegroup_id == to.nodegroup)
+        .count() as u32;
+    let taken = |id: &str| {
+        layer
+            .iter()
+            .chain(context)
+            .any(|t| t.tileid.as_deref() == Some(id))
+    };
+    let id = crate::new_tile_id(
+        resource,
+        to.nodegroup,
+        parent.as_deref(),
+        to.single,
+        siblings,
+        taken,
+    );
+    let mut tile = StaticTile::new_empty(to.nodegroup.to_string());
+    tile.tileid = Some(id);
+    tile.resourceinstance_id = resource.to_string();
+    tile.parenttile_id = parent.clone();
+    layer.push(tile);
+    done.tiles_created += 1;
+    made.insert(parent, layer.len() - 1);
+    layer.len() - 1
+}
+
+/// [`TileRule::MoveValues`]: each value of `nodes` leaves its tile of `from`
+/// for the destination's tile. Moving up, into a group the old tile is
+/// under, it goes into that tile. Never written into a context tile, nor
+/// over another value.
+fn move_values(
+    tiles: &mut Vec<StaticTile>,
+    context: &[StaticTile],
+    nodes: &[String],
+    from: &str,
+    to: Destination,
+    done: &mut RuleReport,
+) -> Result<(), String> {
+    let index = View::new(context, tiles).index();
+    let sources: Vec<usize> = (0..tiles.len())
+        .filter(|i| tiles[*i].nodegroup_id == from)
+        .collect();
+    let mut made = HashMap::new();
+    for i in sources {
+        // The moved nodes leave the old tile, null or not
+        let values: Vec<(String, Value)> = nodes
+            .iter()
+            .filter_map(|n| tiles[i].data.remove(n).map(|v| (n.clone(), v)))
+            .filter(|(_, v)| !v.is_null())
+            .collect();
+        if values.is_empty() {
+            continue;
+        }
+        let tileid = tiles[i].tileid.clone().ok_or_else(|| {
+            format!("a tile of nodegroup {from} has no id: a Move needs to know where it is")
+        })?;
+        let found = {
+            let view = View::new(context, tiles);
+            let chain = view.chain(&index, Some(&tileid));
+            match view.nearest(&chain[1..], to.nodegroup) {
+                Some(above) => Target::Existing(above),
+                None => target(&view, &index, &chain, &tileid, &to)?,
+            }
+        };
+        let at = match found {
+            Target::Existing(position) => position.checked_sub(context.len()).ok_or_else(|| {
+                format!(
+                    "tile {tileid}'s values would go into tile {}, which is in another layer: realign the layers the two are in together",
+                    context[position].tileid.as_deref().unwrap_or_default()
+                )
+            })?,
+            Target::Make(parent) => {
+                let resource = tiles[i].resourceinstance_id.clone();
+                make_tile(tiles, context, &resource, &to, parent, &mut made, done)
+            }
+        };
+        for (node, value) in values {
+            let slot = tiles[at].data.entry(node.clone()).or_insert(Value::Null);
+            if !slot.is_null() {
+                return Err(format!(
+                    "node {node}: two values would go into one tile of nodegroup {}; use NewTile, or Collapse first",
+                    to.nodegroup
+                ));
+            }
+            *slot = value;
+            done.values_moved += 1;
+        }
+    }
+    Ok(())
+}
+
+/// [`TileRule::Reparent`]: each tile of `nodegroup` hangs from a tile of the
+/// destination group (none: the resource): one it is already under, else the
+/// destination's tile. A context tile may be the parent; it isn't written.
+/// The positions of the tiles whose parent changed.
+fn reparent(
+    tiles: &mut Vec<StaticTile>,
+    context: &[StaticTile],
+    nodegroup: &str,
+    to: Option<Destination>,
+    done: &mut RuleReport,
+) -> Result<Vec<usize>, String> {
+    let index = View::new(context, tiles).index();
+    let mut made = HashMap::new();
+    let mut moved = Vec::new();
+    for i in 0..tiles.len() {
+        if tiles[i].nodegroup_id != nodegroup {
+            continue;
+        }
+        let parent = match &to {
+            None => None,
+            Some(to) => {
+                let tileid = tiles[i].tileid.clone().ok_or_else(|| {
+                    format!("a tile of nodegroup {nodegroup} has no id: a Move needs to know where it is")
+                })?;
+                let found = {
+                    let view = View::new(context, tiles);
+                    let above = view.chain(&index, tiles[i].parenttile_id.as_deref());
+                    match view.nearest(&above, to.nodegroup) {
+                        Some(position) => Target::Existing(position),
+                        None => target(&view, &index, &above, &tileid, to)?,
+                    }
+                };
+                match found {
+                    Target::Existing(position) => {
+                        View::new(context, tiles).get(position).tileid.clone()
+                    }
+                    Target::Make(parent) => {
+                        let resource = tiles[i].resourceinstance_id.clone();
+                        let at = make_tile(tiles, context, &resource, to, parent, &mut made, done);
+                        tiles[at].tileid.clone()
+                    }
+                }
+            }
+        };
+        if tiles[i].parenttile_id != parent {
+            tiles[i].parenttile_id = parent;
+            done.tiles_reparented += 1;
+            moved.push(i);
+        }
+    }
+    Ok(moved)
+}
+
+/// Renumber the `moved` tiles and every tile under them, as tree to tiles
+/// numbers them ([`crate::json_conversion::assign_canonical_tile_ids`]): a
+/// single-valued tile's id is keyed on its parent's, so one with a new parent
+/// gets a new id, and so do the single-valued tiles under it. Multi-valued
+/// tiles keep theirs. The renames, old id to new. An error if a renamed tile
+/// has a tile under it in another layer, which would be left pointing at the
+/// old id.
+fn renumber(
+    tiles: &mut [StaticTile],
+    context: &[StaticTile],
+    moved: &[usize],
+    single_nodegroups: &[String],
+) -> Result<BTreeMap<String, String>, String> {
+    let Some(first) = moved.first() else {
+        return Ok(BTreeMap::new());
+    };
+    let resource = tiles[*first].resourceinstance_id.clone();
+    // The moved tiles and the layer's tiles under them
+    let mut subtree: Vec<usize> = moved.to_vec();
+    let mut i = 0;
+    while i < subtree.len() {
+        let id = tiles[subtree[i]].tileid.clone();
+        for (position, tile) in tiles.iter().enumerate() {
+            if id.is_some() && tile.parenttile_id == id && !subtree.contains(&position) {
+                subtree.push(position);
+            }
+        }
+        i += 1;
+    }
+    let mut renumbered: Vec<StaticTile> = subtree.iter().map(|p| tiles[*p].clone()).collect();
+    let renames = crate::json_conversion::assign_canonical_tile_ids(
+        &mut renumbered,
+        |ng| single_nodegroups.iter().any(|s| s == ng),
+        &resource,
+        crate::json_conversion::MultiTileIds::Keep,
+    );
+    if let Some(stranded) = context.iter().find(|t| {
+        t.parenttile_id
+            .as_ref()
+            .is_some_and(|p| renames.contains_key(p))
+    }) {
+        return Err(format!(
+            "tile {} is renumbered by the move, and tile {} in another layer is under it: realign the layers the two are in together",
+            stranded.parenttile_id.as_deref().unwrap_or_default(),
+            stranded.tileid.as_deref().unwrap_or_default()
+        ));
+    }
+    for (position, tile) in subtree.into_iter().zip(renumbered) {
+        tiles[position] = tile;
+    }
+    Ok(renames)
 }
 
 /// Remove `tiles` not in `kept`, and every tile under one of them (a removed

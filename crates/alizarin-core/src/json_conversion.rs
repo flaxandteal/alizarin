@@ -10,7 +10,7 @@ use std::cell::RefCell;
 /// These are NOT simple serialization functions - they perform structural transformation:
 /// - `tiles_to_tree()`: Tiled resources → Array of nested tree objects
 /// - `tree_to_tiles()`: Array of nested tree objects → Tiled resources with business_data wrapper
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::extension_type_registry::ExtensionTypeRegistry;
@@ -1145,7 +1145,7 @@ fn single_tree_to_resource(
         },
         None => MultiTileIds::Keep,
     };
-    assign_canonical_tile_ids(&mut tiles, graph, &resource_id, multi);
+    assign_canonical_tile_ids(&mut tiles, cardinality_one(graph), &resource_id, multi);
 
     // Use name from descriptors, or fallback to resourceinstanceid
     let name = descriptors
@@ -1201,27 +1201,26 @@ pub(crate) enum MultiTileIds<'a> {
 ///   be multi-valued cannot have two tiles share one.
 /// * **Parents before children**, remapping each child's `parenttile_id` to its
 ///   parent's new id on the way down: a child's id is keyed on its parent's,
-///   so the parent must be renamed first.
+///   so the parent must be renamed first. A tile whose parent isn't among
+///   `tiles` starts a subtree and keeps its parent, so a subtree can be
+///   renumbered on its own (realignment's `Move`).
+///
+/// `is_single` says which nodegroups are cardinality-1. The renames, old id to
+/// new, for tiles that had an id and were given another.
 pub(crate) fn assign_canonical_tile_ids(
     tiles: &mut [StaticTile],
-    graph: &StaticGraph,
+    is_single: impl Fn(&str) -> bool,
     resource_id: &str,
     multi: MultiTileIds,
-) {
-    let is_cardinality_one = |ng_id: &str| -> bool {
-        graph
-            .get_nodegroup_by_id(ng_id)
-            .and_then(|ng| ng.cardinality.clone())
-            .map(|c| c != "n")
-            .unwrap_or(false)
-    };
-
+) -> BTreeMap<String, String> {
+    let mut renames = BTreeMap::new();
     let mut children_of: HashMap<String, Vec<usize>> = HashMap::new();
     let mut queue: std::collections::VecDeque<(usize, Option<String>)> = Default::default();
+    let present: HashSet<String> = tiles.iter().filter_map(|t| t.tileid.clone()).collect();
 
     for (idx, tile) in tiles.iter().enumerate() {
         match tile.parenttile_id.as_deref() {
-            Some(parent) if !parent.is_empty() => {
+            Some(parent) if !parent.is_empty() && present.contains(parent) => {
                 children_of.entry(parent.to_string()).or_default().push(idx);
             }
             _ => queue.push_back((idx, None)),
@@ -1244,7 +1243,7 @@ pub(crate) fn assign_canonical_tile_ids(
         }
 
         let nodegroup_id = tiles[idx].nodegroup_id.clone();
-        let new_id = if is_cardinality_one(&nodegroup_id) {
+        let new_id = if is_single(&nodegroup_id) {
             let id = canonical_tile_id(
                 resource_id,
                 &nodegroup_id,
@@ -1283,7 +1282,23 @@ pub(crate) fn assign_canonical_tile_ids(
                     queue.push_back((child_idx, Some(new_id.clone())));
                 }
             }
+            if old_id != new_id {
+                renames.insert(old_id, new_id);
+            }
         }
+    }
+    renames
+}
+
+/// [`assign_canonical_tile_ids`]'s `is_single` for a graph: a nodegroup is
+/// cardinality-1 if the graph says so (unknown counts as multi-valued)
+pub(crate) fn cardinality_one(graph: &StaticGraph) -> impl Fn(&str) -> bool + '_ {
+    |ng_id: &str| {
+        graph
+            .get_nodegroup_by_id(ng_id)
+            .and_then(|ng| ng.cardinality.clone())
+            .map(|c| c != "n")
+            .unwrap_or(false)
     }
 }
 

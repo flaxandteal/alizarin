@@ -77,7 +77,8 @@ pub fn apply_tile_transform(
 ```
 
 (As built in phase 1, `crates/alizarin-core/src/realign.rs`. Phase 2's `Move`
-adds the other layers' tiles as read-only context.)
+adds the other layers' tiles as read-only context:
+`apply_tile_transform_in_context`.)
 
 `TileTransform` is what RM journals: plain JSON, every node named by id, so
 it replays without the graph that made it. `plan_realignment` resolves aliases
@@ -246,16 +247,33 @@ node keeps its id.
 - *A value node moves within its group, or between nodes of one group:* no
   tile changes. `Keep`.
 - *A value node moves into another group H:* each value leaves its tile in
-  the old group and goes into an H tile of the same resource. `placement`:
-  `ParentTile` (the H tile under the old tile's own parent tile, the usual
-  case: `Monument.postcode` into `Monument.location.addresses`), `NewTile`
-  (a new H tile per value), or `Refuse` if H has several candidate tiles. A
-  value whose resource has no H tile gets one (as tree → tiles writes the
-  parent tile, Arches' `get_blank_tile`).
+  the old group and goes into an H tile of the same resource, under the tile
+  of H's parent group that the old tile is under (or is), else the
+  resource's one tile of that group (`Monument.postcode` into
+  `Monument.location.addresses`). `placement`: `ParentTile` (the one H tile
+  there; an error if there are several, so there is no separate `Refuse`),
+  or `NewTile` (a new H tile per old tile; not for a single-valued H). Moving
+  up, into a group the old tile is under, the value goes into that tile. A
+  value with no H tile to go to gets one (as tree → tiles writes the parent
+  tile, Arches' `get_blank_tile`).
 - *A group's root moves (the whole group):* its nodegroup is re-parented
-  (`parentnodegroup_id`), and each of its tiles gets the new parent tile:
-  the resource's one tile of the new parent group, or `Refuse` if it has
-  several and nothing says which.
+  (`parentnodegroup_id`), and each of its tiles gets the new parent tile,
+  found the same way, by the same `placement`.
+
+Tiles a move makes are numbered as every writer numbers tiles
+(`new_tile_id`: a single-valued group's canonical id, a multi-valued one's
+first free slot), so a replay makes the same ones. A single-valued tile's id
+is keyed on its parent, so a tile that moves to a new parent is renumbered,
+with the single-valued tiles under it, as tree → tiles numbers them
+(`assign_canonical_tile_ids`; decided 12 Dec 2026). Multi-valued tiles keep
+their ids. The report lists every rename (`tiles_renamed`, old to new), for a
+consumer holding tile ids to follow.
+
+Applied to one layer, the resource's other layers' tiles are context
+(`apply_tile_transform_in_context`, and the bindings' optional context
+argument): read to find where a value goes, never written. A value whose
+tile is in another layer, or a renumbered tile with a tile under it in
+another layer, is an error: realign those layers together.
 
 A move that leaves its old group empty does nothing more to it (decided 6 Dec
 2026): emptying a group and removing it are two steps, each stated.
@@ -422,7 +440,7 @@ groups, so a layer with either loads each resource whole.
    `ChangeCardinality`, `DeleteNode`. RM can journal from here.
 2. `Convert` with the canonical kinds and a first catalogue: single ↔ list,
    localised ↔ plain text with a language, date ↔ EDTF, number ↔ text with a
-   format. `MoveNode` and `Move` placement; `Merge` and `Fill`.
+   format. `MoveNode` and `Move` placement (done); `Merge` and `Fill`.
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
 4. Extension conversions (the handler's kinds, an ABI bump).

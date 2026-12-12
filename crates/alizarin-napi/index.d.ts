@@ -141,10 +141,11 @@ export declare function applyMutationsWithExtensions(graph: NapiStaticGraph, mut
  */
 export declare function planRealignment(graph: NapiStaticGraph, requestJson: string): any
 /**
- * Apply a realignment's transform to one resource (JSON): `{resource,
- * report}`. Decides nothing. As on WASM and Python.
+ * Apply a realignment's transform to one resource (JSON), or one layer of
+ * it with `contextJson` (a JSON array of the resource's other tiles, read
+ * only): `{resource, report}`. Decides nothing. As on WASM and Python.
  */
-export declare function applyTileTransform(resourceJson: string, transformJson: string): any
+export declare function applyTileTransform(resourceJson: string, transformJson: string, contextJson?: string | undefined | null): any
 /**
  * The distinct values, by node, a realignment's transform doesn't settle for
  * one resource (JSON): what to decide before applying it. As on WASM and

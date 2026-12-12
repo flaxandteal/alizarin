@@ -677,6 +677,21 @@ def routes():
             "realign:apply",
             lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(plan(requests["decided"])["transform"])),
         ),
+        # A move: `name`'s group under a new `place` group (renumbered), and
+        # `part_label`'s values into new `place` tiles
+        ("plan_realignment(move)", "realign:move:plan", lambda: plan(requests["move"])["transform"]),
+        (
+            "apply_tile_transform(move)",
+            "realign:move:apply",
+            lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(plan(requests["move"])["transform"])),
+        ),
+        (
+            "apply_tile_transform(move, empty context)",
+            "realign:move:apply",
+            lambda: apply_tile_transform(
+                json.dumps(RESOURCE), json.dumps(plan(requests["move"])["transform"]), context_json="[]"
+            ),
+        ),
         (
             "undecided_values",
             "realign:undecided",
