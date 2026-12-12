@@ -887,6 +887,21 @@ fn outputs() -> BTreeMap<String, String> {
             .unwrap(),
         ),
     );
+    // A merge: `name` (a group of its own) into `part_label`, a list, so an
+    // entry of its own; `name`'s tile goes with its group
+    let merged = plan_realignment_json(&graph, &requests["merge"].to_string(), None, None).unwrap();
+    put("realign:merge:plan".into(), canonical(&merged.transform));
+    put(
+        "realign:merge:apply".into(),
+        canonical(
+            &apply_tile_transform_from_json(
+                &resource_json,
+                &serde_json::to_string(&merged.transform).unwrap(),
+                None,
+            )
+            .unwrap(),
+        ),
+    );
     let partial =
         plan_realignment_json(&graph, &requests["partial"].to_string(), None, None).unwrap();
     put(

@@ -92,16 +92,15 @@ and checks; `apply_tile_transform` only moves values.
 | `Drop { node }` | delete, a retype that keeps nothing | values are discarded; counted in the report |
 | `Map { node, table }` | categorical values: text → term, term → term, domain value → term | the table **is** the rule: old value → new value, for every value the field holds; a value not in it is an error |
 | `Convert { node, via, exceptions }` | open types: numbers, dates, strings, geometries, links | `via`: a named, versioned conversion with its parameters (see "Conversions"); `exceptions`: values the caller decided where `via` can't (`"about forty"` → 40); a value that fails `via` and isn't an exception is an error |
-| `Move { node, placement }` | `MoveNode` | where a value goes: see "Moving between groups" |
-| `Merge { from, into, conflict }` | two fields that are one | `from`'s values join `into`'s; `conflict` (both set, `into` single-valued): `PreferInto`, `PreferFrom`, `Refuse` |
+| `Move { node, placement, fill }` | `MoveNode` | where a value goes: see "Moving between groups"; `fill`: fixed values for fields of each entry it moves |
+| `Merge { from, into, conflict }` | `DeleteNode` of `from`, two fields that are one | `from`'s values join `into`'s; `conflict` (both set): `PreferInto`, `PreferFrom`, `Refuse` |
 | `Collapse { node, keep }` | cardinality `n` → `1` | which tile survives: `First` (by sortorder), `Last`, `Refuse` if more than one |
-| `Fill { node, value }` | a specific field becoming a general group | a fixed value for a new field on each moved entry (RM's "the kind of role") |
 | `RefreshLabels { collection }` | relabelling a term | rewrite label copies embedded in tiles (clm's references carry their labels) |
 
 `ChangeCardinality` `1` → `n` needs no rule; `n` → `1` must have `Collapse`.
 `ChangeNodeType` on a node that may hold values must have `Map`, `Convert`
-or `Drop`. `DeleteNode` must have `Drop`, or follow a `Merge` or `Move` that
-carried its values elsewhere.
+or `Drop`. `DeleteNode` of a node that may hold values must have `Drop` or
+`Merge`.
 
 `Map` and `Convert` are kept apart so a journal line says which happened:
 "these decisions were made" or "this function was applied". `Map` stays
@@ -225,7 +224,7 @@ concatenate tiles, the topmost layer wins each single-valued group, parent
 tiles re-pointed across layers) is transformed **per layer**, each writing
 only its own tiles, so which layer a value came from is kept:
 
-- per-tile rules (`Map`, `Convert`, `Drop`, `Fill`) need nothing else;
+- per-tile rules (`Map`, `Convert`, `Drop`) need nothing else;
 - rules that need the whole resource read the other layers as context only.
   A `Move` into a parent tile held by another layer writes a new tile in this
   layer whose parent is that tile (composition already resolves parents
@@ -281,8 +280,8 @@ A move that leaves its old group empty does nothing more to it (decided 6 Dec
 ### Removal, not retiring (decided 6 Dec 2026)
 
 A field that a realignment takes out of use is **removed**: `DeleteNode`, with
-a data rule saying where its values go (`Drop`, or a `Merge` or `Move` that
-carried them elsewhere in an earlier step). alizarin offers no retired state
+a data rule saying where its values go (`Drop`, or `Merge`; a `Move` takes
+the node with its values, so leaves nothing to delete). alizarin offers no retired state
 and no hiding as a stand-in for one.
 
 Why: Arches has no retired state, and its nearest thing, the widget's or
@@ -298,8 +297,22 @@ A consumer that must explain old facts filed under a removed node keeps its
 definition itself, as RM's journal does (`NodeDefinition` gives it a stable
 form).
 
-**Merge** is the `Merge` data rule, then `DeleteNode` on `from`. No merge
-mutation of its own.
+**Merge** is `DeleteNode` on `from` with the `Merge` data rule: one step that
+carries `from`'s values to `into` and then removes `from` (decided 12 Dec
+2026). No merge mutation of its own. The two are value nodes of one datatype
+(else `Map` or `Convert` one first), and `from`'s subtree holds no other
+values (`Move`, `Merge` or `Drop` them first). Where the two share a group the
+value moves within each tile; otherwise it goes as a `Move`'s does, into
+`into`'s one tile (single-valued) or an entry of its own (multi-valued).
+`conflict` decides where `into` already holds another value; an equal one is
+no conflict. Tiles of groups deleted with `from` go, their values moved.
+
+**Fill** is part of `Move` (decided 12 Dec 2026): `fill: [{node, value}]`
+sets fields of each entry the move writes, a value's new tile or each tile of
+a moved group, as tile data holds them. Each is a value node of that group
+the move doesn't itself carry; one already holding another value is an
+error. A specific field becoming a general group (RM's "the kind of role"):
+`AddNode` the kind, then `MoveNode` with `fill`.
 
 ## Item 5: term lists as mutations
 
@@ -440,7 +453,7 @@ groups, so a layer with either loads each resource whole.
    `ChangeCardinality`, `DeleteNode`. RM can journal from here.
 2. `Convert` with the canonical kinds and a first catalogue: single ↔ list,
    localised ↔ plain text with a language, date ↔ EDTF, number ↔ text with a
-   format. `MoveNode` and `Move` placement (done); `Merge` and `Fill`.
+   format. `MoveNode` and `Move` placement, `Merge` and `Fill` (done).
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
 4. Extension conversions (the handler's kinds, an ABI bump).

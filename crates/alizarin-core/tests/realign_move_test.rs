@@ -365,6 +365,243 @@ fn a_layer_writes_only_its_own_tiles() {
     );
 }
 
+fn step(mutation: Value, data: Option<Value>) -> RealignStep {
+    serde_json::from_value(json!({"Graph": {"mutation": mutation, "data": data}})).unwrap()
+}
+
+fn merge(from: &str, into: &str, conflict: &str) -> RealignStep {
+    step(
+        json!({"DeleteNode": {"node_id": from}}),
+        Some(json!({"Merge": {"from": from, "into": into, "conflict": conflict}})),
+    )
+}
+
+#[test]
+fn a_merge_goes_on_the_delete_of_its_from() {
+    let graph = monument();
+    // The delete needs a Drop or a Merge
+    let bare = plan(
+        &graph,
+        &[step(json!({"DeleteNode": {"node_id": "note"}}), None)],
+    );
+    assert!(
+        bare.as_ref()
+            .is_err_and(|e| e.to_string().contains("Drop or Merge")),
+        "{bare:?}"
+    );
+    // ... of the node it deletes
+    let elsewhere = plan(
+        &graph,
+        &[step(
+            json!({"DeleteNode": {"node_id": "aside"}}),
+            Some(json!({"Merge": {"from": "note", "into": "postcode", "conflict": "Refuse"}})),
+        )],
+    );
+    assert!(
+        matches!(
+            elsewhere,
+            Err(RealignError::MissingDataRule { .. } | RealignError::MisplacedRule { .. })
+        ),
+        "{elsewhere:?}"
+    );
+    // Two datatypes, or a semantic node, don't merge
+    let (with_count, _) = plan(
+        &graph,
+        &[step(add("details", "count", "number", "1"), None)],
+    )
+    .unwrap();
+    let typed = plan(&with_count, &[merge("note", "count", "Refuse")]);
+    assert!(
+        typed
+            .as_ref()
+            .is_err_and(|e| e.to_string().contains("Map or Convert one first")),
+        "{typed:?}"
+    );
+    // Deleting `extra` would delete `aside`'s values too
+    let takes_more = plan(&graph, &[merge("extra", "note", "Refuse")]);
+    assert!(
+        matches!(takes_more, Err(RealignError::InvalidRule { .. })),
+        "{takes_more:?}"
+    );
+}
+
+#[test]
+fn a_merge_in_one_tile_settles_each_conflict_as_it_says() {
+    let graph = monument();
+    let both = with_addresses(&graph, 0);
+    let (postcode, note) = (id(&graph, "postcode"), id(&graph, "note"));
+
+    let (after, refuse) = plan(&graph, &[merge("note", "postcode", "Refuse")]).unwrap();
+    assert!(after.find_node_by_alias("note").is_none());
+    let refused = apply_tile_transform(&both, &refuse);
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|e| e.contains("Merge is set to refuse")),
+        "{refused:?}"
+    );
+
+    let (_, prefer_into) = plan(&graph, &[merge("note", "postcode", "PreferInto")]).unwrap();
+    let (kept, report) = apply_tile_transform(&both, &prefer_into).unwrap();
+    let details = tile_of(&kept, "t-details");
+    assert_eq!(details.data[&postcode], text("BT1 1AA"));
+    assert!(!details.data.contains_key(&note));
+    assert_eq!(
+        (report.rules[0].values_moved, report.rules[0].values_dropped),
+        (0, 1)
+    );
+
+    let (_, prefer_from) = plan(&graph, &[merge("note", "postcode", "PreferFrom")]).unwrap();
+    let (replaced, _) = apply_tile_transform(&both, &prefer_from).unwrap();
+    assert_eq!(
+        tile_of(&replaced, "t-details").data[&postcode],
+        text("listed")
+    );
+
+    // No conflict where `into` is empty
+    let only_note = resource(
+        &graph,
+        vec![tile(
+            &graph,
+            "t-details",
+            "details",
+            None,
+            json!({&note: text("listed")}),
+        )],
+    );
+    let (merged, report) = apply_tile_transform(&only_note, &refuse).unwrap();
+    assert_eq!(
+        tile_of(&merged, "t-details").data[&postcode],
+        text("listed")
+    );
+    assert_eq!(report.rules[0].values_moved, 1);
+}
+
+#[test]
+fn a_merge_into_a_list_adds_an_entry_and_a_merged_group_goes() {
+    let graph = monument();
+    // Into a multi-valued group: an entry of its own
+    let (_, transform) = plan(&graph, &[merge("note", "street", "Refuse")]).unwrap();
+    let (merged, report) = apply_tile_transform(&with_addresses(&graph, 1), &transform).unwrap();
+    let streets: Vec<&Value> = merged
+        .tiles
+        .as_ref()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t.data.get(&id(&graph, "street")))
+        .collect();
+    assert_eq!(streets, vec![&text("Main St"), &text("listed")]);
+    assert_eq!(report.rules[0].tiles_created, 1);
+
+    // From a group of its own (`former`, n): its values join `note`, and its
+    // tiles go with the group
+    let (with_former, _) = plan(
+        &graph,
+        &[step(add("monument", "former", "string", "n"), None)],
+    )
+    .unwrap();
+    let former = |k: usize, value: &str| {
+        tile(
+            &with_former,
+            &format!("t-former-{k}"),
+            "former",
+            None,
+            json!({id(&with_former, "former"): text(value)}),
+        )
+    };
+    let details = tile(&graph, "t-details", "details", None, json!({}));
+    let (_, transform) = plan(&with_former, &[merge("former", "note", "Refuse")]).unwrap();
+    let one = resource(&with_former, vec![details.clone(), former(0, "a mill")]);
+    let (merged, report) = apply_tile_transform(&one, &transform).unwrap();
+    assert_eq!(merged.tiles.as_ref().unwrap().len(), 1);
+    assert_eq!(
+        tile_of(&merged, "t-details").data[&id(&graph, "note")],
+        text("a mill")
+    );
+    assert_eq!(report.rules[0].tiles_dropped, 1);
+    // Two entries into one single-valued field: the conflict rule decides
+    let two = resource(
+        &with_former,
+        vec![details, former(0, "a mill"), former(1, "a forge")],
+    );
+    assert!(apply_tile_transform(&two, &transform).is_err());
+}
+
+#[test]
+fn a_move_fills_a_field_of_each_entry_it_moves() {
+    let graph = monument();
+    // A value into a new address tile, whose street is filled
+    let (_, transform) = plan(
+        &graph,
+        &[step(
+            json!({"MoveNode": {"node_id": "postcode", "parent_id": "addresses", "parent_property": ""}}),
+            Some(json!({"Move": {
+                "node": "postcode", "placement": "NewTile",
+                "fill": [{"node": "street", "value": text("unknown")}]
+            }})),
+        )],
+    )
+    .unwrap();
+    let (moved, report) = apply_tile_transform(&with_addresses(&graph, 1), &transform).unwrap();
+    let made = moved
+        .tiles
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|t| t.data.contains_key(&id(&graph, "postcode")))
+        .unwrap();
+    assert_eq!(made.data[&id(&graph, "street")], text("unknown"));
+    assert_eq!(report.rules[0].values_filled, 1);
+    // The existing address is untouched
+    assert_eq!(
+        tile_of(&moved, "t-address-0").data[&id(&graph, "street")],
+        text("Main St")
+    );
+
+    // A group moves, and a new field of it gets "the kind of role"
+    let (_, transform) = plan(
+        &graph,
+        &[
+            step(add("addresses", "kind", "string", "1"), None),
+            step(
+                json!({"MoveNode": {"node_id": "addresses", "parent_id": "details", "parent_property": ""}}),
+                Some(json!({"Move": {
+                    "node": "addresses", "placement": "ParentTile",
+                    "fill": [{"node": "kind", "value": text("postal")}]
+                }})),
+            ),
+        ],
+    )
+    .unwrap();
+    let (moved, report) = apply_tile_transform(&with_addresses(&graph, 2), &transform).unwrap();
+    assert_eq!(report.rules[0].values_filled, 2);
+    let kinds = moved
+        .tiles
+        .as_ref()
+        .unwrap()
+        .iter()
+        .filter(|t| t.nodegroup_id == group(&graph, "addresses"))
+        .filter(|t| t.parenttile_id.as_deref() == Some("t-details"))
+        .count();
+    assert_eq!(kinds, 2);
+
+    // A fill of a field the move doesn't reach
+    let stray = plan(
+        &graph,
+        &[step(
+            json!({"MoveNode": {"node_id": "postcode", "parent_id": "addresses", "parent_property": ""}}),
+            Some(json!({"Move": {
+                "node": "postcode", "placement": "NewTile",
+                "fill": [{"node": "note", "value": text("x")}]
+            }})),
+        )],
+    );
+    assert!(
+        matches!(stray, Err(RealignError::InvalidRule { rule: "Move", .. })),
+        "{stray:?}"
+    );
+}
+
 #[test]
 fn a_node_cannot_move_beneath_itself_or_under_a_value() {
     let graph = monument();

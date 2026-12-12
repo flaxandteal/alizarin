@@ -33,14 +33,25 @@ entries is tracked in `PARITY-RESEARCH.md`.
   each rename (`tiles_renamed`). `applyTileTransform` / `apply_tile_transform`
   take an optional third argument, the resource's other layers' tiles, read
   only. On WASM, NAPI and Python.
+- Realignment phase 2, merging and filling. A `Merge { from, into,
+  conflict }` rule on `DeleteNode` of `from` (which needs `Drop` or `Merge`):
+  `from`'s values join `into`'s (one datatype), within the tile where the two
+  share a group, else into `into`'s tile or, for a list, an entry of its own;
+  `conflict` (`PreferInto`, `PreferFrom`, `Refuse`) where `into` already holds
+  another value. A `Move` takes `fill: [{node, value}]`, fixed values for
+  fields of each entry it moves (an `AddNode` then a `MoveNode` with `fill`
+  turns a specific field into a general group). On WASM, NAPI and Python.
 - `new_tile_id` in core: the id a new tile gets (single-valued groups'
   canonical id, multi-valued ones' first free slot), shared by the ORM's
   `add_tile` and the `Move` rule.
 
 ### Changed
 - **(output)** The realignment report's per-rule counts gain
-  `values_moved`, `tiles_created`, `tiles_reparented` and `tiles_renamed`
-  (zero or empty where a rule has none).
+  `values_moved`, `tiles_created`, `tiles_reparented`, `values_filled` and
+  `tiles_renamed` (zero or empty where a rule has none); a transform's
+  `MoveValues` and `Reparent` rules gain `fill`.
+- A `Move` whose value is already in the tile it goes to is no longer an
+  error: nothing moves, nothing is lost.
 
 ## 2.0.0-alpha.155
 

@@ -54,8 +54,37 @@
       },
       {
         "Graph": {
+          "mutation": {
+            "AddNode": {
+              "parent_alias": "place", "alias": "kind", "name": "Kind", "cardinality": "1",
+              "datatype": "string", "ontology_class": null, "parent_property": "",
+              "description": null, "config": null, "options": {}
+            }
+          },
+          "data": null
+        }
+      },
+      {
+        "Graph": {
           "mutation": {"MoveNode": {"node_id": "part_label", "parent_id": "place", "parent_property": ""}},
-          "data": {"Move": {"node": "part_label", "placement": "NewTile"}}
+          "data": {
+            "Move": {
+              "node": "part_label",
+              "placement": "NewTile",
+              "fill": [{"node": "kind", "value": {"en": {"value": "part", "direction": "ltr"}}}]
+            }
+          }
+        }
+      }
+    ],
+    "options": {"published_time": "2026-01-01T00:00:00"}
+  },
+  "merge": {
+    "steps": [
+      {
+        "Graph": {
+          "mutation": {"DeleteNode": {"node_id": "name"}},
+          "data": {"Merge": {"from": "name", "into": "part_label", "conflict": "Refuse"}}
         }
       }
     ],

@@ -42,8 +42,40 @@ pub enum DataRule {
     /// each parent tile
     Collapse { node: String, keep: CollapseKeep },
     /// `MoveNode` into another group (or of a group's root under another
-    /// group): where the values, or the group's tiles, go
-    Move { node: String, placement: Placement },
+    /// group): where the values, or the group's tiles, go, and fixed values
+    /// for fields of each entry it moves (`fill`)
+    Move {
+        node: String,
+        placement: Placement,
+        #[serde(default)]
+        fill: Vec<Fill>,
+    },
+    /// On `DeleteNode` of `from`: its values join `into`'s first, by
+    /// `conflict` where both hold one
+    Merge {
+        from: String,
+        into: String,
+        conflict: MergeConflict,
+    },
+}
+
+/// A fixed value for a field of each entry a `Move` moves (RM's "the kind of
+/// role"), as tile data holds it
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Fill {
+    pub node: String,
+    pub value: Value,
+}
+
+/// Where a `Merge` meets a value already there
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum MergeConflict {
+    /// `into`'s value stays; `from`'s is dropped (counted)
+    PreferInto,
+    /// `from`'s value replaces `into`'s (counted as dropped)
+    PreferFrom,
+    /// An error
+    Refuse,
 }
 
 /// Where a moved value goes, in the new group (or which tile a moved group's
@@ -108,6 +140,23 @@ pub enum TileRule {
         to_single: bool,
         to_parent: Option<String>,
         placement: Placement,
+        /// Set on each tile a value goes into
+        #[serde(default)]
+        fill: Vec<Fill>,
+    },
+    /// The values of `from` join `into`'s, as `MoveValues` moves them (into
+    /// the same tile where the two share a group), by `conflict` where both
+    /// hold one; then the tiles of `nodegroups`, the groups deleted with
+    /// `from`, go
+    Merge {
+        from: String,
+        into: String,
+        from_nodegroup: String,
+        into_nodegroup: String,
+        into_single: bool,
+        into_parent: Option<String>,
+        conflict: MergeConflict,
+        nodegroups: Vec<String>,
     },
     /// Each tile of `nodegroup` hangs from a tile of `to_parent` (none: the
     /// resource; single-valued if `to_parent_single`), whose own parent group
@@ -122,6 +171,9 @@ pub enum TileRule {
         to_grandparent: Option<String>,
         placement: Placement,
         single_nodegroups: Vec<String>,
+        /// Set on each tile that moves
+        #[serde(default)]
+        fill: Vec<Fill>,
     },
 }
 
@@ -154,6 +206,13 @@ pub enum RealignError {
         rule: &'static str,
         goes_with: &'static str,
     },
+    /// A rule that can't do what it says (a `Merge` of two datatypes, a
+    /// `Fill` of a node the move doesn't reach)
+    InvalidRule {
+        step: usize,
+        rule: &'static str,
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for RealignError {
@@ -175,6 +234,9 @@ impl std::fmt::Display for RealignError {
                 rule,
                 goes_with,
             } => write!(f, "step {step}: a {rule} rule goes with a {goes_with} step"),
+            RealignError::InvalidRule { step, rule, reason } => {
+                write!(f, "step {step}: the {rule} rule {reason}")
+            }
         }
     }
 }
@@ -213,6 +275,74 @@ fn is_single(graph: &StaticGraph, nodegroup: &str) -> bool {
         .is_none_or(|c| c != "n")
 }
 
+/// A `Merge` of `from` into `into`, before `from` is deleted. Two value nodes
+/// of one datatype (else `Map` or `Convert` one first); `from` holds the only
+/// values its subtree holds, so deleting it loses nothing else, and `into`
+/// isn't in that subtree.
+fn plan_merge(
+    graph: &StaticGraph,
+    step: usize,
+    from: &str,
+    into: &str,
+    conflict: MergeConflict,
+) -> Result<TileRule, RealignError> {
+    let invalid = |reason: String| RealignError::InvalidRule {
+        step,
+        rule: "Merge",
+        reason,
+    };
+    let resolve = |alias_or_id: &str| {
+        find_node(graph, alias_or_id).ok_or_else(|| RealignError::UnknownNode {
+            step,
+            node: alias_or_id.to_string(),
+        })
+    };
+    let (from, into) = (resolve(from)?, resolve(into)?);
+    if from.datatype == "semantic" || into.datatype == "semantic" {
+        return Err(invalid("merges value nodes, not semantic ones".into()));
+    }
+    if from.datatype != into.datatype {
+        return Err(invalid(format!(
+            "merges a {} node into a {} one: Map or Convert one first",
+            from.datatype, into.datatype
+        )));
+    }
+    let deleted = subtree(graph, &from.nodeid);
+    if deleted.contains(&into.nodeid) {
+        return Err(invalid(format!(
+            "merges {} into {}, which is deleted with it",
+            from.nodeid, into.nodeid
+        )));
+    }
+    if let Some(other) = deleted.iter().find(|id| {
+        *id != &from.nodeid && find_node(graph, id).is_some_and(|n| n.datatype != "semantic")
+    }) {
+        return Err(invalid(format!(
+            "would delete {other}'s values with {}: Move, Merge or Drop them first",
+            from.nodeid
+        )));
+    }
+    let group = |node: &crate::graph::StaticNode| {
+        node.nodegroup_id
+            .clone()
+            .unwrap_or_else(|| node.nodeid.clone())
+    };
+    let into_nodegroup = group(into);
+    Ok(TileRule::Merge {
+        from: from.nodeid.clone(),
+        into: into.nodeid.clone(),
+        from_nodegroup: group(from),
+        into_single: is_single(graph, &into_nodegroup),
+        into_parent: parent_group(graph, &into_nodegroup),
+        into_nodegroup,
+        conflict,
+        nodegroups: deleted
+            .into_iter()
+            .filter(|id| graph.nodegroups.iter().any(|ng| &ng.nodegroupid == id))
+            .collect(),
+    })
+}
+
 /// A canonical key for a value (serde_json's maps are sorted)
 fn key(value: &Value) -> String {
     value.to_string()
@@ -246,7 +376,8 @@ pub fn plan_realignment(
             DataRule::Drop { node }
             | DataRule::Map { node, .. }
             | DataRule::Collapse { node, .. }
-            | DataRule::Move { node, .. } => Some(node.clone()),
+            | DataRule::Move { node, .. }
+            | DataRule::Merge { from: node, .. } => Some(node.clone()),
         };
         // The rule a mutation needs, if it may leave values behind, and the
         // node it's about
@@ -256,7 +387,7 @@ pub fn plan_realignment(
                 let holds_values = subtree(&current, &node.nodeid)
                     .iter()
                     .any(|id| find_node(&current, id).is_some_and(|n| n.datatype != "semantic"));
-                holds_values.then_some((p.node_id.as_str(), "Drop"))
+                holds_values.then_some((p.node_id.as_str(), "Drop or Merge"))
             }
             GraphMutation::ChangeNodeType(p) => {
                 let node = resolve(&p.node_id)?;
@@ -284,7 +415,9 @@ pub fn plan_realignment(
             let target = resolve(node)?.nodeid.clone();
             let satisfied = data.as_ref().is_some_and(|rule| {
                 let kind_fits = match needs {
-                    "Drop" => matches!(rule, DataRule::Drop { .. }),
+                    "Drop or Merge" => {
+                        matches!(rule, DataRule::Drop { .. } | DataRule::Merge { .. })
+                    }
                     "Map or Drop" => matches!(rule, DataRule::Map { .. } | DataRule::Drop { .. }),
                     "Move" => matches!(rule, DataRule::Move { .. }),
                     _ => matches!(rule, DataRule::Collapse { .. }),
@@ -344,7 +477,11 @@ pub fn plan_realignment(
                     keep: *keep,
                 });
             }
-            Some(DataRule::Move { node, placement }) => {
+            Some(DataRule::Move {
+                node,
+                placement,
+                fill,
+            }) => {
                 if !matches!(mutation, GraphMutation::MoveNode(_)) {
                     return Err(RealignError::MisplacedRule {
                         step,
@@ -353,7 +490,32 @@ pub fn plan_realignment(
                     });
                 }
                 let node = resolve(node)?;
-                pending_move = Some((node.nodeid.clone(), node.nodegroup_id.clone(), *placement));
+                pending_move = Some((
+                    node.nodeid.clone(),
+                    node.nodegroup_id.clone(),
+                    *placement,
+                    fill,
+                ));
+            }
+            Some(DataRule::Merge {
+                from,
+                into,
+                conflict,
+            }) => {
+                let deletes_from = match mutation {
+                    GraphMutation::DeleteNode(p) => {
+                        resolve(&p.node_id)?.nodeid == resolve(from)?.nodeid
+                    }
+                    _ => false,
+                };
+                if !deletes_from {
+                    return Err(RealignError::MisplacedRule {
+                        step,
+                        rule: "Merge",
+                        goes_with: "DeleteNode of its from",
+                    });
+                }
+                rules.push(plan_merge(&current, step, from, into, *conflict)?);
             }
         }
 
@@ -365,8 +527,48 @@ pub fn plan_realignment(
         )
         .map_err(|error| RealignError::Mutation { step, error })?;
 
-        if let Some((node, before, placement)) = pending_move {
+        if let Some((node, before, placement, fill)) = pending_move {
             let after = find_node(&current, &node).and_then(|n| n.nodegroup_id.clone());
+            // The tiles a move writes are of `group`: each fill is for one of
+            // its fields, other than `moved`
+            let fills = |group: &str, moved: &[String]| -> Result<Vec<Fill>, RealignError> {
+                fill.iter()
+                    .map(|f| {
+                        let target = find_node(&current, &f.node).ok_or_else(|| {
+                            RealignError::UnknownNode {
+                                step,
+                                node: f.node.clone(),
+                            }
+                        })?;
+                        if target.datatype == "semantic"
+                            || target.nodegroup_id.as_deref() != Some(group)
+                            || moved.contains(&target.nodeid)
+                        {
+                            return Err(RealignError::InvalidRule {
+                                step,
+                                rule: "Move",
+                                reason: format!(
+                                    "fills {}, which is not a field of the entries it moves (a value node of nodegroup {group}, not one it moves)",
+                                    f.node
+                                ),
+                            });
+                        }
+                        Ok(Fill {
+                            node: target.nodeid.clone(),
+                            value: f.value.clone(),
+                        })
+                    })
+                    .collect()
+            };
+            let moves_tiles = before.as_deref() == Some(node.as_str())
+                || (after.is_some() && before.is_some() && after != before);
+            if !moves_tiles && !fill.is_empty() {
+                return Err(RealignError::InvalidRule {
+                    step,
+                    rule: "Move",
+                    reason: "fills, but the move changes no tile".into(),
+                });
+            }
             if before.as_deref() == Some(node.as_str()) {
                 // A group's root: its tiles hang from the new parent group's
                 let to_parent = parent_group(&current, &node);
@@ -378,7 +580,9 @@ pub fn plan_realignment(
                             && is_single(&current, id)
                     })
                     .collect();
+                let fill = fills(&node, &[])?;
                 rules.push(TileRule::Reparent {
+                    fill,
                     nodegroup: node,
                     to_parent_single: to_parent.as_deref().is_some_and(|p| is_single(&current, p)),
                     to_parent,
@@ -390,14 +594,16 @@ pub fn plan_realignment(
                 if from != to {
                     // The moved nodes now in the new group are the ones that
                     // were in the old (nested groups keep their own)
-                    let nodes = subtree(&current, &node)
+                    let nodes: Vec<String> = subtree(&current, &node)
                         .into_iter()
                         .filter(|id| {
                             find_node(&current, id)
                                 .is_some_and(|n| n.nodegroup_id.as_deref() == Some(to.as_str()))
                         })
                         .collect();
+                    let fill = fills(&to, &nodes)?;
                     rules.push(TileRule::MoveValues {
+                        fill,
                         nodes,
                         from_nodegroup: from,
                         to_single: is_single(&current, &to),
@@ -511,6 +717,8 @@ pub struct RuleReport {
     pub values_moved: usize,
     pub tiles_created: usize,
     pub tiles_reparented: usize,
+    /// Fields a `Move`'s `fill` set
+    pub values_filled: usize,
     /// Tiles given a new id by a `Move` (old id to new): a single-valued
     /// tile's id is keyed on its parent, so a moved one is renumbered, with
     /// the single-valued tiles under it
@@ -708,19 +916,67 @@ fn run(
                 to_single,
                 to_parent,
                 placement,
-            } => move_values(
-                &mut tiles,
-                context,
-                nodes,
+                fill,
+            } => {
+                let moves: Vec<(String, String)> =
+                    nodes.iter().map(|n| (n.clone(), n.clone())).collect();
+                move_values(
+                    &mut tiles,
+                    context,
+                    Values {
+                        moves: &moves,
+                        from: from_nodegroup,
+                        conflict: None,
+                        fill,
+                    },
+                    Destination {
+                        nodegroup: to_nodegroup,
+                        single: *to_single,
+                        parent_group: to_parent.as_deref(),
+                        placement: *placement,
+                    },
+                    &mut done,
+                )?
+            }
+            TileRule::Merge {
+                from,
+                into,
                 from_nodegroup,
-                Destination {
-                    nodegroup: to_nodegroup,
-                    single: *to_single,
-                    parent_group: to_parent.as_deref(),
-                    placement: *placement,
-                },
-                &mut done,
-            )?,
+                into_nodegroup,
+                into_single,
+                into_parent,
+                conflict,
+                nodegroups,
+            } => {
+                // `from`'s values join `into`'s: into its one tile where
+                // `into` is single-valued, else each into a tile of its own
+                let placement = if *into_single || from_nodegroup == into_nodegroup {
+                    Placement::ParentTile
+                } else {
+                    Placement::NewTile
+                };
+                move_values(
+                    &mut tiles,
+                    context,
+                    Values {
+                        moves: &[(from.clone(), into.clone())],
+                        from: from_nodegroup,
+                        conflict: Some(*conflict),
+                        fill: &[],
+                    },
+                    Destination {
+                        nodegroup: into_nodegroup,
+                        single: *into_single,
+                        parent_group: into_parent.as_deref(),
+                        placement,
+                    },
+                    &mut done,
+                )?;
+                // The groups deleted with `from` (its values have gone)
+                let gone: HashSet<&str> = nodegroups.iter().map(String::as_str).collect();
+                done.tiles_dropped =
+                    remove_with_subtrees(&mut tiles, |t| !gone.contains(t.nodegroup_id.as_str()));
+            }
             TileRule::Reparent {
                 nodegroup,
                 to_parent,
@@ -728,6 +984,7 @@ fn run(
                 to_grandparent,
                 placement,
                 single_nodegroups,
+                fill,
             } => {
                 let destination = to_parent.as_deref().map(|to_parent| Destination {
                     nodegroup: to_parent,
@@ -735,7 +992,7 @@ fn run(
                     parent_group: to_grandparent.as_deref(),
                     placement: *placement,
                 });
-                let moved = reparent(&mut tiles, context, nodegroup, destination, &mut done)?;
+                let moved = reparent(&mut tiles, context, nodegroup, destination, fill, &mut done)?;
                 done.tiles_renamed = renumber(&mut tiles, context, &moved, single_nodegroups)?;
             }
         }
@@ -918,18 +1175,54 @@ fn make_tile(
     layer.len() - 1
 }
 
-/// [`TileRule::MoveValues`]: each value of `nodes` leaves its tile of `from`
-/// for the destination's tile. Moving up, into a group the old tile is
-/// under, it goes into that tile. Never written into a context tile, nor
-/// over another value.
+/// Set each fill on `tile`: a field already holding another value is an
+/// error (a fill states a value, it doesn't choose between two)
+fn apply_fill(tile: &mut StaticTile, fill: &[Fill], done: &mut RuleReport) -> Result<(), String> {
+    for f in fill {
+        let slot = tile.data.entry(f.node.clone()).or_insert(Value::Null);
+        if slot.is_null() {
+            *slot = f.value.clone();
+            done.values_filled += 1;
+        } else if *slot != f.value {
+            return Err(format!(
+                "tile {}: node {} holds {slot}, not the fill's {}",
+                tile.tileid.as_deref().unwrap_or_default(),
+                f.node,
+                f.value
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// What [`move_values`] moves: for each `(source, destination)` node in
+/// `moves`, the values in tiles of `from`. Where the destination holds
+/// another value, `conflict` decides (none: an error). Each tile written gets
+/// `fill`.
+struct Values<'a> {
+    moves: &'a [(String, String)],
+    from: &'a str,
+    conflict: Option<MergeConflict>,
+    fill: &'a [Fill],
+}
+
+/// [`TileRule::MoveValues`] and [`TileRule::Merge`]: each value leaves its
+/// tile for the destination node in the destination's tile: the same tile if
+/// that is of the source's group; moving up, into a group the old tile is
+/// under, that tile. Never written into a context tile.
 fn move_values(
     tiles: &mut Vec<StaticTile>,
     context: &[StaticTile],
-    nodes: &[String],
-    from: &str,
+    values: Values,
     to: Destination,
     done: &mut RuleReport,
 ) -> Result<(), String> {
+    let Values {
+        moves,
+        from,
+        conflict,
+        fill,
+    } = values;
     let index = View::new(context, tiles).index();
     let sources: Vec<usize> = (0..tiles.len())
         .filter(|i| tiles[*i].nodegroup_id == from)
@@ -937,9 +1230,9 @@ fn move_values(
     let mut made = HashMap::new();
     for i in sources {
         // The moved nodes leave the old tile, null or not
-        let values: Vec<(String, Value)> = nodes
+        let values: Vec<(String, Value)> = moves
             .iter()
-            .filter_map(|n| tiles[i].data.remove(n).map(|v| (n.clone(), v)))
+            .filter_map(|(source, dest)| tiles[i].data.remove(source).map(|v| (dest.clone(), v)))
             .filter(|(_, v)| !v.is_null())
             .collect();
         if values.is_empty() {
@@ -948,7 +1241,9 @@ fn move_values(
         let tileid = tiles[i].tileid.clone().ok_or_else(|| {
             format!("a tile of nodegroup {from} has no id: a Move needs to know where it is")
         })?;
-        let found = {
+        let found = if from == to.nodegroup {
+            Target::Existing(context.len() + i)
+        } else {
             let view = View::new(context, tiles);
             let chain = view.chain(&index, Some(&tileid));
             match view.nearest(&chain[1..], to.nodegroup) {
@@ -968,17 +1263,37 @@ fn move_values(
                 make_tile(tiles, context, &resource, &to, parent, &mut made, done)
             }
         };
+        let at_id = tiles[at].tileid.clone().unwrap_or_default();
         for (node, value) in values {
             let slot = tiles[at].data.entry(node.clone()).or_insert(Value::Null);
+            if *slot == value {
+                // Already there: nothing moves, nothing is lost
+                continue;
+            }
             if !slot.is_null() {
-                return Err(format!(
-                    "node {node}: two values would go into one tile of nodegroup {}; use NewTile, or Collapse first",
-                    to.nodegroup
-                ));
+                match conflict {
+                    None => {
+                        return Err(format!(
+                            "node {node}: two values would go into one tile of nodegroup {}; use NewTile, or Collapse first",
+                            to.nodegroup
+                        ))
+                    }
+                    Some(MergeConflict::Refuse) => {
+                        return Err(format!(
+                            "tile {at_id}: node {node} holds {slot}, and the merge would put {value} there; Merge is set to refuse"
+                        ))
+                    }
+                    Some(MergeConflict::PreferInto) => {
+                        done.values_dropped += 1;
+                        continue;
+                    }
+                    Some(MergeConflict::PreferFrom) => done.values_dropped += 1,
+                }
             }
             *slot = value;
             done.values_moved += 1;
         }
+        apply_fill(&mut tiles[at], fill, done)?;
     }
     Ok(())
 }
@@ -986,12 +1301,14 @@ fn move_values(
 /// [`TileRule::Reparent`]: each tile of `nodegroup` hangs from a tile of the
 /// destination group (none: the resource): one it is already under, else the
 /// destination's tile. A context tile may be the parent; it isn't written.
-/// The positions of the tiles whose parent changed.
+/// Each of the group's tiles gets `fill`. The positions of the tiles whose
+/// parent changed.
 fn reparent(
     tiles: &mut Vec<StaticTile>,
     context: &[StaticTile],
     nodegroup: &str,
     to: Option<Destination>,
+    fill: &[Fill],
     done: &mut RuleReport,
 ) -> Result<Vec<usize>, String> {
     let index = View::new(context, tiles).index();
@@ -1001,6 +1318,7 @@ fn reparent(
         if tiles[i].nodegroup_id != nodegroup {
             continue;
         }
+        apply_fill(&mut tiles[i], fill, done)?;
         let parent = match &to {
             None => None,
             Some(to) => {

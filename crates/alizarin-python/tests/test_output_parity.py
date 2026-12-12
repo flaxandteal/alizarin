@@ -692,6 +692,13 @@ def routes():
                 json.dumps(RESOURCE), json.dumps(plan(requests["move"])["transform"]), context_json="[]"
             ),
         ),
+        # A merge: `name` into the `part_label` list, as an entry of its own
+        ("plan_realignment(merge)", "realign:merge:plan", lambda: plan(requests["merge"])["transform"]),
+        (
+            "apply_tile_transform(merge)",
+            "realign:merge:apply",
+            lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(plan(requests["merge"])["transform"])),
+        ),
         (
             "undecided_values",
             "realign:undecided",
