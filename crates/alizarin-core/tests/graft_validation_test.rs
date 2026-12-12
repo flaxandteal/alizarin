@@ -4,7 +4,7 @@
 
 use alizarin_core::graph_mutator::{
     added_node_id, apply_mutations, apply_mutations_from_json_validated, create_skeleton_graph,
-    MutatorOptions, NodeDefinition,
+    grafted_id, GraftedItem, MutatorOptions, NodeDefinition,
 };
 use alizarin_core::{OntologyValidator, RdmCache, RdmCollection, StaticGraph};
 use serde_json::json;
@@ -198,6 +198,31 @@ fn retyping_keeps_a_nodes_id_and_changes_its_fingerprint() {
     let fingerprint =
         |graph: &StaticGraph| NodeDefinition::of(graph, "home").unwrap().fingerprint();
     assert_ne!(fingerprint(&before), fingerprint(&after));
+}
+
+#[test]
+fn a_definition_fingerprints_the_same_from_its_json() {
+    let definition = NodeDefinition::of(&host_with_sign(), "home").unwrap();
+    let json = serde_json::to_string(&definition).unwrap();
+    assert_eq!(
+        NodeDefinition::fingerprint_from_json(&json).unwrap(),
+        definition.fingerprint()
+    );
+    assert!(NodeDefinition::fingerprint_from_json("{}").is_err());
+}
+
+#[test]
+fn grafted_items_are_named_as_the_bindings_name_them() {
+    let id = |item| grafted_id("g", item, "b", "a", None);
+    assert_eq!(
+        id(GraftedItem::from_name("card_x_node_x_widget").unwrap()),
+        id(GraftedItem::CardXNodeXWidget)
+    );
+    assert_eq!(
+        id(GraftedItem::from_name("connecting_edge").unwrap()),
+        id(GraftedItem::ConnectingEdge)
+    );
+    assert!(GraftedItem::from_name("cxnxw").is_err());
 }
 
 // What a field points at: the realign hand-off, item 4. A link field's models

@@ -20,8 +20,9 @@ use alizarin_core::realign::{
     apply_tile_transform_from_json, plan_realignment_json, undecided_values_from_json,
 };
 use alizarin_core::{
-    batch_tiles_to_trees_from_json, cards_to_tree_from_json, tiles_to_tree_from_json, GraphWrapper,
-    StaticPublication, StaticResource, StaticTile, StaticTranslatableString,
+    added_node_id, batch_tiles_to_trees_from_json, cards_to_tree_from_json, grafted_id,
+    tiles_to_tree_from_json, GraftedItem, GraphWrapper, NodeDefinition, StaticPublication,
+    StaticResource, StaticTile, StaticTranslatableString,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -882,6 +883,33 @@ fn outputs() -> BTreeMap<String, String> {
             )
             .unwrap(),
         ),
+    );
+
+    // A node's identity: its definition and fingerprint, the id `AddNode`
+    // gives an alias, and the id a graft gives a branch item.
+    let definition = NodeDefinition::of(&graph, "part_label").unwrap();
+    put("identity:definition".into(), canonical(&definition));
+    put(
+        "identity:definition:none".into(),
+        canonical(&NodeDefinition::of(&graph, "no_such_node")),
+    );
+    put(
+        "identity:fingerprint".into(),
+        canonical(&definition.fingerprint()),
+    );
+    put(
+        "identity:added".into(),
+        canonical(&added_node_id(&graph.graphid, "part_label")),
+    );
+    put(
+        "identity:grafted".into(),
+        canonical(&grafted_id(
+            &graph.graphid,
+            GraftedItem::CardXNodeXWidget,
+            "0a0a0a0a-0000-4000-8000-000000000a22",
+            "0a0a0a0a-0000-4000-8000-000000000a21",
+            Some("copy"),
+        )),
     );
 
     // A translatable string with several languages: the key order must not

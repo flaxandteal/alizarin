@@ -4094,6 +4094,21 @@ pub enum GraftedItem {
 }
 
 impl GraftedItem {
+    /// The item as the bindings name it: `node`, `nodegroup`, `edge`, `card`,
+    /// `card_x_node_x_widget`, `constraint` or `connecting_edge`
+    pub fn from_name(name: &str) -> Result<Self, String> {
+        Ok(match name {
+            "node" => GraftedItem::Node,
+            "nodegroup" => GraftedItem::Nodegroup,
+            "edge" => GraftedItem::Edge,
+            "card" => GraftedItem::Card,
+            "card_x_node_x_widget" => GraftedItem::CardXNodeXWidget,
+            "constraint" => GraftedItem::Constraint,
+            "connecting_edge" => GraftedItem::ConnectingEdge,
+            other => return Err(format!("Unknown grafted item: {other}")),
+        })
+    }
+
     fn key(self) -> &'static str {
         match self {
             GraftedItem::Node => "node",
@@ -4198,6 +4213,14 @@ impl NodeDefinition {
     pub fn fingerprint(&self) -> String {
         let canonical = serde_json::to_string(self).expect("a definition serialises");
         generate_uuid_v5(("node-definition", None), &canonical)
+    }
+
+    /// The [`fingerprint`](Self::fingerprint) of a definition given as JSON,
+    /// for the bindings
+    pub fn fingerprint_from_json(definition_json: &str) -> Result<String, String> {
+        serde_json::from_str::<Self>(definition_json)
+            .map(|definition| definition.fingerprint())
+            .map_err(|e| format!("Invalid node definition: {e}"))
     }
 }
 

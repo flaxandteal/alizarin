@@ -80,6 +80,24 @@ pub fn apply_mutations_with_registered_extensions(
     })?
 }
 
+/// [`apply_mutations_with_registered_extensions`], checking classes and
+/// properties against `validator`: NAPI's `applyMutationsWithOntology` and
+/// Python's `apply_mutations_with_extensions(..., ontology_validator=...)`.
+pub fn apply_mutations_validated_with_registered_extensions(
+    graph: &StaticGraph,
+    mutations_json: &str,
+    validator: Option<Arc<crate::ontology::OntologyValidator>>,
+) -> Result<StaticGraph, String> {
+    with_extension_mutations(|registry| {
+        crate::graph_mutator::apply_mutations_from_json_validated(
+            graph,
+            mutations_json,
+            validator,
+            Some(registry),
+        )
+    })?
+}
+
 /// Build or mutate a graph from CSV instructions, with the registered
 /// extension mutations: NAPI's and Python's `build_graph_from_csv` (WASM's
 /// passes its JS handlers instead).

@@ -345,6 +345,94 @@ pub fn undecided_values(resource_json: &str, transform_json: &str) -> Result<JsV
     crate::js_json::to_value(&values).map_err(|e| JsError::new(&e.to_string()))
 }
 
+/// `planRealignment`, checking classes and properties against
+/// `ontologyValidator`, as NAPI's, and Python's `plan_realignment(...,
+/// ontology_validator=...)`.
+#[wasm_bindgen(js_name = planRealignmentWithOntology)]
+pub fn plan_realignment_with_ontology(
+    graph: &StaticGraph,
+    request_json: &str,
+    ontology_validator: &OntologyValidator,
+) -> Result<JsValue, JsError> {
+    let core_graph: &CoreStaticGraph = graph;
+    let registry = build_mutation_registry();
+    let planned = alizarin_core::realign::plan_realignment_json(
+        core_graph,
+        request_json,
+        Some(ontology_validator.inner.clone()),
+        Some(&registry),
+    )
+    .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&planned).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// `applyMutationsWithExtensions`, checking classes and properties against
+/// `ontologyValidator`, as NAPI's, and Python's
+/// `apply_mutations_with_extensions(..., ontology_validator=...)`.
+#[wasm_bindgen(js_name = applyMutationsWithOntology)]
+pub fn apply_mutations_with_ontology(
+    graph: &StaticGraph,
+    mutations_json: &str,
+    ontology_validator: &OntologyValidator,
+) -> Result<StaticGraph, JsError> {
+    let core_graph: &CoreStaticGraph = graph;
+    let registry = build_mutation_registry();
+    alizarin_core::apply_mutations_from_json_validated(
+        core_graph,
+        mutations_json,
+        Some(ontology_validator.inner.clone()),
+        Some(&registry),
+    )
+    .map(StaticGraph::from)
+    .map_err(|e| JsError::new(&e))
+}
+
+/// The id `AddNode` gives a node aliased `alias` in the graph `graphId`:
+/// core's, as on NAPI and Python.
+#[wasm_bindgen(js_name = addedNodeId)]
+pub fn added_node_id(graph_id: &str, alias: &str) -> String {
+    alizarin_core::added_node_id(graph_id, alias)
+}
+
+/// The id a branch's item gets when the branch is grafted into `hostGraphId`
+/// at `attachNodeId` (with `aliasSuffix`, if one was given). `item` is
+/// `node`, `nodegroup`, `edge`, `card`, `card_x_node_x_widget`, `constraint`
+/// or `connecting_edge`. Core's, as on NAPI and Python.
+#[wasm_bindgen(js_name = graftedId)]
+pub fn grafted_id(
+    host_graph_id: &str,
+    item: &str,
+    branch_item_id: &str,
+    attach_node_id: &str,
+    alias_suffix: Option<String>,
+) -> Result<String, JsError> {
+    let item = alizarin_core::GraftedItem::from_name(item).map_err(|e| JsError::new(&e))?;
+    Ok(alizarin_core::grafted_id(
+        host_graph_id,
+        item,
+        branch_item_id,
+        attach_node_id,
+        alias_suffix.as_deref(),
+    ))
+}
+
+/// What the node `node` (an alias or an id) in `graph` is, apart from its
+/// name: core's `NodeDefinition`, or null. As on NAPI and Python.
+#[wasm_bindgen(js_name = nodeDefinition)]
+pub fn node_definition(graph: &StaticGraph, node: &str) -> Result<JsValue, JsError> {
+    let core_graph: &CoreStaticGraph = graph;
+    let definition = alizarin_core::NodeDefinition::of(core_graph, node);
+    crate::js_json::to_value(&definition).map_err(|e| JsError::new(&e.to_string()))
+}
+
+/// The stable fingerprint of a node definition (JSON, as `nodeDefinition`
+/// gives it). As on NAPI and Python.
+#[wasm_bindgen(js_name = nodeDefinitionFingerprint)]
+pub fn node_definition_fingerprint(definition_json: &str) -> Result<String, JsError> {
+    alizarin_core::NodeDefinition::fingerprint_from_json(definition_json)
+        .map_err(|e| JsError::new(&e))
+}
+
 /// Apply mutations that may create a new graph.
 ///
 /// If `graph` is null/undefined, the first mutation must be CreateGraph which

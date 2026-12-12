@@ -17,6 +17,9 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Extension coerce / render / resolve | ✓ | ✓ | ✓ |
 | Extension derive providers (geo's `utm`), derived values coerced by the host | ✓ | ✓ | ✓ |
 | Extension graph mutations (`registerExtensionMutation`, `applyMutationsWithExtensions`; clm's `reference_change_collection`) | ✓ | ✓ | ✓ |
+| Ontology-validated mutation and realignment (JS: `applyMutationsWithOntology`, `planRealignmentWithOntology`; Python: an `ontology_validator` keyword on `apply_mutations_with_extensions` and `plan_realignment`, as wasm-bindgen can't take an optional object) | ✓ | ✓ | ✓ |
+| Realignment (`planRealignment`, `applyTileTransform`, `undecidedValues`) | ✓ | ✓ | ✓ |
+| Node and graft identity (`addedNodeId`, `graftedId`, `nodeDefinition`, `nodeDefinitionFingerprint`) | ✓ | ✓ | ✓ |
 | clm base URI (`setClmBaseUri`, from `@alizarin/clm` / `alizarin_clm`) | ✓ | ✓ | ✓ |
 | Layer composition (`composeResourceLayers`) | ✓ | ✓ | ✓ |
 | Resource lifecycle state / transitions | ✓ | ✓ | ✓ |

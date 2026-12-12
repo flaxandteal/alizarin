@@ -1,3 +1,4 @@
+mod graph_ids_napi;
 mod instance_wrapper_napi;
 mod json_arg;
 mod node_config_napi;

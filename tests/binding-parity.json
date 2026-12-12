@@ -4246,6 +4246,21 @@
         ]
       ]
     },
+    "added_node_id": {
+      "wasm": "addedNodeId",
+      "napi": "addedNodeId",
+      "python": "added_node_id",
+      "params": [
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "alias",
+          false
+        ]
+      ]
+    },
     "apply_aggregate_functions_from_file": {
       "wasm": null,
       "napi": "applyAggregateFunctionsFromFile",
@@ -4298,6 +4313,15 @@
       "wasm": "applyMutationsWithExtensions",
       "napi": "applyMutationsWithExtensions",
       "python": "apply_mutations_with_extensions",
+      "params_why": "ecosystem: Python's ontology_validator keyword, JS's applyMutationsWithOntology"
+    },
+    "apply_mutations_with_ontology": {
+      "wasm": "applyMutationsWithOntology",
+      "napi": "applyMutationsWithOntology",
+      "python": null,
+      "why": {
+        "python": "ecosystem: apply_mutations_with_extensions' ontology_validator keyword (wasm-bindgen can't take an optional object, so JS has a function of its own)"
+      },
       "params": [
         [
           "graph",
@@ -4305,6 +4329,10 @@
         ],
         [
           "mutations_json",
+          false
+        ],
+        [
+          "ontology_validator",
           false
         ]
       ]
@@ -5263,6 +5291,33 @@
         ]
       ]
     },
+    "grafted_id": {
+      "wasm": "graftedId",
+      "napi": "graftedId",
+      "python": "grafted_id",
+      "params": [
+        [
+          "host_graph_id",
+          false
+        ],
+        [
+          "item",
+          false
+        ],
+        [
+          "branch_item_id",
+          false
+        ],
+        [
+          "attach_node_id",
+          false
+        ],
+        [
+          "alias_suffix",
+          true
+        ]
+      ]
+    },
     "has_derive_provider": {
       "wasm": "hasDeriveProvider",
       "napi": "hasDeriveProvider",
@@ -5458,6 +5513,32 @@
         ]
       ]
     },
+    "node_definition": {
+      "wasm": "nodeDefinition",
+      "napi": "nodeDefinition",
+      "python": "node_definition",
+      "params": [
+        [
+          "graph",
+          false
+        ],
+        [
+          "node",
+          false
+        ]
+      ]
+    },
+    "node_definition_fingerprint": {
+      "wasm": "nodeDefinitionFingerprint",
+      "napi": "nodeDefinitionFingerprint",
+      "python": "node_definition_fingerprint",
+      "params": [
+        [
+          "definition_json",
+          false
+        ]
+      ]
+    },
     "number_display": {
       "wasm": null,
       "napi": null,
@@ -5518,6 +5599,15 @@
       "wasm": "planRealignment",
       "napi": "planRealignment",
       "python": "plan_realignment",
+      "params_why": "ecosystem: Python's ontology_validator keyword, JS's planRealignmentWithOntology"
+    },
+    "plan_realignment_with_ontology": {
+      "wasm": "planRealignmentWithOntology",
+      "napi": "planRealignmentWithOntology",
+      "python": null,
+      "why": {
+        "python": "ecosystem: plan_realignment's ontology_validator keyword (wasm-bindgen can't take an optional object, so JS has a function of its own)"
+      },
       "params": [
         [
           "graph",
@@ -5525,6 +5615,10 @@
         ],
         [
           "request_json",
+          false
+        ],
+        [
+          "ontology_validator",
           false
         ]
       ]

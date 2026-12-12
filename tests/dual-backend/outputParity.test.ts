@@ -696,6 +696,33 @@ function routes(): [string, string, () => any][] {
     "realign:undecided",
     () => native.undecidedValues(resourceText, JSON.stringify(plan(requests.partial).transform)),
   ]);
+  // A node's identity: its definition and fingerprint, the id `AddNode`
+  // gives an alias, and the id a graft gives a branch item.
+  const definition = () => native.nodeDefinition(parseStaticGraph(graphText), "part_label");
+  out.push(["nodeDefinition", "identity:definition", definition]);
+  out.push([
+    "nodeDefinition(missing)",
+    "identity:definition:none",
+    () => native.nodeDefinition(parseStaticGraph(graphText), "no_such_node"),
+  ]);
+  out.push([
+    "nodeDefinitionFingerprint",
+    "identity:fingerprint",
+    () => native.nodeDefinitionFingerprint(JSON.stringify(definition())),
+  ]);
+  out.push(["addedNodeId", "identity:added", () => native.addedNodeId(graphFixture.graphid, "part_label")]);
+  out.push([
+    "graftedId",
+    "identity:grafted",
+    () =>
+      native.graftedId(
+        graphFixture.graphid,
+        "card_x_node_x_widget",
+        "0a0a0a0a-0000-4000-8000-000000000a22",
+        "0a0a0a0a-0000-4000-8000-000000000a21",
+        "copy",
+      ),
+  ]);
   return out;
 }
 

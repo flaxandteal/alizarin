@@ -5,6 +5,22 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Added
+- Node and graft identity on every binding: `addedNodeId` / `added_node_id`
+  (the id `AddNode` gives an alias), `graftedId` / `grafted_id` (the id a
+  graft gives a branch item; `item` is `node`, `nodegroup`, `edge`, `card`,
+  `card_x_node_x_widget`, `constraint` or `connecting_edge`),
+  `nodeDefinition` / `node_definition` (what a node is apart from its name,
+  or null) and `nodeDefinitionFingerprint` / `node_definition_fingerprint`.
+  They were core-only.
+- Ontology-validated mutation and realignment on every binding: JS's
+  `applyMutationsWithOntology` and `planRealignmentWithOntology`, and an
+  `ontology_validator` keyword on Python's `apply_mutations_with_extensions`
+  and `plan_realignment`. Core's `apply_mutations_from_json_validated` was
+  core-only.
+
 ## 2.0.0-alpha.155
 
 ### Changed

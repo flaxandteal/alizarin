@@ -144,6 +144,12 @@ REASONS = [
     ("fn:build_graph_from_csv_with_ontology", {
         "python": "ecosystem: build_graph_from_csv's ontology_validator keyword (wasm-bindgen can't take an "
                   "optional object, so JS has a function of its own)"}),
+    ("fn:apply_mutations_with_ontology", {
+        "python": "ecosystem: apply_mutations_with_extensions' ontology_validator keyword (wasm-bindgen can't "
+                  "take an optional object, so JS has a function of its own)"}),
+    ("fn:plan_realignment_with_ontology", {
+        "python": "ecosystem: plan_realignment's ontology_validator keyword (wasm-bindgen can't take an "
+                  "optional object, so JS has a function of its own)"}),
     # Methods per class.
     ("op:nodeConfigManager.from_graph", {"python": "ecosystem: Python has no graph object (static types are "
                                                    "dataclasses); it builds from graph JSON (load_graph_json)"}),
@@ -168,6 +174,9 @@ REASONS = [
 # generator, until the signatures agree or a reason is given here.
 SIGNATURE_REASONS = {
     "build_graph_from_csv": "ecosystem: Python's keyword arguments, JS's options object",
+    "apply_mutations_with_extensions": "ecosystem: Python's ontology_validator keyword, JS's "
+                                       "applyMutationsWithOntology",
+    "plan_realignment": "ecosystem: Python's ontology_validator keyword, JS's planRealignmentWithOntology",
     "register_derive_provider": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule",
     "register_extension_handler": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule",
     "register_extension_mutation": "ecosystem: JS callbacks and Python callables, NAPI's pointer",

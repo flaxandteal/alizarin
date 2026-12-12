@@ -170,16 +170,30 @@ fn get_mutation_schema(py: Python) -> PyResult<PyObject> {
 /// Args:
 ///     graph: The source graph as JSON string
 ///     request_json: JSON string containing a RealignRequest (`{steps, options}`)
+///     ontology_validator: Optional OntologyValidator to check classes and
+///         properties against (WASM's and NAPI's `planRealignmentWithOntology`)
 ///
 /// Returns:
 ///     `{graph, transform}`: the realigned graph and the transform for its
 ///     resources (core's, as on WASM and NAPI)
 #[pyfunction]
-fn plan_realignment(py: Python, graph: &str, request_json: &str) -> PyResult<PyObject> {
+#[pyo3(signature = (graph, request_json, ontology_validator=None))]
+fn plan_realignment(
+    py: Python,
+    graph: &str,
+    request_json: &str,
+    ontology_validator: Option<PyOntologyValidator>,
+) -> PyResult<PyObject> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let graph = CoreStaticGraph::from_json_string(graph).map_err(value_error)?;
+    let validator = ontology_validator.map(|v| v.inner);
     let planned = mutation_abi::with_extension_mutations(|registry| {
-        alizarin_core::realign::plan_realignment_json(&graph, request_json, None, Some(registry))
+        alizarin_core::realign::plan_realignment_json(
+            &graph,
+            request_json,
+            validator,
+            Some(registry),
+        )
     })
     .and_then(|planned| planned)
     .map_err(value_error)?;
@@ -225,6 +239,70 @@ fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> Py
     pythonize::pythonize(py, &values).map_err(|e| value_error(e.to_string()))
 }
 
+/// The id `AddNode` gives a node aliased `alias` in the graph `graph_id`
+/// (core's, as on WASM and NAPI).
+#[pyfunction]
+fn added_node_id(graph_id: &str, alias: &str) -> String {
+    alizarin_core::added_node_id(graph_id, alias)
+}
+
+/// The id a branch's item gets when the branch is grafted into a graph.
+///
+/// Args:
+///     host_graph_id: The graph grafted into
+///     item: `node`, `nodegroup`, `edge`, `card`, `card_x_node_x_widget`,
+///         `constraint` or `connecting_edge`
+///     branch_item_id: The item's id in the branch
+///     attach_node_id: The node the branch is grafted at
+///     alias_suffix: The graft's alias suffix, if one was given
+///
+/// Returns:
+///     The id (core's, as on WASM and NAPI)
+#[pyfunction]
+#[pyo3(signature = (host_graph_id, item, branch_item_id, attach_node_id, alias_suffix=None))]
+fn grafted_id(
+    host_graph_id: &str,
+    item: &str,
+    branch_item_id: &str,
+    attach_node_id: &str,
+    alias_suffix: Option<&str>,
+) -> PyResult<String> {
+    let item = alizarin_core::GraftedItem::from_name(item)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+    Ok(alizarin_core::grafted_id(
+        host_graph_id,
+        item,
+        branch_item_id,
+        attach_node_id,
+        alias_suffix,
+    ))
+}
+
+/// What a node is, apart from its name.
+///
+/// Args:
+///     graph: The graph as JSON string
+///     node: The node's alias or id
+///
+/// Returns:
+///     Core's `NodeDefinition` as a dict, or None if there is no such node
+///     (as on WASM and NAPI)
+#[pyfunction]
+fn node_definition(py: Python, graph: &str, node: &str) -> PyResult<PyObject> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let graph = CoreStaticGraph::from_json_string(graph).map_err(value_error)?;
+    let definition = alizarin_core::NodeDefinition::of(&graph, node);
+    pythonize::pythonize(py, &definition).map_err(|e| value_error(e.to_string()))
+}
+
+/// The stable fingerprint of a node definition (JSON string, as
+/// `node_definition` gives it, serialised). As on WASM and NAPI.
+#[pyfunction]
+fn node_definition_fingerprint(definition_json: &str) -> PyResult<String> {
+    alizarin_core::NodeDefinition::fingerprint_from_json(definition_json)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+}
+
 /// Apply mutations with extension support.
 ///
 /// This version uses the global extension mutation registry to handle
@@ -233,18 +311,31 @@ fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> Py
 /// Args:
 ///     graph: The source graph as JSON string
 ///     mutations_json: JSON string containing a MutationRequest
+///     ontology_validator: Optional OntologyValidator to check classes and
+///         properties against
 ///
 /// Returns:
 ///     The mutated graph as JSON string
 #[pyfunction]
-fn apply_mutations_with_extensions(graph: &str, mutations_json: &str) -> PyResult<String> {
+#[pyo3(signature = (graph, mutations_json, ontology_validator=None))]
+fn apply_mutations_with_extensions(
+    graph: &str,
+    mutations_json: &str,
+    ontology_validator: Option<PyOntologyValidator>,
+) -> PyResult<String> {
     // Parse graph from JSON
     let graph = CoreStaticGraph::from_json_string(graph)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-    // Apply mutations with the registered extensions (core's registry, as NAPI's)
-    let mutated = mutation_abi::apply_mutations_with_registered_extensions(&graph, mutations_json)
-        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+    // Apply mutations with the registered extensions (core's registry, as
+    // NAPI's), checked against the validator if one is given (WASM's and
+    // NAPI's `applyMutationsWithOntology`)
+    let mutated = mutation_abi::apply_mutations_validated_with_registered_extensions(
+        &graph,
+        mutations_json,
+        ontology_validator.map(|v| v.inner),
+    )
+    .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
     // Serialize result
     serde_json::to_string(&mutated).map_err(|e| {
@@ -720,6 +811,10 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plan_realignment, m)?)?;
     m.add_function(wrap_pyfunction!(apply_tile_transform, m)?)?;
     m.add_function(wrap_pyfunction!(undecided_values, m)?)?;
+    m.add_function(wrap_pyfunction!(added_node_id, m)?)?;
+    m.add_function(wrap_pyfunction!(grafted_id, m)?)?;
+    m.add_function(wrap_pyfunction!(node_definition, m)?)?;
+    m.add_function(wrap_pyfunction!(node_definition_fingerprint, m)?)?;
     m.add_function(wrap_pyfunction!(register_extension_mutation, m)?)?;
     m.add_function(wrap_pyfunction!(unregister_extension_mutation, m)?)?;
     m.add_function(wrap_pyfunction!(has_extension_mutation, m)?)?;

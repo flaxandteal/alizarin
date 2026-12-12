@@ -683,6 +683,33 @@ def routes():
             lambda: undecided_values(json.dumps(RESOURCE), json.dumps(plan(requests["partial"])["transform"])),
         ),
     ]
+
+    # A node's identity: its definition and fingerprint, the id `AddNode`
+    # gives an alias, and the id a graft gives a branch item.
+    from alizarin.alizarin import added_node_id, grafted_id, node_definition, node_definition_fingerprint
+
+    graph_json = json.dumps({"graph": [GRAPH]})
+    out += [
+        ("node_definition", "identity:definition", lambda: node_definition(graph_json, "part_label")),
+        ("node_definition(missing)", "identity:definition:none", lambda: node_definition(graph_json, "no_such_node")),
+        (
+            "node_definition_fingerprint",
+            "identity:fingerprint",
+            lambda: node_definition_fingerprint(json.dumps(node_definition(graph_json, "part_label"))),
+        ),
+        ("added_node_id", "identity:added", lambda: added_node_id(GRAPH["graphid"], "part_label")),
+        (
+            "grafted_id",
+            "identity:grafted",
+            lambda: grafted_id(
+                GRAPH["graphid"],
+                "card_x_node_x_widget",
+                "0a0a0a0a-0000-4000-8000-000000000a22",
+                "0a0a0a0a-0000-4000-8000-000000000a21",
+                "copy",
+            ),
+        ),
+    ]
     return out
 
 
