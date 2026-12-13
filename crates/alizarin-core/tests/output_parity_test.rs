@@ -148,6 +148,18 @@ fn outputs() -> BTreeMap<String, String> {
     };
     let tiles = alizarin_core::tree_to_tiles_from_json(&tree, &graph, &single, None, None);
     put("tiles:tree".into(), canonical(&tiles.unwrap()));
+    // The same tree under a graph whose descriptors are a multicard
+    // function's: placeholders by alias, then name, from any nodegroup.
+    let multicard = alizarin_core::StaticGraph::from_json_string(&multicard_graph_json()).unwrap();
+    let tiles = alizarin_core::tree_to_tiles_from_json(&tree, &multicard, &single, None, None);
+    put(
+        "descriptors:multicard".into(),
+        canonical(
+            &tiles.unwrap().business_data.resources[0]
+                .resourceinstance
+                .descriptors,
+        ),
+    );
     let batch = alizarin_core::BatchOptions {
         graph_id: &graph.graphid,
         from_camel: false,
@@ -1048,6 +1060,18 @@ fn the_golden_file_is_cores_output() {
         expected, actual,
         "core's output changed: if deliberate, rerun with ALIZARIN_UPDATE_GOLDEN=1 and review"
     );
+}
+
+/// `graph.json` with `multicard-function.json` overlaid: another id, and a
+/// multicard descriptors function.
+fn multicard_graph_json() -> String {
+    let mut graph: serde_json::Value = serde_json::from_str(&read("graph.json")).unwrap();
+    let overlay: serde_json::Value =
+        serde_json::from_str(&read("multicard-function.json")).unwrap();
+    for key in ["graphid", "functions_x_graphs"] {
+        graph["graph"][0][key] = overlay[key].clone();
+    }
+    graph.to_string()
 }
 
 /// `resource.json` with its descriptors in Arches' per-language form: the

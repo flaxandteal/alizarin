@@ -1,0 +1,18 @@
+{
+  "_doc": "Overlaid on graph.json: the same graph under another id, its descriptors from a multicard function (placeholders by alias, then name). See output_parity_test.rs, descriptors:multicard.",
+  "graphid": "0a0a0a0a-0000-4000-8000-000000000002",
+  "functions_x_graphs": [
+    {
+      "config": {
+        "descriptor_types": {
+          "description": { "nodegroup_id": "", "string_template": "" },
+          "map_popup": { "nodegroup_id": "", "string_template": "<Part label> <nope>" },
+          "name": { "nodegroup_id": "", "string_template": "<name> / <part_label>" }
+        }
+      },
+      "function_id": "0a0a0a0a-0000-4000-8000-000000000f02",
+      "graph_id": "0a0a0a0a-0000-4000-8000-000000000002",
+      "id": "0a0a0a0a-0000-4000-8000-000000000f03"
+    }
+  ]
+}

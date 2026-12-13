@@ -97,6 +97,17 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `add_tile` and the `Move` rule.
 
 ### Changed
+- Descriptors from a function other than Arches' primary descriptors one (a
+  multicard function, with `descriptor_types` in its config) are built as
+  such a function builds them: a `<placeholder>` is a node's alias, in any
+  nodegroup, valued from that nodegroup's first tile by sortorder; `""` when
+  it has no tile, for a blank result and for an empty template (never
+  `"Undefined"`). Failing an alias, a node's name still matches, as before;
+  a placeholder that is neither stays as written. They were built as the
+  primary function's, by name, one nodegroup each. Checked against a real
+  Arches export (92 resources, all agree). A client's own rules in such a
+  function (e.g. hiding a part of a Draft resource's name) are not
+  reproduced (decided 13 Dec 2026). In core; every binding.
 - **Breaking (extension ABI 10; rebuild every extension).** `TypeHandlerInfo`
   gains `rewrite_concepts_fn` and `free_rewrite_concepts_fn` (value, node
   config and rewrite by pointer; the result is JSON, as a fold's). Set both

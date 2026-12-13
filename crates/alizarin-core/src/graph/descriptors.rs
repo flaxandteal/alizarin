@@ -271,6 +271,32 @@ mod tests {
     }
 
     #[test]
+    fn a_multicard_function_names_nodes_by_alias() {
+        // Another descriptors function (a multicard one): a placeholder is an
+        // alias, in any nodegroup, valued from its first tile by sortorder
+        // (unordered last); "" with no tile, or for an empty template, and
+        // never "Undefined"; an unknown alias keeps its placeholder
+        let mut graph = build_test_graph(vec![
+            ("name", "", "<name> <slug>"),
+            ("description", "", ""),
+            ("map_popup", "", "<nope>"),
+        ]);
+        graph.functions_x_graphs.as_mut().unwrap()[0].function_id = "multicard".to_string();
+        let mut unordered = make_tile("name-ng", "name-node-id", "Unordered");
+        unordered.sortorder = None;
+        let mut later = make_tile("name-ng", "name-node-id", "Later");
+        later.sortorder = Some(1);
+        let mut first = make_tile("name-ng", "name-node-id", "First");
+        first.sortorder = Some(0);
+
+        let descriptors = graph.build_descriptors(&[unordered, later, first]);
+        assert_eq!(descriptors.name.as_deref(), Some("First "));
+        assert_eq!(descriptors.description.as_deref(), Some(""));
+        assert_eq!(descriptors.map_popup.as_deref(), Some("<nope>"));
+        assert_eq!(graph.build_descriptors(&[]).name.as_deref(), Some(" "));
+    }
+
+    #[test]
     fn test_build_descriptors_slug_absent_is_none() {
         let indexed = build_test_graph(vec![("name", "name-ng", "<Name>")]);
 
@@ -394,7 +420,8 @@ mod tests {
                         "descriptor_types": {
                             "name": {
                                 "nodegroup_ids": ["name-ng", "desc-ng"],
-                                "string_template": "<Name> - <Description>"
+                                // Names: an alias first, failing that a name
+                                "string_template": "<Name> - <description>"
                             }
                         }
                     },

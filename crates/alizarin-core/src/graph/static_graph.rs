@@ -752,7 +752,7 @@ impl StaticGraph {
         cache: Option<&super::resources::ResourceCache>,
         extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
     ) -> StaticResourceDescriptors {
-        let config = match self.get_descriptor_config_with_diagnostics(warnings) {
+        let (config, primary) = match self.get_descriptor_config_with_diagnostics(warnings) {
             Some(c) => c,
             None => {
                 return StaticResourceDescriptors::default();
@@ -763,12 +763,14 @@ impl StaticGraph {
 
         for (descriptor_type, type_config) in &config.descriptor_types {
             let mut template = type_config.string_template.clone();
-            // Arches' descriptors (not the slug, alizarin's own, which can
-            // make resource ids: "Undefined" would give many the same one)
-            let arches_rule = descriptor_type != "slug";
+            // Arches' primary descriptors (not the slug, alizarin's own, which
+            // can make resource ids: "Undefined" would give many the same
+            // one). A multicard function has no "Undefined": a blank result,
+            // or an empty template, is "", as the export shows
+            let arches_rule = primary && descriptor_type != "slug";
 
             let placeholders = Self::extract_placeholders(&template);
-            if placeholders.is_empty() {
+            if placeholders.is_empty() && primary {
                 warnings.push(format!(
                     "Descriptor '{}': No placeholders found in template '{}'",
                     descriptor_type, template
@@ -778,6 +780,22 @@ impl StaticGraph {
 
             for placeholder in &placeholders {
                 let node_name = placeholder.trim_start_matches('<').trim_end_matches('>');
+
+                if !primary {
+                    // Another descriptors function (a multicard one): the
+                    // placeholder is a node's alias, in any nodegroup; its
+                    // value is from the nodegroup's first tile by sortorder,
+                    // "" with none. Failing an alias, a name (alizarin's old
+                    // rule); neither keeps its placeholder.
+                    match self.alias_descriptor_value(node_name, tiles, cache, extension_registry) {
+                        Some(value) => template = template.replace(placeholder, &value),
+                        None => warnings.push(format!(
+                            "Descriptor '{}': No node aliased '{}' in graph",
+                            descriptor_type, node_name
+                        )),
+                    }
+                    continue;
+                }
 
                 if let Some(node) = self.find_node_by_name(node_name) {
                     let node_ng = match node.nodegroup_id.as_ref() {
@@ -850,10 +868,13 @@ impl StaticGraph {
         descriptors
     }
 
+    /// The descriptor function's config, and whether it is Arches' primary
+    /// descriptors function (else another with `descriptor_types`, such as a
+    /// multicard one, whose templates name nodes by alias)
     fn get_descriptor_config_with_diagnostics(
         &self,
         warnings: &mut Vec<String>,
-    ) -> Option<DescriptorConfig> {
+    ) -> Option<(DescriptorConfig, bool)> {
         let functions_x_graphs = match self.functions_x_graphs.as_ref() {
             Some(fxg) => fxg,
             None => {
@@ -875,7 +896,7 @@ impl StaticGraph {
 
         if let Some(func) = descriptor_func {
             match serde_json::from_value::<DescriptorConfig>(func.config.clone()) {
-                Ok(config) => return Some(config),
+                Ok(config) => return Some((config, func.function_id == DESCRIPTOR_FUNCTION_ID)),
                 Err(e) => {
                     warnings.push(format!(
                         "Failed to parse descriptor config: {}. Raw config: {}",
@@ -923,6 +944,46 @@ impl StaticGraph {
     /// match on node name and there is no name index).
     fn find_node_by_name(&self, name: &str) -> Option<&StaticNode> {
         self.nodes.iter().find(|node| node.name == name)
+    }
+
+    /// A multicard descriptor's value for the node aliased `alias`: its
+    /// display value in its nodegroup's first tile by sortorder (unordered
+    /// last, ties by position, as Postgres orders nulls), "" if the
+    /// nodegroup has no tile or the tile no value. With no node of that
+    /// alias, a node of that name (as alizarin matched every function's
+    /// placeholders before; Arches would leave it as written). `None` if
+    /// neither.
+    fn alias_descriptor_value(
+        &self,
+        alias: &str,
+        tiles: &[StaticTile],
+        cache: Option<&super::resources::ResourceCache>,
+        extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
+    ) -> Option<String> {
+        let node = self
+            .nodes
+            .iter()
+            .find(|node| node.alias.as_deref() == Some(alias))
+            .or_else(|| self.find_node_by_name(alias))?;
+        let first = node.nodegroup_id.as_ref().and_then(|nodegroup| {
+            tiles
+                .iter()
+                .filter(|t| &t.nodegroup_id == nodegroup)
+                .min_by_key(|t| (t.sortorder.is_none(), t.sortorder))
+        });
+        Some(
+            first
+                .and_then(|tile| {
+                    Self::extract_display_value_from_tiles(
+                        &[tile],
+                        &node.nodeid,
+                        &node.datatype,
+                        cache,
+                        extension_registry,
+                    )
+                })
+                .unwrap_or_default(),
+        )
     }
 
     /// Extract a display string from tiles for a given node, using cache lookup,

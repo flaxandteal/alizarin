@@ -450,6 +450,19 @@ function routes(): [string, string, () => any][] {
     }
   };
   out.push(["treeToTiles (concepts)", "tree:conceptTiles", () => conceptTiles().tiles]);
+  // The tree under a graph whose descriptors are a multicard function's.
+  out.push([
+    "treeToTiles (multicard descriptors)",
+    "descriptors:multicard",
+    () => {
+      const overlay = JSON.parse(read("multicard-function.json"));
+      const multicard = { ...graphFixture, graphid: overlay.graphid, functions_x_graphs: overlay.functions_x_graphs };
+      const id = native.registerGraph(JSON.stringify(multicard));
+      const tree = JSON.stringify(tilesToTree(resourceText));
+      const tiles = treeToTiles(tree, id, null, null, false, true, false, null, TILE_NAMESPACE);
+      return JSON.parse(JSON.stringify(tiles)).business_data.resources[0].resourceinstance.descriptors;
+    },
+  ]);
   out.push(["validateConceptValues", "concepts:validation", () => conceptTiles().validation]);
   out.push([
     "buildAliasToCollectionMap",

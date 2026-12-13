@@ -556,6 +556,16 @@ def routes():
             alizarin.clear_global_rdm_cache()
 
     out.append(("tree_to_tiles (concepts)", "tree:conceptTiles", lambda: concept_tiles()[0]))
+
+    def multicard_descriptors():
+        # The tree under a graph whose descriptors are a multicard function's.
+        overlay = load("multicard-function.json")
+        multicard = {**GRAPH, "graphid": overlay["graphid"], "functions_x_graphs": overlay["functions_x_graphs"]}
+        graph_id = alizarin.register_graph(json.dumps(multicard))
+        tiles = alizarin.tree_to_tiles(tree_text(), graph_id, resource_id, strict=True, tile_namespace=tile_namespace)
+        return tiles["business_data"]["resources"][0]["resourceinstance"]["descriptors"]
+
+    out.append(("tree_to_tiles (multicard descriptors)", "descriptors:multicard", multicard_descriptors))
     out.append(("validate_concept_values", "concepts:validation", lambda: concept_tiles()[1]))
     out.append(
         (
