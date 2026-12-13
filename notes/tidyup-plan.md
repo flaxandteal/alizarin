@@ -156,8 +156,8 @@ Decided 1 Dec 2026:
 ## 8. Rós Madair
 
 - [ ] Take tiles by value in `hydrate_tiles_with_labels` (~10%).
-- [ ] A handoff for alpha.152.
-- [ ] RM's branch-graft hand-off (`docs/alizarin-handoff-branch-graft.md`
+- [x] A handoff for alpha.152. Overtaken: the alpha.155 one (`a935e40`).
+- [x] RM's branch-graft hand-off (`docs/alizarin-handoff-branch-graft.md`
       in RM), decided 3-4 Dec 2026:
   - [x] Validation (1, 3, 8, 11): the validator reaches grafts and edges;
         `strict_ontology`; core's `apply_mutations_from_json_validated` (no
@@ -179,7 +179,7 @@ Decided 1 Dec 2026:
         error when strict.
   - [x] The reply in RM's hand-off (its "Reply from alizarin (4 Dec
         2026)", uncommitted in RM).
-- [ ] RM's realign hand-off (`docs/alizarin-handoff-realign.md`, RM branch
+- [x] RM's realign hand-off (`docs/alizarin-handoff-realign.md`, RM branch
       `docs/alizarin-handoff-realign`, 5 Dec 2026):
   - [x] 3: `UpdateNode` / `ChangeNodeType` re-check the node's links (and
         set a property on the edge too).
@@ -190,9 +190,14 @@ Decided 1 Dec 2026:
         refused under strict; clm through its `collection_id`.
   - [x] Found on the way: validated builds copied the ontology validator
         per call (≈29 ms with the CRM); now shared (`Arc`).
-  - [ ] 1, 2, 5: data rules for mutations; move and retire; term-list edits
+  - [x] 1, 2, 5: data rules for mutations; move and retire; term-list edits
         as mutations, relabel-stable concept ids. A design note first.
-  - [ ] The reply in RM's hand-off.
+        Built: phase 1 (`d8e3615`, `8f826bd`), moving (`da28345`,
+        `3b0ed8c`), `Convert` (`14d1cf3`), term lists (`c51f648`,
+        `4ee2c71`, `fa5fbd9`).
+  - [x] The reply in RM's hand-off ("Reply from alizarin (6 Dec 2026)",
+        and "Update from alizarin (13 Dec 2026)" once built; uncommitted in
+        RM).
 - [x] Card trees as the primary addressing, over the flat alias namespace
       (from the hand-off discussion: a clash in aliases is a storage
       artefact authors shouldn't manage). Decided (13 Dec 2026): a 2.x
