@@ -670,6 +670,16 @@ def routes():
     def plan(request):
         return plan_realignment(json.dumps({"graph": [GRAPH]}), json.dumps(request))
 
+    with open(os.path.join(DATA_DIR, "collection.json"), encoding="utf-8") as f:
+        collections_json = f"[{f.read()}]"
+
+    def concepts():
+        # Term lists in the same steps: Monument relabelled, Castle added,
+        # Fort deleted and its values Castle's
+        return plan_realignment(
+            json.dumps({"graph": [GRAPH]}), json.dumps(requests["concepts"]), collections_json=collections_json
+        )
+
     out += [
         ("plan_realignment", "realign:plan", lambda: plan(requests["decided"])),
         (
@@ -705,6 +715,16 @@ def routes():
             "apply_tile_transform(merge)",
             "realign:merge:apply",
             lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(plan(requests["merge"])["transform"])),
+        ),
+        (
+            "plan_realignment(concepts)",
+            "realign:concepts:plan",
+            lambda: {key: concepts()[key] for key in ("collections", "transform")},
+        ),
+        (
+            "apply_tile_transform(concepts)",
+            "realign:concepts:apply",
+            lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(concepts()["transform"])),
         ),
         (
             "undecided_values",

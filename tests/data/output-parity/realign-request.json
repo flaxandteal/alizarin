@@ -102,6 +102,49 @@
     ],
     "options": {"published_time": "2026-01-01T00:00:00"}
   },
+  "concepts": {
+    "steps": [
+      {
+        "Graph": {
+          "mutation": {"DeleteWidget": {"widget_mapping_id": "0a0a0a0a-0000-4000-8000-000000000a22"}},
+          "data": null
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"ChangeNodeType": {"node_id": "part_label", "datatype": "concept"}},
+          "data": {
+            "Map": {
+              "node": "part_label",
+              "table": [{"from": {"en": {"value": "North wall", "direction": "ltr"}}, "to": "v0000000-0000-4000-8000-000000000003"}]
+            }
+          }
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"ConceptChangeCollection": {"node_id": "part_label", "collection_id": "parity-collection"}}
+        }
+      },
+      {
+        "Collection": {
+          "mutation": {"RelabelConcept": {"collection": "parity-collection", "concept": "c0000000-0000-4000-8000-000000000001", "labels": {"en": "Historic monument"}}}
+        }
+      },
+      {
+        "Collection": {
+          "mutation": {"AddConcept": {"collection": "parity-collection", "id": "c0000000-0000-4000-8000-000000000003", "labels": {"en": "Castle"}, "broader": "c0000000-0000-4000-8000-000000000001"}}
+        }
+      },
+      {
+        "Collection": {
+          "mutation": {"DeleteConcept": {"collection": "parity-collection", "concept": "c0000000-0000-4000-8000-000000000002"}},
+          "data": {"Map": {"to": "c0000000-0000-4000-8000-000000000003"}}
+        }
+      }
+    ],
+    "options": {"published_time": "2026-01-01T00:00:00"}
+  },
   "merge": {
     "steps": [
       {

@@ -50,6 +50,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
   stated format. Every parameter is required. A value a conversion has no
   answer for is undecided unless an exception settles it. On WASM, NAPI and
   Python.
+- Realignment phase 3, term lists (`notes/realign-design.md`, item 5). A
+  step may be `{"Collection": {mutation, data}}`: `CreateCollection`,
+  `AddConcept` (labels by language), `MoveConcept`, `RelabelConcept` (keeps
+  the concept's id and each relabelled label's value id) or `DeleteConcept`.
+  `planRealignment` / `plan_realignment` take an optional `collections_json`
+  (an array of `{id, name, concepts}`, as an RDM collection gives them;
+  `planRealignmentWithOntology` takes it last) and give the collections after
+  the steps as `collections`. Deleting a concept a node may hold needs a
+  `Map { to }` or `Drop {}` rule, which goes to every node drawing from the
+  collection (concept fields; an extension datatype's, such as clm's
+  `reference`, is refused for now). Core's `RdmCache::apply_collection_mutation`
+  and `RdmCollection::{relabel_concept, move_concept, remove_concept}` do the
+  edits. On WASM, NAPI and Python.
 - `new_tile_id` in core: the id a new tile gets (single-valued groups'
   canonical id, multi-valued ones' first free slot), shared by the ORM's
   `add_tile` and the `Move` rule.
@@ -58,8 +71,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - **(output)** The realignment report's per-rule counts gain
   `values_converted`, `values_moved`, `tiles_created`, `tiles_reparented`,
   `values_filled` and `tiles_renamed` (zero or empty where a rule has none);
-  a transform's
-  `MoveValues` and `Reparent` rules gain `fill`.
+  a transform's `MoveValues` and `Reparent` rules gain `fill`.
+- **(output)** A planned realignment gains `collections` (null unless the
+  request gave collections).
 - A `Move` whose value is already in the tile it goes to is no longer an
   error: nothing moves, nothing is lost.
 

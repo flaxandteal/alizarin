@@ -111,17 +111,20 @@ pub fn apply_mutations_with_extensions(
 }
 
 /// Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
-/// registered extension mutations: `{graph, transform}`, core's, as on WASM
-/// and Python.
+/// registered extension mutations, and the term lists its collection steps
+/// change (`collectionsJson`: an array of `{id, name, concepts}`): `{graph,
+/// collections, transform}`, core's, as on WASM and Python.
 #[napi(js_name = "planRealignment")]
 pub fn plan_realignment(
     graph: &NapiStaticGraph,
     request_json: String,
+    collections_json: Option<String>,
 ) -> Result<serde_json::Value> {
     alizarin_core::mutation_abi::with_extension_mutations(|registry| {
         alizarin_core::realign::plan_realignment_json(
             &graph.inner,
             &request_json,
+            collections_json.as_deref(),
             None,
             Some(registry),
         )

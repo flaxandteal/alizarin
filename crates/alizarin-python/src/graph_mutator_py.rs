@@ -170,18 +170,22 @@ fn get_mutation_schema(py: Python) -> PyResult<PyObject> {
 /// Args:
 ///     graph: The source graph as JSON string
 ///     request_json: JSON string containing a RealignRequest (`{steps, options}`)
+///     collections_json: Optional JSON array of the term lists its collection
+///         steps change, each `{id, name, concepts}`
 ///     ontology_validator: Optional OntologyValidator to check classes and
 ///         properties against (WASM's and NAPI's `planRealignmentWithOntology`)
 ///
 /// Returns:
-///     `{graph, transform}`: the realigned graph and the transform for its
-///     resources (core's, as on WASM and NAPI)
+///     `{graph, collections, transform}`: the realigned graph, the term lists
+///     after the steps (None without collections_json) and the transform for
+///     its resources (core's, as on WASM and NAPI)
 #[pyfunction]
-#[pyo3(signature = (graph, request_json, ontology_validator=None))]
+#[pyo3(signature = (graph, request_json, collections_json=None, ontology_validator=None))]
 fn plan_realignment(
     py: Python,
     graph: &str,
     request_json: &str,
+    collections_json: Option<&str>,
     ontology_validator: Option<PyOntologyValidator>,
 ) -> PyResult<PyObject> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
@@ -191,6 +195,7 @@ fn plan_realignment(
         alizarin_core::realign::plan_realignment_json(
             &graph,
             request_json,
+            collections_json,
             validator,
             Some(registry),
         )

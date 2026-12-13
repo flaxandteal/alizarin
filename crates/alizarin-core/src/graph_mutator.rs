@@ -2456,13 +2456,13 @@ fn validate_node_links(
 /// (`config.graphs`), or the collection a term field draws from
 /// (`config.rdmCollection`, or an extension datatype's, through its handler's
 /// `collection_id`, as clm's `controlledList`).
-enum Targets {
+pub(crate) enum Targets {
     Models(Vec<String>),
     Collection(String),
     None,
 }
 
-fn node_targets(node: &StaticNode) -> Targets {
+pub(crate) fn node_targets(node: &StaticNode) -> Targets {
     match node.datatype.as_str() {
         "resource-instance" | "resource-instance-list" => Targets::Models(
             node.config

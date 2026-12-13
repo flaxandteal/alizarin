@@ -8,7 +8,7 @@
  * `ontologyValidator`, as WASM's, and Python's `plan_realignment(...,
  * ontology_validator=...)`.
  */
-export declare function planRealignmentWithOntology(graph: NapiStaticGraph, requestJson: string, ontologyValidator: OntologyValidator): any
+export declare function planRealignmentWithOntology(graph: NapiStaticGraph, requestJson: string, ontologyValidator: OntologyValidator, collectionsJson?: string | undefined | null): any
 /**
  * `applyMutationsWithExtensions`, checking classes and properties against
  * `ontologyValidator`, as WASM's, and Python's
@@ -136,10 +136,11 @@ export declare function getRegisteredExtensionMutations(): Array<string>
 export declare function applyMutationsWithExtensions(graph: NapiStaticGraph, mutationsJson: string): NapiStaticGraph
 /**
  * Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
- * registered extension mutations: `{graph, transform}`, core's, as on WASM
- * and Python.
+ * registered extension mutations, and the term lists its collection steps
+ * change (`collectionsJson`: an array of `{id, name, concepts}`): `{graph,
+ * collections, transform}`, core's, as on WASM and Python.
  */
-export declare function planRealignment(graph: NapiStaticGraph, requestJson: string): any
+export declare function planRealignment(graph: NapiStaticGraph, requestJson: string, collectionsJson?: string | undefined | null): any
 /**
  * Apply a realignment's transform to one resource (JSON), or one layer of
  * it with `contextJson` (a JSON array of the resource's other tiles, read

@@ -10,22 +10,49 @@
 
 use crate::graph::{StaticGraph, StaticResource, StaticTile};
 use crate::graph_mutator::{
-    apply_mutations_with_extensions, Cardinality, ExtensionMutationRegistry, GraphMutation,
-    MutatorOptions,
+    apply_mutations_with_extensions, node_targets, Cardinality, ExtensionMutationRegistry,
+    GraphMutation, MutatorOptions, Targets,
 };
+use crate::rdm_cache::{RdmCache, RdmCollection};
+use crate::rdm_editing::CollectionMutation;
 use crate::tile_positions::TilePositions;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// One step: a graph mutation and the rule for the data under it
+/// One step: a graph mutation and the rule for the data under it, or a term
+/// list mutation and the rule for the data that holds its concept
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum RealignStep {
     Graph {
-        mutation: GraphMutation,
+        mutation: Box<GraphMutation>,
         #[serde(default)]
         data: Option<DataRule>,
     },
+    Collection {
+        mutation: CollectionMutation,
+        #[serde(default)]
+        data: Option<ConceptRule>,
+    },
+}
+
+/// What happens to the values that hold a deleted concept, in every node
+/// drawing from its collection
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum ConceptRule {
+    /// They hold concept `to` (of the same collection) instead
+    Map { to: String },
+    /// They are discarded (counted)
+    Drop {},
+}
+
+impl ConceptRule {
+    fn name(&self) -> &'static str {
+        match self {
+            ConceptRule::Map { .. } => "Map",
+            ConceptRule::Drop {} => "Drop",
+        }
+    }
 }
 
 /// What happens to the values under a step's nodes. Nodes by alias or id.
@@ -199,12 +226,20 @@ pub enum TileRule {
         #[serde(default)]
         fill: Vec<Fill>,
     },
+    /// In `nodes` (concept fields), each label value id in `table` becomes
+    /// its `to`, or goes where that is null; in a list, element by element
+    ConceptValues {
+        nodes: Vec<String>,
+        table: Vec<MapEntry>,
+    },
 }
 
-/// The realigned model and the transform for its data
+/// The realigned model and the transform for its data, and the collections
+/// after the steps, if the request gave collections
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Realignment {
     pub graph: StaticGraph,
+    pub collections: Option<Vec<RdmCollection>>,
     pub transform: TileTransform,
 }
 
@@ -218,6 +253,12 @@ pub enum RealignError {
         step: usize,
         node: String,
         needs: &'static str,
+    },
+    /// A deleted concept may be held by `nodes`, and the step has no rule
+    MissingConceptRule {
+        step: usize,
+        concept: String,
+        nodes: Vec<String>,
     },
     /// A rule names a node the graph doesn't have
     UnknownNode { step: usize, node: String },
@@ -246,6 +287,15 @@ impl std::fmt::Display for RealignError {
             RealignError::MissingDataRule { step, node, needs } => write!(
                 f,
                 "step {step}: node {node} may hold values; the step needs a {needs} rule for them"
+            ),
+            RealignError::MissingConceptRule {
+                step,
+                concept,
+                nodes,
+            } => write!(
+                f,
+                "step {step}: concept {concept} may be held by node(s) {}; the step needs a Map or Drop rule for it",
+                nodes.join(", ")
             ),
             RealignError::UnknownNode { step, node } => {
                 write!(f, "step {step}: no node {node} in the graph")
@@ -367,6 +417,102 @@ fn plan_merge(
     })
 }
 
+/// A collection step's rule for the data that holds its concept, against the
+/// collections as the step finds them. Only `DeleteConcept` takes one, and
+/// needs one when a node draws from the collection; the rule goes to every
+/// such node, as label value ids (a concept field holds one): a `Map` to the
+/// label of `to` in the same language (else its English one, else its first).
+fn plan_concept_rule(
+    graph: &StaticGraph,
+    collections: &RdmCache,
+    step: usize,
+    mutation: &CollectionMutation,
+    rule: Option<&ConceptRule>,
+) -> Result<Option<TileRule>, RealignError> {
+    let CollectionMutation::DeleteConcept {
+        collection,
+        concept,
+    } = mutation
+    else {
+        return match rule {
+            None => Ok(None),
+            Some(rule) => Err(RealignError::MisplacedRule {
+                step,
+                rule: rule.name(),
+                goes_with: "DeleteConcept",
+            }),
+        };
+    };
+    let mut nodes = Vec::new();
+    for node in &graph.nodes {
+        if matches!(node_targets(node), Targets::Collection(id) if &id == collection) {
+            if !matches!(node.datatype.as_str(), "concept" | "concept-list") {
+                return Err(RealignError::Mutation {
+                    step,
+                    error: format!(
+                        "node {} ({}) draws from collection {collection}: deleting a concept its values may hold isn't supported for that datatype yet",
+                        node.nodeid, node.datatype
+                    ),
+                });
+            }
+            nodes.push(node.nodeid.clone());
+        }
+    }
+    let rule = match rule {
+        Some(rule) => rule,
+        None if nodes.is_empty() => return Ok(None),
+        None => {
+            return Err(RealignError::MissingConceptRule {
+                step,
+                concept: concept.clone(),
+                nodes,
+            })
+        }
+    };
+    let invalid = |reason: String| RealignError::InvalidRule {
+        step,
+        rule: rule.name(),
+        reason,
+    };
+    let gone = collections
+        .lookup_concept(collection, concept)
+        .ok_or_else(|| RealignError::Mutation {
+            step,
+            error: format!("Concept '{concept}' not found in collection '{collection}'"),
+        })?;
+    let table = match rule {
+        ConceptRule::Drop {} => gone
+            .pref_label
+            .values()
+            .map(|value| MapEntry {
+                from: Value::String(value.id.clone()),
+                to: Value::Null,
+            })
+            .collect(),
+        ConceptRule::Map { to } => {
+            if to == concept {
+                return Err(invalid("maps the concept to itself".into()));
+            }
+            let target = collections
+                .lookup_concept(collection, to)
+                .ok_or_else(|| invalid(format!("maps to {to}, not in collection {collection}")))?;
+            gone.pref_label
+                .iter()
+                .map(|(language, value)| {
+                    let label = target
+                        .get_value(language)
+                        .ok_or_else(|| invalid(format!("maps to {to}, which has no label")))?;
+                    Ok(MapEntry {
+                        from: Value::String(value.id.clone()),
+                        to: Value::String(label.id.clone()),
+                    })
+                })
+                .collect::<Result<_, RealignError>>()?
+        }
+    };
+    Ok(Some(TileRule::ConceptValues { nodes, table }))
+}
+
 /// A canonical key for a value (serde_json's maps are sorted)
 fn key(value: &Value) -> String {
     value.to_string()
@@ -375,20 +521,61 @@ fn key(value: &Value) -> String {
 /// Check `steps` against `graph`, apply them, and give the realigned model and
 /// the transform for its data. A step that may leave values behind must say
 /// what happens to them: `DeleteNode` of a node with values under it needs
-/// `Drop`; `ChangeNodeType` of a value node needs `Map` or `Drop`;
-/// `ChangeCardinality` to `1` needs `Collapse`. Nothing is returned unless
-/// every step plans.
+/// `Drop` or `Merge`; `ChangeNodeType` of a value node needs `Map`, `Convert`
+/// or `Drop`; `ChangeCardinality` to `1` needs `Collapse`; a `MoveNode` that
+/// changes a node's group needs `Move`. Nothing is returned unless
+/// every step plans. Graph steps only: [`plan_realignment_with_collections`]
+/// takes collection steps too.
 pub fn plan_realignment(
     graph: &StaticGraph,
     steps: &[RealignStep],
     options: &MutatorOptions,
     registry: Option<&ExtensionMutationRegistry>,
 ) -> Result<Realignment, RealignError> {
+    plan_realignment_with_collections(graph, None, steps, options, registry)
+}
+
+/// [`plan_realignment`] with the term lists: collection steps apply to a
+/// copy of `collections`, and graph steps check a term field against it
+/// (before core's global RDM cache). `DeleteConcept` of a concept a node may
+/// hold needs a [`ConceptRule`]. The result gives the collections after the
+/// steps; without `collections`, a collection step is refused.
+pub fn plan_realignment_with_collections(
+    graph: &StaticGraph,
+    collections: Option<&RdmCache>,
+    steps: &[RealignStep],
+    options: &MutatorOptions,
+    registry: Option<&ExtensionMutationRegistry>,
+) -> Result<Realignment, RealignError> {
     let from_publication = graph.publication_id();
     let mut current = graph.clone();
+    // Shared with each graph step's options; a collection step writes in
+    // place (no copy: the options of the step before have gone)
+    let mut collections = collections.cloned().map(std::sync::Arc::new);
     let mut rules = Vec::new();
 
-    for (step, RealignStep::Graph { mutation, data }) in steps.iter().enumerate() {
+    for (step, realign_step) in steps.iter().enumerate() {
+        let (mutation, data) = match realign_step {
+            RealignStep::Graph { mutation, data } => (mutation.as_ref(), data),
+            RealignStep::Collection { mutation, data } => {
+                let cache = collections
+                    .as_mut()
+                    .map(std::sync::Arc::make_mut)
+                    .ok_or_else(|| RealignError::Mutation {
+                        step,
+                        error: "a collection step needs the collections".into(),
+                    })?;
+                if let Some(rule) =
+                    plan_concept_rule(&current, cache, step, mutation, data.as_ref())?
+                {
+                    rules.push(rule);
+                }
+                cache
+                    .apply_collection_mutation(mutation)
+                    .map_err(|error| RealignError::Mutation { step, error })?;
+                continue;
+            }
+        };
         let resolve = |alias_or_id: &str| {
             find_node(&current, alias_or_id).ok_or_else(|| RealignError::UnknownNode {
                 step,
@@ -595,10 +782,18 @@ pub fn plan_realignment(
             }
         }
 
+        // A term field may point at a collection an earlier step made
+        let step_options = match &collections {
+            Some(cache) => MutatorOptions {
+                target_concepts: Some(cache.clone()),
+                ..options.clone()
+            },
+            None => options.clone(),
+        };
         current = apply_mutations_with_extensions(
             &current,
             vec![mutation.clone()],
-            options.clone(),
+            step_options,
             registry,
         )
         .map_err(|error| RealignError::Mutation { step, error })?;
@@ -699,6 +894,13 @@ pub fn plan_realignment(
             rules,
         },
         graph: current,
+        collections: collections.map(|cache| {
+            cache
+                .get_collection_ids()
+                .iter()
+                .filter_map(|id| cache.get_collection(id).cloned())
+                .collect()
+        }),
     })
 }
 
@@ -711,22 +913,44 @@ pub struct RealignRequest {
     pub options: crate::graph_mutator::MutationRequestOptions,
 }
 
-/// [`plan_realignment`] at the JSON boundary: `request_json` is a
-/// [`RealignRequest`]; the result is the serialised [`Realignment`]
-/// (`{graph, transform}`). Each binding's `planRealignment` is this.
+/// [`plan_realignment_with_collections`] at the JSON boundary: `request_json`
+/// is a [`RealignRequest`]; `collections_json`, if given, an array of
+/// collections as an `RdmCollection` gives them (`{id, name, concepts}`). The
+/// result is the serialised [`Realignment`] (`{graph, collections,
+/// transform}`). Each binding's `planRealignment` is this.
 pub fn plan_realignment_json(
     graph: &StaticGraph,
     request_json: &str,
+    collections_json: Option<&str>,
     validator: Option<std::sync::Arc<crate::ontology::OntologyValidator>>,
     registry: Option<&ExtensionMutationRegistry>,
 ) -> Result<Realignment, String> {
     let request: RealignRequest = serde_json::from_str(request_json)
         .map_err(|e| format!("Invalid realignment request: {e}"))?;
+    let collections = match collections_json {
+        Some(json) => {
+            let list: Vec<RdmCollection> =
+                serde_json::from_str(json).map_err(|e| format!("Invalid collections: {e}"))?;
+            let mut cache = RdmCache::new();
+            for collection in list {
+                cache.add_collection(collection);
+            }
+            Some(cache)
+        }
+        None => None,
+    };
     let options = MutatorOptions {
         ontology_validator: validator,
         ..request.options.into()
     };
-    plan_realignment(graph, &request.steps, &options, registry).map_err(|e| e.to_string())
+    plan_realignment_with_collections(
+        graph,
+        collections.as_ref(),
+        &request.steps,
+        &options,
+        registry,
+    )
+    .map_err(|e| e.to_string())
 }
 
 /// The resource after a transform, and what it did: the result of
@@ -1078,10 +1302,74 @@ fn run(
                 let moved = reparent(&mut tiles, context, nodegroup, destination, fill, &mut done)?;
                 done.tiles_renamed = renumber(&mut tiles, context, &moved, single_nodegroups)?;
             }
+            TileRule::ConceptValues { nodes, table } => {
+                let lookup: HashMap<&str, &Value> = table
+                    .iter()
+                    .filter_map(|e| Some((e.from.as_str()?, &e.to)))
+                    .collect();
+                for tile in &mut tiles {
+                    for node in nodes {
+                        if let Some(value) = tile.data.get_mut(node) {
+                            replace_concept_values(value, &lookup, &mut done);
+                        }
+                    }
+                }
+            }
         }
         report.rules.push(done);
     }
     Ok((tiles, report))
+}
+
+/// [`TileRule::ConceptValues`] on one field: a value id in the table (or each
+/// of a list's) becomes its `to`, or goes where that is null (counted as
+/// mapped or dropped). A list it changes keeps one of each id; one left
+/// empty is null.
+fn replace_concept_values(
+    value: &mut Value,
+    lookup: &HashMap<&str, &Value>,
+    done: &mut RuleReport,
+) {
+    let mut count = |to: &Value| {
+        if to.is_null() {
+            done.values_dropped += 1;
+        } else {
+            done.values_mapped += 1;
+        }
+    };
+    match value {
+        Value::String(id) => {
+            if let Some(to) = lookup.get(id.as_str()).copied() {
+                count(to);
+                *value = to.clone();
+            }
+        }
+        Value::Array(ids) => {
+            let mut changed = false;
+            let mut out: Vec<Value> = Vec::new();
+            for id in ids.iter() {
+                let next = match id.as_str().and_then(|id| lookup.get(id).copied()) {
+                    Some(to) => {
+                        count(to);
+                        changed = true;
+                        to.clone()
+                    }
+                    None => id.clone(),
+                };
+                if !next.is_null() && !out.contains(&next) {
+                    out.push(next);
+                }
+            }
+            if changed {
+                *value = if out.is_empty() {
+                    Value::Null
+                } else {
+                    Value::Array(out)
+                };
+            }
+        }
+        _ => {}
+    }
 }
 
 /// How [`replace_values`] settled a value: by the caller's decision (a `Map`

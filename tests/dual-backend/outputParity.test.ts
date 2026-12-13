@@ -718,6 +718,27 @@ function routes(): [string, string, () => any][] {
     "realign:merge:apply",
     () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.merge).transform)),
   ]);
+  // Term lists in the same steps: Monument relabelled, Castle added, Fort
+  // deleted and its values Castle's
+  const concepts = () =>
+    native.planRealignment(
+      parseStaticGraph(graphText),
+      JSON.stringify(requests.concepts),
+      `[${read("collection.json")}]`,
+    );
+  out.push([
+    "planRealignment(concepts)",
+    "realign:concepts:plan",
+    () => {
+      const planned = concepts();
+      return { collections: planned.collections, transform: planned.transform };
+    },
+  ]);
+  out.push([
+    "applyTileTransform(concepts)",
+    "realign:concepts:apply",
+    () => native.applyTileTransform(resourceText, JSON.stringify(concepts().transform)),
+  ]);
   out.push([
     "undecidedValues",
     "realign:undecided",

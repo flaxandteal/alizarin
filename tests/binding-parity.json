@@ -5624,6 +5624,10 @@
         [
           "ontology_validator",
           false
+        ],
+        [
+          "collections_json",
+          true
         ]
       ]
     },

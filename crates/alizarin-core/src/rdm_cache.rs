@@ -442,6 +442,122 @@ impl RdmCollection {
         self.concepts.get_mut(concept_id)
     }
 
+    /// Relabel a concept in place: each language given gets its text and
+    /// keeps its value id (as Arches edits a value); a language the concept
+    /// had no label in gets a new value, its id derived as [`Self::add_concept`]
+    /// derives one. Its other labels stay.
+    pub fn relabel_concept(
+        &mut self,
+        concept_id: &str,
+        labels: &BTreeMap<String, String>,
+    ) -> Result<(), String> {
+        let concept = self
+            .concepts
+            .get_mut(concept_id)
+            .ok_or_else(|| format!("Concept '{concept_id}' not found in collection"))?;
+        for (language, text) in labels {
+            let text = text.trim().to_string();
+            match concept.pref_label.get_mut(language) {
+                Some(value) => value.value = text,
+                None => {
+                    let id = RdmValue::generate_id(concept_id, &text, language);
+                    self.value_index
+                        .insert(id.clone(), (concept_id.to_string(), language.clone()));
+                    concept.pref_label.insert(
+                        language.clone(),
+                        RdmValue::with_context(id, text, concept_id.to_string(), language.clone()),
+                    );
+                }
+            }
+        }
+        self.rebuild_label_index();
+        Ok(())
+    }
+
+    /// A concept and every concept below it
+    fn concept_and_below(&self, concept_id: &str) -> HashSet<String> {
+        let mut found = HashSet::new();
+        let mut next = vec![concept_id.to_string()];
+        while let Some(id) = next.pop() {
+            if found.insert(id.clone()) {
+                if let Some(concept) = self.concepts.get(&id) {
+                    next.extend(concept.narrower.iter().cloned());
+                }
+            }
+        }
+        found
+    }
+
+    /// Move a concept under `broader` (here, and not the concept or one below
+    /// it), or to the top with none: its only broader concept from then on.
+    pub fn move_concept(&mut self, concept_id: &str, broader: Option<&str>) -> Result<(), String> {
+        if !self.concepts.contains_key(concept_id) {
+            return Err(format!("Concept '{concept_id}' not found in collection"));
+        }
+        if let Some(parent) = broader {
+            if !self.concepts.contains_key(parent) {
+                return Err(format!("Concept '{parent}' not found in collection"));
+            }
+            if self.concept_and_below(concept_id).contains(parent) {
+                return Err(format!(
+                    "Concept '{concept_id}' can't move under '{parent}', which is it or below it"
+                ));
+            }
+        }
+        let old = self
+            .concepts
+            .get_mut(concept_id)
+            .map(|c| std::mem::take(&mut c.broader))
+            .unwrap_or_default();
+        for parent in &old {
+            if let Some(parent) = self.concepts.get_mut(parent) {
+                parent.narrower.retain(|c| c != concept_id);
+            }
+        }
+        self.top_concepts.retain(|c| c != concept_id);
+        match broader {
+            Some(parent) => {
+                if let Some(parent) = self.concepts.get_mut(parent) {
+                    parent.narrower.push(concept_id.to_string());
+                }
+                if let Some(concept) = self.concepts.get_mut(concept_id) {
+                    concept.broader = vec![parent.to_string()];
+                }
+            }
+            None => self.top_concepts.push(concept_id.to_string()),
+        }
+        Ok(())
+    }
+
+    /// Remove a concept with no narrower concepts, unlinking it from its
+    /// broader ones: the concept removed.
+    pub fn remove_concept(&mut self, concept_id: &str) -> Result<RdmConcept, String> {
+        match self.concepts.get(concept_id) {
+            None => return Err(format!("Concept '{concept_id}' not found in collection")),
+            Some(concept) if !concept.narrower.is_empty() => {
+                return Err(format!(
+                    "Concept '{concept_id}' has narrower concepts: move or delete them first"
+                ))
+            }
+            Some(_) => {}
+        }
+        let concept = self
+            .concepts
+            .remove(concept_id)
+            .ok_or_else(|| format!("Concept '{concept_id}' not found in collection"))?;
+        for parent in &concept.broader {
+            if let Some(parent) = self.concepts.get_mut(parent) {
+                parent.narrower.retain(|c| c != concept_id);
+            }
+        }
+        self.top_concepts.retain(|c| c != concept_id);
+        for value in concept.pref_label.values() {
+            self.value_index.remove(&value.id);
+        }
+        self.rebuild_label_index();
+        Ok(concept)
+    }
+
     /// Get the label for a concept in this collection
     pub fn get_label(&self, concept_id: &str, language: &str) -> Option<String> {
         self.get_concept(concept_id)

@@ -390,6 +390,33 @@ place, keeping its id. alizarin does the same:
   `Map` between the two, decided by whoever merges them.
 - `RefreshLabels` rewrites the label copies in clm reference tiles.
 
+### As built: collection steps (decided 13 Dec 2026)
+
+- **The planner takes the collections as JSON** (`collections_json`, an
+  array of `{id, name, concepts}` as `RdmCollection` gives and takes them,
+  value ids included), optional on every binding's `planRealignment`, and
+  gives them back after the steps as `collections` (null without). The SKOS
+  shape `buildGraphFromModelCsvs` returns was the pattern, but it doesn't
+  survive the RDM cache (alt label value ids, the collection's other-language
+  names), so it isn't used. Graph steps check a term field against the
+  collections as the steps so far leave them, so a step can point a field at
+  a list an earlier step made. Applying a transform needs no collections:
+  the planner resolves every concept rule to value ids.
+- **`AddConcept`'s labels name their languages** (`{language: text}`), so a
+  step replays the same anywhere; with one language the id derives from the
+  text alone, as a plain label's (and the CSV loader's) does.
+- **`RelabelConcept`** sets the languages given and keeps the rest.
+  **`MoveConcept`** gives the concept one broader concept, or none.
+  **`DeleteConcept`** of a concept with narrower ones is refused.
+- **`DeleteConcept`'s rule is per collection** (`Map {to}` or `Drop {}`, on
+  the step), not per node: the planner finds every node drawing from the
+  collection and gives a `ConceptValues` rule of value ids, `Map` to `to`'s
+  label in the same language (else its English one, else its first). In a
+  list each entry is replaced, one of each kept; a list left empty is null.
+  A node of an extension datatype drawing from the collection (clm's
+  `reference`) is refused until `RefreshLabels` gives handlers the hook
+  (ABI 10).
+
 ## Realigning in place: a layer with steps (deferred to 2.1)
 
 Phase 1 migrates a store in one pass: each resource is loaded whole,
@@ -493,6 +520,8 @@ groups, so a layer with either loads each resource whole.
    kinds are inside the pair-named conversions, not yet exposed.)
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
+   (`CollectionMutation` and `DeleteConcept`'s rule done; `RefreshLabels`,
+   with a handler hook at ABI 10, and the proposal helper to go.)
 4. Extension conversions (the handler's kinds, an ABI bump).
 5. (2.1) A layer with steps, the writeout and compaction, and the guards
    above.

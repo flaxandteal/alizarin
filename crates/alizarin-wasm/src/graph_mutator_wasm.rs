@@ -309,15 +309,21 @@ pub fn apply_mutations_with_extensions(
 }
 
 /// Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
-/// registered extension mutations: `{graph, transform}`, core's, as on NAPI
-/// and Python.
+/// registered extension mutations, and the term lists its collection steps
+/// change (`collectionsJson`: an array of `{id, name, concepts}`): `{graph,
+/// collections, transform}`, core's, as on NAPI and Python.
 #[wasm_bindgen(js_name = planRealignment)]
-pub fn plan_realignment(graph: &StaticGraph, request_json: &str) -> Result<JsValue, JsError> {
+pub fn plan_realignment(
+    graph: &StaticGraph,
+    request_json: &str,
+    collections_json: Option<String>,
+) -> Result<JsValue, JsError> {
     let core_graph: &CoreStaticGraph = graph;
     let registry = build_mutation_registry();
     let planned = alizarin_core::realign::plan_realignment_json(
         core_graph,
         request_json,
+        collections_json.as_deref(),
         None,
         Some(&registry),
     )
@@ -361,12 +367,14 @@ pub fn plan_realignment_with_ontology(
     graph: &StaticGraph,
     request_json: &str,
     ontology_validator: &OntologyValidator,
+    collections_json: Option<String>,
 ) -> Result<JsValue, JsError> {
     let core_graph: &CoreStaticGraph = graph;
     let registry = build_mutation_registry();
     let planned = alizarin_core::realign::plan_realignment_json(
         core_graph,
         request_json,
+        collections_json.as_deref(),
         Some(ontology_validator.inner.clone()),
         Some(&registry),
     )

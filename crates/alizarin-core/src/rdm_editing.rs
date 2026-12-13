@@ -269,6 +269,126 @@ impl RdmCache {
             .map(|(collection_id, concept)| (collection_id.to_string(), concept.clone()))
             .collect()
     }
+
+    /// Apply one [`CollectionMutation`], in place: what a realign step does to
+    /// the collections (`notes/realign-design.md`, item 5). Labels name their
+    /// languages, so a step replays the same anywhere.
+    pub fn apply_collection_mutation(
+        &mut self,
+        mutation: &CollectionMutation,
+    ) -> Result<(), String> {
+        let Some(collection_id) = mutation.collection() else {
+            if let CollectionMutation::CreateCollection { id, name } = mutation {
+                let id = match id {
+                    Some(id) => id.clone(),
+                    None => crate::rdm_namespace::generate_collection_uuid_in_namespace(name)?
+                        .to_string(),
+                };
+                if self.has_collection(&id) {
+                    return Err(format!("Collection '{id}' already exists"));
+                }
+                self.add_collection(RdmCollection::with_name(id, name.clone()));
+            }
+            return Ok(());
+        };
+        let collection = self
+            .get_collection_mut(collection_id)
+            .ok_or_else(|| format!("Collection '{collection_id}' not found"))?;
+        match mutation {
+            CollectionMutation::CreateCollection { .. } => Ok(()),
+            CollectionMutation::AddConcept {
+                id,
+                labels,
+                broader,
+                ..
+            } => {
+                if labels.is_empty() {
+                    return Err("A concept needs a label".into());
+                }
+                // One language derives the id from the text alone, as a plain
+                // label does, so the id is the one the CSV loader gives
+                let label = RdmLabel::Languages(labels.clone());
+                let id = match id {
+                    Some(id) => id.clone(),
+                    None if labels.len() == 1 => collection.concept_id_for_label(
+                        &RdmLabel::Plain(labels.values().next().cloned().unwrap_or_default()),
+                    )?,
+                    None => collection.concept_id_for_label(&label)?,
+                };
+                if collection.has_concept(&id) {
+                    return Err(format!("Concept '{id}' already exists in collection"));
+                }
+                match broader {
+                    Some(parent) => collection.add_child_from_label(parent, &label, Some(id)),
+                    None => collection.add_from_label(&label, Some(id)),
+                }
+                .map(|_| ())
+            }
+            CollectionMutation::MoveConcept {
+                concept, broader, ..
+            } => collection.move_concept(concept, broader.as_deref()),
+            CollectionMutation::RelabelConcept {
+                concept, labels, ..
+            } => collection.relabel_concept(concept, labels),
+            CollectionMutation::DeleteConcept { concept, .. } => {
+                collection.remove_concept(concept).map(|_| ())
+            }
+        }
+    }
+}
+
+/// A change to the term lists, in the same ordered list as graph mutations
+/// (`notes/realign-design.md`, item 5). Ids are made once, when a concept or a
+/// label is made, and never re-derived: a relabel keeps them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum CollectionMutation {
+    /// A collection; its id derived from the name in the RDM namespace if not
+    /// given
+    CreateCollection {
+        #[serde(default)]
+        id: Option<String>,
+        name: String,
+    },
+    /// A concept labelled `{language: text}`, under `broader` if given; its id
+    /// derived from the label if not given (from the text, for one language)
+    AddConcept {
+        collection: String,
+        #[serde(default)]
+        id: Option<String>,
+        labels: BTreeMap<String, String>,
+        #[serde(default)]
+        broader: Option<String>,
+    },
+    /// Under `broader`, or to the top with none
+    MoveConcept {
+        collection: String,
+        concept: String,
+        #[serde(default)]
+        broader: Option<String>,
+    },
+    /// New text for the languages given, keeping the concept's id and each
+    /// relabelled label's value id; its other labels stay
+    RelabelConcept {
+        collection: String,
+        concept: String,
+        labels: BTreeMap<String, String>,
+    },
+    /// Removed (one with narrower concepts is refused); data that holds it
+    /// needs a rule
+    DeleteConcept { collection: String, concept: String },
+}
+
+impl CollectionMutation {
+    /// The existing collection it changes (none: `CreateCollection`)
+    pub fn collection(&self) -> Option<&str> {
+        match self {
+            CollectionMutation::CreateCollection { .. } => None,
+            CollectionMutation::AddConcept { collection, .. }
+            | CollectionMutation::MoveConcept { collection, .. }
+            | CollectionMutation::RelabelConcept { collection, .. }
+            | CollectionMutation::DeleteConcept { collection, .. } => Some(collection),
+        }
+    }
 }
 
 // =============================================================================

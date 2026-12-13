@@ -865,7 +865,7 @@ fn outputs() -> BTreeMap<String, String> {
     // tile; a partial map leaves its value undecided.
     let requests: serde_json::Value = serde_json::from_str(&read("realign-request.json")).unwrap();
     let realigned =
-        plan_realignment_json(&graph, &requests["decided"].to_string(), None, None).unwrap();
+        plan_realignment_json(&graph, &requests["decided"].to_string(), None, None, None).unwrap();
     put("realign:plan".into(), canonical(&realigned));
     let transform = serde_json::to_string(&realigned.transform).unwrap();
     put(
@@ -874,7 +874,8 @@ fn outputs() -> BTreeMap<String, String> {
     );
     // A move: `name`'s group under a new `place` group (renumbered), and
     // `part_label`'s values into new `place` tiles
-    let moved = plan_realignment_json(&graph, &requests["move"].to_string(), None, None).unwrap();
+    let moved =
+        plan_realignment_json(&graph, &requests["move"].to_string(), None, None, None).unwrap();
     put("realign:move:plan".into(), canonical(&moved.transform));
     put(
         "realign:move:apply".into(),
@@ -889,7 +890,7 @@ fn outputs() -> BTreeMap<String, String> {
     );
     // A conversion: `part_label` to plain text, its English
     let converted =
-        plan_realignment_json(&graph, &requests["convert"].to_string(), None, None).unwrap();
+        plan_realignment_json(&graph, &requests["convert"].to_string(), None, None, None).unwrap();
     put(
         "realign:convert:plan".into(),
         canonical(&converted.transform),
@@ -907,7 +908,8 @@ fn outputs() -> BTreeMap<String, String> {
     );
     // A merge: `name` (a group of its own) into `part_label`, a list, so an
     // entry of its own; `name`'s tile goes with its group
-    let merged = plan_realignment_json(&graph, &requests["merge"].to_string(), None, None).unwrap();
+    let merged =
+        plan_realignment_json(&graph, &requests["merge"].to_string(), None, None, None).unwrap();
     put("realign:merge:plan".into(), canonical(&merged.transform));
     put(
         "realign:merge:apply".into(),
@@ -920,8 +922,38 @@ fn outputs() -> BTreeMap<String, String> {
             .unwrap(),
         ),
     );
+    // Term lists in the same steps: `part_label` becomes a term of
+    // collection.json's, Monument is relabelled (its ids kept), Castle added,
+    // and Fort deleted, its values Castle's (Irish to Castle's English)
+    let collections = format!("[{}]", read("collection.json"));
+    let concepts = plan_realignment_json(
+        &graph,
+        &requests["concepts"].to_string(),
+        Some(&collections),
+        None,
+        None,
+    )
+    .unwrap();
+    put(
+        "realign:concepts:plan".into(),
+        canonical(&serde_json::json!({
+            "collections": concepts.collections,
+            "transform": concepts.transform,
+        })),
+    );
+    put(
+        "realign:concepts:apply".into(),
+        canonical(
+            &apply_tile_transform_from_json(
+                &resource_json,
+                &serde_json::to_string(&concepts.transform).unwrap(),
+                None,
+            )
+            .unwrap(),
+        ),
+    );
     let partial =
-        plan_realignment_json(&graph, &requests["partial"].to_string(), None, None).unwrap();
+        plan_realignment_json(&graph, &requests["partial"].to_string(), None, None, None).unwrap();
     put(
         "realign:undecided".into(),
         canonical(

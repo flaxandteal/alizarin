@@ -16,11 +16,13 @@ pub fn plan_realignment_with_ontology(
     graph: &NapiStaticGraph,
     request_json: String,
     ontology_validator: &OntologyValidator,
+    collections_json: Option<String>,
 ) -> Result<serde_json::Value> {
     alizarin_core::mutation_abi::with_extension_mutations(|registry| {
         alizarin_core::realign::plan_realignment_json(
             &graph.inner,
             &request_json,
+            collections_json.as_deref(),
             Some(ontology_validator.inner.clone()),
             Some(registry),
         )
