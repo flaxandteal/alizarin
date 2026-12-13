@@ -190,8 +190,13 @@ Decided 1 Dec 2026:
   - [ ] 1, 2, 5: data rules for mutations; move and retire; term-list edits
         as mutations, relabel-stable concept ids. A design note first.
   - [ ] The reply in RM's hand-off.
-- [ ] Card trees as the primary addressing, over the flat alias namespace
+- [x] Card trees as the primary addressing, over the flat alias namespace
       (from the hand-off discussion: a clash in aliases is a storage
-      artefact authors shouldn't manage).
+      artefact authors shouldn't manage). Decided (13 Dec 2026): a 2.x
+      direction, no code now. Aliases stay the storage key and the address
+      every binding takes; card-tree paths come later as a layer over them,
+      starting from `cards_to_tree`, whose positions are unique where
+      aliases need not be. Meanwhile a clash is renamed (`_n1`) or refused
+      (`alias_clash: Refuse`).
 
 Not here: spans bindings and rollups (`notes/spans-scope.md`), feature work.
