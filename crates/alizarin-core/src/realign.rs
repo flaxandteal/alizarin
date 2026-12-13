@@ -1134,6 +1134,151 @@ pub fn undecided_values_from_json(
     undecided_values(&resource, &transform)
 }
 
+/// A proposed `Map` table into a collection (only a proposal: the caller
+/// decides what goes into the rule)
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct MapProposal {
+    /// Each value whose every term has one match, to the match's label value
+    /// id (a list's, a list of them, one of each)
+    pub table: Vec<MapEntry>,
+    /// Values with a term nothing in the collection matches
+    pub unmatched: Vec<Value>,
+    /// Values with a term several concepts match (and none unmatched)
+    pub ambiguous: Vec<AmbiguousValue>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AmbiguousValue {
+    pub from: Value,
+    /// The term's text
+    pub label: String,
+    /// The concepts it matches, by id (sorted)
+    pub candidates: Vec<String>,
+}
+
+/// One term's match: a label value id of `to`, or why there is none
+enum TermMatch {
+    One(String),
+    None,
+    Several(String, Vec<String>),
+}
+
+/// Propose a `Map` table taking `values` (as [`undecided_values`] lists
+/// them) to concepts of `to`. A term is a label value id (of `from`, else of
+/// `to`, which maps to itself), plain text, or localised text (its
+/// `language` entry, else its only one); it matches the concepts of `to`
+/// with that label, pref or alt, case and surrounding space ignored, and
+/// maps to the match's label in the term's language (else its English one,
+/// else its first). `language` is the language of plain text and of the label
+/// chosen for it: stated, never taken from the environment. A list matches
+/// element by element. Nothing is decided: a value with no match, or several,
+/// is listed for the caller.
+pub fn propose_concept_map(
+    values: &[Value],
+    to: &RdmCollection,
+    from: Option<&RdmCollection>,
+    language: &str,
+) -> MapProposal {
+    let label_id = |concept: &crate::rdm_cache::RdmConcept, lang: &str| {
+        concept.get_value(lang).map(|v| v.id.clone())
+    };
+    let by_label = |text: &str, lang: &str| -> TermMatch {
+        let candidates = to.find_all_by_label(text);
+        match candidates.as_slice() {
+            [] => TermMatch::None,
+            [one] => label_id(one, lang).map_or(TermMatch::None, TermMatch::One),
+            several => TermMatch::Several(
+                text.trim().to_string(),
+                several.iter().map(|c| c.id.clone()).collect(),
+            ),
+        }
+    };
+    let term = |value: &Value| -> TermMatch {
+        match value {
+            Value::String(s) if to.has_value(s) => TermMatch::One(s.clone()),
+            Value::String(s) => match from.and_then(|f| {
+                let concept = f.get_concept(f.get_concept_id_for_value(s)?)?;
+                let (lang, label) = concept.pref_label.iter().find(|(_, v)| &v.id == s)?;
+                Some((lang.clone(), label.value.clone()))
+            }) {
+                Some((lang, text)) => by_label(&text, &lang),
+                None => by_label(s, language),
+            },
+            Value::Object(by_language) => {
+                let entry = match by_language.get_key_value(language) {
+                    Some(entry) => Some(entry),
+                    None if by_language.len() == 1 => by_language.iter().next(),
+                    None => None,
+                };
+                match entry.and_then(|(lang, e)| Some((lang, e.get("value")?.as_str()?))) {
+                    Some((lang, text)) => by_label(text, lang),
+                    None => TermMatch::None,
+                }
+            }
+            _ => TermMatch::None,
+        }
+    };
+    let mut proposal = MapProposal::default();
+    for value in values {
+        let matches: Vec<TermMatch> = match value {
+            Value::Array(items) => items.iter().map(term).collect(),
+            other => vec![term(other)],
+        };
+        if matches.iter().any(|m| matches!(m, TermMatch::None)) {
+            proposal.unmatched.push(value.clone());
+            continue;
+        }
+        if let Some(TermMatch::Several(label, candidates)) =
+            matches.iter().find(|m| matches!(m, TermMatch::Several(..)))
+        {
+            proposal.ambiguous.push(AmbiguousValue {
+                from: value.clone(),
+                label: label.clone(),
+                candidates: candidates.clone(),
+            });
+            continue;
+        }
+        let mut ids = matches.into_iter().filter_map(|m| match m {
+            TermMatch::One(id) => Some(id),
+            _ => None,
+        });
+        let to = match value {
+            Value::Array(_) => {
+                let mut seen = HashSet::new();
+                Value::Array(
+                    ids.filter(|id| seen.insert(id.clone()))
+                        .map(Value::String)
+                        .collect(),
+                )
+            }
+            _ => ids.next().map(Value::String).unwrap_or(Value::Null),
+        };
+        proposal.table.push(MapEntry {
+            from: value.clone(),
+            to,
+        });
+    }
+    proposal
+}
+
+/// [`propose_concept_map`] at the JSON boundary: `values_json` an array,
+/// each collection `{id, name, concepts}` as `RdmCollection` gives it
+pub fn propose_concept_map_from_json(
+    values_json: &str,
+    to_json: &str,
+    from_json: Option<&str>,
+    language: &str,
+) -> Result<MapProposal, String> {
+    let values: Vec<Value> =
+        serde_json::from_str(values_json).map_err(|e| format!("Invalid values: {e}"))?;
+    let to: RdmCollection =
+        serde_json::from_str(to_json).map_err(|e| format!("Invalid collection: {e}"))?;
+    let from: Option<RdmCollection> = from_json
+        .map(|json| serde_json::from_str(json).map_err(|e| format!("Invalid collection: {e}")))
+        .transpose()?;
+    Ok(propose_concept_map(&values, &to, from.as_ref(), language))
+}
+
 fn parse_resource_and_transform(
     resource_json: &str,
     transform_json: &str,

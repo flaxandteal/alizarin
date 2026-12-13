@@ -76,6 +76,17 @@ entries is tracked in `PARITY-RESEARCH.md`.
   (`rewrite_reference_concepts`; a list keeps one reference per item). JS
   handlers take an optional `rewriteConcepts(value, config, rewrite)`. On
   WASM, NAPI and Python.
+- A `Map` proposal into a term list: `proposeConceptMap(valuesJson, toJson,
+  language, fromJson?)` / `propose_concept_map(values_json, to_json,
+  language, from_json=None)` take values (as `undecidedValues` lists them)
+  and a collection (`{id, name, concepts}`), and give `{table, unmatched,
+  ambiguous}`. A term (plain or localised text, or a value id of `from` by
+  its label; one of the target already maps to itself) matches the
+  concepts with that label, pref or alt, case and surrounding space
+  ignored; a list matches element by element. A term with no match, or
+  several, is listed, never chosen. `language` is stated, never taken from
+  the environment. Only a proposal: the caller decides what goes into the
+  rule. On WASM, NAPI and Python.
 - `new_tile_id` in core: the id a new tile gets (single-valued groups'
   canonical id, multi-valued ones' first free slot), shared by the ORM's
   `add_tile` and the `Move` rule.

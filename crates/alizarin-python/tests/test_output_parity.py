@@ -663,7 +663,7 @@ def routes():
 
     # Realigning: `part_label` becomes a term by a decided map and `part` one
     # tile; a partial map leaves its value undecided.
-    from alizarin.alizarin import apply_tile_transform, plan_realignment, undecided_values
+    from alizarin.alizarin import apply_tile_transform, plan_realignment, propose_concept_map, undecided_values
 
     requests = load("realign-request.json")
 
@@ -671,7 +671,9 @@ def routes():
         return plan_realignment(json.dumps({"graph": [GRAPH]}), json.dumps(request))
 
     with open(os.path.join(DATA_DIR, "collection.json"), encoding="utf-8") as f:
-        collections_json = f"[{f.read()}]"
+        collection_json = f.read()
+    collections_json = f"[{collection_json}]"
+    propose_values = '["fort", {"ga": {"value": "Ráth", "direction": "ltr"}}, ["Monument", "Fort"], "Castle"]'
 
     def concepts():
         # Term lists in the same steps: Monument relabelled, Castle added,
@@ -725,6 +727,13 @@ def routes():
             "apply_tile_transform(concepts)",
             "realign:concepts:apply",
             lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(concepts()["transform"])),
+        ),
+        # A proposed Map into collection.json: by English and Irish label, a
+        # list, and a term nothing matches (the same literal as the Rust test's)
+        (
+            "propose_concept_map",
+            "realign:propose",
+            lambda: propose_concept_map(propose_values, collection_json, "en"),
         ),
         (
             "undecided_values",

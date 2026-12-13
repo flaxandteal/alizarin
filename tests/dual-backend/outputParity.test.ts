@@ -739,6 +739,14 @@ function routes(): [string, string, () => any][] {
     "realign:concepts:apply",
     () => native.applyTileTransform(resourceText, JSON.stringify(concepts().transform)),
   ]);
+  // A proposed Map into collection.json: by English and Irish label, a list,
+  // and a term nothing matches (the same literal as the Rust test's)
+  const proposeValues = `["fort", {"ga": {"value": "Ráth", "direction": "ltr"}}, ["Monument", "Fort"], "Castle"]`;
+  out.push([
+    "proposeConceptMap",
+    "realign:propose",
+    () => native.proposeConceptMap(proposeValues, read("collection.json"), "en"),
+  ]);
   out.push([
     "undecidedValues",
     "realign:undecided",

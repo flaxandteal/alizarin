@@ -5641,6 +5641,29 @@
       },
       "params": []
     },
+    "propose_concept_map": {
+      "wasm": "proposeConceptMap",
+      "napi": "proposeConceptMap",
+      "python": "propose_concept_map",
+      "params": [
+        [
+          "values_json",
+          false
+        ],
+        [
+          "to_json",
+          false
+        ],
+        [
+          "language",
+          false
+        ],
+        [
+          "from_json",
+          true
+        ]
+      ]
+    },
     "quantize_edtf": {
       "wasm": "quantizeEdtf",
       "napi": "quantizeEdtf",

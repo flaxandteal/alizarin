@@ -165,6 +165,28 @@ pub fn undecided_values(
         .map_err(napi::Error::from_reason)
 }
 
+/// A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
+/// lists them) to concepts of the collection `to` (JSON, `{id, name,
+/// concepts}`), by label, in `language`; value ids of `from` by their
+/// labels: `{table, unmatched, ambiguous}`. Only a proposal. As on WASM and
+/// Python.
+#[napi(js_name = "proposeConceptMap")]
+pub fn propose_concept_map(
+    values_json: String,
+    to_json: String,
+    language: String,
+    from_json: Option<String>,
+) -> Result<serde_json::Value> {
+    alizarin_core::realign::propose_concept_map_from_json(
+        &values_json,
+        &to_json,
+        from_json.as_deref(),
+        &language,
+    )
+    .and_then(|proposal| serde_json::to_value(proposal).map_err(|e| e.to_string()))
+    .map_err(napi::Error::from_reason)
+}
+
 /// Whether a derive provider is registered under `providerId`. As on WASM
 /// and Python.
 #[napi(js_name = "hasDeriveProvider")]

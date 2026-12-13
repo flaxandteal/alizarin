@@ -154,6 +154,14 @@ export declare function applyTileTransform(resourceJson: string, transformJson: 
  */
 export declare function undecidedValues(resourceJson: string, transformJson: string): any
 /**
+ * A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
+ * lists them) to concepts of the collection `to` (JSON, `{id, name,
+ * concepts}`), by label, in `language`; value ids of `from` by their
+ * labels: `{table, unmatched, ambiguous}`. Only a proposal. As on WASM and
+ * Python.
+ */
+export declare function proposeConceptMap(valuesJson: string, toJson: string, language: string, fromJson?: string | undefined | null): any
+/**
  * Whether a derive provider is registered under `providerId`. As on WASM
  * and Python.
  */

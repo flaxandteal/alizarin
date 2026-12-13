@@ -35,6 +35,10 @@ const RETIRED: &str = "d95d9c0e-0e2c-4450-93a3-d788b91abcc8";
 const TILE_NAMESPACE: &str = "0d0d0d0d-0000-4000-8000-000000000001";
 /// The RDM namespace the CSV fixtures' graph is built in.
 const CSV_NAMESPACE: &str = "https://example.org/parity";
+/// The values `realign:propose` proposes a Map for (the same literal in the
+/// WASM, NAPI and Python tests).
+const PROPOSE_VALUES: &str =
+    r#"["fort", {"ga": {"value": "Ráth", "direction": "ltr"}}, ["Monument", "Fort"], "Castle"]"#;
 
 fn dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/output-parity")
@@ -948,6 +952,20 @@ fn outputs() -> BTreeMap<String, String> {
                 &resource_json,
                 &serde_json::to_string(&concepts.transform).unwrap(),
                 None,
+            )
+            .unwrap(),
+        ),
+    );
+    // A proposed Map into collection.json: by English and Irish label, a
+    // list, and a term nothing matches
+    put(
+        "realign:propose".into(),
+        canonical(
+            &alizarin_core::realign::propose_concept_map_from_json(
+                PROPOSE_VALUES,
+                &read("collection.json"),
+                None,
+                "en",
             )
             .unwrap(),
         ),

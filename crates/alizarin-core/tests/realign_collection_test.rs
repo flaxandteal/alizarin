@@ -11,8 +11,8 @@ use alizarin_core::graph_mutator::{apply_mutations, create_skeleton_graph, Mutat
 use alizarin_core::rdm_cache::{RdmCache, RdmCollection, RdmValue};
 use alizarin_core::rdm_editing::{CollectionMutation, RdmLabel};
 use alizarin_core::realign::{
-    apply_tile_transform, plan_realignment, plan_realignment_with_collections, RealignError,
-    RealignStep, Realignment,
+    apply_tile_transform, plan_realignment, plan_realignment_with_collections, propose_concept_map,
+    propose_concept_map_from_json, RealignError, RealignStep, Realignment,
 };
 use alizarin_core::set_global_extension_registry;
 use alizarin_core::{StaticGraph, StaticResource};
@@ -540,4 +540,77 @@ fn a_deleted_concept_is_rewritten_in_extension_fields_too() {
     .unwrap_err()
     .to_string();
     assert!(error.contains("can rewrite"), "{error}");
+}
+
+#[test]
+fn a_map_is_proposed_by_label_and_only_proposed() {
+    let cache = designations();
+    let to = cache.get_collection(LIST).unwrap();
+    // An older list, its "Listed" under other ids
+    let old: RdmCollection = serde_json::from_value(json!({
+        "id": "old-list", "name": "Old",
+        "concepts": [
+            {"id": "old-listed", "prefLabel": {"ga": {"id": "old-listed-ga", "value": "liostaithe "}}},
+            {"id": "old-other", "prefLabel": {"en": {"id": "old-other-en", "value": "Recorded"}}}
+        ]
+    }))
+    .unwrap();
+    let values = [
+        // a value id of the old list, by its Irish label: to the Irish one
+        json!("old-listed-ga"),
+        // plain text, in the stated language
+        json!("scheduled"),
+        // localised text: its stated language's entry
+        json!({"en": {"value": "Listed", "direction": "ltr"}}),
+        // already in the target: itself
+        json!(SCHEDULED_EN),
+        // a list, one of each kept
+        json!(["Listed", "LISTED", "Scheduled"]),
+        // nothing matches
+        json!("old-other-en"),
+        json!(["Listed", "Unknown"]),
+        json!(42),
+    ];
+    let proposal = propose_concept_map(&values, to, Some(&old), "en");
+    let table: Vec<(Value, Value)> = proposal
+        .table
+        .iter()
+        .map(|e| (e.from.clone(), e.to.clone()))
+        .collect();
+    assert_eq!(
+        table,
+        [
+            (values[0].clone(), json!(LISTED_GA)),
+            (values[1].clone(), json!(SCHEDULED_EN)),
+            (values[2].clone(), json!(LISTED_EN)),
+            (values[3].clone(), json!(SCHEDULED_EN)),
+            (values[4].clone(), json!([LISTED_EN, SCHEDULED_EN])),
+        ]
+    );
+    assert_eq!(proposal.unmatched, values[5..].to_vec());
+    assert!(proposal.ambiguous.is_empty());
+
+    // Two concepts sharing a label: listed with both, not chosen between
+    let shared: RdmCollection = serde_json::from_value(json!({
+        "id": "shared", "name": "Shared",
+        "concepts": [
+            {"id": "c-b", "prefLabel": {"en": {"id": "c-b-en", "value": "Fort"}}},
+            {"id": "c-a", "prefLabel": {"en": {"id": "c-a-en", "value": "Fort"}}}
+        ]
+    }))
+    .unwrap();
+    let proposal = propose_concept_map(&[json!(["Fort"])], &shared, None, "en");
+    assert!(proposal.table.is_empty() && proposal.unmatched.is_empty());
+    assert_eq!(proposal.ambiguous[0].label, "Fort");
+    assert_eq!(proposal.ambiguous[0].candidates, ["c-a", "c-b"]);
+
+    // At the JSON boundary, as the bindings call it
+    let json = propose_concept_map_from_json(
+        r#"["Scheduled"]"#,
+        &serde_json::to_string(to).unwrap(),
+        None,
+        "en",
+    )
+    .unwrap();
+    assert_eq!(json.table[0].to, json!(SCHEDULED_EN));
 }

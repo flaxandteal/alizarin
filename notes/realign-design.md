@@ -424,6 +424,13 @@ place, keeping its id. alizarin does the same:
   can't rewrite is refused at planning; applying needs the handler
   registered. Across the ABI and in JS the handler returns the value as it
   was when nothing applies, since `null` is a dropped value.
+- **`propose_concept_map` proposes, by label only.** Given the undecided
+  values and the target collection (and optionally the source, whose value
+  ids match by their labels), each term matches the target's concepts with
+  that label (pref or alt, case and surrounding space ignored) and maps to
+  the match's label value id in the term's language. No fuzzy matching, no
+  hierarchy, no tie-breaking: a term with no match or several is listed for
+  the caller. Concept rules (`Map {to}` on `DeleteConcept`) need no helper.
 
 ## Realigning in place: a layer with steps (deferred to 2.1)
 
@@ -528,9 +535,9 @@ groups, so a layer with either loads each resource whole.
    kinds are inside the pair-named conversions, not yet exposed.)
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
-   (`CollectionMutation`, `DeleteConcept`'s rule and `RefreshLabels`, with
-   the `rewrite_concepts` handler hook at ABI 10, done; the proposal helper
-   to go.)
+   (Done: `CollectionMutation`, `DeleteConcept`'s rule, `RefreshLabels`
+   with the `rewrite_concepts` handler hook at ABI 10, and
+   `propose_concept_map`.)
 4. Extension conversions (the handler's kinds, an ABI bump).
 5. (2.1) A layer with steps, the writeout and compaction, and the guards
    above.

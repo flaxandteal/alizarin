@@ -251,6 +251,38 @@ fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> Py
     pythonize::pythonize(py, &values).map_err(|e| value_error(e.to_string()))
 }
 
+/// A proposed `Map` table taking values to concepts of a collection, by
+/// label. Only a proposal: the caller decides what goes into the rule.
+///
+/// Args:
+///     values_json: The values as a JSON array, as `undecided_values` lists them
+///     to_json: The target collection as JSON (`{id, name, concepts}`)
+///     language: The language of plain text and of the labels chosen for it
+///     from_json: Optional source collection as JSON, whose value ids match
+///         by their labels
+///
+/// Returns:
+///     `{table, unmatched, ambiguous}` (core's, as on WASM and NAPI)
+#[pyfunction]
+#[pyo3(signature = (values_json, to_json, language, from_json=None))]
+fn propose_concept_map(
+    py: Python,
+    values_json: &str,
+    to_json: &str,
+    language: &str,
+    from_json: Option<&str>,
+) -> PyResult<PyObject> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let proposal = alizarin_core::realign::propose_concept_map_from_json(
+        values_json,
+        to_json,
+        from_json,
+        language,
+    )
+    .map_err(value_error)?;
+    pythonize::pythonize(py, &proposal).map_err(|e| value_error(e.to_string()))
+}
+
 /// The id `AddNode` gives a node aliased `alias` in the graph `graph_id`
 /// (core's, as on WASM and NAPI).
 #[pyfunction]
@@ -823,6 +855,7 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plan_realignment, m)?)?;
     m.add_function(wrap_pyfunction!(apply_tile_transform, m)?)?;
     m.add_function(wrap_pyfunction!(undecided_values, m)?)?;
+    m.add_function(wrap_pyfunction!(propose_concept_map, m)?)?;
     m.add_function(wrap_pyfunction!(added_node_id, m)?)?;
     m.add_function(wrap_pyfunction!(grafted_id, m)?)?;
     m.add_function(wrap_pyfunction!(node_definition, m)?)?;

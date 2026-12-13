@@ -359,6 +359,28 @@ pub fn undecided_values(resource_json: &str, transform_json: &str) -> Result<JsV
     crate::js_json::to_value(&values).map_err(|e| JsError::new(&e.to_string()))
 }
 
+/// A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
+/// lists them) to concepts of the collection `to` (JSON, `{id, name,
+/// concepts}`), by label, in `language`; value ids of `from` by their
+/// labels: `{table, unmatched, ambiguous}`. Only a proposal. As on NAPI and
+/// Python.
+#[wasm_bindgen(js_name = proposeConceptMap)]
+pub fn propose_concept_map(
+    values_json: &str,
+    to_json: &str,
+    language: &str,
+    from_json: Option<String>,
+) -> Result<JsValue, JsError> {
+    let proposal = alizarin_core::realign::propose_concept_map_from_json(
+        values_json,
+        to_json,
+        from_json.as_deref(),
+        language,
+    )
+    .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&proposal).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// `planRealignment`, checking classes and properties against
 /// `ontologyValidator`, as NAPI's, and Python's `plan_realignment(...,
 /// ontology_validator=...)`.
