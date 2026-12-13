@@ -335,6 +335,65 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     expect(() => native.applyMutationsWithExtensions(graph, JSON.stringify(strict))).toThrow(/new-list/);
   });
 
+  test("a realignment rewrites the references a list change touches, through clm, on every binding", () => {
+    // A reference keeps a copy of its item's labels, so relabelling the item
+    // needs RefreshLabels, and deleting it a Map or Drop; clm's
+    // rewrite_concepts does the rewrite (the same Rust on every binding). As
+    // crates/alizarin-python/tests/test_extensions.py.
+    const native: any = getBackend() === 'napi' ? getNapiModule() : wasm;
+    const item = REFERENCE[0].labels[0].list_item_id;
+    const other = "6672d187-dfc3-4424-8c63-7a3b377b4160";
+    const concept = (id: string, valueId: string, label: string) => ({
+      id, uri: `http://example.org/item/${id}`, prefLabels: { en: { id: valueId, value: label } },
+    });
+    const collections = JSON.stringify([{ id: LIST_ID, name: "Kinds", concepts: [
+      concept(item, REFERENCE[0].labels[0].id, "Item 1>1"),
+      concept(other, "0ea39e2e-6663-467c-8707-ab492896d240", "Item 2"),
+    ] }]);
+    const graph = recordGraphJson();
+    const kindNode = graph.nodes.find((n: any) => n.alias === "kind");
+    const kind = kindNode.nodeid;
+    const plan = (mutation: any, data: any) => native.planRealignment(
+      parseStaticGraph(JSON.stringify({ graph: [graph] })),
+      JSON.stringify({ steps: [{ Collection: { mutation, data } }] }),
+      collections,
+    );
+    const resource = JSON.stringify({
+      resourceinstance: {
+        descriptors: { name: "Record", description: "", map_popup: "", slug: "record" },
+        graph_id: graph.graphid, legacyid: null, name: "Record", resourceinstanceid: RESOURCE_ID,
+      },
+      tiles: [{
+        tileid: "kind-tile", nodegroup_id: kindNode.nodegroup_id, resourceinstance_id: RESOURCE_ID, parenttile_id: null,
+        data: { [kind]: REFERENCE }, sortorder: 0, provisionaledits: null,
+      }],
+    });
+    const apply = (planned: any) => {
+      const out = JSON.parse(JSON.stringify(native.applyTileTransform(resource, JSON.stringify(planned.transform))));
+      return [out.resource.tiles[0].data[kind], out.report.rules[0]];
+    };
+
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- core's mutation variant
+    const relabel = { RelabelConcept: { collection: LIST_ID, concept: item, labels: { en: "Item one" } } };
+    expect(() => plan(relabel, null)).toThrow(/RefreshLabels/);
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- core's rule variant
+    const [relabelled, refreshed] = apply(plan(relabel, { RefreshLabels: {} }));
+    expect(relabelled[0].labels.map((l: any) => [l.id, l.value])).toEqual([[REFERENCE[0].labels[0].id, "Item one"]]);
+    expect(refreshed.values_rewritten).toBe(1);
+
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- core's mutation variant
+    const remove = { DeleteConcept: { collection: LIST_ID, concept: item } };
+    expect(() => plan(remove, null)).toThrow(/Map or Drop/);
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- core's rule variant
+    const [mapped] = apply(plan(remove, { Map: { to: other } }));
+    expect(mapped.map((r: any) => [r.labels[0].list_item_id, r.labels[0].value, r.list_id]))
+      .toEqual([[other, "Item 2", LIST_ID]]);
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- core's rule variant
+    const [dropped, report] = apply(plan(remove, { Drop: {} }));
+    expect(dropped).toBeNull();
+    expect(report.values_dropped).toBe(1);
+  });
+
   test("an edit is coerced by the handler before it is stored", async () => {
     const asset = await record();
     asset.attachments = [FILES[1]];

@@ -46,6 +46,7 @@ struct JsHandlerCallbacks {
     fold_merge_fn: Option<js_sys::Function>,
     fold_remove_fn: Option<js_sys::Function>,
     fold_may_match_fn: Option<js_sys::Function>,
+    rewrite_concepts_fn: Option<js_sys::Function>,
 }
 
 /// Call one of a datatype's JS callbacks with JSON arguments, returning its
@@ -197,6 +198,10 @@ fn callback_error(thrown: &JsValue, callback: &str) -> ExtensionError {
 /// - `foldMayMatch(summary, predicate, config) => boolean` - optional,
 ///   conservative: `false` only if no value folded into `summary` can match
 ///   `predicate`. A missing callback, a throw or a non-boolean is "maybe".
+/// - `rewriteConcepts(value, config, rewrite) => value` - optional: the value
+///   with the concepts a realignment changed rewritten (`rewrite` is
+///   `{replace, concepts}`, as core's `ExtensionTypeHandler::rewrite_concepts`
+///   takes it): `null` if dropped, the value as it was if it holds none
 ///
 /// @param datatype - The datatype name (e.g., "reference")
 /// @param options - Object with callback functions
@@ -245,6 +250,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
     let fold_merge_fn = optional_callback(&options, "foldMerge")?;
     let fold_remove_fn = optional_callback(&options, "foldRemove")?;
     let fold_may_match_fn = optional_callback(&options, "foldMayMatch")?;
+    let rewrite_concepts_fn = optional_callback(&options, "rewriteConcepts")?;
 
     if fold_identity_fn.is_some() && (fold_fn.is_none() || fold_merge_fn.is_none()) {
         return Err(JsValue::from_str(
@@ -292,6 +298,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
                 fold_merge_fn,
                 fold_remove_fn,
                 fold_may_match_fn,
+                rewrite_concepts_fn,
             },
         );
     });
@@ -842,6 +849,44 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                 .call1(&JsValue::NULL, &js_config)
                 .is_ok_and(|result| result.is_truthy())
         })
+    }
+
+    fn can_rewrite_concepts(&self) -> bool {
+        JS_TYPE_HANDLERS.with(|handlers| {
+            handlers
+                .borrow()
+                .get(&self.datatype)
+                .is_some_and(|cbs| cbs.rewrite_concepts_fn.is_some())
+        })
+    }
+
+    fn rewrite_concepts(
+        &self,
+        value: &Value,
+        config: Option<&Value>,
+        rewrite: &Value,
+    ) -> Result<Option<Value>, ExtensionError> {
+        let result = call_js(
+            &self.datatype,
+            "rewriteConcepts",
+            |cbs| cbs.rewrite_concepts_fn.as_ref(),
+            &[Some(value), config, Some(rewrite)],
+        )?;
+        // The callback returns the value, rewritten or as it was (null is a
+        // dropped value, so it can't also mean "unchanged").
+        let Some(result) = result else {
+            return Ok(None);
+        };
+        if result.is_null() || result.is_undefined() {
+            return Ok((!value.is_null()).then_some(Value::Null));
+        }
+        let out = js_to_json(&result).ok_or_else(|| {
+            ExtensionError::new(format!(
+                "{}: rewriteConcepts: result is not JSON",
+                self.datatype
+            ))
+        })?;
+        Ok((out != *value).then_some(out))
     }
 
     fn fold_identity(&self, config: Option<&Value>) -> Option<Value> {

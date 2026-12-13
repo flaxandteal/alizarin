@@ -413,9 +413,17 @@ place, keeping its id. alizarin does the same:
   collection and gives a `ConceptValues` rule of value ids, `Map` to `to`'s
   label in the same language (else its English one, else its first). In a
   list each entry is replaced, one of each kept; a list left empty is null.
-  A node of an extension datatype drawing from the collection (clm's
-  `reference`) is refused until `RefreshLabels` gives handlers the hook
-  (ABI 10).
+- **Extension fields go through their handler** (ABI 10). A node of an
+  extension datatype drawing from the collection (clm's `reference`) gets a
+  `RewriteConcepts` rule: its node, datatype and config, and `{replace,
+  concepts}` (concept id to concept id or null; the concepts' JSON after the
+  step), which the handler's `rewrite_concepts` applies. A reference keeps a
+  copy of its item's labels and URI, so `RelabelConcept` needs
+  `RefreshLabels {}` when such a field draws from the collection; concept
+  fields need nothing (a relabel keeps value ids). A datatype whose handler
+  can't rewrite is refused at planning; applying needs the handler
+  registered. Across the ABI and in JS the handler returns the value as it
+  was when nothing applies, since `null` is a dropped value.
 
 ## Realigning in place: a layer with steps (deferred to 2.1)
 
@@ -520,8 +528,9 @@ groups, so a layer with either loads each resource whole.
    kinds are inside the pair-named conversions, not yet exposed.)
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
-   (`CollectionMutation` and `DeleteConcept`'s rule done; `RefreshLabels`,
-   with a handler hook at ABI 10, and the proposal helper to go.)
+   (`CollectionMutation`, `DeleteConcept`'s rule and `RefreshLabels`, with
+   the `rewrite_concepts` handler hook at ABI 10, done; the proposal helper
+   to go.)
 4. Extension conversions (the handler's kinds, an ABI bump).
 5. (2.1) A layer with steps, the writeout and compaction, and the guards
    above.

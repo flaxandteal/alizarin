@@ -36,14 +36,18 @@ pub enum RealignStep {
     },
 }
 
-/// What happens to the values that hold a deleted concept, in every node
-/// drawing from its collection
+/// What happens to the values that hold a concept a collection step changes,
+/// in every node drawing from its collection
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum ConceptRule {
-    /// They hold concept `to` (of the same collection) instead
+    /// On `DeleteConcept`: they hold concept `to` (of the same collection)
+    /// instead
     Map { to: String },
-    /// They are discarded (counted)
+    /// On `DeleteConcept`: they are discarded (counted)
     Drop {},
+    /// On `RelabelConcept`: values that keep a copy of its labels (clm's
+    /// references) take the new ones
+    RefreshLabels {},
 }
 
 impl ConceptRule {
@@ -51,8 +55,19 @@ impl ConceptRule {
         match self {
             ConceptRule::Map { .. } => "Map",
             ConceptRule::Drop {} => "Drop",
+            ConceptRule::RefreshLabels {} => "RefreshLabels",
         }
     }
+}
+
+/// A field of an extension datatype that a [`TileRule::RewriteConcepts`]
+/// rewrites: its node, datatype and node config, so the transform replays
+/// without the graph
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ExtensionField {
+    pub node: String,
+    pub datatype: String,
+    pub config: Value,
 }
 
 /// What happens to the values under a step's nodes. Nodes by alias or id.
@@ -232,6 +247,12 @@ pub enum TileRule {
         nodes: Vec<String>,
         table: Vec<MapEntry>,
     },
+    /// In `fields` (an extension datatype's), each value goes through its
+    /// handler's `rewrite_concepts` with `rewrite` (`{replace, concepts}`)
+    RewriteConcepts {
+        fields: Vec<ExtensionField>,
+        rewrite: Value,
+    },
 }
 
 /// The realigned model and the transform for its data, and the collections
@@ -254,11 +275,13 @@ pub enum RealignError {
         node: String,
         needs: &'static str,
     },
-    /// A deleted concept may be held by `nodes`, and the step has no rule
+    /// A deleted or relabelled concept may be held by `nodes`, and the step
+    /// has no rule
     MissingConceptRule {
         step: usize,
         concept: String,
         nodes: Vec<String>,
+        needs: &'static str,
     },
     /// A rule names a node the graph doesn't have
     UnknownNode { step: usize, node: String },
@@ -292,9 +315,10 @@ impl std::fmt::Display for RealignError {
                 step,
                 concept,
                 nodes,
+                needs,
             } => write!(
                 f,
-                "step {step}: concept {concept} may be held by node(s) {}; the step needs a Map or Drop rule for it",
+                "step {step}: concept {concept} may be held by node(s) {}; the step needs a {needs} rule for it",
                 nodes.join(", ")
             ),
             RealignError::UnknownNode { step, node } => {
@@ -417,100 +441,209 @@ fn plan_merge(
     })
 }
 
-/// A collection step's rule for the data that holds its concept, against the
-/// collections as the step finds them. Only `DeleteConcept` takes one, and
-/// needs one when a node draws from the collection; the rule goes to every
-/// such node, as label value ids (a concept field holds one): a `Map` to the
-/// label of `to` in the same language (else its English one, else its first).
-fn plan_concept_rule(
+/// A concept as an extension's handler is given it (`{id, uri, pref_label}`,
+/// as clm's marker resolution has it)
+fn concept_json(concept: &crate::rdm_cache::RdmConcept) -> Value {
+    serde_json::json!({
+        "id": concept.id,
+        "uri": concept.uri,
+        "pref_label": concept.pref_label,
+    })
+}
+
+/// The nodes drawing from `collection`: concept fields, by id, and extension
+/// fields, each of whose handler must be able to rewrite concepts
+fn drawing_from(
+    graph: &StaticGraph,
+    step: usize,
+    collection: &str,
+) -> Result<(Vec<String>, Vec<ExtensionField>), RealignError> {
+    let registry = crate::get_global_extension_registry();
+    let (mut concepts, mut extensions) = (Vec::new(), Vec::new());
+    for node in &graph.nodes {
+        if !matches!(node_targets(node), Targets::Collection(id) if id == collection) {
+            continue;
+        }
+        if matches!(node.datatype.as_str(), "concept" | "concept-list") {
+            concepts.push(node.nodeid.clone());
+            continue;
+        }
+        let rewrites = registry
+            .as_ref()
+            .and_then(|r| r.get(&node.datatype))
+            .is_some_and(|h| h.can_rewrite_concepts());
+        if !rewrites {
+            return Err(RealignError::Mutation {
+                step,
+                error: format!(
+                    "node {} ({}) draws from collection {collection}, and no handler for {} can rewrite the concepts its values hold",
+                    node.nodeid, node.datatype, node.datatype
+                ),
+            });
+        }
+        extensions.push(ExtensionField {
+            node: node.nodeid.clone(),
+            datatype: node.datatype.clone(),
+            config: Value::Object(node.config.clone().into_iter().collect()),
+        });
+    }
+    Ok((concepts, extensions))
+}
+
+/// A collection step's rules for the data that holds its concept, against
+/// the collections as the step leaves them (`gone`: the concept a
+/// `DeleteConcept` removed). `DeleteConcept` needs `Map` or `Drop` when a
+/// node draws from the collection; a concept field gets label value ids (it
+/// holds one), a `Map` to the label of `to` in the same language (else its
+/// English one, else its first). `RelabelConcept` needs `RefreshLabels` when
+/// an extension field draws from it. An extension field goes through its
+/// handler, given the concepts' new labels.
+fn plan_concept_rules(
     graph: &StaticGraph,
     collections: &RdmCache,
+    gone: Option<&crate::rdm_cache::RdmConcept>,
     step: usize,
     mutation: &CollectionMutation,
     rule: Option<&ConceptRule>,
-) -> Result<Option<TileRule>, RealignError> {
-    let CollectionMutation::DeleteConcept {
-        collection,
-        concept,
-    } = mutation
-    else {
-        return match rule {
-            None => Ok(None),
-            Some(rule) => Err(RealignError::MisplacedRule {
-                step,
-                rule: rule.name(),
-                goes_with: "DeleteConcept",
-            }),
-        };
-    };
-    let mut nodes = Vec::new();
-    for node in &graph.nodes {
-        if matches!(node_targets(node), Targets::Collection(id) if &id == collection) {
-            if !matches!(node.datatype.as_str(), "concept" | "concept-list") {
-                return Err(RealignError::Mutation {
-                    step,
-                    error: format!(
-                        "node {} ({}) draws from collection {collection}: deleting a concept its values may hold isn't supported for that datatype yet",
-                        node.nodeid, node.datatype
-                    ),
-                });
-            }
-            nodes.push(node.nodeid.clone());
-        }
-    }
-    let rule = match rule {
-        Some(rule) => rule,
-        None if nodes.is_empty() => return Ok(None),
-        None => {
-            return Err(RealignError::MissingConceptRule {
-                step,
-                concept: concept.clone(),
-                nodes,
-            })
-        }
-    };
-    let invalid = |reason: String| RealignError::InvalidRule {
+) -> Result<Vec<TileRule>, RealignError> {
+    let misplaced = |rule: &ConceptRule| RealignError::MisplacedRule {
         step,
         rule: rule.name(),
-        reason,
+        goes_with: match rule {
+            ConceptRule::RefreshLabels {} => "RelabelConcept",
+            _ => "DeleteConcept",
+        },
     };
-    let gone = collections
-        .lookup_concept(collection, concept)
-        .ok_or_else(|| RealignError::Mutation {
-            step,
-            error: format!("Concept '{concept}' not found in collection '{collection}'"),
-        })?;
-    let table = match rule {
-        ConceptRule::Drop {} => gone
-            .pref_label
-            .values()
-            .map(|value| MapEntry {
-                from: Value::String(value.id.clone()),
-                to: Value::Null,
-            })
-            .collect(),
-        ConceptRule::Map { to } => {
-            if to == concept {
-                return Err(invalid("maps the concept to itself".into()));
+    let missing = |concept: &str, nodes: Vec<String>, needs| RealignError::MissingConceptRule {
+        step,
+        concept: concept.to_string(),
+        nodes,
+        needs,
+    };
+    let rewrite =
+        |fields: Vec<ExtensionField>, replace: Value, concepts: Value| TileRule::RewriteConcepts {
+            fields,
+            rewrite: serde_json::json!({"replace": replace, "concepts": concepts}),
+        };
+    match mutation {
+        CollectionMutation::RelabelConcept {
+            collection,
+            concept,
+            ..
+        } => {
+            let (_, extensions) = drawing_from(graph, step, collection)?;
+            match rule {
+                Some(ConceptRule::RefreshLabels {}) if extensions.is_empty() => Ok(vec![]),
+                Some(ConceptRule::RefreshLabels {}) => {
+                    let relabelled = collections
+                        .lookup_concept(collection, concept)
+                        .map(concept_json)
+                        .unwrap_or(Value::Null);
+                    Ok(vec![rewrite(
+                        extensions,
+                        serde_json::json!({}),
+                        serde_json::json!({ concept: relabelled }),
+                    )])
+                }
+                Some(rule) => Err(misplaced(rule)),
+                None if extensions.is_empty() => Ok(vec![]),
+                None => Err(missing(
+                    concept,
+                    extensions.into_iter().map(|f| f.node).collect(),
+                    "RefreshLabels",
+                )),
             }
-            let target = collections
-                .lookup_concept(collection, to)
-                .ok_or_else(|| invalid(format!("maps to {to}, not in collection {collection}")))?;
-            gone.pref_label
-                .iter()
-                .map(|(language, value)| {
-                    let label = target
-                        .get_value(language)
-                        .ok_or_else(|| invalid(format!("maps to {to}, which has no label")))?;
-                    Ok(MapEntry {
-                        from: Value::String(value.id.clone()),
-                        to: Value::String(label.id.clone()),
-                    })
-                })
-                .collect::<Result<_, RealignError>>()?
         }
-    };
-    Ok(Some(TileRule::ConceptValues { nodes, table }))
+        CollectionMutation::DeleteConcept {
+            collection,
+            concept,
+        } => {
+            let (nodes, extensions) = drawing_from(graph, step, collection)?;
+            let rule = match rule {
+                Some(ConceptRule::RefreshLabels {}) => {
+                    return Err(misplaced(&ConceptRule::RefreshLabels {}))
+                }
+                Some(rule) => rule,
+                None if nodes.is_empty() && extensions.is_empty() => return Ok(vec![]),
+                None => {
+                    let held = nodes
+                        .iter()
+                        .cloned()
+                        .chain(extensions.into_iter().map(|f| f.node))
+                        .collect();
+                    return Err(missing(concept, held, "Map or Drop"));
+                }
+            };
+            let invalid = |reason: String| RealignError::InvalidRule {
+                step,
+                rule: rule.name(),
+                reason,
+            };
+            let gone = gone.ok_or_else(|| RealignError::Mutation {
+                step,
+                error: format!("Concept '{concept}' not found in collection '{collection}'"),
+            })?;
+            let target = match rule {
+                ConceptRule::Map { to } if to == concept => {
+                    return Err(invalid("maps the concept to itself".into()))
+                }
+                ConceptRule::Map { to } => {
+                    Some(collections.lookup_concept(collection, to).ok_or_else(|| {
+                        invalid(format!("maps to {to}, not in collection {collection}"))
+                    })?)
+                }
+                _ => None,
+            };
+            let mut rules = Vec::new();
+            if !nodes.is_empty() {
+                let table = gone
+                    .pref_label
+                    .iter()
+                    .map(|(language, value)| {
+                        let to = match target {
+                            Some(target) => Value::String(
+                                target
+                                    .get_value(language)
+                                    .ok_or_else(|| {
+                                        invalid(format!(
+                                            "maps to {}, which has no label",
+                                            target.id
+                                        ))
+                                    })?
+                                    .id
+                                    .clone(),
+                            ),
+                            None => Value::Null,
+                        };
+                        Ok(MapEntry {
+                            from: Value::String(value.id.clone()),
+                            to,
+                        })
+                    })
+                    .collect::<Result<_, RealignError>>()?;
+                rules.push(TileRule::ConceptValues { nodes, table });
+            }
+            if !extensions.is_empty() {
+                let (to, concepts) = match target {
+                    Some(target) => (
+                        Value::String(target.id.clone()),
+                        serde_json::json!({ target.id.clone(): concept_json(target) }),
+                    ),
+                    None => (Value::Null, serde_json::json!({})),
+                };
+                rules.push(rewrite(
+                    extensions,
+                    serde_json::json!({ concept: to }),
+                    concepts,
+                ));
+            }
+            Ok(rules)
+        }
+        _ => match rule {
+            None => Ok(vec![]),
+            Some(rule) => Err(misplaced(rule)),
+        },
+    }
 }
 
 /// A canonical key for a value (serde_json's maps are sorted)
@@ -565,14 +698,26 @@ pub fn plan_realignment_with_collections(
                         step,
                         error: "a collection step needs the collections".into(),
                     })?;
-                if let Some(rule) =
-                    plan_concept_rule(&current, cache, step, mutation, data.as_ref())?
-                {
-                    rules.push(rule);
-                }
+                // The rules see the step's result (a relabel's new labels);
+                // a deleted concept is kept to map from
+                let gone = match mutation {
+                    CollectionMutation::DeleteConcept {
+                        collection,
+                        concept,
+                    } => cache.lookup_concept(collection, concept).cloned(),
+                    _ => None,
+                };
                 cache
                     .apply_collection_mutation(mutation)
                     .map_err(|error| RealignError::Mutation { step, error })?;
+                rules.extend(plan_concept_rules(
+                    &current,
+                    cache,
+                    gone.as_ref(),
+                    step,
+                    mutation,
+                    data.as_ref(),
+                )?);
                 continue;
             }
         };
@@ -1022,6 +1167,9 @@ pub struct RuleReport {
     pub tiles_reparented: usize,
     /// Fields a `Move`'s `fill` set
     pub values_filled: usize,
+    /// Values an extension's handler rewrote for a collection step (a
+    /// concept replaced, or its labels refreshed)
+    pub values_rewritten: usize,
     /// Tiles given a new id by a `Move` (old id to new): a single-valued
     /// tile's id is keyed on its parent, so a moved one is renumbered, with
     /// the single-valued tiles under it
@@ -1311,6 +1459,40 @@ fn run(
                     for node in nodes {
                         if let Some(value) = tile.data.get_mut(node) {
                             replace_concept_values(value, &lookup, &mut done);
+                        }
+                    }
+                }
+            }
+            TileRule::RewriteConcepts { fields, rewrite } => {
+                let registry = crate::get_global_extension_registry();
+                for field in fields {
+                    let handler = registry
+                        .as_ref()
+                        .and_then(|r| r.get(&field.datatype))
+                        .filter(|h| h.can_rewrite_concepts())
+                        .ok_or_else(|| {
+                            format!(
+                                "node {}: no handler for {} that can rewrite concepts is registered",
+                                field.node, field.datatype
+                            )
+                        })?;
+                    for tile in &mut tiles {
+                        let Some(value) = tile.data.get_mut(&field.node) else {
+                            continue;
+                        };
+                        if value.is_null() {
+                            continue;
+                        }
+                        let rewritten = handler
+                            .rewrite_concepts(value, Some(&field.config), rewrite)
+                            .map_err(|e| format!("node {}: {}", field.node, e.message))?;
+                        if let Some(rewritten) = rewritten {
+                            if rewritten.is_null() {
+                                done.values_dropped += 1;
+                            } else {
+                                done.values_rewritten += 1;
+                            }
+                            *value = rewritten;
                         }
                     }
                 }

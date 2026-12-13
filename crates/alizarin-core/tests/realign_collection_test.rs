@@ -2,6 +2,11 @@
 //! lists changed in the same ordered list as the graph, ids made once and
 //! kept on a relabel, and the rule for data that holds a deleted concept.
 
+use std::sync::Arc;
+
+use alizarin_core::extension_type_registry::{
+    ExtensionError, ExtensionTypeHandler, ExtensionTypeRegistry, HandlerCapabilities,
+};
 use alizarin_core::graph_mutator::{apply_mutations, create_skeleton_graph, MutatorOptions};
 use alizarin_core::rdm_cache::{RdmCache, RdmCollection, RdmValue};
 use alizarin_core::rdm_editing::{CollectionMutation, RdmLabel};
@@ -9,6 +14,7 @@ use alizarin_core::realign::{
     apply_tile_transform, plan_realignment, plan_realignment_with_collections, RealignError,
     RealignStep, Realignment,
 };
+use alizarin_core::set_global_extension_registry;
 use alizarin_core::{StaticGraph, StaticResource};
 use serde_json::{json, Value};
 
@@ -106,6 +112,79 @@ fn delete_listed(data: Option<Value>) -> RealignStep {
 
 fn plan(steps: &[RealignStep]) -> Result<Realignment, RealignError> {
     plan_realignment_with_collections(&monument(), Some(&designations()), steps, &options(), None)
+}
+
+/// The tests' own datatype drawing from a collection (`config.list`): a
+/// value keeps a concept's id and a copy of its English label, as clm's
+/// references keep theirs. `plain-tag` is the same but can't rewrite.
+struct Tag {
+    rewrites: bool,
+}
+
+impl ExtensionTypeHandler for Tag {
+    fn capabilities(&self) -> HandlerCapabilities {
+        HandlerCapabilities::default()
+    }
+
+    fn node_config(&self, config: &Value) -> Option<Value> {
+        Some(json!({"collectionId": config.get("list")}))
+    }
+
+    fn can_rewrite_concepts(&self) -> bool {
+        self.rewrites
+    }
+
+    fn rewrite_concepts(
+        &self,
+        value: &Value,
+        _config: Option<&Value>,
+        rewrite: &Value,
+    ) -> Result<Option<Value>, ExtensionError> {
+        let held = value["concept"].as_str().unwrap_or_default();
+        let id = match rewrite["replace"].get(held) {
+            Some(Value::Null) => return Ok(Some(Value::Null)),
+            Some(to) => to.as_str().unwrap_or_default(),
+            None => held,
+        };
+        Ok(rewrite["concepts"]
+            .get(id)
+            .map(|c| json!({"concept": id, "label": c["pref_label"]["en"]["value"]})))
+    }
+}
+
+/// Register `tag` and `plain-tag` (process-wide: every test here that
+/// needs them sets the same registry)
+fn register_tags() {
+    let mut registry = ExtensionTypeRegistry::new();
+    registry.register("tag", Arc::new(Tag { rewrites: true }));
+    registry.register("plain-tag", Arc::new(Tag { rewrites: false }));
+    set_global_extension_registry(registry);
+}
+
+/// The monument with a `label` field of `datatype` drawing from the list
+fn tagged_monument(datatype: &str) -> StaticGraph {
+    let mut tag = add("label", datatype, "1");
+    tag["AddNode"]["config"] = json!({"list": LIST});
+    apply_mutations(
+        &monument(),
+        serde_json::from_value(json!([tag])).unwrap(),
+        options(),
+    )
+    .unwrap()
+}
+
+/// A resource of the tagged monument: Listed as its designation and in its
+/// list, and its label tagging `concept` (with the copy `label`)
+fn tagged(graph: &StaticGraph, concept: &str, label: &str) -> StaticResource {
+    let mut resource = resource(graph, LISTED_EN, json!([LISTED_EN]));
+    let tile = serde_json::from_value(json!({
+        "tileid": "t-label", "nodegroup_id": id(graph, "label"), "parenttile_id": null,
+        "resourceinstance_id": "r1", "sortorder": null,
+        "data": {id(graph, "label"): {"concept": concept, "label": label}}
+    }))
+    .unwrap();
+    resource.tiles.as_mut().unwrap().push(tile);
+    resource
 }
 
 fn mutate(cache: &mut RdmCache, mutation: Value) -> Result<(), String> {
@@ -353,4 +432,112 @@ fn a_term_field_may_point_at_a_collection_an_earlier_step_made() {
         error.contains("collection") && error.contains(PERIODS),
         "{error}"
     );
+}
+
+#[test]
+fn a_relabel_refreshes_the_labels_an_extension_field_copies() {
+    register_tags();
+    let graph = tagged_monument("tag");
+    let relabel = |data: Option<Value>| {
+        collection_step(
+            json!({"RelabelConcept": {"collection": LIST, "concept": LISTED,
+                "labels": {"en": "Listed building"}}}),
+            data,
+        )
+    };
+    let plan = |steps: &[RealignStep]| {
+        plan_realignment_with_collections(&graph, Some(&designations()), steps, &options(), None)
+    };
+
+    // The copy would go stale, so the step must say to refresh it; concept
+    // fields hold value ids, which a relabel keeps, so they need nothing
+    match plan(&[relabel(None)]) {
+        Err(RealignError::MissingConceptRule { nodes, needs, .. }) => {
+            assert_eq!(nodes, [id(&graph, "label")]);
+            assert_eq!(needs, "RefreshLabels");
+        }
+        other => panic!("expected MissingConceptRule, got {other:?}"),
+    }
+    assert!(matches!(
+        plan(&[relabel(Some(json!({"Map": {"to": SCHEDULED}})))]),
+        Err(RealignError::MisplacedRule {
+            goes_with: "DeleteConcept",
+            ..
+        })
+    ));
+
+    let refreshed = plan(&[relabel(Some(json!({"RefreshLabels": {}})))]).unwrap();
+    let (after, report) =
+        apply_tile_transform(&tagged(&graph, LISTED, "Listed"), &refreshed.transform).unwrap();
+    let tiles = after.tiles.unwrap();
+    assert_eq!(
+        tiles[2].data[&id(&graph, "label")],
+        json!({"concept": LISTED, "label": "Listed building"})
+    );
+    assert_eq!(tiles[0].data[&id(&graph, "designation")], json!(LISTED_EN));
+    assert_eq!(report.rules[0].values_rewritten, 1);
+    // A value of another concept is left as it was
+    let (after, report) = apply_tile_transform(
+        &tagged(&graph, SCHEDULED, "Scheduled"),
+        &refreshed.transform,
+    )
+    .unwrap();
+    assert_eq!(
+        after.tiles.unwrap()[2].data[&id(&graph, "label")],
+        json!({"concept": SCHEDULED, "label": "Scheduled"})
+    );
+    assert_eq!(report.rules[0].values_rewritten, 0);
+}
+
+#[test]
+fn a_deleted_concept_is_rewritten_in_extension_fields_too() {
+    register_tags();
+    let graph = tagged_monument("tag");
+    let plan = |data: Value| {
+        plan_realignment_with_collections(
+            &graph,
+            Some(&designations()),
+            &[delete_listed(Some(data))],
+            &options(),
+            None,
+        )
+        .unwrap()
+    };
+    let before = tagged(&graph, LISTED, "Listed");
+
+    // Mapped: concept fields by value id, the extension field by its handler,
+    // given the target's labels
+    let mapped = plan(json!({"Map": {"to": SCHEDULED}}));
+    let (after, report) = apply_tile_transform(&before, &mapped.transform).unwrap();
+    let tiles = after.tiles.unwrap();
+    assert_eq!(
+        tiles[0].data[&id(&graph, "designation")],
+        json!(SCHEDULED_EN)
+    );
+    assert_eq!(
+        tiles[2].data[&id(&graph, "label")],
+        json!({"concept": SCHEDULED, "label": "Scheduled"})
+    );
+    assert_eq!(report.rules[1].values_rewritten, 1);
+
+    // Dropped: the extension field's value goes
+    let dropped = plan(json!({"Drop": {}}));
+    let (after, report) = apply_tile_transform(&before, &dropped.transform).unwrap();
+    assert_eq!(
+        after.tiles.unwrap()[2].data[&id(&graph, "label")],
+        Value::Null
+    );
+    assert_eq!(report.rules[1].values_dropped, 1);
+
+    // A field whose handler can't rewrite concepts is refused at planning
+    let error = plan_realignment_with_collections(
+        &tagged_monument("plain-tag"),
+        Some(&designations()),
+        &[delete_listed(Some(json!({"Drop": {}})))],
+        &options(),
+        None,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(error.contains("can rewrite"), "{error}");
 }

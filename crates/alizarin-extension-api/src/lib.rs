@@ -43,7 +43,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 9;
+pub const ABI_VERSION: u32 = 10;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -527,6 +527,27 @@ pub type FoldRemoveFn = FoldFn;
 /// Free a [`FoldResult`] allocated by any of the fold functions.
 pub type FreeFoldFn = unsafe extern "C" fn(result: FoldResult);
 
+/// Result of `rewrite_concepts`: the value's JSON, rewritten (`null` if it is
+/// dropped) or as it was if it holds none of the concepts named (so `null`
+/// never means "unchanged"), or an error. Same layout as [`IndexSpecResult`].
+pub type RewriteConceptsResult = IndexSpecResult;
+
+/// Rewrite the concepts a value of this datatype holds, after a realignment
+/// changes a term list (ABI 10). `value_ptr`, `config_ptr` (null for none) and
+/// `rewrite_ptr` are `*const serde_json::Value`; `rewrite` is `{"replace":
+/// {concept id: concept id or null}, "concepts": {concept id: {id, uri,
+/// pref_label}}}`: each concept the value holds that `replace` names becomes
+/// that one (null: dropped), and each it then holds that `concepts` names
+/// takes that concept's labels (and URI) wherever the value keeps a copy.
+pub type RewriteConceptsFn = unsafe extern "C" fn(
+    value_ptr: *const c_void,
+    config_ptr: *const c_void,
+    rewrite_ptr: *const c_void,
+) -> RewriteConceptsResult;
+
+/// Free a [`RewriteConceptsResult`] allocated by a [`RewriteConceptsFn`].
+pub type FreeRewriteConceptsFn = unsafe extern "C" fn(result: RewriteConceptsResult);
+
 /// Whether any value folded into a summary could match a predicate.
 /// `summary_ptr`, `predicate_ptr` and `config_ptr` (null for none) are
 /// `*const serde_json::Value`. Must be conservative: `false` only when no such
@@ -916,6 +937,14 @@ pub struct TypeHandlerInfo {
     /// Free function for every fold function's result (null iff all are null)
     pub free_fold_fn: Option<FreeFoldFn>,
 
+    /// Concept rewrite function (optional, ABI 10), for a datatype whose
+    /// values hold concepts of a term list (and perhaps copies of their
+    /// labels): what a realignment calls when it deletes or relabels one.
+    pub rewrite_concepts_fn: Option<RewriteConceptsFn>,
+
+    /// Free function for RewriteConceptsResult (null iff rewrite_concepts_fn is null)
+    pub free_rewrite_concepts_fn: Option<FreeRewriteConceptsFn>,
+
     /// What the datatype brings with it, as static JSON the host applies to its
     /// registries when it registers the handler (ABI 8; null for nothing):
     /// `{"list": bool, "widgets": [{"widget_id", "widget_name", "datatype",
@@ -970,6 +999,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            rewrite_concepts_fn: None,
+            free_rewrite_concepts_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1008,6 +1039,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            rewrite_concepts_fn: None,
+            free_rewrite_concepts_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1047,6 +1080,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            rewrite_concepts_fn: None,
+            free_rewrite_concepts_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1088,6 +1123,8 @@ impl TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            rewrite_concepts_fn: None,
+            free_rewrite_concepts_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),

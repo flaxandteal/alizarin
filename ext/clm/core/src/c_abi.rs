@@ -15,9 +15,10 @@ use alizarin_extension_api::{
     abi_fingerprint, alizarin_free_coerce_result, alizarin_free_render_display_result,
     alizarin_free_resolve_markers_result, CoerceFn, CoerceResult, ConceptLookupByIdFn,
     ConceptLookupByLabelFn, DisplayAsListFn, FreeConceptJsonFn, FreeDisplayFn, FreeFn,
-    FreeIndexSpecFn, FreeNodeConfigFn, FreeResolveMarkersFn, HasCollectionFn, IndexSpecFn,
-    IndexSpecResult, NodeConfigFn, NodeConfigResult, RenderDisplayFn, RenderDisplayResult,
-    ResolveMarkersFn, ResolveMarkersResult, TypeHandlerInfo,
+    FreeIndexSpecFn, FreeNodeConfigFn, FreeResolveMarkersFn, FreeRewriteConceptsFn,
+    HasCollectionFn, IndexSpecFn, IndexSpecResult, NodeConfigFn, NodeConfigResult, RenderDisplayFn,
+    RenderDisplayResult, ResolveMarkersFn, ResolveMarkersResult, RewriteConceptsFn,
+    RewriteConceptsResult, TypeHandlerInfo,
 };
 
 use crate::{
@@ -266,6 +267,29 @@ unsafe extern "C" fn node_config_reference(config_ptr: *const c_void) -> NodeCon
 }
 
 /// C ABI list-display function: whether a reference node is multi-valued.
+/// The value with the references a realignment changed rewritten, as JSON
+/// (`null` if dropped; the value as it was if it holds none of them), for
+/// `rewrite` (`{replace, concepts}`). Freed by [`free_index_spec_reference`]
+/// (one result layout).
+unsafe extern "C" fn rewrite_reference_concepts(
+    value_ptr: *const c_void,
+    _config_ptr: *const c_void,
+    rewrite_ptr: *const c_void,
+) -> RewriteConceptsResult {
+    if value_ptr.is_null() || rewrite_ptr.is_null() {
+        return RewriteConceptsResult::error("null value or rewrite pointer".to_string());
+    }
+    let value = &*(value_ptr as *const Value);
+    let rewrite = &*(rewrite_ptr as *const Value);
+    match crate::rewrite_reference_concepts(value, rewrite) {
+        Ok(out) => match serde_json::to_vec(out.as_ref().unwrap_or(value)) {
+            Ok(json) => RewriteConceptsResult::success(json),
+            Err(e) => RewriteConceptsResult::error(format!("Failed to serialize: {e}")),
+        },
+        Err(e) => RewriteConceptsResult::error(e),
+    }
+}
+
 unsafe extern "C" fn display_reference_as_list(config_ptr: *const c_void) -> bool {
     if config_ptr.is_null() {
         return false;
@@ -313,6 +337,8 @@ pub fn reference_handler_type_info() -> *const TypeHandlerInfo {
             fold_remove_fn: None,
             fold_may_match_fn: None,
             free_fold_fn: None,
+            rewrite_concepts_fn: Some(rewrite_reference_concepts as RewriteConceptsFn),
+            free_rewrite_concepts_fn: Some(free_index_spec_reference as FreeRewriteConceptsFn),
             declarations_ptr: crate::DECLARATIONS.as_ptr(),
             declarations_len: crate::DECLARATIONS.len(),
             abi: abi_fingerprint(),

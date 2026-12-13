@@ -176,3 +176,19 @@ pub fn reference_display_as_list(config: JsValue) -> bool {
         .map(|c| alizarin_clm_core::reference_node_config(&c)["multiValue"] == true)
         .unwrap_or(false)
 }
+
+/// The value with the references a realignment changed rewritten (`null` if
+/// dropped; the value as it was if it holds none of them; `rewrite` is
+/// `{replace, concepts}`): the same Rust as the native handlers'
+/// `rewrite_concepts`.
+#[wasm_bindgen(js_name = rewriteReferenceConcepts)]
+pub fn rewrite_reference_concepts(value: JsValue, rewrite: JsValue) -> Result<JsValue, JsError> {
+    let value: serde_json::Value = alizarin_extension_api::js_json::from_value(value)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    let rewrite: serde_json::Value = alizarin_extension_api::js_json::from_value(rewrite)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    let out = alizarin_clm_core::rewrite_reference_concepts(&value, &rewrite)
+        .map_err(|e| JsError::new(&e))?;
+    alizarin_extension_api::js_json::to_value(out.as_ref().unwrap_or(&value))
+        .map_err(|e| JsError::new(&e.to_string()))
+}

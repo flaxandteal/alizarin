@@ -311,6 +311,29 @@ pub trait ExtensionTypeHandler: Send + Sync {
             .map(str::to_string)
     }
 
+    /// Whether [`rewrite_concepts`](Self::rewrite_concepts) is implemented
+    /// (default `false`): a realignment that deletes or relabels a concept of
+    /// a collection this datatype draws from is refused without it.
+    fn can_rewrite_concepts(&self) -> bool {
+        false
+    }
+
+    /// Rewrite the concepts a value holds after a term list changes, or
+    /// `None` if it holds none of them. `rewrite` is `{"replace": {concept id:
+    /// concept id or null}, "concepts": {concept id: {id, uri, pref_label}}}`:
+    /// each concept the value holds that `replace` names becomes that one
+    /// (null: dropped), and each it then holds that `concepts` names takes
+    /// that concept's labels and URI wherever the value keeps a copy (clm's
+    /// references do). The default can't.
+    fn rewrite_concepts(
+        &self,
+        _value: &Value,
+        _config: Option<&Value>,
+        _rewrite: &Value,
+    ) -> Result<Option<Value>, ExtensionError> {
+        Err(ExtensionError::new("this handler can't rewrite concepts"))
+    }
+
     /// Whether a display of this datatype is a list of labels, one per item,
     /// rather than one string, given the node's raw `config` (default `false`).
     ///

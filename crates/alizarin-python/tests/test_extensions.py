@@ -295,3 +295,65 @@ async def test_an_edit_is_coerced_by_the_handler_before_it_is_stored(record):
         "name": "file2.jpg", "path": None, "renderer": None, "selected": False, "size": None,
         "status": None, "type": "image/jpeg", "url": "/files/2",
     }]]
+
+
+def test_a_realignment_rewrites_the_references_a_list_change_touches_through_clm(record):
+    # A reference keeps a copy of its item's labels, so relabelling the item
+    # needs RefreshLabels, and deleting it a Map or Drop; clm's
+    # rewrite_concepts does the rewrite, as on WASM and NAPI
+    # (tests/dual-backend/extensions.test.ts).
+    from alizarin.alizarin import apply_tile_transform, plan_realignment
+
+    _, graph = record
+    label = REFERENCE[0]["labels"][0]
+    item, other = label["list_item_id"], "6672d187-dfc3-4424-8c63-7a3b377b4160"
+
+    def concept(id, value_id, text):
+        return {"id": id, "uri": f"http://example.org/item/{id}",
+                "prefLabels": {"en": {"id": value_id, "value": text}}}
+
+    collections = json.dumps([{"id": LIST_ID, "name": "Kinds", "concepts": [
+        concept(item, label["id"], "Item 1>1"),
+        concept(other, "0ea39e2e-6663-467c-8707-ab492896d240", "Item 2"),
+    ]}])
+    kind = next(n for n in graph["nodes"] if n.get("alias") == "kind")
+
+    def plan(mutation, data):
+        request = {"steps": [{"Collection": {"mutation": mutation, "data": data}}]}
+        return plan_realignment(json.dumps({"graph": [graph]}), json.dumps(request),
+                                collections_json=collections)
+
+    resource = json.dumps({
+        "resourceinstance": {
+            "descriptors": {"name": "Record", "description": "", "map_popup": "", "slug": "record"},
+            "graph_id": graph["graphid"], "legacyid": None, "name": "Record",
+            "resourceinstanceid": RESOURCE_ID,
+        },
+        "tiles": [{
+            "tileid": "kind-tile", "nodegroup_id": kind["nodegroup_id"], "resourceinstance_id": RESOURCE_ID,
+            "parenttile_id": None, "data": {kind["nodeid"]: REFERENCE}, "sortorder": 0,
+            "provisionaledits": None,
+        }],
+    })
+
+    def apply(planned):
+        out = apply_tile_transform(resource, json.dumps(planned["transform"]))
+        return out["resource"]["tiles"][0]["data"][kind["nodeid"]], out["report"]["rules"][0]
+
+    relabel = {"RelabelConcept": {"collection": LIST_ID, "concept": item, "labels": {"en": "Item one"}}}
+    with pytest.raises(Exception, match="RefreshLabels"):
+        plan(relabel, None)
+    relabelled, refreshed = apply(plan(relabel, {"RefreshLabels": {}}))
+    assert [(l["id"], l["value"]) for l in relabelled[0]["labels"]] == [(label["id"], "Item one")]
+    assert refreshed["values_rewritten"] == 1
+
+    remove = {"DeleteConcept": {"collection": LIST_ID, "concept": item}}
+    with pytest.raises(Exception, match="Map or Drop"):
+        plan(remove, None)
+    mapped, _ = apply(plan(remove, {"Map": {"to": other}}))
+    assert [(r["labels"][0]["list_item_id"], r["labels"][0]["value"], r["list_id"]) for r in mapped] == [
+        (other, "Item 2", LIST_ID)
+    ]
+    dropped, report = apply(plan(remove, {"Drop": {}}))
+    assert dropped is None
+    assert report["values_dropped"] == 1

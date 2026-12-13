@@ -688,6 +688,77 @@ pub fn build_static_reference_from_concept(
     })
 }
 
+/// Rewrite the references a value holds after a realignment changed their
+/// list (core's `rewrite_concepts`): `rewrite` is `{replace: {item id: item
+/// id or null}, concepts: {item id: {id, uri, pref_label}}}`. A reference
+/// whose item `replace` names becomes that item (null: dropped); one whose
+/// item, after that, `concepts` names is rebuilt from it, keeping its
+/// `list_id`. A list keeps one reference per item; a list left empty, or a
+/// single reference dropped, is `null`. `None` if the value holds none of
+/// those items (markers and other shapes are left alone).
+pub fn rewrite_reference_concepts(value: &Value, rewrite: &Value) -> Result<Option<Value>, String> {
+    let replace = rewrite.get("replace").and_then(Value::as_object);
+    let concepts = rewrite.get("concepts").and_then(Value::as_object);
+    // One reference: Some(new or null) if it changes
+    let one = |item: &Value| -> Result<Option<Value>, String> {
+        let Ok(reference) = serde_json::from_value::<StaticReference>(item.clone()) else {
+            return Ok(None);
+        };
+        let Some(held) = reference.labels.first().map(|l| l.list_item_id.as_str()) else {
+            return Ok(None);
+        };
+        let (id, replaced) = match replace.and_then(|r| r.get(held)) {
+            Some(Value::Null) => return Ok(Some(Value::Null)),
+            Some(Value::String(to)) => (to.as_str(), true),
+            _ => (held, false),
+        };
+        match concepts.and_then(|c| c.get(id)) {
+            Some(concept) => {
+                let rebuilt = build_static_reference_from_concept(concept, &reference.list_id)?;
+                serde_json::to_value(rebuilt)
+                    .map(Some)
+                    .map_err(|e| e.to_string())
+            }
+            None if replaced => Err(format!("no concept given for item {id}")),
+            None => Ok(None),
+        }
+    };
+    match value {
+        Value::Array(items) => {
+            let item_id = |v: &Value| v["labels"][0]["list_item_id"].as_str().map(str::to_string);
+            let mut changed = false;
+            let mut seen = std::collections::HashSet::new();
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let kept = match one(item)? {
+                    None => item.clone(),
+                    Some(Value::Null) => {
+                        changed = true;
+                        continue;
+                    }
+                    Some(new) => {
+                        changed = true;
+                        new
+                    }
+                };
+                if item_id(&kept).is_some_and(|id| !seen.insert(id)) {
+                    changed = true;
+                } else {
+                    out.push(kept);
+                }
+            }
+            let out = if out.is_empty() {
+                Value::Null
+            } else {
+                Value::Array(out)
+            };
+            Ok(changed.then_some(out))
+        }
+        Value::Object(_) => one(value),
+        _ => Ok(None),
+    }
+}
+
 // =============================================================================
 // ExtensionTypeHandler Implementation
 // =============================================================================
@@ -789,6 +860,19 @@ impl ExtensionTypeHandler for ReferenceTypeHandler {
         config
             .and_then(|c| serde_json::from_value::<ReferenceNodeConfig>(c.clone()).ok())
             .is_some_and(|c| c.is_multi_value())
+    }
+
+    fn can_rewrite_concepts(&self) -> bool {
+        true
+    }
+
+    fn rewrite_concepts(
+        &self,
+        value: &Value,
+        _config: Option<&Value>,
+        rewrite: &Value,
+    ) -> Result<Option<Value>, ExtensionError> {
+        rewrite_reference_concepts(value, rewrite).map_err(ExtensionError::new)
     }
 
     fn description(&self) -> &str {
@@ -1413,5 +1497,68 @@ mod tests {
         assert!(apply(&graph, add(LIST), true).is_ok(), "a known list");
         let refused = apply(&graph, add(LIST), false).unwrap_err().to_string();
         assert!(refused.contains(LIST), "{refused}");
+    }
+
+    // A realignment's rewrite: a relabelled item takes its new labels, a
+    // replaced one becomes its target (one of each kept), a dropped one goes,
+    // and a value holding none of them is unchanged (None)
+    #[test]
+    fn references_are_rewritten_for_a_changed_list() {
+        const LIST: &str = "5f6b0f2a-0000-4000-8000-0000000000d1";
+        const FORT: &str = "5f6b0f2a-0000-4000-8000-000000000001";
+        const CASTLE: &str = "5f6b0f2a-0000-4000-8000-000000000002";
+        const TOWER: &str = "5f6b0f2a-0000-4000-8000-000000000003";
+        let concept = |id: &str, label: &str| {
+            json!({"id": id, "uri": format!("http://example.org/{label}"),
+                "pref_label": {"en": {"id": format!("v-{label}"), "value": label}}})
+        };
+        let reference = |id: &str, label: &str| {
+            serde_json::to_value(
+                build_static_reference_from_concept(&concept(id, label), LIST).unwrap(),
+            )
+            .unwrap()
+        };
+        let rewrite =
+            |replace: Value, concepts: Value| json!({"replace": replace, "concepts": concepts});
+
+        let relabel = rewrite(json!({}), json!({ CASTLE: concept(CASTLE, "Keep") }));
+        assert_eq!(
+            rewrite_reference_concepts(&reference(CASTLE, "Castle"), &relabel).unwrap(),
+            Some(reference(CASTLE, "Keep"))
+        );
+        assert_eq!(
+            rewrite_reference_concepts(&reference(TOWER, "Tower"), &relabel).unwrap(),
+            None
+        );
+
+        let map = rewrite(
+            json!({ FORT: CASTLE }),
+            json!({ CASTLE: concept(CASTLE, "Castle") }),
+        );
+        let list = json!([
+            reference(FORT, "Fort"),
+            reference(CASTLE, "Castle"),
+            reference(TOWER, "Tower")
+        ]);
+        assert_eq!(
+            rewrite_reference_concepts(&list, &map).unwrap(),
+            Some(json!([
+                reference(CASTLE, "Castle"),
+                reference(TOWER, "Tower")
+            ]))
+        );
+
+        let drop = rewrite(json!({ FORT: null }), json!({}));
+        assert_eq!(
+            rewrite_reference_concepts(&reference(FORT, "Fort"), &drop).unwrap(),
+            Some(Value::Null)
+        );
+        assert_eq!(
+            rewrite_reference_concepts(&json!([reference(FORT, "Fort")]), &drop).unwrap(),
+            Some(Value::Null)
+        );
+        // An unresolved marker is left alone
+        let marker = json!({"__needs_rdm_label_lookup": true, "label": "Fort"});
+        assert_eq!(rewrite_reference_concepts(&marker, &drop).unwrap(), None);
     }
 }

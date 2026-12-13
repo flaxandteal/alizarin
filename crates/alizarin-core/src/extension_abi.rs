@@ -17,8 +17,9 @@ use std::sync::{Arc, RwLock};
 use alizarin_extension_api::{
     abi_fingerprint, CoerceFn, DisplayAsListFn, FoldFn, FoldIdentityFn, FoldMayMatchFn,
     FoldMergeFn, FoldRemoveFn, FoldResult, FreeDisplayFn, FreeFn, FreeFoldFn, FreeIndexSpecFn,
-    FreeNodeConfigFn, FreeRenderSearchFn, FreeResolveMarkersFn, FreeValidateFn, IndexSpecFn,
-    NodeConfigFn, RenderDisplayFn, RenderSearchFn, ResolveMarkersFn, TypeHandlerInfo, ValidateFn,
+    FreeNodeConfigFn, FreeRenderSearchFn, FreeResolveMarkersFn, FreeRewriteConceptsFn,
+    FreeValidateFn, IndexSpecFn, NodeConfigFn, RenderDisplayFn, RenderSearchFn, ResolveMarkersFn,
+    RewriteConceptsFn, TypeHandlerInfo, ValidateFn,
 };
 
 use crate::extension_type_registry::{
@@ -62,6 +63,9 @@ struct RegisteredHandler {
     fold_remove_fn: Option<FoldRemoveFn>,
     fold_may_match_fn: Option<FoldMayMatchFn>,
     free_fold_fn: Option<FreeFoldFn>,
+    /// Optional concept rewrite (value, config and rewrite by pointer).
+    rewrite_concepts_fn: Option<RewriteConceptsFn>,
+    free_rewrite_concepts_fn: Option<FreeRewriteConceptsFn>,
 }
 
 /// A `*const serde_json::Value` for the ABI, or null.
@@ -71,11 +75,12 @@ fn value_ptr(value: Option<&serde_json::Value>) -> *const c_void {
         .unwrap_or(std::ptr::null())
 }
 
-/// Read a fold result's JSON (or its error), then free it.
+/// Read a JSON result (a fold's, a concept rewrite's: one layout) or its
+/// error, then free it.
 ///
 /// # Safety
-/// `result` must come from the extension's fold function paired with `free`.
-unsafe fn take_fold_result(
+/// `result` must come from the extension's function paired with `free`.
+unsafe fn take_json_result(
     result: FoldResult,
     free: FreeFoldFn,
 ) -> Result<serde_json::Value, ExtensionError> {
@@ -85,11 +90,11 @@ unsafe fn take_fold_result(
             String::from_utf8_lossy(message).into_owned(),
         ))
     } else if result.json_ptr.is_null() {
-        Err(ExtensionError::new("fold returned no result"))
+        Err(ExtensionError::new("the handler returned no result"))
     } else {
         let json = std::slice::from_raw_parts(result.json_ptr, result.json_len);
         serde_json::from_slice(json)
-            .map_err(|e| ExtensionError::new(format!("invalid fold result: {e}")))
+            .map_err(|e| ExtensionError::new(format!("invalid handler result: {e}")))
     };
     free(result);
     out
@@ -531,6 +536,48 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         unsafe { display_as_list_fn(config_ptr) }
     }
 
+    fn can_rewrite_concepts(&self) -> bool {
+        let handlers = TYPE_HANDLERS.read().unwrap();
+        handlers.get(&self.type_name).is_some_and(|h| {
+            h.rewrite_concepts_fn.is_some() && h.free_rewrite_concepts_fn.is_some()
+        })
+    }
+
+    fn rewrite_concepts(
+        &self,
+        value: &serde_json::Value,
+        config: Option<&serde_json::Value>,
+        rewrite: &serde_json::Value,
+    ) -> Result<Option<serde_json::Value>, ExtensionError> {
+        let fns = {
+            let handlers = TYPE_HANDLERS.read().unwrap();
+            handlers
+                .get(&self.type_name)
+                .and_then(|h| Some((h.rewrite_concepts_fn?, h.free_rewrite_concepts_fn?)))
+        };
+        let Some((rewrite_fn, free)) = fns else {
+            return Err(ExtensionError::new(format!(
+                "the {} handler can't rewrite concepts",
+                self.type_name
+            )));
+        };
+        // The extension returns the value, rewritten or as it was (null is a
+        // dropped value, so it can't also mean "unchanged").
+        // SAFETY: the three pointers live for the call; the result is read and
+        // freed by `take_json_result` (one layout for both result types).
+        let out = unsafe {
+            take_json_result(
+                rewrite_fn(
+                    value_ptr(Some(value)),
+                    value_ptr(config),
+                    value_ptr(Some(rewrite)),
+                ),
+                free,
+            )
+        }?;
+        Ok((out != *value).then_some(out))
+    }
+
     fn fold_identity(&self, config: Option<&serde_json::Value>) -> Option<serde_json::Value> {
         let (identity_fn, free) = {
             let handlers = TYPE_HANDLERS.read().unwrap();
@@ -538,8 +585,8 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
             (h.fold_identity_fn?, h.free_fold_fn?)
         };
         // SAFETY: the config pointer (or null) lives for the call; the result is
-        // freed by `take_fold_result`.
-        let summary = unsafe { take_fold_result(identity_fn(value_ptr(config)), free) }.ok()?;
+        // freed by `take_json_result`.
+        let summary = unsafe { take_json_result(identity_fn(value_ptr(config)), free) }.ok()?;
         (!summary.is_null()).then_some(summary)
     }
 
@@ -554,9 +601,9 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
             .ok_or_else(|| ExtensionError::new(format!("{}: no fold function", self.type_name)))?;
         let ptrs: Vec<*const c_void> = values.iter().map(|v| value_ptr(Some(v))).collect();
         // SAFETY: acc, every value and config live for the call; the result is
-        // freed by `take_fold_result`.
+        // freed by `take_json_result`.
         unsafe {
-            take_fold_result(
+            take_json_result(
                 fold_fn(
                     value_ptr(Some(&acc)),
                     ptrs.as_ptr(),
@@ -579,7 +626,7 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         })?;
         // SAFETY: as for `fold`.
         unsafe {
-            take_fold_result(
+            take_json_result(
                 merge_fn(value_ptr(Some(&a)), value_ptr(Some(&b)), value_ptr(config)),
                 free,
             )
@@ -598,7 +645,7 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         let ptrs: Vec<*const c_void> = values.iter().map(|v| value_ptr(Some(v))).collect();
         // SAFETY: as for `fold`.
         let step = unsafe {
-            take_fold_result(
+            take_json_result(
                 remove_fn(
                     value_ptr(Some(&acc)),
                     ptrs.as_ptr(),
@@ -743,6 +790,8 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
             fold_remove_fn: info.fold_remove_fn,
             fold_may_match_fn: info.fold_may_match_fn,
             free_fold_fn: info.free_fold_fn,
+            rewrite_concepts_fn: info.rewrite_concepts_fn,
+            free_rewrite_concepts_fn: info.free_rewrite_concepts_fn,
         },
     );
 

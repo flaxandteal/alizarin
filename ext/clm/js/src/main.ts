@@ -5,6 +5,7 @@ import {
   renderReferenceDisplay,
   referenceNodeConfig,
   referenceDisplayAsList,
+  rewriteReferenceConcepts,
   referenceDeclarations,
   coerceReference,
   resolveReferenceMarkers,
@@ -157,6 +158,10 @@ wasmReady.then(() => {
     // its own datatypes). Same Rust as the napi/python handlers.
     nodeConfig: (config: unknown) => referenceNodeConfig(config),
     displayAsList: (config: unknown) => referenceDisplayAsList(config),
+    // A realignment that deletes or relabels a list item rewrites the
+    // references holding it, as the native handlers' rewrite_concepts does.
+    rewriteConcepts: (value: unknown, _config: unknown, rewrite: unknown) =>
+      rewriteReferenceConcepts(value, rewrite),
     // A reference value is a list; its widget. The native handlers' own
     // declarations (alizarin_clm_core::DECLARATIONS).
     declarations: referenceDeclarations(),

@@ -59,18 +59,38 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `planRealignmentWithOntology` takes it last) and give the collections after
   the steps as `collections`. Deleting a concept a node may hold needs a
   `Map { to }` or `Drop {}` rule, which goes to every node drawing from the
-  collection (concept fields; an extension datatype's, such as clm's
-  `reference`, is refused for now). Core's `RdmCache::apply_collection_mutation`
-  and `RdmCollection::{relabel_concept, move_concept, remove_concept}` do the
+  collection. Core's `RdmCache::apply_collection_mutation` and
+  `RdmCollection::{relabel_concept, move_concept, remove_concept}` do the
   edits. On WASM, NAPI and Python.
+- Realignment phase 3, extension fields. A field of an extension datatype
+  drawing from a changed collection (clm's `reference`) is rewritten by its
+  handler's new `rewrite_concepts` hook, given `{replace, concepts}` (each
+  concept a value holds that changes, and the concepts' labels and URIs after
+  the step): on a `DeleteConcept`'s `Map` or `Drop`, and on a
+  `RelabelConcept`, which needs a `RefreshLabels {}` rule when such a field
+  draws from the collection (a reference keeps a copy of the labels; concept
+  fields hold value ids, which a relabel keeps). A datatype whose handler
+  can't rewrite is refused at planning. The transform carries a
+  `RewriteConcepts` rule with each field's node, datatype and config, and
+  needs the handler registered where it is applied. clm implements the hook
+  (`rewrite_reference_concepts`; a list keeps one reference per item). JS
+  handlers take an optional `rewriteConcepts(value, config, rewrite)`. On
+  WASM, NAPI and Python.
 - `new_tile_id` in core: the id a new tile gets (single-valued groups'
   canonical id, multi-valued ones' first free slot), shared by the ORM's
   `add_tile` and the `Move` rule.
 
 ### Changed
+- **Breaking (extension ABI 10; rebuild every extension).** `TypeHandlerInfo`
+  gains `rewrite_concepts_fn` and `free_rewrite_concepts_fn` (value, node
+  config and rewrite by pointer; the result is JSON, as a fold's). Set both
+  to `None` if the datatype holds no concepts; the constructors do.
+  `ExtensionTypeHandler` gains `can_rewrite_concepts` and `rewrite_concepts`,
+  with defaults.
 - **(output)** The realignment report's per-rule counts gain
   `values_converted`, `values_moved`, `tiles_created`, `tiles_reparented`,
-  `values_filled` and `tiles_renamed` (zero or empty where a rule has none);
+  `values_filled`, `values_rewritten` and `tiles_renamed` (zero or empty
+  where a rule has none);
   a transform's `MoveValues` and `Reparent` rules gain `fill`.
 - **(output)** A planned realignment gains `collections` (null unless the
   request gave collections).
