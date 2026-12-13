@@ -5558,6 +5558,17 @@
         ]
       ]
     },
+    "orphaned_tiles": {
+      "wasm": "orphanedTiles",
+      "napi": "orphanedTiles",
+      "python": "orphaned_tiles",
+      "params": [
+        [
+          "resource_json",
+          false
+        ]
+      ]
+    },
     "parse_rdm_namespace": {
       "wasm": "parseRdmNamespace",
       "napi": "parseRdmNamespace",

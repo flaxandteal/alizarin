@@ -373,6 +373,15 @@ pub fn orphaned_tiles(tiles: &[StaticTile]) -> Vec<&StaticTile> {
         .collect()
 }
 
+/// [`orphaned_tiles`] of a resource, at the JSON boundary: the check a
+/// caller runs to learn what every read would leave out (reads don't warn).
+pub fn orphaned_tiles_from_json(resource_json: &str) -> Result<Vec<StaticTile>, String> {
+    let resource: crate::graph::StaticResource =
+        serde_json::from_str(resource_json).map_err(|e| format!("Invalid resource: {e}"))?;
+    let tiles = resource.tiles.unwrap_or_default();
+    Ok(orphaned_tiles(&tiles).into_iter().cloned().collect())
+}
+
 /// One resource (see [`resource_for_tree`]) as a node tree, its root carrying
 /// `resourceinstanceid` and `graph_id`. Strict, an orphaned tile
 /// ([`orphaned_tiles`]) is an error; otherwise the tree leaves it out.

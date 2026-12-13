@@ -956,6 +956,16 @@ fn outputs() -> BTreeMap<String, String> {
             .unwrap(),
         ),
     );
+    // The check for orphans (reads leave them out and don't warn): of a
+    // top tile, a child under it, and a child under a tile that isn't there,
+    // only the last
+    put(
+        "orphans".into(),
+        canonical(
+            &alizarin_core::json_conversion::orphaned_tiles_from_json(&read("orphans.json"))
+                .unwrap(),
+        ),
+    );
     // A proposed Map into collection.json: by English and Irish label, a
     // list, and a term nothing matches
     put(

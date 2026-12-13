@@ -251,6 +251,22 @@ fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> Py
     pythonize::pythonize(py, &values).map_err(|e| value_error(e.to_string()))
 }
 
+/// The tiles of a resource whose `parenttile_id` names no tile of it: what
+/// every read leaves out (reads don't warn).
+///
+/// Args:
+///     resource_json: The resource as JSON string
+///
+/// Returns:
+///     The orphaned tiles (core's, as on WASM and NAPI)
+#[pyfunction]
+fn orphaned_tiles(py: Python, resource_json: &str) -> PyResult<PyObject> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let tiles = alizarin_core::json_conversion::orphaned_tiles_from_json(resource_json)
+        .map_err(value_error)?;
+    pythonize::pythonize(py, &tiles).map_err(|e| value_error(e.to_string()))
+}
+
 /// A proposed `Map` table taking values to concepts of a collection, by
 /// label. Only a proposal: the caller decides what goes into the rule.
 ///
@@ -856,6 +872,7 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(apply_tile_transform, m)?)?;
     m.add_function(wrap_pyfunction!(undecided_values, m)?)?;
     m.add_function(wrap_pyfunction!(propose_concept_map, m)?)?;
+    m.add_function(wrap_pyfunction!(orphaned_tiles, m)?)?;
     m.add_function(wrap_pyfunction!(added_node_id, m)?)?;
     m.add_function(wrap_pyfunction!(grafted_id, m)?)?;
     m.add_function(wrap_pyfunction!(node_definition, m)?)?;

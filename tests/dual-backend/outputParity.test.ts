@@ -739,6 +739,8 @@ function routes(): [string, string, () => any][] {
     "realign:concepts:apply",
     () => native.applyTileTransform(resourceText, JSON.stringify(concepts().transform)),
   ]);
+  // The check for orphans: only the child under a tile that isn't there
+  out.push(["orphanedTiles", "orphans", () => native.orphanedTiles(read("orphans.json"))]);
   // A proposed Map into collection.json: by English and Irish label, a list,
   // and a term nothing matches (the same literal as the Rust test's)
   const proposeValues = `["fort", {"ga": {"value": "Ráth", "direction": "ltr"}}, ["Monument", "Fort"], "Castle"]`;

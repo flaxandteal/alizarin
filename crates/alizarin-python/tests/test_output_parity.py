@@ -663,7 +663,13 @@ def routes():
 
     # Realigning: `part_label` becomes a term by a decided map and `part` one
     # tile; a partial map leaves its value undecided.
-    from alizarin.alizarin import apply_tile_transform, plan_realignment, propose_concept_map, undecided_values
+    from alizarin.alizarin import (
+        apply_tile_transform,
+        orphaned_tiles,
+        plan_realignment,
+        propose_concept_map,
+        undecided_values,
+    )
 
     requests = load("realign-request.json")
 
@@ -728,6 +734,8 @@ def routes():
             "realign:concepts:apply",
             lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(concepts()["transform"])),
         ),
+        # The check for orphans: only the child under a tile that isn't there
+        ("orphaned_tiles", "orphans", lambda: orphaned_tiles(json.dumps(load("orphans.json")))),
         # A proposed Map into collection.json: by English and Irish label, a
         # list, and a term nothing matches (the same literal as the Rust test's)
         (

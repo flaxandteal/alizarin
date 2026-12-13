@@ -154,6 +154,11 @@ export declare function applyTileTransform(resourceJson: string, transformJson: 
  */
 export declare function undecidedValues(resourceJson: string, transformJson: string): any
 /**
+ * The tiles of a resource (JSON) whose `parenttile_id` names no tile of it:
+ * what every read leaves out (reads don't warn). As on WASM and Python.
+ */
+export declare function orphanedTiles(resourceJson: string): any
+/**
  * A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
  * lists them) to concepts of the collection `to` (JSON, `{id, name,
  * concepts}`), by label, in `language`; value ids of `from` by their

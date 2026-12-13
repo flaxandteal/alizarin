@@ -1,0 +1,35 @@
+{
+  "resourceinstance": {
+    "descriptors": { "name": "Orphans", "description": "", "map_popup": "", "slug": "" },
+    "graph_id": "0a0a0a0a-0000-4000-8000-000000000001",
+    "legacyid": null,
+    "name": "Orphans",
+    "resourceinstanceid": "0b0b0b0b-0000-4000-8000-0000000000f1"
+  },
+  "tiles": [
+    {
+      "tileid": "0c0c0c0c-0000-4000-8000-0000000000f1",
+      "nodegroup_id": "0a0a0a0a-0000-4000-8000-000000000021",
+      "parenttile_id": null,
+      "resourceinstance_id": "0b0b0b0b-0000-4000-8000-0000000000f1",
+      "sortorder": 0,
+      "data": {}
+    },
+    {
+      "tileid": "0c0c0c0c-0000-4000-8000-0000000000f2",
+      "nodegroup_id": "0a0a0a0a-0000-4000-8000-000000000022",
+      "parenttile_id": "0c0c0c0c-0000-4000-8000-0000000000f1",
+      "resourceinstance_id": "0b0b0b0b-0000-4000-8000-0000000000f1",
+      "sortorder": 0,
+      "data": {}
+    },
+    {
+      "tileid": "0c0c0c0c-0000-4000-8000-0000000000f3",
+      "nodegroup_id": "0a0a0a0a-0000-4000-8000-000000000022",
+      "parenttile_id": "0c0c0c0c-0000-4000-8000-0000000000ff",
+      "resourceinstance_id": "0b0b0b0b-0000-4000-8000-0000000000f1",
+      "sortorder": 1,
+      "data": { "0a0a0a0a-0000-4000-8000-000000000022": "kept only here" }
+    }
+  ]
+}

@@ -359,6 +359,15 @@ pub fn undecided_values(resource_json: &str, transform_json: &str) -> Result<JsV
     crate::js_json::to_value(&values).map_err(|e| JsError::new(&e.to_string()))
 }
 
+/// The tiles of a resource (JSON) whose `parenttile_id` names no tile of it:
+/// what every read leaves out (reads don't warn). As on NAPI and Python.
+#[wasm_bindgen(js_name = orphanedTiles)]
+pub fn orphaned_tiles(resource_json: &str) -> Result<JsValue, JsError> {
+    let tiles = alizarin_core::json_conversion::orphaned_tiles_from_json(resource_json)
+        .map_err(|e| JsError::new(&e))?;
+    crate::js_json::to_value(&tiles).map_err(|e| JsError::new(&e.to_string()))
+}
+
 /// A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
 /// lists them) to concepts of the collection `to` (JSON, `{id, name,
 /// concepts}`), by label, in `language`; value ids of `from` by their

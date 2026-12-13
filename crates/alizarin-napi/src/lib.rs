@@ -165,6 +165,15 @@ pub fn undecided_values(
         .map_err(napi::Error::from_reason)
 }
 
+/// The tiles of a resource (JSON) whose `parenttile_id` names no tile of it:
+/// what every read leaves out (reads don't warn). As on WASM and Python.
+#[napi(js_name = "orphanedTiles")]
+pub fn orphaned_tiles(resource_json: String) -> Result<serde_json::Value> {
+    alizarin_core::json_conversion::orphaned_tiles_from_json(&resource_json)
+        .and_then(|tiles| serde_json::to_value(tiles).map_err(|e| e.to_string()))
+        .map_err(napi::Error::from_reason)
+}
+
 /// A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
 /// lists them) to concepts of the collection `to` (JSON, `{id, name,
 /// concepts}`), by label, in `language`; value ids of `from` by their

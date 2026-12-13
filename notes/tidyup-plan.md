@@ -92,8 +92,10 @@ Decided 1 Dec 2026:
         tile-less group, which the ORM now reaches too (revised: they are
         real Arches data, B-13); a missing parent tile fails strict
         tiles→tree. Golden `nested:*`, scenario `nested-groups.json`.
-  - [ ] A load warning for orphans: needs a diagnostics channel on every
-        binding.
+  - [x] A load warning for orphans. Decided (13 Dec 2026): a check, not a
+        warning. `orphanedTiles` / `orphaned_tiles` on every binding (core's
+        `orphaned_tiles`); reads stay silent, with no diagnostics channel.
+        Golden `orphans`.
   - [x] Python's `SemanticViewModel.for_json` doesn't cascade, and its
         `__str__` returns a coroutine (found on the way). TS had both too;
         fixed on both ORMs, the string form an identity (`[alias]`).

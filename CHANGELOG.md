@@ -87,6 +87,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   several, is listed, never chosen. `language` is stated, never taken from
   the environment. Only a proposal: the caller decides what goes into the
   rule. On WASM, NAPI and Python.
+- `orphanedTiles(resourceJson)` / `orphaned_tiles(resource_json)`: the
+  tiles of a resource whose `parenttile_id` names no tile of it, which every
+  read leaves out (strict tiles→tree refuses them). Reads don't warn; this is
+  the check to run instead (decided 13 Dec 2026). Core's `orphaned_tiles`,
+  on WASM, NAPI and Python.
 - `new_tile_id` in core: the id a new tile gets (single-valued groups'
   canonical id, multi-valued ones' first free slot), shared by the ORM's
   `add_tile` and the `Move` rule.
