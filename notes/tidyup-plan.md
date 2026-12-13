@@ -116,10 +116,13 @@ Decided 1 Dec 2026:
       the node config (ABI 9), measured.
 - [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'
       lazy loading went).
-- [ ] WASM's cache methods can't take the global cache (no `Option<&T>` in
+- [x] WASM's cache methods can't take the global cache (no `Option<&T>` in
       wasm-bindgen): document, or design around it. That would close the
       last 4 signature gaps from 2 (`serializeCardDisplay`,
       `serializeRootCardsDisplay`, `toDisplayJson`, `getValueToResourcesIndex`).
+      Decided (13 Dec 2026): documented, as ecosystem (still no `Option<&T>`
+      at wasm-bindgen 0.2.104; the ORM passes the global caches). The
+      support matrix says so; the manifest's reasons are `ecosystem:`.
 - [ ] B-7: NAPI `parseStaticResources` ~10× `JSON.parse`.
 
 ## 5. Tests and guards

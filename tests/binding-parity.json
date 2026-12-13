@@ -419,7 +419,7 @@
           "wasm": "serializeCardDisplay",
           "napi": "serializeCardDisplay",
           "python": "serialize_card_display",
-          "params_why": "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache (tidyup-plan 4)"
+          "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache. The ORM passes the global caches on every backend (decided 13 Dec 2026)"
         },
         {
           "wasm": "serializeRootCards",
@@ -436,7 +436,7 @@
           "wasm": "serializeRootCardsDisplay",
           "napi": "serializeRootCardsDisplay",
           "python": "serialize_root_cards_display",
-          "params_why": "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache (tidyup-plan 4)"
+          "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache. The ORM passes the global caches on every backend (decided 13 Dec 2026)"
         },
         {
           "wasm": "setLazy",
@@ -459,7 +459,7 @@
           "wasm": "toDisplayJson",
           "napi": "toDisplayJson",
           "python": "to_display_json",
-          "params_why": "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache (tidyup-plan 4)"
+          "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache. The ORM passes the global caches on every backend (decided 13 Dec 2026)"
         },
         {
           "wasm": "toJson",
@@ -2054,7 +2054,7 @@
           "wasm": "getValueToResourcesIndex",
           "napi": "getValueToResourcesIndex",
           "python": "get_value_to_resources_index",
-          "params_why": "gap: NAPI alone takes an optional rdm_cache to resolve concept labels; wasm-bindgen can't take an optional object (no Option<&T>) (tidyup-plan 4)"
+          "params_why": "ecosystem: NAPI alone takes an optional rdm_cache to resolve concept labels; wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104) (decided 13 Dec 2026)"
         },
         {
           "wasm": "hasFull",

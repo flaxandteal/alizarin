@@ -187,17 +187,19 @@ SIGNATURE_REASONS = {
 # for functions: "<class key>.<canonical>" -> reason. Any other difference is
 # written as a `gap:` naming each binding's parameters, until they agree.
 _NO_OPTIONAL_OBJECTS = (
-    "gap: wasm-bindgen can't take an optional object (no Option<&T>), so WASM's "
-    "caches and registry are required, and every argument before them; NAPI takes "
-    "the caches required; Python uses the global RDM cache (tidyup-plan 4)"
+    "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked "
+    "at 0.2.104), so WASM's caches and registry are required, and every argument "
+    "before them; NAPI takes the caches required; Python uses the global RDM cache. "
+    "The ORM passes the global caches on every backend (decided 13 Dec 2026)"
 )
 METHOD_SIGNATURE_REASONS = {
     "instanceWrapper.serialize_card_display": _NO_OPTIONAL_OBJECTS,
     "instanceWrapper.serialize_root_cards_display": _NO_OPTIONAL_OBJECTS,
     "instanceWrapper.to_display_json": _NO_OPTIONAL_OBJECTS,
     "resourceRegistry.get_value_to_resources_index": (
-        "gap: NAPI alone takes an optional rdm_cache to resolve concept labels; "
-        "wasm-bindgen can't take an optional object (no Option<&T>) (tidyup-plan 4)"
+        "ecosystem: NAPI alone takes an optional rdm_cache to resolve concept labels; "
+        "wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104) "
+        "(decided 13 Dec 2026)"
     ),
 }
 

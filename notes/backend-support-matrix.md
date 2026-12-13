@@ -54,6 +54,13 @@ you can call on NAPI results. Use `resourceTilesLoaded`, `summaryToMetadata` and
 - **Python — notebooks / interactive ETL.** The fullest surface, because
   notebook users need every primitive directly. It alone takes a row sink,
   since alizarin-pg, its only user, ships for Python only.
+- **Caches on the display methods.** WASM's `toDisplayJson`,
+  `serializeCardDisplay`, `serializeRootCardsDisplay` and
+  `getValueToResourcesIndex` take their caches and registry as required
+  arguments, as wasm-bindgen can't take an optional object (no `Option<&T>`;
+  checked at 0.2.104). NAPI takes the caches required; Python reads the global
+  RDM cache. The ORM passes the global caches on every backend, so only a
+  caller of the raw WASM classes meets the difference (decided 13 Dec 2026).
 
 ## The shared-layer guarantee
 
