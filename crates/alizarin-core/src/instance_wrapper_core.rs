@@ -280,81 +280,31 @@ pub fn is_node_single_cardinality(
     })
 }
 
-/// Check if a tile matches semantic parent-child relationship criteria
+/// Whether `tile` holds a value of `child_node` under the parent (its tile
+/// and nodegroup): the one child-matching rule, as the tree's. The tile is
+/// placed under the parent by [`matches_tile_filter`], the rule every tree
+/// applies, and holds a value of the child: the child's key, or the child is
+/// its nodegroup's root (the whole tile) or semantic (valued by its
+/// children). The ORM reads and the trees differ only where a tree shows an
+/// entry with no value, which it leaves out (B-13).
 ///
-/// This implements the exact logic from SemanticViewModel.__getChildValues
-/// to determine if a value should be included as a child of a semantic node.
+/// [`matches_tile_filter`]: crate::pseudo_value_core::matches_tile_filter
 pub fn matches_semantic_child(
     parent_tile_id: Option<&String>,
     parent_nodegroup_id: Option<&String>,
     child_node: &StaticNode,
     tile: &StaticTile,
 ) -> bool {
-    // Check if tile's nodegroup matches the child node's nodegroup
-    if tile.nodegroup_id != *child_node.nodegroup_id.as_ref().unwrap_or(&"".into()) {
-        return false;
-    }
-
-    // We do not have a child value, unless there is a value, or the whole tile is the
-    // (semantic) value, or the child is a semantic node (which doesn't have direct tile data).
-    let is_semantic = child_node.datatype == "semantic";
-    if !(Some(&child_node.nodeid) == child_node.nodegroup_id.as_ref()
+    let has_value = Some(&child_node.nodeid) == child_node.nodegroup_id.as_ref()
         || tile.data.contains_key(&child_node.nodeid)
-        || is_semantic)
-    {
-        return false;
-    }
-
-    // Get the parent's nodegroup ID for comparisons
-    let parent_ng = parent_nodegroup_id.map(|s| s.as_str()).unwrap_or("");
-
-    // Branch 1: Different nodegroup + correct parent tile relationship
-    // This handles child nodes in a NESTED nodegroup (different from parent's nodegroup)
-    if tile.nodegroup_id != parent_ng {
-        if let Some(parent_tid) = parent_tile_id {
-            // Check if tile.parenttile_id is null or equals parent_tid
-            let parent_matches =
-                tile.parenttile_id.is_none() || tile.parenttile_id.as_ref() == Some(parent_tid);
-
-            if parent_matches {
-                return true;
-            }
-        } else {
-            // Parent has no tile (e.g. root node) — match if child tile also has no parent tile
-            if tile.parenttile_id.is_none() {
-                return true;
-            }
-        }
-    }
-
-    // Branch 2: Same nodegroup + shared tile + not collector
-    // This handles child nodes in the SAME nodegroup as parent (sharing a tile)
-    if tile.nodegroup_id == parent_ng {
-        if let Some(parent_tid) = parent_tile_id {
-            // Check if this tile IS the parent tile and child is not a collector
-            // For semantic nodes, we don't require tile data - they get their value
-            // from their children, not from tile data directly.
-            let has_data_or_is_semantic =
-                tile.data.contains_key(&child_node.nodeid) || child_node.datatype == "semantic";
-            if tile.tileid.as_ref() == Some(parent_tid)
-                && !child_node.is_collector
-                && has_data_or_is_semantic
-            {
-                return true;
-            }
-        }
-    }
-
-    // Branch 3: Different nodegroup + is_collector
-    // This handles collector nodes that don't share tiles with their parent
-    if tile.nodegroup_id != parent_ng && child_node.is_collector {
-        if let Some(parent_tid) = parent_tile_id {
-            return tile.parenttile_id.is_none() || tile.parenttile_id.as_ref() == Some(parent_tid);
-        }
-        return true;
-    }
-
-    false
+        || child_node.datatype == "semantic";
+    has_value
+        && crate::pseudo_value_core::matches_tile_filter(
+            tile,
+            parent_tile_id,
+            child_node.nodegroup_id.as_ref(),
+            parent_nodegroup_id,
+        )
 }
 
 /// Resolve a dot-separated path through the graph model and return matching tiles.

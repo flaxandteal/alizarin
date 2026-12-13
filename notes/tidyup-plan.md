@@ -75,7 +75,7 @@ Decided 1 Dec 2026:
 - [x] A-4: `getChildren(direct)` is a stub on both sides: remove the
       parameter (nothing passes it). Done further: `getChildren` and
       `getLength` could only give `[]` and 0, so both went.
-- [ ] One child-matching rule (`matches_semantic_child` vs `entry_matches`):
+- [x] One child-matching rule (`matches_semantic_child` vs `entry_matches`):
       measured (B-13): they differ only on empty children, and visibly only
       where a group has no tiles (the tree's blank `[{}]`/`{}`, which Arches
       never writes). The blanks also carry orphaned child tiles, which the
@@ -99,6 +99,9 @@ Decided 1 Dec 2026:
   - [x] Python's `SemanticViewModel.for_json` doesn't cascade, and its
         `__str__` returns a coroutine (found on the way). TS had both too;
         fixed on both ORMs, the string form an identity (`[alias]`).
+  - [x] The merge (13 Dec 2026): `matches_semantic_child` is the tree's
+        rule (`matches_tile_filter`) plus a value check; no difference over
+        3.4M measured comparisons, the old rule's extra cases in no data.
 - [x] Which release the removals land in: they shipped in alpha.152/153.
 - [x] J-1: `latest` stays as it is until 2.0 is stable; 2.0 installs with
       `@alpha`, as the docs say. (Reconsidered: moving `latest` to alphas

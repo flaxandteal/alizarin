@@ -207,8 +207,10 @@ fn test_same_nodegroup_shared_tile_not_collector() {
     );
 }
 
-/// Test Branch 2: Same nodegroup + shared tile + IS collector
-/// Should NOT match (collector nodes don't share tiles)
+/// Same nodegroup + shared tile + IS collector: a state no graph has (a
+/// collector heads its own nodegroup, so it is never in its parent's; none
+/// of 2,145 edges in the test, bench and client graphs). The one rule, the
+/// tree's, doesn't special-case it: it matches as any child sharing the tile.
 #[test]
 fn test_same_nodegroup_shared_tile_is_collector() {
     let parent_tile_id = Some("tile-shared".to_string());
@@ -236,8 +238,8 @@ fn test_same_nodegroup_shared_tile_is_collector() {
     );
 
     assert!(
-        !matches,
-        "Branch 2: Same nodegroup + shared tile + IS collector should NOT match"
+        matches,
+        "Same nodegroup + shared tile matches, collector or not (one rule)"
     );
 }
 
@@ -519,7 +521,9 @@ fn test_multiple_children_relationships() {
         Some(&tile3b),
     ));
 
-    // Child 4: Same nodegroup, collector (no branch matches) - NO MATCH
+    // Child 4: Same nodegroup, collector (a state no graph has: see
+    // test_same_nodegroup_shared_tile_is_collector) - MATCH, as any child
+    // sharing the parent's tile
     let child4 = create_test_node("node-child4", "child4", Some("ng-parent".to_string()), true);
     let tile4 = create_test_tile(
         "tile-parent",
@@ -527,7 +531,7 @@ fn test_multiple_children_relationships() {
         None,
         vec![("node-child4", JsonValue::String("test".to_string()))],
     );
-    assert!(!matches_semantic_child(
+    assert!(matches_semantic_child(
         parent_tile_id.as_ref(),
         parent_node_id,
         &child4,

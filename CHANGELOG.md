@@ -97,6 +97,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `add_tile` and the `Move` rule.
 
 ### Changed
+- One child-matching rule: the ORM's semantic and path reads
+  (`matches_semantic_child`) place a child's tile as the trees do
+  (`matches_tile_filter`), checking only that it holds a value. Measured
+  identical on all fixture, bench and client data; it differs from before only
+  for an orphan with a missing parent under the root, which the ORM now
+  leaves out as every other read does. In core; every binding.
 - Descriptors from a function other than Arches' primary descriptors one (a
   multicard function, with `descriptor_types` in its config) are built as
   such a function builds them: a `<placeholder>` is a node's alias, in any
