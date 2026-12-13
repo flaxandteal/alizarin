@@ -692,6 +692,13 @@ def routes():
                 json.dumps(RESOURCE), json.dumps(plan(requests["move"])["transform"]), context_json="[]"
             ),
         ),
+        # A conversion: `part_label` to plain text, its English
+        ("plan_realignment(convert)", "realign:convert:plan", lambda: plan(requests["convert"])["transform"]),
+        (
+            "apply_tile_transform(convert)",
+            "realign:convert:apply",
+            lambda: apply_tile_transform(json.dumps(RESOURCE), json.dumps(plan(requests["convert"])["transform"])),
+        ),
         # A merge: `name` into the `part_label` list, as an entry of its own
         ("plan_realignment(merge)", "realign:merge:plan", lambda: plan(requests["merge"])["transform"]),
         (

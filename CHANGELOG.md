@@ -41,14 +41,24 @@ entries is tracked in `PARITY-RESEARCH.md`.
   another value. A `Move` takes `fill: [{node, value}]`, fixed values for
   fields of each entry it moves (an `AddNode` then a `MoveNode` with `fill`
   turns a specific field into a general group). On WASM, NAPI and Python.
+- Realignment phase 2, converting. A `Convert { node, via: {name, params},
+  exceptions }` rule on `ChangeNodeType` (which now takes `Map`, `Convert` or
+  `Drop`): each value goes through a named, versioned conversion from core's
+  catalogue (`alizarin_core::conversion::CATALOGUE`): one ↔ a list of one
+  for concepts, domain values and resource instances; localised ↔ plain text
+  in a stated language; date ↔ EDTF (calendar dates); number ↔ text in a
+  stated format. Every parameter is required. A value a conversion has no
+  answer for is undecided unless an exception settles it. On WASM, NAPI and
+  Python.
 - `new_tile_id` in core: the id a new tile gets (single-valued groups'
   canonical id, multi-valued ones' first free slot), shared by the ORM's
   `add_tile` and the `Move` rule.
 
 ### Changed
 - **(output)** The realignment report's per-rule counts gain
-  `values_moved`, `tiles_created`, `tiles_reparented`, `values_filled` and
-  `tiles_renamed` (zero or empty where a rule has none); a transform's
+  `values_converted`, `values_moved`, `tiles_created`, `tiles_reparented`,
+  `values_filled` and `tiles_renamed` (zero or empty where a rule has none);
+  a transform's
   `MoveValues` and `Reparent` rules gain `fill`.
 - A `Move` whose value is already in the tile it goes to is no longer an
   error: nothing moves, nothing is lost.

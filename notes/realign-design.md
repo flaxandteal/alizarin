@@ -99,8 +99,8 @@ and checks; `apply_tile_transform` only moves values.
 
 `ChangeCardinality` `1` → `n` needs no rule; `n` → `1` must have `Collapse`.
 `ChangeNodeType` on a node that may hold values must have `Map`, `Convert`
-or `Drop`. `DeleteNode` of a node that may hold values must have `Drop` or
-`Merge`.
+or `Drop`; `Convert` goes only with its node's `ChangeNodeType`.
+`DeleteNode` of a node that may hold values must have `Drop` or `Merge`.
 
 `Map` and `Convert` are kept apart so a journal line says which happened:
 "these decisions were made" or "this function was applied". `Map` stays
@@ -152,6 +152,42 @@ may reuse coercion's code, but its behaviour is its spec, pinned by golden
 tests on every binding, and a change of behaviour is a new version
 (`string-to-number@2`). A transform names the version it used, and replays
 with it.
+
+### As built: the first catalogue (decided 12 Dec 2026)
+
+`Convert { node, via: {name, params}, exceptions }` goes with the
+`ChangeNodeType` of its node, and its conversion must go from the node's
+datatype to the step's. Conversions are **named for the datatype pair**
+(`string-to-number@1`), so a journal line says what ran on the node; inside,
+they're built from the kind steps below. Core's catalogue
+(`crates/alizarin-core/src/conversion.rs`, `CATALOGUE`):
+
+| Conversions | Parameters (all required) |
+|---|---|
+| `concept`, `domain-value`, `resource-instance` to their `-list` and back | none |
+| `string-to-non-localized-string@1` | `language` |
+| `non-localized-string-to-string@1` | `language`, `direction` |
+| `date-to-edtf@1`, `edtf-to-date@1` | none |
+| `number-to-string@1` | `decimals`, `decimal_mark`, `language`, `direction` |
+| `number-to-non-localized-string@1` | `decimals`, `decimal_mark` |
+| `string-to-number@1` | `language`, `decimal_mark` |
+| `non-localized-string-to-number@1` | `decimal_mark` |
+
+A value a conversion has no answer for is **undecided** (listed by
+`undecided_values`, an error on apply) unless an exception settles it:
+
+- a list of more than one entry into its single datatype (no `keep`: which
+  entry survives is judgement);
+- localised text without the stated language (no fallback list);
+- a date or EDTF value that isn't a calendar date `YYYY-MM-DD` (the form the
+  two share: EDTF level 0's day precision);
+- text that isn't a number written plainly (an optional `-`, digits, the
+  stated decimal mark and digits; no grouping, exponent or spaces).
+
+Number to text writes `decimals` places, rounding the number's exact binary
+value, with the stated decimal mark and no grouping. The report counts
+`values_converted` apart from `values_mapped` (exceptions count as mapped,
+being the caller's decisions).
 
 ### Canonical kinds, not pairs
 
@@ -453,7 +489,8 @@ groups, so a layer with either loads each resource whole.
    `ChangeCardinality`, `DeleteNode`. RM can journal from here.
 2. `Convert` with the canonical kinds and a first catalogue: single ↔ list,
    localised ↔ plain text with a language, date ↔ EDTF, number ↔ text with a
-   format. `MoveNode` and `Move` placement, `Merge` and `Fill` (done).
+   format. `MoveNode` and `Move` placement, `Merge` and `Fill`. (Done; the
+   kinds are inside the pair-named conversions, not yet exposed.)
 3. `CollectionMutation`, ids never re-derived after creation (value ids kept on relabel),
    `RefreshLabels`; the `Map` proposal helper between collections.
 4. Extension conversions (the handler's kinds, an ABI bump).

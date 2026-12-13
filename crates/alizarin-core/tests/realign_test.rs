@@ -104,7 +104,7 @@ fn a_step_that_may_leave_values_behind_needs_a_rule() {
     for (mutation, needs) in [
         (
             json!({"ChangeNodeType": {"node_id": "status", "datatype": "concept"}}),
-            "Map or Drop",
+            "Map, Convert or Drop",
         ),
         (json!({"DeleteNode": {"node_id": "aliases"}}), "Drop"),
         (
@@ -264,4 +264,127 @@ fn a_tile_whose_parent_is_in_another_layer_is_left_alone() {
     .unwrap();
     let (after, _) = apply_tile_transform(&layer, &delete).unwrap();
     assert_eq!(after.tiles.as_ref().unwrap().len(), 1);
+}
+
+/// `status` retyped to a number, through text in English with `.` as the
+/// decimal mark; `exceptions` are the caller's decisions
+fn status_to_number(exceptions: Value) -> RealignStep {
+    step(
+        json!({"ChangeNodeType": {"node_id": "status", "datatype": "number"}}),
+        Some(json!({"Convert": {
+            "node": "status",
+            "via": {"name": "string-to-number@1", "params": {"language": "en", "decimal_mark": "."}},
+            "exceptions": exceptions
+        }})),
+    )
+}
+
+#[test]
+fn a_retype_converts_by_a_named_conversion_and_the_caller_settles_the_rest() {
+    let graph = person();
+    let transform = plan(&graph, &[status_to_number(json!([]))]).unwrap();
+
+    let (converted, report) = apply_tile_transform(&resource(&graph, "40"), &transform).unwrap();
+    let status = id(&graph, "status");
+    let tile = |r: &StaticResource| r.tiles.as_ref().unwrap()[0].data[&status].clone();
+    assert_eq!(tile(&converted), json!(40));
+    assert_eq!(
+        (
+            report.rules[0].values_converted,
+            report.rules[0].values_mapped
+        ),
+        (1, 0)
+    );
+
+    // A value the conversion has no answer for is undecided, never guessed
+    let forty = resource(&graph, "about forty");
+    assert_eq!(
+        undecided_values(&forty, &transform).unwrap()[&status],
+        vec![text("about forty")]
+    );
+    let refused = apply_tile_transform(&forty, &transform);
+    assert!(
+        refused.as_ref().is_err_and(|e| e.contains("undecided")),
+        "{refused:?}"
+    );
+
+    // ... until the caller decides it
+    let settled = plan(
+        &graph,
+        &[status_to_number(
+            json!([{"from": text("about forty"), "to": 40}]),
+        )],
+    )
+    .unwrap();
+    let (converted, report) = apply_tile_transform(&forty, &settled).unwrap();
+    assert_eq!(tile(&converted), json!(40));
+    assert_eq!(
+        (
+            report.rules[0].values_converted,
+            report.rules[0].values_mapped
+        ),
+        (0, 1)
+    );
+}
+
+#[test]
+fn a_conversion_must_fit_the_retype_and_state_its_parameters() {
+    let graph = person();
+    let with = |name: &str, params: Value, datatype: &str| {
+        plan(
+            &graph,
+            &[step(
+                json!({"ChangeNodeType": {"node_id": "status", "datatype": datatype}}),
+                Some(
+                    json!({"Convert": {"node": "status", "via": {"name": name, "params": params}}}),
+                ),
+            )],
+        )
+    };
+    // Another pair of datatypes
+    let other = with("number-to-string@1", json!({}), "number");
+    assert!(
+        matches!(
+            other,
+            Err(RealignError::InvalidRule {
+                rule: "Convert",
+                ..
+            })
+        ),
+        "{other:?}"
+    );
+    // A parameter left out: none has a default
+    let unstated = with("string-to-number@1", json!({"decimal_mark": "."}), "number");
+    assert!(
+        unstated
+            .as_ref()
+            .is_err_and(|e| e.to_string().contains("needs the parameter language")),
+        "{unstated:?}"
+    );
+    // Not in the catalogue
+    let unknown = with("string-to-number@9", json!({}), "number");
+    assert!(unknown.is_err());
+    // Only with a ChangeNodeType of its node
+    let misplaced = plan(
+        &graph,
+        &[step(
+            json!({"DeleteNode": {"node_id": "status"}}),
+            Some(
+                json!({"Convert": {"node": "status", "via": {"name": "string-to-number@1", "params": {}}}}),
+            ),
+        )],
+    );
+    assert!(misplaced.is_err());
+    // Plain text in a stated language
+    let plain = with(
+        "string-to-non-localized-string@1",
+        json!({"language": "en"}),
+        "non-localized-string",
+    )
+    .unwrap();
+    let (converted, _) = apply_tile_transform(&resource(&graph, "alive"), &plain).unwrap();
+    assert_eq!(
+        converted.tiles.as_ref().unwrap()[0].data[&id(&graph, "status")],
+        json!("alive")
+    );
 }

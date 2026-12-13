@@ -79,6 +79,29 @@
     ],
     "options": {"published_time": "2026-01-01T00:00:00"}
   },
+  "convert": {
+    "steps": [
+      {
+        "Graph": {
+          "mutation": {"DeleteWidget": {"widget_mapping_id": "0a0a0a0a-0000-4000-8000-000000000a22"}},
+          "data": null
+        }
+      },
+      {
+        "Graph": {
+          "mutation": {"ChangeNodeType": {"node_id": "part_label", "datatype": "non-localized-string"}},
+          "data": {
+            "Convert": {
+              "node": "part_label",
+              "via": {"name": "string-to-non-localized-string@1", "params": {"language": "en"}},
+              "exceptions": []
+            }
+          }
+        }
+      }
+    ],
+    "options": {"published_time": "2026-01-01T00:00:00"}
+  },
   "merge": {
     "steps": [
       {

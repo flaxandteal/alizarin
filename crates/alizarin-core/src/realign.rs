@@ -50,6 +50,16 @@ pub enum DataRule {
         #[serde(default)]
         fill: Vec<Fill>,
     },
+    /// On `ChangeNodeType`: each value goes through the named conversion
+    /// (`crate::conversion::CATALOGUE`), but a value in `exceptions`, decided
+    /// by the caller, becomes its `to`. A value the conversion has no answer
+    /// for, and not an exception, is undecided.
+    Convert {
+        node: String,
+        via: Via,
+        #[serde(default)]
+        exceptions: Vec<MapEntry>,
+    },
     /// On `DeleteNode` of `from`: its values join `into`'s first, by
     /// `conflict` where both hold one
     Merge {
@@ -65,6 +75,15 @@ pub enum DataRule {
 pub struct Fill {
     pub node: String,
     pub value: Value,
+}
+
+/// A conversion and its parameters, every one stated
+/// (`{"name": "number-to-string@1", "params": {...}}`)
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Via {
+    pub name: String,
+    #[serde(default)]
+    pub params: serde_json::Map<String, Value>,
 }
 
 /// Where a `Merge` meets a value already there
@@ -129,6 +148,11 @@ pub enum TileRule {
     Collapse {
         nodegroup: String,
         keep: CollapseKeep,
+    },
+    Convert {
+        node: String,
+        via: Via,
+        exceptions: Vec<MapEntry>,
     },
     /// The values of `nodes` leave their tiles of `from_nodegroup` for a
     /// tile of `to_nodegroup` (single-valued if `to_single`), whose parent
@@ -375,6 +399,7 @@ pub fn plan_realignment(
             DataRule::Keep => None,
             DataRule::Drop { node }
             | DataRule::Map { node, .. }
+            | DataRule::Convert { node, .. }
             | DataRule::Collapse { node, .. }
             | DataRule::Move { node, .. }
             | DataRule::Merge { from: node, .. } => Some(node.clone()),
@@ -392,7 +417,7 @@ pub fn plan_realignment(
             GraphMutation::ChangeNodeType(p) => {
                 let node = resolve(&p.node_id)?;
                 (node.datatype != "semantic" && node.datatype != p.datatype)
-                    .then_some((p.node_id.as_str(), "Map or Drop"))
+                    .then_some((p.node_id.as_str(), "Map, Convert or Drop"))
             }
             GraphMutation::ChangeCardinality(p) if p.cardinality == Cardinality::One => {
                 Some((p.node_id.as_str(), "Collapse"))
@@ -418,7 +443,10 @@ pub fn plan_realignment(
                     "Drop or Merge" => {
                         matches!(rule, DataRule::Drop { .. } | DataRule::Merge { .. })
                     }
-                    "Map or Drop" => matches!(rule, DataRule::Map { .. } | DataRule::Drop { .. }),
+                    "Map, Convert or Drop" => matches!(
+                        rule,
+                        DataRule::Map { .. } | DataRule::Convert { .. } | DataRule::Drop { .. }
+                    ),
                     "Move" => matches!(rule, DataRule::Move { .. }),
                     _ => matches!(rule, DataRule::Collapse { .. }),
                 };
@@ -465,6 +493,54 @@ pub fn plan_realignment(
                 rules.push(TileRule::Map {
                     node: resolve(node)?.nodeid.clone(),
                     table: table.clone(),
+                });
+            }
+            Some(DataRule::Convert {
+                node,
+                via,
+                exceptions,
+            }) => {
+                let target = resolve(node)?;
+                let to = match mutation {
+                    GraphMutation::ChangeNodeType(p)
+                        if resolve(&p.node_id)?.nodeid == target.nodeid =>
+                    {
+                        p.datatype.as_str()
+                    }
+                    _ => {
+                        return Err(RealignError::MisplacedRule {
+                            step,
+                            rule: "Convert",
+                            goes_with: "ChangeNodeType of its node",
+                        })
+                    }
+                };
+                let invalid = |reason: String| RealignError::InvalidRule {
+                    step,
+                    rule: "Convert",
+                    reason,
+                };
+                let spec = crate::conversion::check_conversion(&via.name, &via.params)
+                    .map_err(|e| invalid(format!("names a conversion that doesn't check: {e}")))?;
+                if spec.from != target.datatype || spec.to != to {
+                    return Err(invalid(format!(
+                        "converts {} to {}, and the step retypes {} from {} to {to}",
+                        spec.from, spec.to, target.nodeid, target.datatype
+                    )));
+                }
+                let mut seen = HashSet::new();
+                for entry in exceptions {
+                    if !seen.insert(key(&entry.from)) {
+                        return Err(RealignError::DuplicateMapEntry {
+                            step,
+                            value: entry.from.clone(),
+                        });
+                    }
+                }
+                rules.push(TileRule::Convert {
+                    node: target.nodeid.clone(),
+                    via: via.clone(),
+                    exceptions: exceptions.clone(),
                 });
             }
             Some(DataRule::Collapse { node, keep }) => {
@@ -713,7 +789,10 @@ pub struct TransformReport {
 pub struct RuleReport {
     pub values_dropped: usize,
     pub tiles_dropped: usize,
+    /// Values the caller decided: `Map` entries, `Convert` exceptions
     pub values_mapped: usize,
+    /// Values a `Convert`'s conversion settled
+    pub values_converted: usize,
     pub values_moved: usize,
     pub tiles_created: usize,
     pub tiles_reparented: usize,
@@ -846,33 +925,37 @@ fn run(
             TileRule::Map { node, table } => {
                 let lookup: HashMap<String, &Value> =
                     table.iter().map(|e| (key(&e.from), &e.to)).collect();
-                for tile in &mut tiles {
-                    let Some(value) = tile.data.get_mut(node) else {
-                        continue;
-                    };
-                    if value.is_null() {
-                        continue;
-                    }
-                    match lookup.get(&key(value)) {
-                        Some(to) => {
-                            *value = (*to).clone();
-                            done.values_mapped += 1;
-                        }
-                        None => match undecided.as_deref_mut() {
-                            Some(undecided) => {
-                                undecided
-                                    .entry(node.clone())
-                                    .or_default()
-                                    .insert(key(value), value.clone());
-                            }
-                            None => {
-                                return Err(format!(
-                                    "node {node}: {value} is not in the Map table (undecided)"
-                                ))
-                            }
-                        },
-                    }
-                }
+                replace_values(
+                    &mut tiles,
+                    node,
+                    undecided.as_deref_mut(),
+                    &mut done,
+                    |value| {
+                        lookup
+                            .get(&key(value))
+                            .map(|to| (Replaced::Mapped, (*to).clone()))
+                            .ok_or_else(|| format!("{value} is not in the Map table"))
+                    },
+                )?;
+            }
+            TileRule::Convert {
+                node,
+                via,
+                exceptions,
+            } => {
+                let lookup: HashMap<String, &Value> =
+                    exceptions.iter().map(|e| (key(&e.from), &e.to)).collect();
+                replace_values(
+                    &mut tiles,
+                    node,
+                    undecided.as_deref_mut(),
+                    &mut done,
+                    |value| match lookup.get(&key(value)) {
+                        Some(to) => Ok((Replaced::Mapped, (*to).clone())),
+                        None => crate::conversion::convert(&via.name, &via.params, value)
+                            .map(|to| (Replaced::Converted, to)),
+                    },
+                )?;
             }
             TileRule::Collapse { nodegroup, keep } => {
                 let mut groups: BTreeMap<Option<String>, Vec<usize>> = BTreeMap::new();
@@ -999,6 +1082,53 @@ fn run(
         report.rules.push(done);
     }
     Ok((tiles, report))
+}
+
+/// How [`replace_values`] settled a value: by the caller's decision (a `Map`
+/// entry, a `Convert` exception) or by a conversion
+enum Replaced {
+    Mapped,
+    Converted,
+}
+
+/// [`TileRule::Map`] and [`TileRule::Convert`]: each non-null value of `node`
+/// becomes what `decide` gives. One it has no answer for (`Err`, the reason)
+/// is collected in `undecided` and left as it was; without `undecided`, it is
+/// an error.
+fn replace_values(
+    tiles: &mut [StaticTile],
+    node: &str,
+    mut undecided: Option<&mut BTreeMap<String, BTreeMap<String, Value>>>,
+    done: &mut RuleReport,
+    decide: impl Fn(&Value) -> Result<(Replaced, Value), String>,
+) -> Result<(), String> {
+    for tile in tiles {
+        let Some(value) = tile.data.get_mut(node) else {
+            continue;
+        };
+        if value.is_null() {
+            continue;
+        }
+        match decide(value) {
+            Ok((how, to)) => {
+                *value = to;
+                match how {
+                    Replaced::Mapped => done.values_mapped += 1,
+                    Replaced::Converted => done.values_converted += 1,
+                }
+            }
+            Err(reason) => match undecided.as_deref_mut() {
+                Some(undecided) => {
+                    undecided
+                        .entry(node.to_string())
+                        .or_default()
+                        .insert(key(value), value.clone());
+                }
+                None => return Err(format!("node {node}: {reason} (undecided)")),
+            },
+        }
+    }
+    Ok(())
 }
 
 /// Where a `Move` puts a value (or hangs a moved group's tile): a tile of

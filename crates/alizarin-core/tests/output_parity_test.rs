@@ -887,6 +887,24 @@ fn outputs() -> BTreeMap<String, String> {
             .unwrap(),
         ),
     );
+    // A conversion: `part_label` to plain text, its English
+    let converted =
+        plan_realignment_json(&graph, &requests["convert"].to_string(), None, None).unwrap();
+    put(
+        "realign:convert:plan".into(),
+        canonical(&converted.transform),
+    );
+    put(
+        "realign:convert:apply".into(),
+        canonical(
+            &apply_tile_transform_from_json(
+                &resource_json,
+                &serde_json::to_string(&converted.transform).unwrap(),
+                None,
+            )
+            .unwrap(),
+        ),
+    );
     // A merge: `name` (a group of its own) into `part_label`, a list, so an
     // entry of its own; `name`'s tile goes with its group
     let merged = plan_realignment_json(&graph, &requests["merge"].to_string(), None, None).unwrap();

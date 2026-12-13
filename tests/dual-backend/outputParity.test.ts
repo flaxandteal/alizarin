@@ -704,6 +704,13 @@ function routes(): [string, string, () => any][] {
     "realign:move:apply",
     () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.move).transform), "[]"),
   ]);
+  // A conversion: `part_label` to plain text, its English
+  out.push(["planRealignment(convert)", "realign:convert:plan", () => plan(requests.convert).transform]);
+  out.push([
+    "applyTileTransform(convert)",
+    "realign:convert:apply",
+    () => native.applyTileTransform(resourceText, JSON.stringify(plan(requests.convert).transform)),
+  ]);
   // A merge: `name` into the `part_label` list, as an entry of its own
   out.push(["planRealignment(merge)", "realign:merge:plan", () => plan(requests.merge).transform]);
   out.push([
