@@ -64,6 +64,15 @@ declare class StaticConcept {
     prefLabels: {
         [lang: string]: StaticValue;
     };
+    altLabels?: {
+        [lang: string]: StaticValue[];
+    };
+    hiddenLabels?: {
+        [lang: string]: StaticValue[];
+    };
+    scopeNotes?: {
+        [lang: string]: StaticValue[];
+    };
     source: string | null;
     sortOrder: number | null;
     children: StaticConcept[] | null;
@@ -134,29 +143,12 @@ declare class StaticCollection {
     getConceptByValue?(label: string): StaticConcept;
     private _syncedToRustCache;
     /**
-     * Ensure this collection is synced to the Rust RDM cache.
-     * This is called automatically by hierarchy methods, but can be called
-     * explicitly to pre-sync collections before label resolution.
-     * @throws Error if WASM is not initialized
-     */
-    ensureInCache?(): void;
-    /**
      * Get the parent concept ID for a given concept.
      * Uses the Rust RDM cache for hierarchy lookups.
      * @returns The parent concept ID, or null if no parent (top-level concept)
      * @throws Error if WASM is not initialized
      */
     getParentId?(conceptId: string): string | null;
-    /**
-     * Get the parent concept for a given concept.
-     * @returns The parent concept, or null if no parent
-     */
-    getParent?(conceptId: string): StaticConcept | null;
-    /**
-     * Get all ancestor concepts for a given concept (parent, grandparent, etc).
-     * Returns in order from immediate parent to root.
-     */
-    getAncestors?(conceptId: string): StaticConcept[];
     /**
      * Ensure this collection's data is in the Rust RDM cache.
      * Called lazily when hierarchy lookups are needed.

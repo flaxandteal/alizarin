@@ -2,8 +2,9 @@ import { ArchesClient, ArchesClientRemote } from './client';
 import { staticStore, StaticStore } from './staticStore';
 import { CardComponent, Widget } from './cards';
 import { StaticTranslatableString, StaticCollection, StaticTile, StaticGraph, StaticNode, StaticNodegroup, StaticResource, StaticResourceSummary } from "./static-types";
-import { PseudoValue, PseudoUnavailable } from "./pseudos.ts";
+import { PseudoValue } from "./pseudos.ts";
 import { SemanticViewModel, NodeViewModel } from "./viewModels.ts";
+import { RootCardViewModel } from "./cardViewModels";
 import { GetMeta, IRIVM, IStringKeyedObject, IPseudo, IInstanceWrapper, IViewModel, IWKRM, ResourceInstanceViewModelConstructor, PermissionValue } from "./interfaces";
 import { AttrPromise } from "./utils";
 /**
@@ -21,6 +22,11 @@ declare class ConfigurationOptions {
     eagerLoadGraphs: boolean;
     defaultAllowAllNodegroups: boolean;
 }
+/** `initialize`'s options: `defaultAllowAllNodegroups` is required, since a
+ *  model's unlisted nodegroups follow it (false: denied, values read null). */
+type InitializeOptions = Partial<ConfigurationOptions> & {
+    defaultAllowAllNodegroups: boolean;
+};
 export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInstanceWrapper<RIVM> {
     wkri: RIVM;
     model: ResourceModelWrapper<RIVM>;
@@ -33,9 +39,6 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
         };
     } | undefined;
     scopes?: string[];
-    metadata?: {
-        [key: string]: string;
-    };
     private tilesLoaded;
     private pruneTiles;
     constructor(wkri: RIVM, model: ResourceModelWrapper<RIVM>, resource: StaticResource | null | false, // False to disable dynamic resource-loading
@@ -108,7 +111,7 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
     loadNodes(aliases: Array<string>): Promise<void>;
     getName(update?: boolean): string;
     getDescriptors(update?: boolean): any;
-    getValuesAtPath(path: string, filterTileId?: string): PseudoValue<any> | PseudoUnavailable | import("./pseudos.ts").PseudoList;
+    getValuesAtPath(path: string, filterTileId?: string): PseudoValue<any> | import("./pseudos.ts").PseudoUnavailable | import("./pseudos.ts").PseudoList;
     /**
      * Resolve a dot-separated path and return ViewModels, loading tiles lazily if needed.
      *
@@ -119,12 +122,15 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
      * (iterable of AttrPromise<IViewModel>) for multi-cardinality nodes.
      */
     getViewModelsAtPath(path: string, filterTileId?: string): Promise<IViewModel | IPseudo | null>;
-    addPseudo(childNode: StaticNode, tile: StaticTile | null): IPseudo;
     allEntries(): MapIterator<[string, Array<IPseudo> | false | null]>;
-    keys(): Promise<any>;
-    values(): Promise<any>;
-    entries(): Promise<any>;
-    getRootViewModel(): Promise<SemanticViewModel>;
+    private _traversalMode;
+    /**
+     * How the resource's view models are reached: 'node' (the default) by its
+     * node tree, 'card' by its cards (a RootCardViewModel). As Python's.
+     */
+    get traversalMode(): 'node' | 'card';
+    set traversalMode(mode: 'node' | 'card');
+    getRootViewModel(): Promise<SemanticViewModel | RootCardViewModel>;
     getOrmAttribute(key: string): AttrPromise<IViewModel>;
     getRoot(): Promise<IPseudo | undefined>;
     setOrmAttribute(key: string, value: any): Promise<void>;
@@ -226,7 +232,6 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     private _backend;
     wkrm: IWKRM;
     viewModelClass?: ResourceInstanceViewModelConstructor<RIVM>;
-    permittedNodegroups?: Map<string, PermissionValue>;
     pruneTiles: boolean;
     /** The resource store this model reads from. Injectable so independent layer
      *  stacks each get their own store; defaults to the shared `staticStore`. */
@@ -237,7 +242,9 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     private _nodegroups;
     private _graph;
     private _edgeObjects;
-    constructor(wkrm: IWKRM, graph: StaticGraph, viewModelClass?: ResourceInstanceViewModelConstructor<RIVM>, defaultAllow?: boolean, store?: StaticStore);
+    /** `defaultAllow` is required, as `initialize`'s `defaultAllowAllNodegroups`:
+     *  whether nodegroups without a permission rule are readable. */
+    constructor(wkrm: IWKRM, graph: StaticGraph, viewModelClass: ResourceInstanceViewModelConstructor<RIVM> | undefined | null, defaultAllow: boolean, store?: StaticStore);
     get graph(): StaticGraph;
     set graph(g: StaticGraph);
     get nodes(): Map<string, StaticNode> | null;
@@ -248,7 +255,9 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     getRootNode(): StaticNode;
     getChildNodes(nodeId: string): Map<string, StaticNode>;
     getChildNodeAliases(nodeId: string): string[];
-    getGraphId(): string;
+    /** This model's own core model id. Its instances read through it, so two
+     *  models of one graph (two managers) keep their own permissions. */
+    get modelId(): string;
     getNodeObjectFromAlias(alias: string): StaticNode;
     getNodeObjectFromId(id: string): StaticNode;
     getNodeIdFromAlias(alias: string): string;
@@ -301,7 +310,9 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
 }
 declare class GraphManager {
     _initialized: boolean;
+    private _initializing;
     archesClient: ArchesClient;
+    /** @internal Each loaded model, by graph id. */
     graphs: Map<string, ResourceModelWrapper<any>>;
     wkrms: Map<string, IWKRM>;
     defaultAllow: boolean;
@@ -310,7 +321,13 @@ declare class GraphManager {
     staticStore: StaticStore;
     constructor(archesClient: ArchesClient, store?: StaticStore);
     getPruneTiles(pruneTiles?: boolean): boolean;
-    initialize(configurationOptions?: ConfigurationOptions | undefined): Promise<void>;
+    /** Load the graph list. `defaultAllowAllNodegroups` is required: whether
+     * the models `loadGraph` builds permit nodegroups without a permission rule
+     * (false: each is denied, its values null, until granted). The rest default
+     * as in `ConfigurationOptions`: `graphs: null` (all graphs; or a list of
+     * graph ids), `eagerLoadGraphs: false`. A second call returns the first's. */
+    initialize(options: InitializeOptions): Promise<void>;
+    private load;
     /**
      * Resolve a model to its WKRM by exact class name, graph id, or a normalised
      * name ("NPC" / "npc" / "Monster Type" / "monster-type" all match the
@@ -321,10 +338,14 @@ declare class GraphManager {
      * normalised lookup.)
      */
     private resolveWkrm;
+    /** The error for a model name `resolveWkrm` does not know: which it does. */
+    private unknownModel;
+    /** The model for a class name or graph id. Nodegroups without a permission
+     *  rule follow `defaultAllow`, else `initialize`'s `defaultAllowAllNodegroups`
+     *  (false: denied until granted). A model already loaded keeps its own. */
     loadGraph<RIVM extends IRIVM<RIVM>>(modelClass: ResourceInstanceViewModelConstructor<RIVM> | string, defaultAllow?: boolean): Promise<ResourceModelWrapper<RIVM>>;
     get<RIVM extends IRIVM<RIVM>>(modelClass: ResourceInstanceViewModelConstructor<RIVM> | string, defaultAllow?: boolean): Promise<ResourceModelWrapper<RIVM>>;
     getResource<T extends IRIVM<T>>(resourceId: string, lazy?: boolean, pruneTiles?: boolean): Promise<T>;
-    getGraph(graphId: string): StaticGraph;
 }
 declare const graphManager: GraphManager;
 export { createWKRM, getWKRMClass } from "./backend";

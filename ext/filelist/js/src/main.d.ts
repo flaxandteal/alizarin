@@ -90,6 +90,7 @@ declare class FileListViewModel extends Array<FileItemViewModel | Promise<FileIt
     describeField: () => any;
     describeFieldGroup: () => any;
     _value: Promise<(FileItemViewModel | null)[]> | null;
+    toString(): string;
     forJson(): Promise<(FileListItemData | null)[] | null>;
     /**
      * Get only image files from the list.

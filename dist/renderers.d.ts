@@ -57,6 +57,8 @@ declare class MarkdownRenderer extends Renderer {
         nodeToUrl: ((value: string) => string) | undefined;
         extensionToMarkdown: ((value: any, _depth: number) => Promise<any>) | undefined;
     });
+    /** Core's markup for a value (`{kind, ...}`), as a Cleanable. */
+    private fragment;
     renderUrl(value: UrlViewModel, _depth: number): Promise<any>;
     renderDomainValue(domainValue: DomainValueViewModel, _: number): Promise<any>;
     renderDate(date: DateViewModel, _: number): Promise<any>;

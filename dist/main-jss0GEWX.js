@@ -1,9 +1,9 @@
 var __defProp = Object.defineProperty;
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
-let getBackend, AlizarinModel, resetTimingStats, CUSTOM_DATATYPES, getTimingStats, logTimingStats, index, GraphManager, _parseSkosXml, _parseSkosXmlToCollection, _collectionToSkosXml, _collectionsToSkosXml, CollectionMutator, buildGraphFromModelCsvs, validateModelCsvs, buildResourcesFromBusinessCsv, composeResourceLayers, resourceLifecycleState, RDM, StaticStore, transitionResourceLifecycle, registerDeriveProvider$1, hasDeriveProvider$1, foldMayMatch$1, setBackend, setNapiModule, setWasmModule, _wrappedInitWasm, registerNodeConfigAdapter, autoDetectBackend, createResourceRegistry, parseStaticGraph, getMemoryUsage, formatMemoryUsage, registerResolvableDatatype, client, graphManager, slugify, viewModels, getCurrentLanguage$2, staticStore, unregisterResolvableDatatype, renderers, interfaces, createWKRM, getWKRMClass, nodeConfigManager, nodeConfig, ResourceModelWrapper, GraphMutator, registerExtensionHandler$1, staticTypes, setCurrentLanguage, utils, version, wasmReady, getCurrentLanguage, setWasmURL, ensureWasmRdmCache;
+let resourceLifecycleState, AlizarinModel, foldMayMatch$1, CUSTOM_DATATYPES, formatMemoryUsage, getCurrentLanguage, getMemoryUsage, GraphManager, getRdmNamespaceRaw$1, getTimingStats, getWKRMClass, graphManager, hasDeriveProvider$1, hasExtensionMutation$1, _wrappedInitWasm, interfaces, logTimingStats, mergeResources$1, RDM, StaticStore, nodeConfig, _parseSkosXml, _parseSkosXmlToCollection, parseStaticGraph, registerDeriveProvider$1, renderers, resetTimingStats, _collectionToSkosXml, getBackend, setBackend, setCurrentLanguage, setNapiModule, setRdmNamespace$1, setWasmModule, setWasmURL, slugify, staticStore, staticTypes, tilesToTree$1, index, transitionResourceLifecycle, treeToTiles$1, utils, validateModelCsvs, version, viewModels, registerExtensionMutation$1, registerNodeConfigAdapter, CardListViewModel, CardViewModel, GraphMutator, getCurrentLanguage$2, ResourceModelWrapper, RootCardViewModel, autoDetectBackend, batchMergeResources$1, batchTilesToTrees$1, batchTreesToTiles$1, nodeConfigManager, buildGraphFromModelCsvs, buildResourcesFromBusinessCsv, cardsToTree$1, registerExtensionHandler$1, client, _collectionsToSkosXml, compareNodes, composeResourceLayers, wasmReady, createResourceRegistry, createWKRM, ensureWasmRdmCache;
 let __tla = (async () => {
-  var _a, _b, _c, _d, _e, _f;
+  var _a, _b, _c, _d;
   const REGEX = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
   function validate(uuid) {
     return typeof uuid === "string" && REGEX.test(uuid);
@@ -60,6 +60,9 @@ let __tla = (async () => {
     bytes[8] = bytes[8] & 63 | 128;
     if (buf) {
       offset = offset || 0;
+      if (offset < 0 || offset + 16 > buf.length) {
+        throw new RangeError(`UUID byte range ${offset}:${offset + 15} is out of buffer bounds`);
+      }
       for (let i = 0; i < 16; ++i) {
         buf[offset + i] = bytes[i];
       }
@@ -229,11 +232,11 @@ let __tla = (async () => {
     }
     return JSON.stringify(value);
   }
-  function createInstanceWrapperForResource(resource, registry) {
+  function createInstanceWrapperForResource(resource, registry, modelId) {
     if (_backend === "napi") {
       const napi = getNapiModule();
       if (!napi) throw new Error("NAPI backend selected but @alizarin/napi not available");
-      const wrapper = new napi.NapiResourceInstanceWrapper(resource.resourceinstance.graph_id);
+      const wrapper = new napi.NapiResourceInstanceWrapper(modelId ?? resource.resourceinstance.graph_id);
       const resourceId = resource.resourceinstance.resourceinstanceid;
       if (registry && typeof wrapper.loadFromRegistry === "function") {
         const loaded = wrapper.loadFromRegistry(resourceId, registry);
@@ -246,7 +249,7 @@ let __tla = (async () => {
       return wrapper;
     }
     const { newWASMResourceInstanceWrapperForResource: newWASMResourceInstanceWrapperForResource2 } = getWasmModule();
-    return newWASMResourceInstanceWrapperForResource2(resource);
+    return newWASMResourceInstanceWrapperForResource2(resource, modelId ?? null);
   }
   function loadTilesFromResource(wrapper, resource, assumeComprehensive) {
     var _a2;
@@ -316,6 +319,23 @@ let __tla = (async () => {
     }
     getWasmModule().registerDeriveProvider(providerId, provider);
   };
+  registerExtensionMutation$1 = function(name, handler, conformance) {
+    if (_backend === "napi") {
+      if (typeof handler !== "bigint") {
+        throw new Error(`On the NAPI backend, register ${name} with its native module's pointer`);
+      }
+      const registered = getNapiModule().registerExtensionMutation(handler);
+      if (registered !== name) {
+        throw new Error(`Expected extension mutation ${name}, the native module provides ${registered}`);
+      }
+      return;
+    }
+    getWasmModule().registerExtensionMutation(name, handler, conformance);
+  };
+  hasExtensionMutation$1 = function(name) {
+    const mod = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return mod.hasExtensionMutation(name);
+  };
   hasDeriveProvider$1 = function(providerId) {
     const mod = _backend === "napi" ? getNapiModule() : getWasmModule();
     return mod.hasDeriveProvider(providerId);
@@ -382,9 +402,45 @@ let __tla = (async () => {
     const { WKRM: WKRM2 } = getWasmModule();
     return WKRM2;
   };
+  const STATIC_KINDS = /* @__PURE__ */ new Map([
+    [
+      "StaticGraphMeta",
+      "graph_meta"
+    ],
+    [
+      "StaticNode",
+      "node"
+    ],
+    [
+      "StaticNodegroup",
+      "nodegroup"
+    ],
+    [
+      "StaticEdge",
+      "edge"
+    ],
+    [
+      "StaticCard",
+      "card"
+    ],
+    [
+      "StaticCardsXNodesXWidgets",
+      "cards_x_nodes_x_widgets"
+    ],
+    [
+      "StaticPublication",
+      "publication"
+    ],
+    [
+      "StaticResource",
+      "resource"
+    ]
+  ]);
   function createWasmType(className, data) {
     if (_backend === "napi") {
-      return data;
+      const kind = STATIC_KINDS.get(className);
+      if (!kind) throw new Error(`Unknown static type: ${className}`);
+      return getNapiModule().constructStatic(kind, data);
     }
     const Cls = getWasmModule()[className];
     if (!Cls) throw new Error(`Unknown WASM type: ${className}`);
@@ -435,11 +491,9 @@ let __tla = (async () => {
   }
   function createStaticResourceFromSummary(summary) {
     if (_backend === "napi") {
-      return {
-        resourceinstance: summaryToMetadata(summary),
-        metadata: summary.metadata ?? {},
-        tiles_loaded: false
-      };
+      const napi = getNapiModule();
+      if (!napi) throw new Error("NAPI backend selected but @alizarin/napi not available");
+      return napi.staticResourceFromSummary(summary);
     }
     return getWasmModule().StaticResource.fromSummary(summary);
   }
@@ -512,54 +566,76 @@ let __tla = (async () => {
     const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
     return module2.applyMutationsFromJson(graph, mutationsJson);
   }
-  function parseStaticResources(jsonText) {
-    var _a2;
+  function describeField$1(modelName, nodeName, list) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.describeField(modelName, nodeName, list);
+  }
+  function describeFieldGroup$1(modelName, nodeName, nodegroupName, list) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.describeFieldGroup(modelName, nodeName, nodegroupName, list);
+  }
+  function renderMarkdownFragment$1(input) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.renderMarkdownFragment(JSON.stringify(input));
+  }
+  treeToTiles$1 = function(treeJson, graphId, resourceId, idKey, fromCamel, strict, randomIds, scopes, tileNamespace) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.treeToTiles(treeJson, graphId, resourceId, idKey, fromCamel, strict, randomIds, scopes, tileNamespace);
+  };
+  batchTreesToTiles$1 = function(treesJson, graphId, idKeys, fromCamel, strict, randomIds, resolveMarkers, scopes, skipExtensions, tileNamespace) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.batchTreesToTiles(treesJson, graphId, idKeys, fromCamel, strict, randomIds, resolveMarkers, scopes, skipExtensions, tileNamespace);
+  };
+  mergeResources$1 = function(resourcesJson) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.mergeResources(resourcesJson);
+  };
+  batchMergeResources$1 = function(batchesJson, recomputeDescriptors, strict) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.batchMergeResources(batchesJson, recomputeDescriptors, strict);
+  };
+  compareNodes = function(a, b) {
     if (_backend === "napi") {
-      const parsed = JSON.parse(jsonText);
-      const resources = (_a2 = parsed == null ? void 0 : parsed.business_data) == null ? void 0 : _a2.resources;
-      return Array.isArray(resources) ? resources : [];
+      return getNapiModule().compareNodes(a, b);
+    }
+    return getWasmModule().StaticNode.compare(a, b);
+  };
+  function parseStaticResources(jsonText) {
+    if (_backend === "napi") {
+      return getNapiModule().resourcesFromBusinessDataJson(jsonText);
     }
     const { StaticResource: StaticResource2 } = getWasmModule();
     return StaticResource2.fromBusinessDataJsonString(jsonText);
   }
-  function buildAliasToCollectionMap$1(graphJson, resolvableDatatypes, configKeys) {
+  setRdmNamespace$1 = function(namespace) {
     if (_backend === "napi") {
       const napi = getNapiModule();
       if (!napi) throw new Error("NAPI backend selected but @alizarin/napi not available");
-      return napi.buildAliasToCollectionMap(graphJson, resolvableDatatypes, configKeys);
+      napi.setRdmNamespace(namespace);
+      return;
     }
-    const mod = getWasmModule();
-    const result = mod.buildAliasToCollectionMap(graphJson, resolvableDatatypes, configKeys);
-    if (result instanceof Map) return Object.fromEntries(result);
-    return result;
-  }
-  function findNeededCollections$1(treeJson, aliasToCollection) {
+    getWasmModule().setRdmNamespace(namespace);
+  };
+  getRdmNamespaceRaw$1 = function() {
     if (_backend === "napi") {
       const napi = getNapiModule();
       if (!napi) throw new Error("NAPI backend selected but @alizarin/napi not available");
-      return napi.findNeededCollections(treeJson, aliasToCollection);
+      return napi.getRdmNamespaceRaw();
     }
-    const mod = getWasmModule();
-    return mod.findNeededCollections(treeJson, aliasToCollection);
-  }
-  function getDefaultResolvableDatatypes$1() {
-    if (_backend === "napi") {
-      const napi = getNapiModule();
-      if (!napi) throw new Error("NAPI backend selected but @alizarin/napi not available");
-      return napi.getDefaultResolvableDatatypes();
-    }
-    const mod = getWasmModule();
-    return mod.getDefaultResolvableDatatypes();
-  }
-  function getDefaultConfigKeys$1() {
-    if (_backend === "napi") {
-      const napi = getNapiModule();
-      if (!napi) throw new Error("NAPI backend selected but @alizarin/napi not available");
-      return napi.getDefaultConfigKeys();
-    }
-    const mod = getWasmModule();
-    return mod.getDefaultConfigKeys();
-  }
+    return getWasmModule().getRdmNamespaceRaw();
+  };
+  tilesToTree$1 = function(resourceJson) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.tilesToTree(resourceJson);
+  };
+  cardsToTree$1 = function(resourceJson) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.cardsToTree(resourceJson);
+  };
+  batchTilesToTrees$1 = function(resourcesJson, strict) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.batchTilesToTrees(resourcesJson, strict);
+  };
   getMemoryUsage = function(registry) {
     let jsHeapUsed = 0;
     let jsHeapTotal = 0;
@@ -656,10 +732,15 @@ let __tla = (async () => {
     slug = slug.substr(0, SLUG_LENGTH);
     return slug;
   }
-  class AttrPromise extends (_b = Promise, _a = Symbol.toPrimitive, _b) {
+  class AttrPromise extends Promise {
+    [Symbol.toPrimitive](hint) {
+      throw new Error(`This value isn't loaded yet: await it before using it as a ${hint === "number" ? "number" : "string"}`);
+    }
+    toString() {
+      return this[Symbol.toPrimitive]("string");
+    }
     constructor(executor) {
       super(executor);
-      __publicField(this, _a);
       const proxy = new Proxy(this, {
         set: (object, keyObj, value) => {
           if (keyObj.toString() == "id") {
@@ -1021,6 +1102,32 @@ ${val.stack}`;
     CLOSURE_DTORS.register(real, state, state);
     return real;
   }
+  function makeMutClosure(arg0, arg1, dtor, f2) {
+    const state = {
+      a: arg0,
+      b: arg1,
+      cnt: 1,
+      dtor
+    };
+    const real = (...args) => {
+      state.cnt++;
+      const a = state.a;
+      state.a = 0;
+      try {
+        return f2(a, state.b, ...args);
+      } finally {
+        if (--state.cnt === 0) {
+          wasm.__wbindgen_export_6.get(state.dtor)(a, state.b);
+          CLOSURE_DTORS.unregister(state);
+        } else {
+          state.a = a;
+        }
+      }
+    };
+    real.original = state;
+    CLOSURE_DTORS.register(real, state, state);
+    return real;
+  }
   function _assertClass(instance, klass) {
     if (!(instance instanceof klass)) {
       throw new Error(`expected instance of ${klass.name}`);
@@ -1056,188 +1163,78 @@ ${val.stack}`;
     WASM_VECTOR_LEN = arg.length;
     return ptr;
   }
-  function registerDeriveProvider(provider_id, options) {
-    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.registerDeriveProvider(ptr0, len0, options);
-    if (ret[1]) {
-      throw takeFromExternrefTable0(ret[0]);
-    }
+  function main() {
+    wasm.main();
   }
-  function hasDeriveProvider(provider_id) {
-    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.hasDeriveProvider(ptr0, len0);
-    return ret !== 0;
-  }
-  function cardsToTree(resource_json, graph) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
+  function applyMutationsWithOntology(graph, mutations_json, ontology_validator) {
     _assertClass(graph, StaticGraph$1);
-    const ret = wasm.cardsToTree(ptr0, len0, graph.__wbg_ptr);
+    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    _assertClass(ontology_validator, OntologyValidator);
+    const ret = wasm.applyMutationsWithOntology(graph.__wbg_ptr, ptr0, len0, ontology_validator.__wbg_ptr);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
-    return takeFromExternrefTable0(ret[0]);
+    return StaticGraph$1.__wrap(ret[0]);
   }
-  function treeToTiles(tree_json, graph, from_camel, strict, id_key, random_ids, tile_namespace) {
-    const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
+  function planRealignment(graph, request_json, collections_json) {
     _assertClass(graph, StaticGraph$1);
-    var ptr1 = isLikeNone(id_key) ? 0 : passStringToWasm0(id_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(collections_json) ? 0 : passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     var len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(tile_namespace) ? 0 : passStringToWasm0(tile_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len2 = WASM_VECTOR_LEN;
-    const ret = wasm.treeToTiles(ptr0, len0, graph.__wbg_ptr, from_camel, strict, ptr1, len1, isLikeNone(random_ids) ? 16777215 : random_ids ? 1 : 0, ptr2, len2);
+    const ret = wasm.planRealignment(graph.__wbg_ptr, ptr0, len0, ptr1, len1);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
   }
-  function batchTilesToTrees(resources_json, graph, strict) {
-    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
+  function applyMutationsFromJson(graph, mutations_json) {
     _assertClass(graph, StaticGraph$1);
-    const ret = wasm.batchTilesToTrees(ptr0, len0, graph.__wbg_ptr, strict);
+    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.applyMutationsFromJson(graph.__wbg_ptr, ptr0, len0);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
-    return takeFromExternrefTable0(ret[0]);
+    return StaticGraph$1.__wrap(ret[0]);
   }
-  function resourceLifecycleState$1(resource_json, lifecycle_json) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(lifecycle_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.resourceLifecycleState(ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function batchTreesToTiles(trees_json, graph, from_camel, strict, id_keys_json, random_ids, resolve_markers, scopes_json, tile_namespace) {
-    const ptr0 = passStringToWasm0(trees_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    _assertClass(graph, StaticGraph$1);
-    var ptr1 = isLikeNone(id_keys_json) ? 0 : passStringToWasm0(id_keys_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(scopes_json) ? 0 : passStringToWasm0(scopes_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len2 = WASM_VECTOR_LEN;
-    var ptr3 = isLikeNone(tile_namespace) ? 0 : passStringToWasm0(tile_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len3 = WASM_VECTOR_LEN;
-    const ret = wasm.batchTreesToTiles(ptr0, len0, graph.__wbg_ptr, from_camel, strict, ptr1, len1, isLikeNone(random_ids) ? 16777215 : random_ids ? 1 : 0, isLikeNone(resolve_markers) ? 16777215 : resolve_markers ? 1 : 0, ptr2, len2, ptr3, len3);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function batchMergeResources(batches_json, recompute_descriptors, strict) {
-    const ptr0 = passStringToWasm0(batches_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.batchMergeResources(ptr0, len0, isLikeNone(recompute_descriptors) ? 16777215 : recompute_descriptors ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function composeResourceLayers$1(resources_json, base_graph_json, overlay_graphs_json, strict) {
-    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(base_graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(overlay_graphs_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    const ret = wasm.composeResourceLayers(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function transitionResourceLifecycle$1(resource_json, lifecycle_json, target, strict) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(lifecycle_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(target, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    const ret = wasm.transitionResourceLifecycle(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function tilesToTree(resource_json, graph) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    _assertClass(graph, StaticGraph$1);
-    const ret = wasm.tilesToTree(ptr0, len0, graph.__wbg_ptr);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function mergeResources(resources_json) {
-    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.mergeResources(ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function registerExtensionHandler(datatype, options) {
-    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.registerExtensionHandler(ptr0, len0, options);
-    if (ret[1]) {
-      throw takeFromExternrefTable0(ret[0]);
+  function addedNodeId(graph_id, alias) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.addedNodeId(ptr0, len0, ptr1, len1);
+      deferred3_0 = ret[0];
+      deferred3_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
   }
-  function getRegisteredExtensionHandlers() {
-    const ret = wasm.getRegisteredExtensionHandlers();
-    return ret;
-  }
-  function hasExtensionHandler(datatype) {
-    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.hasExtensionHandler(ptr0, len0);
-    return ret !== 0;
-  }
-  function unregisterExtensionHandler(datatype) {
-    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    wasm.unregisterExtensionHandler(ptr0, len0);
-  }
-  function foldMayMatch(datatype, summary, predicate, config) {
-    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.foldMayMatch(ptr0, len0, summary, predicate, config);
-    return ret !== 0;
-  }
-  function getRegisteredExtensionMutations() {
-    const ret = wasm.getRegisteredExtensionMutations();
-    return ret;
-  }
-  function buildGraphFromModelCsvs$1(graph_csv, nodes_csv, collections_csv, rdm_namespace) {
-    const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(nodes_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(collections_csv) ? 0 : passStringToWasm0(collections_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len2 = WASM_VECTOR_LEN;
-    const ptr3 = passStringToWasm0(rdm_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len3 = WASM_VECTOR_LEN;
-    const ret = wasm.buildGraphFromModelCsvs(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function hasExtensionMutation(name) {
+  function registerExtensionMutation(name, handler, conformance) {
     const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.hasExtensionMutation(ptr0, len0);
-    return ret !== 0;
+    var ptr1 = isLikeNone(conformance) ? 0 : passStringToWasm0(conformance, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.registerExtensionMutation(ptr0, len0, handler, ptr1, len1);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function undecidedValues(resource_json, transform_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(transform_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.undecidedValues(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
   }
   function applyMutationsWithExtensions(graph, mutations_json) {
     _assertClass(graph, StaticGraph$1);
@@ -1249,10 +1246,62 @@ ${val.stack}`;
     }
     return StaticGraph$1.__wrap(ret[0]);
   }
-  function unregisterExtensionMutation(name) {
+  function buildGraphFromCsvWithOntology(csv_text, options, ontology_validator) {
+    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    _assertClass(ontology_validator, OntologyValidator);
+    const ret = wasm.buildGraphFromCsvWithOntology(ptr0, len0, options, ontology_validator.__wbg_ptr);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function hasExtensionMutation(name) {
     const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    wasm.unregisterExtensionMutation(ptr0, len0);
+    const ret = wasm.hasExtensionMutation(ptr0, len0);
+    return ret !== 0;
+  }
+  function proposeConceptMap(values_json, to_json, language, from_json) {
+    const ptr0 = passStringToWasm0(values_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(to_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    var ptr3 = isLikeNone(from_json) ? 0 : passStringToWasm0(from_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len3 = WASM_VECTOR_LEN;
+    const ret = wasm.proposeConceptMap(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function buildGraphFromInstructions(instructions_json) {
+    const ptr0 = passStringToWasm0(instructions_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.buildGraphFromInstructions(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function planRealignmentWithOntology(graph, request_json, ontology_validator, collections_json) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    _assertClass(ontology_validator, OntologyValidator);
+    var ptr1 = isLikeNone(collections_json) ? 0 : passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.planRealignmentWithOntology(graph.__wbg_ptr, ptr0, len0, ontology_validator.__wbg_ptr, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function getRegisteredExtensionMutations() {
+    const ret = wasm.getRegisteredExtensionMutations();
+    return ret;
   }
   function applyMutationsCreate(mutations_json, graph) {
     const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -1268,19 +1317,36 @@ ${val.stack}`;
     }
     return StaticGraph$1.__wrap(ret[0]);
   }
-  function registerExtensionMutation(name, handler, conformance) {
+  function orphanedTiles(resource_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.orphanedTiles(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function unregisterExtensionMutation(name) {
     const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(conformance) ? 0 : passStringToWasm0(conformance, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.registerExtensionMutation(ptr0, len0, handler, ptr1, len1);
-    if (ret[1]) {
-      throw takeFromExternrefTable0(ret[0]);
-    }
+    wasm.unregisterExtensionMutation(ptr0, len0);
   }
-  function getMutationSchema() {
-    const ret = wasm.getMutationSchema();
-    return ret;
+  function buildResourcesFromBusinessCsv$1(csv_data, graph_json, collections_json, default_language, strict_concepts, uuid_namespace) {
+    const ptr0 = passStringToWasm0(csv_data, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    var ptr3 = isLikeNone(default_language) ? 0 : passStringToWasm0(default_language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len3 = WASM_VECTOR_LEN;
+    var ptr4 = isLikeNone(uuid_namespace) ? 0 : passStringToWasm0(uuid_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len4 = WASM_VECTOR_LEN;
+    const ret = wasm.buildResourcesFromBusinessCsv(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(strict_concepts) ? 16777215 : strict_concepts ? 1 : 0, ptr4, len4);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
   }
   function generateUuidV5(group_type, group_id, key) {
     let deferred4_0;
@@ -1300,22 +1366,81 @@ ${val.stack}`;
       wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
   }
-  function buildResourcesFromBusinessCsv$1(csv_data, graph_json, collections_json, default_language, strict_concepts, uuid_namespace) {
-    const ptr0 = passStringToWasm0(csv_data, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+  function graftedId(host_graph_id, item, branch_item_id, attach_node_id, alias_suffix) {
+    let deferred7_0;
+    let deferred7_1;
+    try {
+      const ptr0 = passStringToWasm0(host_graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ptr2 = passStringToWasm0(branch_item_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len2 = WASM_VECTOR_LEN;
+      const ptr3 = passStringToWasm0(attach_node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len3 = WASM_VECTOR_LEN;
+      var ptr4 = isLikeNone(alias_suffix) ? 0 : passStringToWasm0(alias_suffix, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len4 = WASM_VECTOR_LEN;
+      const ret = wasm.graftedId(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+      var ptr6 = ret[0];
+      var len6 = ret[1];
+      if (ret[3]) {
+        ptr6 = 0;
+        len6 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred7_0 = ptr6;
+      deferred7_1 = len6;
+      return getStringFromWasm0(ptr6, len6);
+    } finally {
+      wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
+    }
+  }
+  function nodeDefinitionFingerprint(definition_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(definition_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.nodeDefinitionFingerprint(ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function getMutationSchema() {
+    const ret = wasm.getMutationSchema();
+    return ret;
+  }
+  function applyTileTransform(resource_json, transform_json, context_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const ptr1 = passStringToWasm0(transform_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    var ptr3 = isLikeNone(default_language) ? 0 : passStringToWasm0(default_language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len3 = WASM_VECTOR_LEN;
-    var ptr4 = isLikeNone(uuid_namespace) ? 0 : passStringToWasm0(uuid_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len4 = WASM_VECTOR_LEN;
-    const ret = wasm.buildResourcesFromBusinessCsv(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(strict_concepts) ? 16777215 : strict_concepts ? 1 : 0, ptr4, len4);
+    var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.applyTileTransform(ptr0, len0, ptr1, len1, ptr2, len2);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+  }
+  function buildGraphFromCsv(csv_text, options) {
+    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.buildGraphFromCsv(ptr0, len0, options);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
   }
   function validateModelCsvs$1(graph_csv, nodes_csv, collections_csv) {
     const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -1330,92 +1455,101 @@ ${val.stack}`;
     }
     return takeFromExternrefTable0(ret[0]);
   }
-  function applyMutationsFromJson(graph, mutations_json) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+  function buildGraphFromModelCsvs$1(graph_csv, nodes_csv, collections_csv, rdm_namespace, autocreate_card, autocreate_widget) {
+    const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.applyMutationsFromJson(graph.__wbg_ptr, ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function main() {
-    wasm.main();
-  }
-  function getDefaultConfigKeys() {
-    const ret = wasm.getDefaultConfigKeys();
-    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-    return v1;
-  }
-  function getDefaultResolvableDatatypes() {
-    const ret = wasm.getDefaultResolvableDatatypes();
-    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-    return v1;
-  }
-  function findNeededCollections(tree_json, alias_to_collection) {
-    const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.findNeededCollections(ptr0, len0, alias_to_collection);
-    if (ret[3]) {
-      throw takeFromExternrefTable0(ret[2]);
-    }
-    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-    return v2;
-  }
-  function resolveLabelsWithLookup(tree_json, alias_to_collection, lookup_table, strict) {
-    const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.resolveLabelsWithLookup(ptr0, len0, alias_to_collection, lookup_table, strict);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function buildAliasToCollectionMap(graph_json, resolvable_datatypes, config_keys) {
-    const ptr0 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(resolvable_datatypes) ? 0 : passArrayJsValueToWasm0(resolvable_datatypes, wasm.__wbindgen_malloc);
-    var len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(config_keys) ? 0 : passArrayJsValueToWasm0(config_keys, wasm.__wbindgen_malloc);
+    const ptr1 = passStringToWasm0(nodes_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(collections_csv) ? 0 : passStringToWasm0(collections_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     var len2 = WASM_VECTOR_LEN;
-    const ret = wasm.buildAliasToCollectionMap(ptr0, len0, ptr1, len1, ptr2, len2);
+    const ptr3 = passStringToWasm0(rdm_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len3 = WASM_VECTOR_LEN;
+    const ret = wasm.buildGraphFromModelCsvs(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(autocreate_card) ? 16777215 : autocreate_card ? 1 : 0, isLikeNone(autocreate_widget) ? 16777215 : autocreate_widget ? 1 : 0);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
   }
-  function isValidUuid(s) {
-    const ptr0 = passStringToWasm0(s, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+  function nodeDefinition(graph, node) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.isValidUuid(ptr0, len0);
+    const ret = wasm.nodeDefinition(graph.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function quantizeEdtf(value) {
+    const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quantizeEdtf(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function renderMarkdownFragment(input_json) {
+    const ptr0 = passStringToWasm0(input_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.renderMarkdownFragment(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function describeField(model_name, node_name, list) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      var ptr0 = isLikeNone(model_name) ? 0 : passStringToWasm0(model_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(node_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.describeField(ptr0, len0, ptr1, len1, isLikeNone(list) ? 16777215 : list ? 1 : 0);
+      deferred3_0 = ret[0];
+      deferred3_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function describeFieldGroup(model_name, node_name, nodegroup_name, list) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+      var ptr0 = isLikeNone(model_name) ? 0 : passStringToWasm0(model_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(node_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      var ptr2 = isLikeNone(nodegroup_name) ? 0 : passStringToWasm0(nodegroup_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len2 = WASM_VECTOR_LEN;
+      const ret = wasm.describeFieldGroup(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(list) ? 16777215 : list ? 1 : 0);
+      deferred4_0 = ret[0];
+      deferred4_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+  }
+  function registerDeriveProvider(provider_id, options) {
+    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.registerDeriveProvider(ptr0, len0, options);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function hasDeriveProvider(provider_id) {
+    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.hasDeriveProvider(ptr0, len0);
     return ret !== 0;
   }
-  function newWASMResourceInstanceWrapperForResource(resource) {
-    _assertClass(resource, StaticResource$1);
-    const ret = wasm.newWASMResourceInstanceWrapperForResource(resource.__wbg_ptr);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return WASMResourceInstanceWrapper.__wrap(ret[0]);
-  }
-  function newWASMResourceInstanceWrapperForModel(graph_id, resource_id) {
-    const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+  function setCurrentLanguage$1(language) {
+    const ptr0 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.newWASMResourceInstanceWrapperForModel(ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return WASMResourceInstanceWrapper.__wrap(ret[0]);
-  }
-  function coerceConceptList(value, config) {
-    const ret = wasm.coerceConceptList(value, config);
-    return WasmCoercionResult.__wrap(ret);
+    wasm.setCurrentLanguage(ptr0, len0);
   }
   function getCurrentLanguage$1() {
     let deferred1_0;
@@ -1429,84 +1563,61 @@ ${val.stack}`;
       wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
   }
-  function coerceResourceInstanceList(value, config) {
-    const ret = wasm.coerceResourceInstanceList(value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceUrl(value) {
-    const ret = wasm.coerceUrl(value);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceDomainValueList(value, config) {
-    const ret = wasm.coerceDomainValueList(value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceDate(value) {
-    const ret = wasm.coerceDate(value);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceString(value, language) {
-    var ptr0 = isLikeNone(language) ? 0 : passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len0 = WASM_VECTOR_LEN;
-    const ret = wasm.coerceString(value, ptr0, len0);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceGeoJson(value) {
-    const ret = wasm.coerceGeoJson(value);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceValue(datatype, value, config) {
-    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+  function getGraphSchema(graph_id) {
+    const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.coerceValue(ptr0, len0, value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceDomainValue(value, config) {
-    const ret = wasm.coerceDomainValue(value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function setCurrentLanguage$1(language) {
-    const ptr0 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    wasm.setCurrentLanguage(ptr0, len0);
-  }
-  function coerceResourceInstance(value, config) {
-    const ret = wasm.coerceResourceInstance(value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceEdtf(value) {
-    const ret = wasm.coerceEdtf(value);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceConceptValue(value, config) {
-    const ret = wasm.coerceConceptValue(value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceBoolean(value, config) {
-    const ret = wasm.coerceBoolean(value, config);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceNonLocalizedString(value) {
-    const ret = wasm.coerceNonLocalizedString(value);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function coerceNumber(value) {
-    const ret = wasm.coerceNumber(value);
-    return WasmCoercionResult.__wrap(ret);
-  }
-  function buildPrebuildExport(base_uri) {
-    const ptr0 = passStringToWasm0(base_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.buildPrebuildExport(ptr0, len0);
+    const ret = wasm.getGraphSchema(ptr0, len0);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
   }
-  function exportGraphs(graph_ids) {
-    const ptr0 = passArrayJsValueToWasm0(graph_ids, wasm.__wbindgen_malloc);
+  function getGraphJson(graph_id) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.getGraphJson(ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function setDescriptorTemplate(graph_id, descriptor_type, string_template) {
+    const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.exportGraphs(ptr0, len0);
+    const ptr1 = passStringToWasm0(descriptor_type, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(string_template, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.setDescriptorTemplate(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function buildPrebuildExport(base_uri, graph_ids) {
+    const ptr0 = passStringToWasm0(base_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(graph_ids) ? 0 : passArrayJsValueToWasm0(graph_ids, wasm.__wbindgen_malloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.buildPrebuildExport(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function exportAllGraphs() {
+    const ret = wasm.exportAllGraphs();
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
@@ -1518,8 +1629,173 @@ ${val.stack}`;
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v1;
   }
-  function exportAllGraphs() {
-    const ret = wasm.exportAllGraphs();
+  function exportGraphs(graph_ids) {
+    const ptr0 = passArrayJsValueToWasm0(graph_ids, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.exportGraphs(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function registerGraph(graph_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.registerGraph(ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function mergeResources(resources_json) {
+    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.mergeResources(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function batchMergeResources(batches_json, recompute_descriptors, strict) {
+    const ptr0 = passStringToWasm0(batches_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.batchMergeResources(ptr0, len0, isLikeNone(recompute_descriptors) ? 16777215 : recompute_descriptors ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function tilesToTree(resource_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.tilesToTree(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function treeToTiles(tree_json, graph_id, resource_id, id_key, from_camel, strict, random_ids, scopes, tile_namespace) {
+    const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    var ptr3 = isLikeNone(id_key) ? 0 : passStringToWasm0(id_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len3 = WASM_VECTOR_LEN;
+    var ptr4 = isLikeNone(scopes) ? 0 : passStringToWasm0(scopes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len4 = WASM_VECTOR_LEN;
+    var ptr5 = isLikeNone(tile_namespace) ? 0 : passStringToWasm0(tile_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len5 = WASM_VECTOR_LEN;
+    const ret = wasm.treeToTiles(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(from_camel) ? 16777215 : from_camel ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0, isLikeNone(random_ids) ? 16777215 : random_ids ? 1 : 0, ptr4, len4, ptr5, len5);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function transitionResourceLifecycle$1(resource_json, lifecycle_json, target, strict) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(lifecycle_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(target, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.transitionResourceLifecycle(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function batchTreesToTiles(trees_json, graph_id, id_keys, from_camel, strict, random_ids, resolve_markers, scopes, skip_extensions, tile_namespace) {
+    const ptr0 = passStringToWasm0(trees_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(id_keys) ? 0 : passArrayJsValueToWasm0(id_keys, wasm.__wbindgen_malloc);
+    var len2 = WASM_VECTOR_LEN;
+    var ptr3 = isLikeNone(scopes) ? 0 : passStringToWasm0(scopes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len3 = WASM_VECTOR_LEN;
+    var ptr4 = isLikeNone(tile_namespace) ? 0 : passStringToWasm0(tile_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len4 = WASM_VECTOR_LEN;
+    const ret = wasm.batchTreesToTiles(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(from_camel) ? 16777215 : from_camel ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0, isLikeNone(random_ids) ? 16777215 : random_ids ? 1 : 0, isLikeNone(resolve_markers) ? 16777215 : resolve_markers ? 1 : 0, ptr3, len3, isLikeNone(skip_extensions) ? 16777215 : skip_extensions ? 1 : 0, ptr4, len4);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function buildTreeFromTiles(tiles_json, resource_id, graph_id) {
+    const ptr0 = passStringToWasm0(tiles_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.buildTreeFromTiles(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function resourceLifecycleState$1(resource_json, lifecycle_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(lifecycle_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.resourceLifecycleState(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function cardsToTree(resource_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.cardsToTree(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function batchTilesToTrees(resources_json, strict) {
+    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.batchTilesToTrees(ptr0, len0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function composeResourceLayers$1(resources_json, base_graph_json, overlay_graphs_json, strict) {
+    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(base_graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(overlay_graphs_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.composeResourceLayers(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(strict) ? 16777215 : strict ? 1 : 0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function validateConceptValues(resources_json, graph_id) {
+    const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.validateConceptValues(ptr0, len0, ptr1, len1);
     if (ret[2]) {
       throw takeFromExternrefTable0(ret[1]);
     }
@@ -1542,49 +1818,6 @@ ${val.stack}`;
       return getStringFromWasm0(ptr1, len1);
     } finally {
       wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
-    }
-  }
-  function generateCollectionUuid(name) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-      const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.generateCollectionUuid(ptr0, len0);
-      var ptr2 = ret[0];
-      var len2 = ret[1];
-      if (ret[3]) {
-        ptr2 = 0;
-        len2 = 0;
-        throw takeFromExternrefTable0(ret[2]);
-      }
-      deferred3_0 = ptr2;
-      deferred3_1 = len2;
-      return getStringFromWasm0(ptr2, len2);
-    } finally {
-      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-  }
-  function getRdmNamespace() {
-    const ret = wasm.getRdmNamespace();
-    return ret;
-  }
-  function generateValueUuid(concept_id, value, language) {
-    let deferred4_0;
-    let deferred4_1;
-    try {
-      const ptr0 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ptr1 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len1 = WASM_VECTOR_LEN;
-      const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len2 = WASM_VECTOR_LEN;
-      const ret = wasm.generateValueUuid(ptr0, len0, ptr1, len1, ptr2, len2);
-      deferred4_0 = ret[0];
-      deferred4_1 = ret[1];
-      return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
   }
   function clearRdmNamespace() {
@@ -1611,12 +1844,22 @@ ${val.stack}`;
       wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
   }
-  function setRdmNamespace(namespace) {
-    const ptr0 = passStringToWasm0(namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.setRdmNamespace(ptr0, len0);
-    if (ret[1]) {
-      throw takeFromExternrefTable0(ret[0]);
+  function generateValueUuid(concept_id, value, language) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+      const ptr0 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len2 = WASM_VECTOR_LEN;
+      const ret = wasm.generateValueUuid(ptr0, len0, ptr1, len1, ptr2, len2);
+      deferred4_0 = ret[0];
+      deferred4_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
   }
   function getRdmNamespaceRaw() {
@@ -1626,6 +1869,10 @@ ${val.stack}`;
   function hasRdmNamespace() {
     const ret = wasm.hasRdmNamespace();
     return ret !== 0;
+  }
+  function getRdmNamespace() {
+    const ret = wasm.getRdmNamespace();
+    return ret;
   }
   function generateConceptUuid(collection_id, label) {
     let deferred4_0;
@@ -1650,6 +1897,77 @@ ${val.stack}`;
       wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
   }
+  function setRdmNamespace(namespace) {
+    const ptr0 = passStringToWasm0(namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.setRdmNamespace(ptr0, len0);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function generateCollectionUuid(name) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.generateCollectionUuid(ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function collectionsToSkosXml(collections_json, base_uri) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(base_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.collectionsToSkosXml(collections_json, ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function collectionToSkosXml(collection_json, base_uri) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(base_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.collectionToSkosXml(collection_json, ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
   function parseSkosXmlToCollection(xml_content, base_uri) {
     const ptr0 = passStringToWasm0(xml_content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
@@ -1660,48 +1978,6 @@ ${val.stack}`;
       throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
-  }
-  function collectionsToSkosXml(collections_js, base_uri) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-      const ptr0 = passStringToWasm0(base_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.collectionsToSkosXml(collections_js, ptr0, len0);
-      var ptr2 = ret[0];
-      var len2 = ret[1];
-      if (ret[3]) {
-        ptr2 = 0;
-        len2 = 0;
-        throw takeFromExternrefTable0(ret[2]);
-      }
-      deferred3_0 = ptr2;
-      deferred3_1 = len2;
-      return getStringFromWasm0(ptr2, len2);
-    } finally {
-      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-  }
-  function collectionToSkosXml(collection_js, base_uri) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-      const ptr0 = passStringToWasm0(base_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.collectionToSkosXml(collection_js, ptr0, len0);
-      var ptr2 = ret[0];
-      var len2 = ret[1];
-      if (ret[3]) {
-        ptr2 = 0;
-        len2 = 0;
-        throw takeFromExternrefTable0(ret[2]);
-      }
-      deferred3_0 = ptr2;
-      deferred3_1 = len2;
-      return getStringFromWasm0(ptr2, len2);
-    } finally {
-      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
   }
   function parseSkosXml(xml_content, base_uri) {
     const ptr0 = passStringToWasm0(xml_content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -1714,21 +1990,24 @@ ${val.stack}`;
     }
     return takeFromExternrefTable0(ret[0]);
   }
-  function globalRdmLookupLabel(collection_id, concept_id, language) {
-    const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+  function composeCollectionsInGlobalRdmCache(target_id, source_ids, target_name) {
+    const ptr0 = passStringToWasm0(target_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const ptr1 = passArrayJsValueToWasm0(source_ids, wasm.__wbindgen_malloc);
     const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    const ret = wasm.globalRdmLookupLabel(ptr0, len0, ptr1, len1, ptr2, len2);
-    return ret;
+    var ptr2 = isLikeNone(target_name) ? 0 : passStringToWasm0(target_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.composeCollectionsInGlobalRdmCache(ptr0, len0, ptr1, len1, ptr2, len2);
+    return ret >>> 0;
   }
-  function removeFromGlobalRdmCache(collection_id) {
+  function updateCollectionInGlobalRdmCache(collection_id, labels) {
     const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.removeFromGlobalRdmCache(ptr0, len0);
-    return ret !== 0;
+    const ret = wasm.updateCollectionInGlobalRdmCache(ptr0, len0, labels);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
   }
   function globalRdmGetParentId(collection_id, concept_id) {
     const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -1736,6 +2015,14 @@ ${val.stack}`;
     const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len1 = WASM_VECTOR_LEN;
     const ret = wasm.globalRdmGetParentId(ptr0, len0, ptr1, len1);
+    return ret;
+  }
+  function setGlobalRdmCache(cache) {
+    _assertClass(cache, WasmRdmCache);
+    wasm.setGlobalRdmCache(cache.__wbg_ptr);
+  }
+  function getGlobalRdmCache() {
+    const ret = wasm.getGlobalRdmCache();
     return ret;
   }
   function addToGlobalRdmCacheFromSkosXml(xml_content, base_uri) {
@@ -1751,9 +2038,16 @@ ${val.stack}`;
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v3;
   }
-  function setGlobalRdmCache(cache) {
-    _assertClass(cache, WasmRdmCache);
-    wasm.setGlobalRdmCache(cache.__wbg_ptr);
+  function globalRdmLookupValue(collection_id, value_id) {
+    const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.globalRdmLookupValue(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
   }
   function clearGlobalRdmCache() {
     wasm.clearGlobalRdmCache();
@@ -1762,11 +2056,35 @@ ${val.stack}`;
     const ret = wasm.hasGlobalRdmCache();
     return ret !== 0;
   }
-  function globalRdmHasCollection(collection_id) {
+  function globalRdmLookupLabel(collection_id, concept_id, language) {
     const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.globalRdmHasCollection(ptr0, len0);
-    return ret !== 0;
+    const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.globalRdmLookupLabel(ptr0, len0, ptr1, len1, ptr2, len2);
+    return ret;
+  }
+  function addToGlobalRdmCacheFromSkosJson(json_content) {
+    const ptr0 = passStringToWasm0(json_content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.addToGlobalRdmCacheFromSkosJson(ptr0, len0);
+    if (ret[3]) {
+      throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+  }
+  function updateCollectionNestedInGlobalRdmCache(collection_id, structure) {
+    const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.updateCollectionNestedInGlobalRdmCache(ptr0, len0, structure);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] >>> 0;
   }
   function globalRdmGetCollectionIds() {
     const ret = wasm.globalRdmGetCollectionIds();
@@ -1774,159 +2092,311 @@ ${val.stack}`;
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v1;
   }
-  function addCollectionToGlobalRdmCache(collection_id, concepts_json) {
+  function removeFromGlobalRdmCache(collection_id) {
     const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(concepts_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.addCollectionToGlobalRdmCache(ptr0, len0, ptr1, len1);
+    const ret = wasm.removeFromGlobalRdmCache(ptr0, len0);
+    return ret !== 0;
+  }
+  function addCollectionToGlobalRdmCache(collection) {
+    const ret = wasm.addCollectionToGlobalRdmCache(collection);
     if (ret[1]) {
       throw takeFromExternrefTable0(ret[0]);
     }
+  }
+  function globalRdmConceptPrefLabel(collection_id, concept_id, language) {
+    const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ret = wasm.globalRdmConceptPrefLabel(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function globalRdmHasCollection(collection_id) {
+    const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.globalRdmHasCollection(ptr0, len0);
+    return ret !== 0;
+  }
+  function composeCollectionsFromCsvInGlobalRdmCache(csv_text) {
+    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.composeCollectionsFromCsvInGlobalRdmCache(ptr0, len0);
+    if (ret[3]) {
+      throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+  }
+  function newWASMResourceInstanceWrapperForResource(resource, model_id) {
+    _assertClass(resource, StaticResource$1);
+    var ptr0 = isLikeNone(model_id) ? 0 : passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len0 = WASM_VECTOR_LEN;
+    const ret = wasm.newWASMResourceInstanceWrapperForResource(resource.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return WASMResourceInstanceWrapper.__wrap(ret[0]);
+  }
+  function newWASMResourceInstanceWrapperForModel(model_id, resource_id) {
+    const ptr0 = passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.newWASMResourceInstanceWrapperForModel(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return WASMResourceInstanceWrapper.__wrap(ret[0]);
+  }
+  function isListDatatype(datatype) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.isListDatatype(ptr0, len0);
+    return ret !== 0;
+  }
+  function listDatatypes() {
+    const ret = wasm.listDatatypes();
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+  }
+  function hasDisplayRenderer(datatype) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.hasDisplayRenderer(ptr0, len0);
+    return ret !== 0;
+  }
+  function hasExtensionHandler(datatype) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.hasExtensionHandler(ptr0, len0);
+    return ret !== 0;
+  }
+  function registerWidget(widget_id, widget_name, datatype, default_config_json) {
+    const ptr0 = passStringToWasm0(widget_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(widget_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ptr3 = passStringToWasm0(default_config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len3 = WASM_VECTOR_LEN;
+    wasm.registerWidget(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+  }
+  function widgetMappings() {
+    const ret = wasm.widgetMappings();
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function foldMayMatch(datatype, summary, predicate, config) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.foldMayMatch(ptr0, len0, summary, predicate, isLikeNone(config) ? 0 : addToExternrefTable0(config));
+    return ret !== 0;
+  }
+  function registerWidgetForDatatype(datatype, widget_name) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(widget_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    wasm.registerWidgetForDatatype(ptr0, len0, ptr1, len1);
+  }
+  function extensionResolveMarkers(datatype, tile_data, language, config) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.extensionResolveMarkers(ptr0, len0, tile_data, ptr1, len1, isLikeNone(config) ? 0 : addToExternrefTable0(config));
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function registerExtensionHandler(datatype, options) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.registerExtensionHandler(ptr0, len0, options);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function unregisterExtensionHandler(datatype) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.unregisterExtensionHandler(ptr0, len0);
+    return ret !== 0;
+  }
+  function getRegisteredExtensionHandlers() {
+    const ret = wasm.getRegisteredExtensionHandlers();
+    return ret;
+  }
+  function getWidgetForDatatype(datatype) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.getWidgetForDatatype(ptr0, len0);
+    return ret;
+  }
+  function extensionCoerce(datatype, value, config) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.extensionCoerce(ptr0, len0, value, isLikeNone(config) ? 0 : addToExternrefTable0(config));
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function extensionRenderDisplay(datatype, tile_data, language) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.extensionRenderDisplay(ptr0, len0, tile_data, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function registerListDatatype(datatype) {
+    const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.registerListDatatype(ptr0, len0);
+  }
+  function registeredWidgets() {
+    const ret = wasm.registeredWidgets();
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+  }
+  function findNeededCollections(tree_json, alias_to_collection) {
+    const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.findNeededCollections(ptr0, len0, alias_to_collection);
+    if (ret[3]) {
+      throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+  }
+  function buildAliasToCollectionMap(graph_json, resolvable_datatypes, config_keys) {
+    const ptr0 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(resolvable_datatypes) ? 0 : passArrayJsValueToWasm0(resolvable_datatypes, wasm.__wbindgen_malloc);
+    var len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(config_keys) ? 0 : passArrayJsValueToWasm0(config_keys, wasm.__wbindgen_malloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.buildAliasToCollectionMap(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function isValidUuid(s) {
+    const ptr0 = passStringToWasm0(s, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.isValidUuid(ptr0, len0);
+    return ret !== 0;
+  }
+  function getDefaultResolvableDatatypes() {
+    const ret = wasm.getDefaultResolvableDatatypes();
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+  }
+  function getDefaultConfigKeys() {
+    const ret = wasm.getDefaultConfigKeys();
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+  }
+  function printRscvTimings() {
+    wasm.printRscvTimings();
+  }
+  function clearRscvTimings() {
+    wasm.clearRscvTimings();
   }
   function getRscvTimings() {
     const ret = wasm.getRscvTimings();
     return ret;
   }
-  function clearRscvTimings() {
-    wasm.clearRscvTimings();
-  }
-  function printRscvTimings() {
-    wasm.printRscvTimings();
-  }
   function __wbg_adapter_10(arg0, arg1, arg2, arg3) {
-    const ptr0 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const ptr0 = passStringToWasm0(arg2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.closure83_externref_shim(arg0, arg1, arg2, ptr0, len0);
+    const ptr1 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.closure16_externref_shim(arg0, arg1, ptr0, len0, ptr1, len1);
     return ret;
   }
-  function __wbg_adapter_774(arg0, arg1, arg2, arg3) {
-    wasm.closure656_externref_shim(arg0, arg1, arg2, arg3);
+  function __wbg_adapter_13(arg0, arg1, arg2, arg3) {
+    const ptr0 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.closure17_externref_shim(arg0, arg1, arg2, ptr0, len0);
+    return ret;
   }
-  const ExampleEdgeWrapperFinalization = typeof FinalizationRegistry === "undefined" ? {
+  function __wbg_adapter_802(arg0, arg1, arg2, arg3) {
+    wasm.closure737_externref_shim(arg0, arg1, arg2, arg3);
+  }
+  const OntologyValidatorFinalization = typeof FinalizationRegistry === "undefined" ? {
     register: () => {
     },
     unregister: () => {
     }
-  } : new FinalizationRegistry((ptr) => wasm.__wbg_exampleedgewrapper_free(ptr >>> 0, 1));
-  class ExampleEdgeWrapper {
-    static __wrap(ptr) {
-      ptr = ptr >>> 0;
-      const obj = Object.create(ExampleEdgeWrapper.prototype);
-      obj.__wbg_ptr = ptr;
-      ExampleEdgeWrapperFinalization.register(obj, obj.__wbg_ptr, obj);
-      return obj;
-    }
+  } : new FinalizationRegistry((ptr) => wasm.__wbg_ontologyvalidator_free(ptr >>> 0, 1));
+  class OntologyValidator {
     __destroy_into_raw() {
       const ptr = this.__wbg_ptr;
       this.__wbg_ptr = 0;
-      ExampleEdgeWrapperFinalization.unregister(this);
+      OntologyValidatorFinalization.unregister(this);
       return ptr;
     }
     free() {
       const ptr = this.__destroy_into_raw();
-      wasm.__wbg_exampleedgewrapper_free(ptr, 0);
+      wasm.__wbg_ontologyvalidator_free(ptr, 0);
     }
-    get edgeid() {
-      const ret = wasm.exampleedgewrapper_get_edgeid(this.__wbg_ptr);
-      return ret;
+    get classCount() {
+      const ret = wasm.ontologyvalidator_class_count(this.__wbg_ptr);
+      return ret >>> 0;
     }
-    get rangenode_id() {
-      const ret = wasm.exampleedgewrapper_get_rangenode_id(this.__wbg_ptr);
-      return ret;
+    validateEdge(domain_class, property, range_class) {
+      const ptr0 = passStringToWasm0(domain_class, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(property, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ptr2 = passStringToWasm0(range_class, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len2 = WASM_VECTOR_LEN;
+      const ret = wasm.ontologyvalidator_validateEdge(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+      if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+      }
     }
-    get domainnode_id() {
-      const ret = wasm.exampleedgewrapper_get_domainnode_id(this.__wbg_ptr);
-      return ret;
+    isValidClass(class_uri) {
+      const ptr0 = passStringToWasm0(class_uri, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.ontologyvalidator_isValidClass(this.__wbg_ptr, ptr0, len0);
+      return ret !== 0;
     }
-    get ontologyproperty() {
-      const ret = wasm.exampleedgewrapper_get_ontologyproperty(this.__wbg_ptr);
-      return ret;
-    }
-    constructor(json_data) {
-      const ret = wasm.exampleedgewrapper_new(json_data);
+    constructor(rdfs_xml) {
+      const ptr0 = passArrayJsValueToWasm0(rdfs_xml, wasm.__wbindgen_malloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.ontologyvalidator_new(ptr0, len0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
       this.__wbg_ptr = ret[0] >>> 0;
-      ExampleEdgeWrapperFinalization.register(this, this.__wbg_ptr, this);
+      OntologyValidatorFinalization.register(this, this.__wbg_ptr, this);
       return this;
     }
-    copy() {
-      const ret = wasm.exampleedgewrapper_copy(this.__wbg_ptr);
-      return ExampleEdgeWrapper.__wrap(ret);
-    }
-    toJSON() {
-      const ret = wasm.exampleedgewrapper_toJSON(this.__wbg_ptr);
-      return ret;
-    }
-    get name() {
-      const ret = wasm.exampleedgewrapper_get_name(this.__wbg_ptr);
-      return ret;
-    }
   }
-  if (Symbol.dispose) ExampleEdgeWrapper.prototype[Symbol.dispose] = ExampleEdgeWrapper.prototype.free;
-  const ExampleNodegroupWrapperFinalization = typeof FinalizationRegistry === "undefined" ? {
-    register: () => {
-    },
-    unregister: () => {
-    }
-  } : new FinalizationRegistry((ptr) => wasm.__wbg_examplenodegroupwrapper_free(ptr >>> 0, 1));
-  class ExampleNodegroupWrapper {
-    static __wrap(ptr) {
-      ptr = ptr >>> 0;
-      const obj = Object.create(ExampleNodegroupWrapper.prototype);
-      obj.__wbg_ptr = ptr;
-      ExampleNodegroupWrapperFinalization.register(obj, obj.__wbg_ptr, obj);
-      return obj;
-    }
-    __destroy_into_raw() {
-      const ptr = this.__wbg_ptr;
-      this.__wbg_ptr = 0;
-      ExampleNodegroupWrapperFinalization.unregister(this);
-      return ptr;
-    }
-    free() {
-      const ptr = this.__destroy_into_raw();
-      wasm.__wbg_examplenodegroupwrapper_free(ptr, 0);
-    }
-    get cardinality() {
-      const ret = wasm.examplenodegroupwrapper_get_cardinality(this.__wbg_ptr);
-      return ret;
-    }
-    get nodegroupid() {
-      const ret = wasm.examplenodegroupwrapper_get_nodegroupid(this.__wbg_ptr);
-      return ret;
-    }
-    set cardinality(value) {
-      wasm.examplenodegroupwrapper_set_cardinality(this.__wbg_ptr, value);
-    }
-    get parentnodegroup_id() {
-      const ret = wasm.examplenodegroupwrapper_get_parentnodegroup_id(this.__wbg_ptr);
-      return ret;
-    }
-    set parentnodegroup_id(value) {
-      wasm.examplenodegroupwrapper_set_parentnodegroup_id(this.__wbg_ptr, value);
-    }
-    constructor(json_data) {
-      const ret = wasm.examplenodegroupwrapper_new(json_data);
-      if (ret[2]) {
-        throw takeFromExternrefTable0(ret[1]);
-      }
-      this.__wbg_ptr = ret[0] >>> 0;
-      ExampleNodegroupWrapperFinalization.register(this, this.__wbg_ptr, this);
-      return this;
-    }
-    copy() {
-      const ret = wasm.examplenodegroupwrapper_copy(this.__wbg_ptr);
-      return ExampleNodegroupWrapper.__wrap(ret);
-    }
-    toJSON() {
-      const ret = wasm.examplenodegroupwrapper_toJSON(this.__wbg_ptr);
-      return ret;
-    }
-  }
-  if (Symbol.dispose) ExampleNodegroupWrapper.prototype[Symbol.dispose] = ExampleNodegroupWrapper.prototype.free;
+  if (Symbol.dispose) OntologyValidator.prototype[Symbol.dispose] = OntologyValidator.prototype.free;
   const PseudoListFinalization = typeof FinalizationRegistry === "undefined" ? {
     register: () => {
     },
@@ -1976,6 +2446,18 @@ ${val.stack}`;
       var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
       wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
       return v1;
+    }
+    matchingEntries(parent_tile_id, nodegroup_id, parent_nodegroup_id) {
+      var ptr0 = isLikeNone(parent_tile_id) ? 0 : passStringToWasm0(parent_tile_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      var ptr1 = isLikeNone(nodegroup_id) ? 0 : passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len1 = WASM_VECTOR_LEN;
+      var ptr2 = isLikeNone(parent_nodegroup_id) ? 0 : passStringToWasm0(parent_nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len2 = WASM_VECTOR_LEN;
+      const ret = wasm.pseudolist_matchingEntries(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+      var v42 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+      wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+      return v42;
     }
     getValue(value_index) {
       const ret = wasm.pseudolist_getValue(this.__wbg_ptr, value_index);
@@ -2857,6 +3339,18 @@ ${val.stack}`;
       const ret = wasm.staticgraph_get_version(this.__wbg_ptr);
       return ret;
     }
+    get graphId() {
+      let deferred1_0;
+      let deferred1_1;
+      try {
+        const ret = wasm.staticgraph_graph_id_js(this.__wbg_ptr);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+      } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+      }
+    }
     get subtitle() {
       const ret = wasm.staticgraph_get_subtitle(this.__wbg_ptr);
       return ret;
@@ -2872,11 +3366,6 @@ ${val.stack}`;
     get nodegroups() {
       const ret = wasm.staticgraph_get_nodegroups(this.__wbg_ptr);
       return ret;
-    }
-    pushNodegroup(nodegroup) {
-      _assertClass(nodegroup, StaticNodegroup$1);
-      var ptr0 = nodegroup.__destroy_into_raw();
-      wasm.staticgraph_pushNodegroup(this.__wbg_ptr, ptr0);
     }
     set nodegroups(value) {
       wasm.staticgraph_set_nodegroups(this.__wbg_ptr, value);
@@ -2911,8 +3400,8 @@ ${val.stack}`;
       return ret;
     }
     getNodeById(id) {
-      var ptr0 = isLikeNone(id) ? 0 : passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticgraph_getNodeById(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -2925,8 +3414,8 @@ ${val.stack}`;
       return ret;
     }
     getNodeByAlias(alias) {
-      var ptr0 = isLikeNone(alias) ? 0 : passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticgraph_getNodeByAlias(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -2943,11 +3432,6 @@ ${val.stack}`;
       if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
       }
-    }
-    pushCardXNodeXWidget(cxnxw) {
-      _assertClass(cxnxw, StaticCardsXNodesXWidgets$1);
-      var ptr0 = cxnxw.__destroy_into_raw();
-      wasm.staticgraph_pushCardXNodeXWidget(this.__wbg_ptr, ptr0);
     }
     get cards_x_nodes_x_widgets() {
       const ret = wasm.staticgraph_get_cards_x_nodes_x_widgets(this.__wbg_ptr);
@@ -2993,6 +3477,9 @@ ${val.stack}`;
       const ret = wasm.staticgraph_get_slug(this.__wbg_ptr);
       return ret;
     }
+    register() {
+      wasm.staticgraph_register(this.__wbg_ptr);
+    }
     get cards() {
       const ret = wasm.staticgraph_get_cards(this.__wbg_ptr);
       return ret;
@@ -3008,21 +3495,6 @@ ${val.stack}`;
     get nodes() {
       const ret = wasm.staticgraph_get_nodes(this.__wbg_ptr);
       return ret;
-    }
-    pushCard(card) {
-      _assertClass(card, StaticCard$1);
-      var ptr0 = card.__destroy_into_raw();
-      wasm.staticgraph_pushCard(this.__wbg_ptr, ptr0);
-    }
-    pushEdge(edge) {
-      _assertClass(edge, StaticEdge$1);
-      var ptr0 = edge.__destroy_into_raw();
-      wasm.staticgraph_pushEdge(this.__wbg_ptr, ptr0);
-    }
-    pushNode(node) {
-      _assertClass(node, StaticNode$1);
-      var ptr0 = node.__destroy_into_raw();
-      wasm.staticgraph_pushNode(this.__wbg_ptr, ptr0);
     }
     set cards(value) {
       wasm.staticgraph_set_cards(this.__wbg_ptr, value);
@@ -3406,8 +3878,23 @@ ${val.stack}`;
       wasm.staticnode_set_sortorder(this.__wbg_ptr, isLikeNone(value) ? 4294967297 : value >> 0);
     }
     static compare(node_a, node_b) {
-      const ret = wasm.staticnode_compare(node_a, node_b);
-      return ret;
+      let deferred2_0;
+      let deferred2_1;
+      try {
+        const ret = wasm.staticnode_compare(node_a, node_b);
+        var ptr1 = ret[0];
+        var len1 = ret[1];
+        if (ret[3]) {
+          ptr1 = 0;
+          len1 = 0;
+          throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+      } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+      }
     }
     get exportable() {
       const ret = wasm.staticnode_get_exportable(this.__wbg_ptr);
@@ -4056,8 +4543,8 @@ ${val.stack}`;
       wasm.__wbg_staticresourceregistry_free(ptr, 0);
     }
     getSummary(resource_id) {
-      var ptr0 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_getSummary(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -4068,8 +4555,8 @@ ${val.stack}`;
       return v1;
     }
     getGraphId(resource_id) {
-      var ptr0 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_getGraphId(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -4103,11 +4590,12 @@ ${val.stack}`;
       const len0 = WASM_VECTOR_LEN;
       wasm.staticresourceregistry_mergeFromResources(this.__wbg_ptr, ptr0, len0, isLikeNone(store_full) ? 16777215 : store_full ? 1 : 0, isLikeNone(include_caches) ? 16777215 : include_caches ? 1 : 0);
     }
-    getNodeValuesIndex(graph, node_identifier) {
-      _assertClass(graph, StaticGraph$1);
-      const ptr0 = passStringToWasm0(node_identifier, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    getNodeValuesIndex(graph_id, node_identifier) {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.staticresourceregistry_getNodeValuesIndex(this.__wbg_ptr, graph.__wbg_ptr, ptr0, len0);
+      const ptr1 = passStringToWasm0(node_identifier, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.staticresourceregistry_getNodeValuesIndex(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
@@ -4121,9 +4609,17 @@ ${val.stack}`;
       return takeFromExternrefTable0(ret[0]);
     }
     getAllFullForGraph(graph_id) {
-      var ptr0 = isLikeNone(graph_id) ? 0 : passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_getAllFullForGraph(this.__wbg_ptr, ptr0, len0);
+      var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+      wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+      return v2;
+    }
+    getFullIdsForGraph(graph_id) {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.staticresourceregistry_getFullIdsForGraph(this.__wbg_ptr, ptr0, len0);
       var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
       wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
       return v2;
@@ -4132,6 +4628,23 @@ ${val.stack}`;
       const ptr0 = passStringToWasm0(target_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_markAggregatePending(this.__wbg_ptr, ptr0, len0, count);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
+    getFilteredTileValues(graph_id, filter_node, filter_values, extract_node, flatten_localized, required_scope) {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(filter_node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ptr2 = passArrayJsValueToWasm0(filter_values, wasm.__wbindgen_malloc);
+      const len2 = WASM_VECTOR_LEN;
+      const ptr3 = passStringToWasm0(extract_node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len3 = WASM_VECTOR_LEN;
+      var ptr4 = isLikeNone(required_scope) ? 0 : passStringToWasm0(required_scope, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len4 = WASM_VECTOR_LEN;
+      const ret = wasm.staticresourceregistry_getFilteredTileValues(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(flatten_localized) ? 16777215 : flatten_localized ? 1 : 0, ptr4, len4);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
@@ -4165,21 +4678,23 @@ ${val.stack}`;
         throw takeFromExternrefTable0(ret[0]);
       }
     }
-    populateCachesFromJson(resources_json, graph, enrich_relationships, strict, recompute_descriptors) {
+    populateCachesFromJson(resources_json, graph_id, enrich_relationships, strict, recompute_descriptors) {
       const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
-      _assertClass(graph, StaticGraph$1);
-      const ret = wasm.staticresourceregistry_populateCachesFromJson(this.__wbg_ptr, ptr0, len0, graph.__wbg_ptr, isLikeNone(enrich_relationships) ? 16777215 : enrich_relationships ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0, isLikeNone(recompute_descriptors) ? 16777215 : recompute_descriptors ? 1 : 0);
+      const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.staticresourceregistry_populateCachesFromJson(this.__wbg_ptr, ptr0, len0, ptr1, len1, isLikeNone(enrich_relationships) ? 16777215 : enrich_relationships ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0, isLikeNone(recompute_descriptors) ? 16777215 : recompute_descriptors ? 1 : 0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
       return takeFromExternrefTable0(ret[0]);
     }
-    getValueToResourcesIndex(graph, node_identifier, flatten_localized) {
-      _assertClass(graph, StaticGraph$1);
-      const ptr0 = passStringToWasm0(node_identifier, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    getValueToResourcesIndex(graph_id, node_identifier, flatten_localized) {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.staticresourceregistry_getValueToResourcesIndex(this.__wbg_ptr, graph.__wbg_ptr, ptr0, len0, isLikeNone(flatten_localized) ? 16777215 : flatten_localized ? 1 : 0);
+      const ptr1 = passStringToWasm0(node_identifier, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.staticresourceregistry_getValueToResourcesIndex(this.__wbg_ptr, ptr0, len0, ptr1, len1, isLikeNone(flatten_localized) ? 16777215 : flatten_localized ? 1 : 0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
@@ -4209,20 +4724,20 @@ ${val.stack}`;
       return ret >>> 0;
     }
     contains(resource_id) {
-      var ptr0 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_contains(this.__wbg_ptr, ptr0, len0);
       return ret !== 0;
     }
     getFull(resource_id) {
-      var ptr0 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_getFull(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
     hasFull(resource_id) {
-      var ptr0 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.staticresourceregistry_hasFull(this.__wbg_ptr, ptr0, len0);
       return ret !== 0;
     }
@@ -4564,8 +5079,8 @@ ${val.stack}`;
       const ret = wasm.wasmresourceinstancewrapper_tilesLoaded(this.__wbg_ptr);
       return ret !== 0;
     }
-    loadTiles(tiles_js) {
-      const ret = wasm.wasmresourceinstancewrapper_loadTiles(this.__wbg_ptr, tiles_js);
+    loadTiles(tiles, assume_tiles_comprehensive_for_nodegroup) {
+      const ret = wasm.wasmresourceinstancewrapper_loadTiles(this.__wbg_ptr, tiles, isLikeNone(assume_tiles_comprehensive_for_nodegroup) ? 16777215 : assume_tiles_comprehensive_for_nodegroup ? 1 : 0);
       if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
       }
@@ -4591,14 +5106,14 @@ ${val.stack}`;
       }
       return takeFromExternrefTable0(ret[0]);
     }
-    appendTiles(tiles_js) {
-      const ret = wasm.wasmresourceinstancewrapper_appendTiles(this.__wbg_ptr, tiles_js);
+    appendTiles(tiles, assume_tiles_comprehensive_for_nodegroup) {
+      const ret = wasm.wasmresourceinstancewrapper_appendTiles(this.__wbg_ptr, tiles, isLikeNone(assume_tiles_comprehensive_for_nodegroup) ? 16777215 : assume_tiles_comprehensive_for_nodegroup ? 1 : 0);
       if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
       }
     }
     getDescriptors(recompute) {
-      const ret = wasm.wasmresourceinstancewrapper_getDescriptors(this.__wbg_ptr, recompute);
+      const ret = wasm.wasmresourceinstancewrapper_getDescriptors(this.__wbg_ptr, isLikeNone(recompute) ? 16777215 : recompute ? 1 : 0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
@@ -4659,8 +5174,8 @@ ${val.stack}`;
       }
     }
     getCachedPseudo(alias) {
-      var ptr0 = isLikeNone(alias) ? 0 : passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourceinstancewrapper_getCachedPseudo(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -4687,8 +5202,8 @@ ${val.stack}`;
       return PseudoList$1.__wrap(ret[0]);
     }
     isNodegroupLoaded(nodegroup_id) {
-      var ptr0 = isLikeNone(nodegroup_id) ? 0 : passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourceinstancewrapper_isNodegroupLoaded(this.__wbg_ptr, ptr0, len0);
       return ret !== 0;
     }
@@ -4756,10 +5271,10 @@ ${val.stack}`;
       }
       return takeFromExternrefTable0(ret[0]);
     }
-    appendFetchedTiles(tiles_js, nodegroup_id) {
+    appendFetchedTiles(tiles, nodegroup_id) {
       var ptr0 = isLikeNone(nodegroup_id) ? 0 : passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       var len0 = WASM_VECTOR_LEN;
-      const ret = wasm.wasmresourceinstancewrapper_appendFetchedTiles(this.__wbg_ptr, tiles_js, ptr0, len0);
+      const ret = wasm.wasmresourceinstancewrapper_appendFetchedTiles(this.__wbg_ptr, tiles, ptr0, len0);
       if (ret[1]) {
         throw takeFromExternrefTable0(ret[0]);
       }
@@ -4849,8 +5364,8 @@ ${val.stack}`;
       }
     }
     getTile(tile_id) {
-      var ptr0 = isLikeNone(tile_id) ? 0 : passStringToWasm0(tile_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(tile_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourceinstancewrapper_getTile(this.__wbg_ptr, ptr0, len0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -4921,8 +5436,8 @@ ${val.stack}`;
       return ret;
     }
     getChildNodes(node_id) {
-      var ptr0 = isLikeNone(node_id) ? 0 : passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_getChildNodes(this.__wbg_ptr, ptr0, len0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -4945,8 +5460,8 @@ ${val.stack}`;
       wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
       return v1;
     }
-    createPseudoNode(child_node) {
-      var ptr0 = isLikeNone(child_node) ? 0 : passStringToWasm0(child_node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    createPseudoNode(alias) {
+      var ptr0 = isLikeNone(alias) ? 0 : passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       var len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_createPseudoNode(this.__wbg_ptr, ptr0, len0);
       if (ret[2]) {
@@ -4958,8 +5473,8 @@ ${val.stack}`;
       let deferred3_0;
       let deferred3_1;
       try {
-        var ptr0 = isLikeNone(nodegroup_id) ? 0 : passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        var len0 = WASM_VECTOR_LEN;
+        const ptr0 = passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
         const ret = wasm.wasmresourcemodelwrapper_getNodegroupName(this.__wbg_ptr, ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
@@ -4980,14 +5495,14 @@ ${val.stack}`;
       return ret;
     }
     static isModelRegistered(graph_id) {
-      var ptr0 = isLikeNone(graph_id) ? 0 : passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_isModelRegistered(ptr0, len0);
       return ret !== 0;
     }
     static getModelByGraphId(graph_id) {
-      var ptr0 = isLikeNone(graph_id) ? 0 : passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_getModelByGraphId(ptr0, len0);
       return ret;
     }
@@ -4999,8 +5514,8 @@ ${val.stack}`;
       return takeFromExternrefTable0(ret[0]);
     }
     getChildNodeAliases(node_id) {
-      var ptr0 = isLikeNone(node_id) ? 0 : passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_getChildNodeAliases(this.__wbg_ptr, ptr0, len0);
       if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
@@ -5013,8 +5528,8 @@ ${val.stack}`;
       let deferred3_0;
       let deferred3_1;
       try {
-        var ptr0 = isLikeNone(alias) ? 0 : passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        var len0 = WASM_VECTOR_LEN;
+        const ptr0 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
         const ret = wasm.wasmresourcemodelwrapper_getNodeIdFromAlias(this.__wbg_ptr, ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
@@ -5030,23 +5545,18 @@ ${val.stack}`;
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
       }
     }
-    isNodegroupPermitted(nodegroup_id, _tile) {
+    isNodegroupPermitted(nodegroup_id) {
       const ptr0 = passStringToWasm0(nodegroup_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
-      let ptr1 = 0;
-      if (!isLikeNone(_tile)) {
-        _assertClass(_tile, StaticTile$1);
-        ptr1 = _tile.__destroy_into_raw();
-      }
-      const ret = wasm.wasmresourcemodelwrapper_isNodegroupPermitted(this.__wbg_ptr, ptr0, len0, ptr1);
+      const ret = wasm.wasmresourcemodelwrapper_isNodegroupPermitted(this.__wbg_ptr, ptr0, len0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
       return ret[0] !== 0;
     }
     getNodeObjectFromId(id) {
-      var ptr0 = isLikeNone(id) ? 0 : passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_getNodeObjectFromId(this.__wbg_ptr, ptr0, len0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -5057,11 +5567,11 @@ ${val.stack}`;
       const ret = wasm.wasmresourcemodelwrapper_get_nodes_by_alias_prop(this.__wbg_ptr);
       return ret;
     }
-    createPseudoNodeChild(child_node, parent_pseudo) {
-      const ptr0 = passStringToWasm0(child_node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    createPseudoNodeChild(child, parent) {
+      const ptr0 = passStringToWasm0(child, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
-      _assertClass(parent_pseudo, PseudoNode);
-      const ret = wasm.wasmresourcemodelwrapper_createPseudoNodeChild(this.__wbg_ptr, ptr0, len0, parent_pseudo.__wbg_ptr);
+      _assertClass(parent, PseudoNode);
+      const ret = wasm.wasmresourcemodelwrapper_createPseudoNodeChild(this.__wbg_ptr, ptr0, len0, parent.__wbg_ptr);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
@@ -5088,8 +5598,8 @@ ${val.stack}`;
       return takeFromExternrefTable0(ret[0]);
     }
     getNodeObjectFromAlias(alias) {
-      var ptr0 = isLikeNone(alias) ? 0 : passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmresourcemodelwrapper_getNodeObjectFromAlias(this.__wbg_ptr, ptr0, len0);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -5106,6 +5616,25 @@ ${val.stack}`;
       this.__wbg_ptr = ret >>> 0;
       WASMResourceModelWrapperFinalization.register(this, this.__wbg_ptr, this);
       return this;
+    }
+    asTree() {
+      const ret = wasm.wasmresourcemodelwrapper_asTree(this.__wbg_ptr);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
+    get modelId() {
+      let deferred1_0;
+      let deferred1_1;
+      try {
+        const ret = wasm.wasmresourcemodelwrapper_modelId(this.__wbg_ptr);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+      } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+      }
     }
     getEdges() {
       const ret = wasm.wasmresourcemodelwrapper_getEdges(this.__wbg_ptr);
@@ -5210,58 +5739,6 @@ ${val.stack}`;
     }
   }
   if (Symbol.dispose) WKRM.prototype[Symbol.dispose] = WKRM.prototype.free;
-  const WasmCoercionResultFinalization = typeof FinalizationRegistry === "undefined" ? {
-    register: () => {
-    },
-    unregister: () => {
-    }
-  } : new FinalizationRegistry((ptr) => wasm.__wbg_wasmcoercionresult_free(ptr >>> 0, 1));
-  class WasmCoercionResult {
-    static __wrap(ptr) {
-      ptr = ptr >>> 0;
-      const obj = Object.create(WasmCoercionResult.prototype);
-      obj.__wbg_ptr = ptr;
-      WasmCoercionResultFinalization.register(obj, obj.__wbg_ptr, obj);
-      return obj;
-    }
-    __destroy_into_raw() {
-      const ptr = this.__wbg_ptr;
-      this.__wbg_ptr = 0;
-      WasmCoercionResultFinalization.unregister(this);
-      return ptr;
-    }
-    free() {
-      const ptr = this.__destroy_into_raw();
-      wasm.__wbg_wasmcoercionresult_free(ptr, 0);
-    }
-    get displayValue() {
-      const ret = wasm.wasmcoercionresult_displayValue(this.__wbg_ptr);
-      return ret;
-    }
-    get error() {
-      const ret = wasm.wasmcoercionresult_error(this.__wbg_ptr);
-      return ret;
-    }
-    get isNull() {
-      const ret = wasm.wasmcoercionresult_isNull(this.__wbg_ptr);
-      return ret !== 0;
-    }
-    get isError() {
-      const ret = wasm.wasmcoercionresult_isError(this.__wbg_ptr);
-      return ret !== 0;
-    }
-    get warnings() {
-      const ret = wasm.wasmcoercionresult_warnings(this.__wbg_ptr);
-      var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
-      wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-      return v1;
-    }
-    get tileData() {
-      const ret = wasm.wasmcoercionresult_tileData(this.__wbg_ptr);
-      return ret;
-    }
-  }
-  if (Symbol.dispose) WasmCoercionResult.prototype[Symbol.dispose] = WasmCoercionResult.prototype.free;
   const WasmNodeConfigBooleanFinalization = typeof FinalizationRegistry === "undefined" ? {
     register: () => {
     },
@@ -5406,26 +5883,26 @@ ${val.stack}`;
       wasm.wasmnodeconfigmanager_fromGraph(this.__wbg_ptr, graph.__wbg_ptr);
     }
     getDomain(nodeid) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_getDomain(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
     hasConfig(nodeid) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_hasConfig(this.__wbg_ptr, ptr0, len0);
       return ret !== 0;
     }
     getBoolean(nodeid) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_getBoolean(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
     getConcept(nodeid) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_getConcept(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -5438,22 +5915,22 @@ ${val.stack}`;
       }
     }
     getConfigType(nodeid) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_getConfigType(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
     lookupDomainValue(nodeid, value_id) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(value_id) ? 0 : passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_lookupDomainValue(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       return ret;
     }
     getExtensionConfig(nodeid) {
-      var ptr0 = isLikeNone(nodeid) ? 0 : passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(nodeid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmnodeconfigmanager_getExtensionConfig(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -5472,39 +5949,6 @@ ${val.stack}`;
     }
   }
   if (Symbol.dispose) WasmNodeConfigManager.prototype[Symbol.dispose] = WasmNodeConfigManager.prototype.free;
-  const WasmNodegroupResultFinalization = typeof FinalizationRegistry === "undefined" ? {
-    register: () => {
-    },
-    unregister: () => {
-    }
-  } : new FinalizationRegistry((ptr) => wasm.__wbg_wasmnodegroupresult_free(ptr >>> 0, 1));
-  class WasmNodegroupResult {
-    __destroy_into_raw() {
-      const ptr = this.__wbg_ptr;
-      this.__wbg_ptr = 0;
-      WasmNodegroupResultFinalization.unregister(this);
-      return ptr;
-    }
-    free() {
-      const ptr = this.__destroy_into_raw();
-      wasm.__wbg_wasmnodegroupresult_free(ptr, 0);
-    }
-    get valueCount() {
-      const ret = wasm.wasmnodegroupresult_valueCount(this.__wbg_ptr);
-      return ret >>> 0;
-    }
-    get impliedNodegroups() {
-      const ret = wasm.wasmnodegroupresult_impliedNodegroups(this.__wbg_ptr);
-      var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
-      wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-      return v1;
-    }
-    getValue(index2) {
-      const ret = wasm.wasmnodegroupresult_getValue(this.__wbg_ptr, index2);
-      return ret;
-    }
-  }
-  if (Symbol.dispose) WasmNodegroupResult.prototype[Symbol.dispose] = WasmNodegroupResult.prototype.free;
   const WasmPopulateResultFinalization = typeof FinalizationRegistry === "undefined" ? {
     register: () => {
     },
@@ -5548,8 +5992,8 @@ ${val.stack}`;
       return ret;
     }
     getValue(alias) {
-      var ptr0 = isLikeNone(alias) ? 0 : passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmpopulateresult_getValue(this.__wbg_ptr, ptr0, len0);
       return ret;
     }
@@ -5562,6 +6006,13 @@ ${val.stack}`;
     }
   } : new FinalizationRegistry((ptr) => wasm.__wbg_wasmrdmcache_free(ptr >>> 0, 1));
   class WasmRdmCache {
+    static __wrap(ptr) {
+      ptr = ptr >>> 0;
+      const obj = Object.create(WasmRdmCache.prototype);
+      obj.__wbg_ptr = ptr;
+      WasmRdmCacheFinalization.register(obj, obj.__wbg_ptr, obj);
+      return obj;
+    }
     __destroy_into_raw() {
       const ptr = this.__wbg_ptr;
       this.__wbg_ptr = 0;
@@ -5572,21 +6023,32 @@ ${val.stack}`;
       const ptr = this.__destroy_into_raw();
       wasm.__wbg_wasmrdmcache_free(ptr, 0);
     }
-    lookupLabel(collection_id, concept_id, language) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(concept_id) ? 0 : passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    searchAll(query, language) {
+      const ptr0 = passStringToWasm0(query, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      var ptr1 = isLikeNone(language) ? 0 : passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       var len1 = WASM_VECTOR_LEN;
-      var ptr2 = isLikeNone(language) ? 0 : passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len2 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_searchAll(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
+    lookupLabel(collection_id, concept_id, language) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len2 = WASM_VECTOR_LEN;
       const ret = wasm.wasmrdmcache_lookupLabel(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
       return ret;
     }
     lookupValue(collection_id, value_id) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(value_id) ? 0 : passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
       const ret = wasm.wasmrdmcache_lookupValue(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
@@ -5594,45 +6056,94 @@ ${val.stack}`;
       return takeFromExternrefTable0(ret[0]);
     }
     getParentId(collection_id, concept_id) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(concept_id) ? 0 : passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
       const ret = wasm.wasmrdmcache_getParentId(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       return ret;
     }
+    treeToTiles(tree_json, graph_id, resource_id, id_key, from_camel, strict, random_ids, scopes, tile_namespace) {
+      const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      var ptr2 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len2 = WASM_VECTOR_LEN;
+      var ptr3 = isLikeNone(id_key) ? 0 : passStringToWasm0(id_key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len3 = WASM_VECTOR_LEN;
+      var ptr4 = isLikeNone(scopes) ? 0 : passStringToWasm0(scopes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len4 = WASM_VECTOR_LEN;
+      var ptr5 = isLikeNone(tile_namespace) ? 0 : passStringToWasm0(tile_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len5 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_treeToTiles(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(from_camel) ? 16777215 : from_camel ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0, isLikeNone(random_ids) ? 16777215 : random_ids ? 1 : 0, ptr4, len4, ptr5, len5);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
+    addCollection(collection) {
+      const ret = wasm.wasmrdmcache_addCollection(this.__wbg_ptr, collection);
+      if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+      }
+    }
+    getCollection(collection_id) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_getCollection(this.__wbg_ptr, ptr0, len0);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
     hasCollection(collection_id) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
       const ret = wasm.wasmrdmcache_hasCollection(this.__wbg_ptr, ptr0, len0);
       return ret !== 0;
     }
     lookupConcept(collection_id, concept_id) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(concept_id) ? 0 : passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
       const ret = wasm.wasmrdmcache_lookupConcept(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
       return takeFromExternrefTable0(ret[0]);
     }
-    resolveLabels(tree_json, alias_to_collection, strict) {
-      const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    validateValue(collection_id, value_id) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.wasmrdmcache_resolveLabels(this.__wbg_ptr, ptr0, len0, alias_to_collection, strict);
+      const ptr1 = passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_validateValue(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+      return ret !== 0;
+    }
+    lookupByLabel(collection_id, label) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(label, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_lookupByLabel(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
       }
       return takeFromExternrefTable0(ret[0]);
     }
-    validateValue(collection_id, value_id) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(value_id) ? 0 : passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
-      const ret = wasm.wasmrdmcache_validateValue(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    clearCollection(collection_id) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      wasm.wasmrdmcache_clearCollection(this.__wbg_ptr, ptr0, len0);
+    }
+    validateConcept(collection_id, concept_id) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(concept_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_validateConcept(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       return ret !== 0;
     }
     removeCollection(collection_id) {
@@ -5641,11 +6152,75 @@ ${val.stack}`;
       const ret = wasm.wasmrdmcache_removeCollection(this.__wbg_ptr, ptr0, len0);
       return ret !== 0;
     }
+    updateCollection(collection_id, labels) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_updateCollection(this.__wbg_ptr, ptr0, len0, labels);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return ret[0] >>> 0;
+    }
     getCollectionIds() {
       const ret = wasm.wasmrdmcache_getCollectionIds(this.__wbg_ptr);
       var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
       wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
       return v1;
+    }
+    loadFromSkosJson(json_str) {
+      const ptr0 = passStringToWasm0(json_str, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_loadFromSkosJson(this.__wbg_ptr, ptr0, len0);
+      if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+      }
+    }
+    lookupAllByLabel(collection_id, label) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(label, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_lookupAllByLabel(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
+    batchTreesToTiles(trees_json, graph_id, id_keys, from_camel, strict, random_ids, resolve_markers, scopes, skip_extensions, tile_namespace) {
+      const ptr0 = passStringToWasm0(trees_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      var ptr2 = isLikeNone(id_keys) ? 0 : passArrayJsValueToWasm0(id_keys, wasm.__wbindgen_malloc);
+      var len2 = WASM_VECTOR_LEN;
+      var ptr3 = isLikeNone(scopes) ? 0 : passStringToWasm0(scopes, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len3 = WASM_VECTOR_LEN;
+      var ptr4 = isLikeNone(tile_namespace) ? 0 : passStringToWasm0(tile_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len4 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_batchTreesToTiles(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(from_camel) ? 16777215 : from_camel ? 1 : 0, isLikeNone(strict) ? 16777215 : strict ? 1 : 0, isLikeNone(random_ids) ? 16777215 : random_ids ? 1 : 0, isLikeNone(resolve_markers) ? 16777215 : resolve_markers ? 1 : 0, ptr3, len3, isLikeNone(skip_extensions) ? 16777215 : skip_extensions ? 1 : 0, ptr4, len4);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
+    loadCollectionJson(json_str) {
+      const ptr0 = passStringToWasm0(json_str, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_loadCollectionJson(this.__wbg_ptr, ptr0, len0);
+      if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+      }
+    }
+    validateConceptValues(resources_json, graph_id) {
+      const ptr0 = passStringToWasm0(resources_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_validateConceptValues(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
     }
     addCollectionFromJson(collection_id, concepts_json) {
       const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -5658,12 +6233,21 @@ ${val.stack}`;
       }
     }
     getConceptIdForValue(collection_id, value_id) {
-      var ptr0 = isLikeNone(collection_id) ? 0 : passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(value_id) ? 0 : passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(value_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
       const ret = wasm.wasmrdmcache_getConceptIdForValue(this.__wbg_ptr, ptr0, len0, ptr1, len1);
       return ret;
+    }
+    updateCollectionNested(collection_id, structure) {
+      const ptr0 = passStringToWasm0(collection_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.wasmrdmcache_updateCollectionNested(this.__wbg_ptr, ptr0, len0, structure);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return ret[0] >>> 0;
     }
     addCollectionsFromSkosXml(xml_content, base_uri) {
       const ptr0 = passStringToWasm0(xml_content, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -5786,6 +6370,13 @@ ${val.stack}`;
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
       }
     }
+    toJSON() {
+      const ret = wasm.wasmstaticdomainvalue_toJSON(this.__wbg_ptr);
+      if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+      }
+      return takeFromExternrefTable0(ret[0]);
+    }
     get selected() {
       const ret = wasm.wasmstaticdomainvalue_selected(this.__wbg_ptr);
       return ret !== 0;
@@ -5863,7 +6454,7 @@ ${val.stack}`;
         return ret;
       }, arguments);
     };
-    imports.wbg.__wbg_clearMarks_96653666ef4fdd76 = function(arg0, arg1) {
+    imports.wbg.__wbg_clearMarks_a3ec9b167d10ae7e = function(arg0, arg1) {
       performance.clearMarks(getStringFromWasm0(arg0, arg1));
     };
     imports.wbg.__wbg_crypto_574e78ad8b13b65f = function(arg0) {
@@ -5894,7 +6485,7 @@ ${val.stack}`;
           const a = state0.a;
           state0.a = 0;
           try {
-            return __wbg_adapter_774(a, state0.b, arg02, arg12);
+            return __wbg_adapter_802(a, state0.b, arg02, arg12);
           } finally {
             state0.a = a;
           }
@@ -5925,11 +6516,21 @@ ${val.stack}`;
         return ret;
       }, arguments);
     };
+    imports.wbg.__wbg_instanceof_Error_76149ae9b431750e = function(arg0) {
+      let result;
+      try {
+        result = arg0 instanceof Error;
+      } catch (_) {
+        result = false;
+      }
+      const ret = result;
+      return ret;
+    };
     imports.wbg.__wbg_isArray_030cce220591fb41 = function(arg0) {
       const ret = Array.isArray(arg0);
       return ret;
     };
-    imports.wbg.__wbg_jsontext_01bc11a5c7f6ae54 = function() {
+    imports.wbg.__wbg_jsontext_86110761c5754fae = function() {
       return handleError(function(arg0) {
         const ret = json_text(arg0);
         return ret;
@@ -5946,10 +6547,10 @@ ${val.stack}`;
     imports.wbg.__wbg_log_6c7b5f4f00b8ce3f = function(arg0) {
       console.log(arg0);
     };
-    imports.wbg.__wbg_mark_dea02931e619d774 = function(arg0, arg1) {
+    imports.wbg.__wbg_mark_8e43a1c6a4a496b1 = function(arg0, arg1) {
       performance.mark(getStringFromWasm0(arg0, arg1));
     };
-    imports.wbg.__wbg_measure_923c1d1ec49247b2 = function(arg0, arg1, arg2) {
+    imports.wbg.__wbg_measure_b57a500804a742c8 = function(arg0, arg1, arg2) {
       performance.measure(getStringFromWasm0(arg0, arg1), arg2);
     };
     imports.wbg.__wbg_message_125a1b2998b3552a = function(arg0) {
@@ -5988,7 +6589,7 @@ ${val.stack}`;
       const ret = arg0.node;
       return ret;
     };
-    imports.wbg.__wbg_now_e9d9c944da8042a9 = function() {
+    imports.wbg.__wbg_now_6267612c06d405c0 = function() {
       const ret = performance.now();
       return ret;
     };
@@ -6148,6 +6749,10 @@ ${val.stack}`;
       const ret = WasmNodeConfigDomain.__wrap(arg0);
       return ret;
     };
+    imports.wbg.__wbg_wasmrdmcache_new = function(arg0) {
+      const ret = WasmRdmCache.__wrap(arg0);
+      return ret;
+    };
     imports.wbg.__wbg_wasmresourcemodelwrapper_new = function(arg0) {
       const ret = WASMResourceModelWrapper.__wrap(arg0);
       return ret;
@@ -6223,6 +6828,10 @@ ${val.stack}`;
       const ret = getStringFromWasm0(arg0, arg1);
       return ret;
     };
+    imports.wbg.__wbindgen_cast_435c22a251ba55b0 = function(arg0, arg1) {
+      const ret = makeClosure(arg0, arg1, 15, __wbg_adapter_13);
+      return ret;
+    };
     imports.wbg.__wbindgen_cast_4625c577ab2ec9ee = function(arg0) {
       const ret = BigInt.asUintN(64, arg0);
       return ret;
@@ -6235,12 +6844,12 @@ ${val.stack}`;
       const ret = getArrayU8FromWasm0(arg0, arg1);
       return ret;
     };
-    imports.wbg.__wbindgen_cast_d6cd19b81560fd6e = function(arg0) {
-      const ret = arg0;
+    imports.wbg.__wbindgen_cast_d15978392b52a34a = function(arg0, arg1) {
+      const ret = makeMutClosure(arg0, arg1, 15, __wbg_adapter_10);
       return ret;
     };
-    imports.wbg.__wbindgen_cast_d9104709535ca0c2 = function(arg0, arg1) {
-      const ret = makeClosure(arg0, arg1, 18, __wbg_adapter_10);
+    imports.wbg.__wbindgen_cast_d6cd19b81560fd6e = function(arg0) {
+      const ret = arg0;
       return ret;
     };
     imports.wbg.__wbindgen_init_externref_table = function() {
@@ -6299,8 +6908,7 @@ ${val.stack}`;
   }
   const wasmPkg = Object.freeze(Object.defineProperty({
     __proto__: null,
-    ExampleEdgeWrapper,
-    ExampleNodegroupWrapper,
+    OntologyValidator,
     PseudoList: PseudoList$1,
     PseudoNode,
     PseudoValue: PseudoValue$1,
@@ -6325,53 +6933,51 @@ ${val.stack}`;
     WASMResourceInstanceWrapper,
     WASMResourceModelWrapper,
     WKRM,
-    WasmCoercionResult,
     WasmNodeConfigBoolean,
     WasmNodeConfigConcept,
     WasmNodeConfigDomain,
     WasmNodeConfigManager,
-    WasmNodegroupResult,
     WasmPopulateResult,
     WasmRdmCache,
     WasmSpan,
     WasmStaticDomainValue,
     addCollectionToGlobalRdmCache,
+    addToGlobalRdmCacheFromSkosJson,
     addToGlobalRdmCacheFromSkosXml,
+    addedNodeId,
     applyMutationsCreate,
     applyMutationsFromJson,
     applyMutationsWithExtensions,
+    applyMutationsWithOntology,
+    applyTileTransform,
     batchMergeResources,
     batchTilesToTrees,
     batchTreesToTiles,
     buildAliasToCollectionMap,
+    buildGraphFromCsv,
+    buildGraphFromCsvWithOntology,
+    buildGraphFromInstructions,
     buildGraphFromModelCsvs: buildGraphFromModelCsvs$1,
     buildPrebuildExport,
     buildResourcesFromBusinessCsv: buildResourcesFromBusinessCsv$1,
+    buildTreeFromTiles,
     cardsToTree,
     clearGlobalRdmCache,
     clearRdmNamespace,
     clearRscvTimings,
-    coerceBoolean,
-    coerceConceptList,
-    coerceConceptValue,
-    coerceDate,
-    coerceDomainValue,
-    coerceDomainValueList,
-    coerceEdtf,
-    coerceGeoJson,
-    coerceNonLocalizedString,
-    coerceNumber,
-    coerceResourceInstance,
-    coerceResourceInstanceList,
-    coerceString,
-    coerceUrl,
-    coerceValue,
     collectionToSkosXml,
     collectionsToSkosXml,
+    composeCollectionsFromCsvInGlobalRdmCache,
+    composeCollectionsInGlobalRdmCache,
     composeResourceLayers: composeResourceLayers$1,
     default: __wbg_init,
+    describeField,
+    describeFieldGroup,
     exportAllGraphs,
     exportGraphs,
+    extensionCoerce,
+    extensionRenderDisplay,
+    extensionResolveMarkers,
     findNeededCollections,
     foldMayMatch,
     generateCollectionUuid,
@@ -6381,6 +6987,9 @@ ${val.stack}`;
     getCurrentLanguage: getCurrentLanguage$1,
     getDefaultConfigKeys,
     getDefaultResolvableDatatypes,
+    getGlobalRdmCache,
+    getGraphJson,
+    getGraphSchema,
     getMutationSchema,
     getRdmNamespace,
     getRdmNamespaceRaw,
@@ -6388,41 +6997,66 @@ ${val.stack}`;
     getRegisteredExtensionMutations,
     getRegisteredGraphIds,
     getRscvTimings,
+    getWidgetForDatatype,
+    globalRdmConceptPrefLabel,
     globalRdmGetCollectionIds,
     globalRdmGetParentId,
     globalRdmHasCollection,
     globalRdmLookupLabel,
+    globalRdmLookupValue,
+    graftedId,
     hasDeriveProvider,
+    hasDisplayRenderer,
     hasExtensionHandler,
     hasExtensionMutation,
     hasGlobalRdmCache,
     hasRdmNamespace,
     initSync,
+    isListDatatype,
     isValidUuid,
     labelsToDeterministicString,
+    listDatatypes,
     main,
     mergeResources,
     newWASMResourceInstanceWrapperForModel,
     newWASMResourceInstanceWrapperForResource,
+    nodeDefinition,
+    nodeDefinitionFingerprint,
+    orphanedTiles,
     parseRdmNamespace,
     parseSkosXml,
     parseSkosXmlToCollection,
+    planRealignment,
+    planRealignmentWithOntology,
     printRscvTimings,
+    proposeConceptMap,
+    quantizeEdtf,
     registerDeriveProvider,
     registerExtensionHandler,
     registerExtensionMutation,
+    registerGraph,
+    registerListDatatype,
+    registerWidget,
+    registerWidgetForDatatype,
+    registeredWidgets,
     removeFromGlobalRdmCache,
-    resolveLabelsWithLookup,
+    renderMarkdownFragment,
     resourceLifecycleState: resourceLifecycleState$1,
     setCurrentLanguage: setCurrentLanguage$1,
+    setDescriptorTemplate,
     setGlobalRdmCache,
     setRdmNamespace,
     tilesToTree,
     transitionResourceLifecycle: transitionResourceLifecycle$1,
     treeToTiles,
+    undecidedValues,
     unregisterExtensionHandler,
     unregisterExtensionMutation,
-    validateModelCsvs: validateModelCsvs$1
+    updateCollectionInGlobalRdmCache,
+    updateCollectionNestedInGlobalRdmCache,
+    validateConceptValues,
+    validateModelCsvs: validateModelCsvs$1,
+    widgetMappings
   }, Symbol.toStringTag, {
     value: "Module"
   }));
@@ -6440,7 +7074,7 @@ ${val.stack}`;
   const StaticGraphMeta = _proxyClass(StaticGraphMeta$1, (d) => createWasmType("StaticGraphMeta", d));
   const StaticNode = _proxyClass(StaticNode$1, createStaticNode);
   const StaticEdge = _proxyClass(StaticEdge$1, (d) => createWasmType("StaticEdge", d));
-  const StaticTile = _proxyClass(StaticTile$1, (d) => createWasmType("StaticTile", d));
+  const StaticTile = _proxyClass(StaticTile$1, (d) => createStaticTile(d));
   const StaticResource = _proxyClass(StaticResource$1, (d) => createWasmType("StaticResource", d));
   const StaticNodegroup = _proxyClass(StaticNodegroup$1, (d) => createWasmType("StaticNodegroup", d));
   const StaticCard = _proxyClass(StaticCard$1, (d) => createWasmType("StaticCard", d));
@@ -6571,6 +7205,9 @@ ${val.stack}`;
     constructor(jsonData) {
       __publicField(this, "id");
       __publicField(this, "prefLabels");
+      __publicField(this, "altLabels");
+      __publicField(this, "hiddenLabels");
+      __publicField(this, "scopeNotes");
       __publicField(this, "source");
       __publicField(this, "sortOrder");
       __publicField(this, "children");
@@ -6582,6 +7219,15 @@ ${val.stack}`;
         } else {
           value.__concept = this;
           value.__conceptId = this.id;
+        }
+      }
+      for (const key of [
+        "altLabels",
+        "hiddenLabels",
+        "scopeNotes"
+      ]) {
+        if (jsonData[key] !== void 0) {
+          this[key] = jsonData[key];
         }
       }
       this.source = jsonData.source;
@@ -6750,34 +7396,10 @@ ${val.stack}`;
       var _a2;
       return (_a2 = Object.values(this.__values).find((value) => value.value == label)) == null ? void 0 : _a2.__concept;
     }
-    ensureInCache() {
-      getRdmCache();
-      this._ensureInRustCache();
-    }
     getParentId(conceptId) {
       const cache = getRdmCache();
       this._ensureInRustCache();
       return cache.getParentId(this.id, conceptId) ?? null;
-    }
-    getParent(conceptId) {
-      var _a2;
-      const parentId = (_a2 = this.getParentId) == null ? void 0 : _a2.call(this, conceptId);
-      return parentId ? this.__allConcepts[parentId] ?? null : null;
-    }
-    getAncestors(conceptId) {
-      var _a2;
-      const ancestors = [];
-      let currentId = conceptId;
-      while (currentId) {
-        const parentId = (_a2 = this.getParentId) == null ? void 0 : _a2.call(this, currentId);
-        if (!parentId) break;
-        const parent = this.__allConcepts[parentId];
-        if (parent) {
-          ancestors.push(parent);
-        }
-        currentId = parentId;
-      }
-      return ancestors;
     }
     _ensureInRustCache() {
       if (this._syncedToRustCache) return;
@@ -7109,8 +7731,19 @@ ${val.stack}`;
     async getResource(resourceId) {
       const fs = await this.ensureFs();
       const source = this.resourceIdToFile(resourceId);
-      const response = await fs.promises.readFile(source, "utf8");
-      const resource = JSON.parse(response).business_data.resources.filter((resource2) => resource2.resourceinstance.resourceinstanceid === resourceId).map((resource2) => createStaticResource(resource2))[0];
+      let response;
+      try {
+        response = await fs.promises.readFile(source, "utf8");
+      } catch (e) {
+        if ((e == null ? void 0 : e.code) !== "ENOENT") {
+          throw e;
+        }
+        throw new Error(`Resource ${resourceId} is not in the registry, and ${source} (from resourceIdToFile) does not exist. Load the business data holding it into the registry (staticStore.registry.loadFromBusinessDataBytes), or point resourceIdToFile at its file.`);
+      }
+      const resource = parseStaticResources(response).find((resource2) => resource2.resourceinstance.resourceinstanceid === resourceId);
+      if (!resource) {
+        throw new Error(`Resource ${resourceId} is not in ${source} (from resourceIdToFile). Point resourceIdToFile at the file holding it, or load that file into the registry first.`);
+      }
       resource.__source = source;
       return resource;
     }
@@ -7126,7 +7759,7 @@ ${val.stack}`;
           if (napi && typeof napi.parseSkosXmlToCollection === "function") {
             const xmlPath2 = jsonPath.replace(/\.json$/, ".xml");
             const xmlContent2 = await fs.promises.readFile(xmlPath2, "utf8");
-            const baseUri2 = napi.getRdmNamespaceRaw && napi.getRdmNamespaceRaw() || "http://localhost/";
+            const baseUri2 = napi.getRdmNamespaceRaw() || "http://localhost/";
             return napi.parseSkosXmlToCollection(xmlContent2, baseUri2);
           }
           throw new Error(`Collection ${collectionId} not found as JSON and SKOS XML parsing unavailable in NAPI mode`);
@@ -7223,33 +7856,6 @@ ${val.stack}`;
   }, Symbol.toStringTag, {
     value: "Module"
   }));
-  let _labelResolvableDatatypes = null;
-  let _collectionConfigKeys = null;
-  const _extensionResolvableDatatypes = /* @__PURE__ */ new Set();
-  function getLabelResolvableDatatypes() {
-    if (_labelResolvableDatatypes === null) {
-      _labelResolvableDatatypes = new Set(getDefaultResolvableDatatypes$1());
-    }
-    if (_extensionResolvableDatatypes.size > 0) {
-      return /* @__PURE__ */ new Set([
-        ..._labelResolvableDatatypes,
-        ..._extensionResolvableDatatypes
-      ]);
-    }
-    return _labelResolvableDatatypes;
-  }
-  registerResolvableDatatype = function(datatype) {
-    _extensionResolvableDatatypes.add(datatype);
-  };
-  unregisterResolvableDatatype = function(datatype) {
-    _extensionResolvableDatatypes.delete(datatype);
-  };
-  function getCollectionConfigKeys() {
-    if (_collectionConfigKeys === null) {
-      _collectionConfigKeys = getDefaultConfigKeys$1();
-    }
-    return _collectionConfigKeys;
-  }
   class ReferenceDataManager {
     constructor(archesClient2) {
       __publicField(this, "archesClient");
@@ -7272,50 +7878,12 @@ ${val.stack}`;
     hasCollection(id) {
       return this.collections.has(id);
     }
-    clearCollection(id) {
-      this.collections.delete(id);
-      try {
-        getRdmCache().removeCollection(id);
-      } catch {
-      }
-    }
     clear() {
       this.collections.clear();
       try {
         getRdmCache().clear();
       } catch {
       }
-    }
-    async resolveLabels(tree, graph, options = {}) {
-      const { strict = false, additionalDatatypes = [], additionalConfigKeys = [] } = options;
-      const resolvableDatatypes = [
-        ...getLabelResolvableDatatypes(),
-        ...additionalDatatypes
-      ];
-      const configKeys = [
-        ...getCollectionConfigKeys(),
-        ...additionalConfigKeys
-      ];
-      const treeJson = JSON.stringify(tree);
-      const graphJson = safeStringify({
-        graph: [
-          graph
-        ]
-      });
-      const aliasToCollection = buildAliasToCollectionMap$1(graphJson, resolvableDatatypes, configKeys);
-      if (Object.keys(aliasToCollection).length === 0) {
-        return tree;
-      }
-      const neededCollectionIds = findNeededCollections$1(treeJson, aliasToCollection);
-      const collectionPromises = neededCollectionIds.map((id) => this.retrieveCollection(id));
-      const loadedCollections = await Promise.all(collectionPromises);
-      const cache = getRdmCache();
-      for (const collection of loadedCollections) {
-        if (collection.ensureInCache) {
-          collection.ensureInCache();
-        }
-      }
-      return cache.resolveLabels(treeJson, aliasToCollection, strict);
     }
   }
   RDM = new ReferenceDataManager(archesClient);
@@ -7381,7 +7949,7 @@ ${val.stack}`;
           if (id && yielded.has(id)) continue;
           if (resource.resourceinstance.graph_id !== graphId) continue;
           if (!this.registry.hasFull(id)) {
-            const wrapped = resource instanceof StaticResource ? resource : createStaticResource(resource);
+            const wrapped = resource instanceof StaticResource || getBackend() === "napi" ? resource : createStaticResource(resource);
             this.registry.mergeFromResources([
               wrapped
             ], true, true);
@@ -7941,12 +8509,12 @@ ${val.stack}`;
   }
   function traced(name, fn, tracer) {
     const t = tracer ?? getTracer("alizarin");
-    return (...args) => {
+    return ((...args) => {
       return t.startActiveSpan(name, (span) => {
         span.setAttribute("args.count", args.length);
         return fn(...args);
       });
-    };
+    });
   }
   async function timed(name, fn, tracer) {
     const t = tracer ?? getTracer("alizarin");
@@ -8277,9 +8845,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     get trueLabel() {
       return this._wasm.trueLabel;
     }
-    getLabel(value, language) {
-      return this._wasm.getLabel(value, language) ?? void 0;
-    }
   }
   class StaticNodeConfigConcept {
     constructor(wasmConfig) {
@@ -8428,7 +8993,7 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
   }, Symbol.toStringTag, {
     value: "Module"
   }));
-  _c = Symbol.toPrimitive;
+  _a = Symbol.toPrimitive;
   const _ResourceInstanceViewModel = class _ResourceInstanceViewModel {
     constructor(id, modelWrapper, instanceWrapperFactory, cacheEntry) {
       __publicField(this, "_");
@@ -8438,8 +9003,10 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "__cacheEntry", null);
       __publicField(this, "id");
       __publicField(this, "then");
-      __publicField(this, _c);
+      __publicField(this, _a);
       __publicField(this, "gm");
+      __publicField(this, "describeField", () => this.__parentPseudo ? this.__parentPseudo.describeField() : null);
+      __publicField(this, "describeFieldGroup", () => this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
       this.id = id;
       this.$ = instanceWrapperFactory ? instanceWrapperFactory(this) : null;
       this.__ = modelWrapper;
@@ -8505,19 +9072,19 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     }
     async getName(retrieveIfNeeded = false) {
       var _a2;
-      return (_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.name;
+      return ((_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.name) ?? null;
     }
     async getSlug(retrieveIfNeeded = false) {
       var _a2;
-      return (_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.slug;
+      return ((_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.slug) ?? null;
     }
     async getDescription(retrieveIfNeeded = false) {
       var _a2;
-      return (_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.description;
+      return ((_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.description) ?? null;
     }
     async getMapPopup(retrieveIfNeeded = false) {
       var _a2;
-      return (_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.map_popup;
+      return ((_a2 = await this.getDescriptors(retrieveIfNeeded)) == null ? void 0 : _a2.map_popup) ?? null;
     }
     async getDescriptors(retrieveIfNeeded = false) {
       var _a2;
@@ -8736,6 +9303,9 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "describeFieldGroup", () => this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
       __publicField(this, "_value", null);
     }
+    toString() {
+      return this.map((v) => (v == null ? void 0 : v.toString()) ?? "").filter((s) => s).join(", ");
+    }
     async forJson() {
       const value = await this._value;
       return value ? Promise.all(value.map(async (v) => v ? v.forJson() : null)) : null;
@@ -8881,13 +9451,13 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return this.toISOString();
     }
   }
-  _d = Symbol.toPrimitive;
+  _b = Symbol.toPrimitive;
   const _GeoJSONViewModel = class _GeoJSONViewModel {
     constructor(jsonData) {
       __publicField(this, "_");
       __publicField(this, "__parentPseudo");
       __publicField(this, "then");
-      __publicField(this, _d);
+      __publicField(this, _b);
       __publicField(this, "describeField", () => this.__parentPseudo ? this.__parentPseudo.describeField() : null);
       __publicField(this, "describeFieldGroup", () => this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
       __publicField(this, "_value");
@@ -9265,6 +9835,9 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "describeFieldGroup", () => this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
       __publicField(this, "_value", null);
     }
+    toString() {
+      return this.map((v) => (v == null ? void 0 : v.toString()) ?? "").filter((s) => s).join(", ");
+    }
     async forJson() {
       const value = await this._value;
       return value ? Promise.all(value.map(async (v) => v ? v.forJson() : null)) : null;
@@ -9435,6 +10008,9 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "describeFieldGroup", () => this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
       __publicField(this, "_value", null);
     }
+    toString() {
+      return this.map((v) => (v == null ? void 0 : v.toString()) ?? "").filter((s) => s).join(", ");
+    }
     async forJson() {
       const value = await this._value;
       return value ? Promise.all(value.map(async (v) => v ? v.forJson() : null)) : null;
@@ -9475,11 +10051,11 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return value ? Promise.all(value.map(async (v) => v ? v.__asTileData() : null)) : null;
     }
   }
-  _e = Symbol.toPrimitive;
+  _c = Symbol.toPrimitive;
   const _NodeViewModel = class _NodeViewModel {
     constructor(parentPseudo, parentWkrm) {
       __publicField(this, "then");
-      __publicField(this, _e);
+      __publicField(this, _c);
       __publicField(this, "__parentPseudo");
       __publicField(this, "__parentWkrm");
       this.__parentPseudo = parentPseudo;
@@ -9575,16 +10151,27 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     const stats = getTimingStats();
     console.log(`[timing-stats] ${label} wasm: ${stats.wasmCalls} calls, ${stats.wasmTotalMs.toFixed(1)}ms total (${stats.wasmAvgMs.toFixed(2)}ms avg) | wrap: ${stats.wrapCalls} calls, ${stats.wrapTotalMs.toFixed(1)}ms total`);
   };
+  async function jsonOf(value) {
+    if (typeof (value == null ? void 0 : value.forJson) === "function") {
+      return value.forJson();
+    }
+    if (Array.isArray(value)) {
+      return Promise.all(value.map(jsonOf));
+    }
+    return value;
+  }
   class SemanticViewModel {
     constructor(parentWkri, tile, node) {
       __publicField(this, "_");
       __publicField(this, "then");
-      __publicField(this, _f);
+      __publicField(this, _d);
       __publicField(this, "__parentPseudo");
       __publicField(this, "__childValues");
       __publicField(this, "__parentWkri");
       __publicField(this, "__tile");
       __publicField(this, "__node");
+      __publicField(this, "describeField", () => this.__parentPseudo ? this.__parentPseudo.describeField() : null);
+      __publicField(this, "describeFieldGroup", () => this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
       this.__childValues = /* @__PURE__ */ new Map();
       this.__parentWkri = parentWkri;
       this.__tile = tile;
@@ -9621,17 +10208,22 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
         }
       });
     }
-    get [(_f = Symbol.toPrimitive, Symbol.toStringTag)]() {
+    get [(_d = Symbol.toPrimitive, Symbol.toStringTag)]() {
       return "SemanticViewModel";
     }
     __forJsonCache() {
       return null;
     }
-    async toString() {
-      const entries = [
-        ...this.__childValues.entries()
-      ].map(([k, v]) => `${k}: ${v}`);
-      return `[[${entries.join(",")}]]`;
+    async forJson() {
+      const children = await this.toObject();
+      const out = {};
+      for (const [alias, value] of Object.entries(children)) {
+        out[alias] = await jsonOf(value);
+      }
+      return out;
+    }
+    toString() {
+      return `[${this.__node.alias ?? this.__node.nodeid}]`;
     }
     async toObject() {
       var _a2, _b2;
@@ -9649,12 +10241,19 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       timingStats.wasmCalls++;
       timingStats.wasmTotalMs += performance.now() - t1;
       const t3 = performance.now();
-      const childValuesMap = wasmWrapper.getAllSemanticChildValues(((_a2 = this.__tile) == null ? void 0 : _a2.tileid) || null, this.__node.nodeid, this.__node.nodegroup_id || null);
+      const childValues = wasmWrapper.getAllSemanticChildValues(((_a2 = this.__tile) == null ? void 0 : _a2.tileid) || null, this.__node.nodeid, this.__node.nodegroup_id || null);
       timingStats.wasmCalls++;
       timingStats.wasmTotalMs += performance.now() - t3;
       const t4 = performance.now();
       const wrappedChildren = [];
-      for (const [alias, rustValue] of childValuesMap.entries()) {
+      const childEntries = childValues instanceof Map ? childValues.entries() : Object.entries(childValues).map(([alias, snapshot]) => {
+        var _a3;
+        return [
+          alias,
+          snapshot === null ? null : wasmWrapper.getSemanticChildValue(((_a3 = this.__tile) == null ? void 0 : _a3.tileid) || null, this.__node.nodeid, this.__node.nodegroup_id || null, alias)
+        ];
+      });
+      for (const [alias, rustValue] of childEntries) {
         if (rustValue === null || rustValue === void 0) {
           continue;
         }
@@ -9919,36 +10518,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
   }, Symbol.toStringTag, {
     value: "Module"
   }));
-  class PseudoUnavailable {
-    constructor(node) {
-      __publicField(this, "parentValue", null);
-      __publicField(this, "tile", null);
-      __publicField(this, "node");
-      __publicField(this, "isOuter", false);
-      this.node = node;
-    }
-    async forJson() {
-      return null;
-    }
-    describeField() {
-      return "Unavailable field";
-    }
-    describeFieldGroup() {
-      return "Unavailable field";
-    }
-    getValue() {
-      return new AttrPromise((resolve) => resolve(null));
-    }
-    getLength() {
-      return 0;
-    }
-    getChildren(_ = false) {
-      return [];
-    }
-    isIterable() {
-      return false;
-    }
-  }
   class PseudoValue {
     constructor(wasm2, parent) {
       __publicField(this, "_wasm");
@@ -9986,28 +10555,14 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       this._wasm.tile = t;
       this._snapshot = null;
     }
-    get valueLoaded() {
-      const v = this.getSnapshot().valueLoaded;
-      if (v === void 0) return void 0;
-      return v;
-    }
-    get accessed() {
-      return this.getSnapshot().accessed;
-    }
     get independent() {
       return this.getSnapshot().independent;
-    }
-    get originalTile() {
-      return this._wasm.tile;
     }
     get node() {
       if (this._node === null) {
         this._node = this._wasm.node;
       }
       return this._node;
-    }
-    get nodeid() {
-      return this.getSnapshot().nodeId;
     }
     get inner() {
       if (this.getSnapshot().isOuter && !this._inner) {
@@ -10029,22 +10584,14 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return this._wasm.isIterable();
     }
     describeField() {
-      let fieldName = this._wasm.name;
-      if (this.parent && this.parent.__) {
-        fieldName = `${this.parent.__.wkrm.modelName} - ${fieldName}`;
-      }
-      return fieldName;
+      var _a2, _b2;
+      return describeField$1(((_b2 = (_a2 = this.parent) == null ? void 0 : _a2.__) == null ? void 0 : _b2.wkrm.modelName) ?? null, this._wasm.name, false);
     }
     describeFieldGroup() {
-      let fieldName = this._wasm.name;
+      var _a2, _b2, _c2;
       const nodegroupId = this._wasm.nodegroupId;
-      if (this.parent && nodegroupId && this.parent.$) {
-        const nodegroupName = this.parent.$.model.getNodegroupName(nodegroupId);
-        if (nodegroupName && this.parent.__) {
-          fieldName = `${this.parent.__.wkrm.modelName} - ${nodegroupName}`;
-        }
-      }
-      return fieldName;
+      const nodegroupName = nodegroupId && ((_a2 = this.parent) == null ? void 0 : _a2.$) ? this.parent.$.model.getNodegroupName(nodegroupId) : null;
+      return describeFieldGroup$1(((_c2 = (_b2 = this.parent) == null ? void 0 : _b2.__) == null ? void 0 : _c2.wkrm.modelName) ?? null, this._wasm.name, nodegroupName || null, false);
     }
     static fromWasm(wasm2, parent) {
       const pv = new PseudoValue(wasm2, parent);
@@ -10136,9 +10683,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     getValue() {
       return this.updateValue();
     }
-    getLength() {
-      return this.getChildren().length;
-    }
     async getChildTypes() {
       await this.updateValue();
       let childTypes = {};
@@ -10150,17 +10694,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
         Object.assign(childTypes, await this.inner.getChildTypes());
       }
       return childTypes;
-    }
-    getChildren(direct = null) {
-      let children = [];
-      if (this._cachedValue) ;
-      if (this.inner) {
-        children = [
-          ...children,
-          ...this.inner.getChildren(direct)
-        ];
-      }
-      return children;
     }
     async forJson() {
       const value = await this.getValue();
@@ -10175,7 +10708,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "parentValue", null);
       __publicField(this, "tile");
       __publicField(this, "parenttileId");
-      __publicField(this, "ghostChildren", null);
       __publicField(this, "isOuter", false);
       __publicField(this, "isSingle", false);
       __publicField(this, "__editable", false);
@@ -10258,27 +10790,20 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       });
     }
     describeField() {
+      var _a2, _b2;
       if (!this.node) {
         return "[(uninitialized node)]";
       }
-      let fieldName = this.node.name;
-      if (this.parent && this.parent.__) {
-        fieldName = `${this.parent.__.wkrm.modelName} - ${fieldName}`;
-      }
-      return `[${fieldName}]`;
+      return describeField$1(((_b2 = (_a2 = this.parent) == null ? void 0 : _a2.__) == null ? void 0 : _b2.wkrm.modelName) ?? null, this.node.name, true);
     }
     describeFieldGroup() {
+      var _a2, _b2, _c2;
       if (!this.node) {
         return "[(uninitialized node)]";
       }
-      let fieldName = this.node.name;
-      if (this.parent && this.node.nodegroup_id && this.parent.$) {
-        const nodegroupName = this.parent.$.model.getNodegroupName(this.node.nodegroup_id);
-        if (nodegroupName && this.parent.__) {
-          fieldName = `${this.parent.__.wkrm.modelName} - ${nodegroupName}`;
-        }
-      }
-      return `[${fieldName}]`;
+      const nodegroupId = this.node.nodegroup_id;
+      const nodegroupName = nodegroupId && ((_a2 = this.parent) == null ? void 0 : _a2.$) ? this.parent.$.model.getNodegroupName(nodegroupId) : null;
+      return describeFieldGroup$1(((_c2 = (_b2 = this.parent) == null ? void 0 : _b2.__) == null ? void 0 : _c2.wkrm.modelName) ?? null, this.node.name, nodegroupName || null, true);
     }
     initialize(node, parent) {
       this.node = node;
@@ -10291,7 +10816,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       this.parent = parent;
       this.tile = void 0;
       this.parenttileId = void 0;
-      this.ghostChildren = /* @__PURE__ */ new Set();
     }
     async forJson() {
       const array = Array.from((await this.sorted()).map(async (entry) => {
@@ -10360,6 +10884,126 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return PseudoValue.fromWasm(rustValue, wkri);
     }
   }
+  function wrapCard(wrapper, card, parentTileId) {
+    return card.cardinality === "n" ? new CardListViewModel(wrapper, card) : new CardViewModel(wrapper, card, parentTileId, "1");
+  }
+  function bySlug(cards, vms) {
+    const index2 = /* @__PURE__ */ new Map();
+    cards.forEach((card, i) => {
+      if (card.slug) index2.set(card.slug, vms[i]);
+      if (card.card_id) index2.set(card.card_id, vms[i]);
+    });
+    return index2;
+  }
+  async function widgetValue(wrapper, alias, tileId) {
+    var _a2, _b2;
+    const pending = wrapper.pendingValue(tileId, alias);
+    if (pending) return pending.value;
+    if (tileId === null) return null;
+    for (const pseudo of await wrapper.retrievePseudo(alias) ?? []) {
+      if (Array.isArray(pseudo)) {
+        const index2 = ((_a2 = pseudo.__tileIds) == null ? void 0 : _a2.indexOf(tileId)) ?? -1;
+        if (index2 >= 0) return await pseudo[index2];
+      } else if (((_b2 = pseudo == null ? void 0 : pseudo.tile) == null ? void 0 : _b2.tileid) === tileId) {
+        return pseudo.getValue();
+      }
+    }
+    return null;
+  }
+  CardViewModel = class {
+    constructor(wrapper, card, parentTileId, cardinality) {
+      __publicField(this, "then");
+      __publicField(this, "$card");
+      const tileId = card.tile_id ?? null;
+      const cards = (card.cards ?? []).map((child) => wrapCard(wrapper, child, tileId));
+      this.$card = {
+        cardId: card.card_id,
+        name: card.name,
+        slug: card.slug,
+        tileId,
+        cardinality,
+        widgets: (card.widgets ?? []).map((w) => w.node_alias).filter(Boolean),
+        cards
+      };
+      const widgets = new Set(this.$card.widgets);
+      const children = bySlug(card.cards ?? [], cards);
+      const slug = this.$card.slug;
+      return new Proxy(this, {
+        get: (object, key) => {
+          if (typeof key === "symbol" || key in object) return object[key];
+          if (widgets.has(key)) {
+            return new AttrPromise((resolve, reject) => widgetValue(wrapper, key, tileId).then(resolve, reject));
+          }
+          return children.get(key);
+        },
+        set: (_object, key, value) => {
+          const k = String(key);
+          if (!widgets.has(k)) {
+            throw Error(`Card '${slug}' has no widget '${k}'`);
+          }
+          if (tileId !== null) {
+            wrapper.recordEdit({
+              op: "set",
+              tile: tileId,
+              alias: k,
+              value
+            });
+            wrapper.setPendingValue(tileId, k, value);
+          } else if (cardinality === "n") {
+            throw Error(`${slug} is multi-valued: set values on one of its instances`);
+          } else {
+            wrapper.recordEdit({
+              op: "set",
+              parent: parentTileId,
+              alias: k,
+              value
+            });
+            wrapper.setPendingValue(null, k, value);
+          }
+          return true;
+        }
+      });
+    }
+  };
+  CardListViewModel = class extends Array {
+    constructor(wrapper, card) {
+      super();
+      __publicField(this, "$card");
+      if (card === void 0) return;
+      this.$card = {
+        cardId: card.card_id,
+        name: card.name,
+        slug: card.slug,
+        cardinality: "n"
+      };
+      for (const instance of card.instances ?? []) {
+        this.push(new CardViewModel(wrapper, {
+          ...card,
+          ...instance
+        }, null, "n"));
+      }
+    }
+  };
+  RootCardViewModel = class {
+    constructor(wrapper, rootCards) {
+      __publicField(this, "then");
+      __publicField(this, "$cards");
+      this.$cards = rootCards.map((card) => wrapCard(wrapper, card, null));
+      const index2 = bySlug(rootCards, this.$cards);
+      return new Proxy(this, {
+        get: (object, key) => {
+          if (typeof key === "symbol" || key in object) return object[key];
+          return index2.get(key);
+        }
+      });
+    }
+    [Symbol.iterator]() {
+      return this.$cards[Symbol.iterator]();
+    }
+    async __has(key) {
+      return this[key] !== void 0;
+    }
+  };
   function normalizeModelName(name) {
     return name.toLowerCase().replace(/[^a-z0-9]/g, "");
   }
@@ -10379,28 +11023,27 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "_pseudoCache", /* @__PURE__ */ new Map());
       __publicField(this, "cache");
       __publicField(this, "scopes");
-      __publicField(this, "metadata");
       __publicField(this, "tilesLoaded", false);
       __publicField(this, "pruneTiles", true);
       __publicField(this, "_pendingEdits", []);
       __publicField(this, "_pendingValues", /* @__PURE__ */ new Map());
+      __publicField(this, "_traversalMode", "node");
       const constructorStart = performance.now();
       this.wkri = wkri;
       this.model = model;
       this.pruneTiles = pruneTiles;
       let t0 = performance.now();
       if (resource) {
-        this.wasmWrapper = createInstanceWrapperForResource(resource, this.model.staticStore.registry);
+        this.wasmWrapper = createInstanceWrapperForResource(resource, this.model.staticStore.registry, model.modelId);
         this.resource = resource;
         recordNativeTiming("createInstanceWrapperForResource", performance.now() - t0);
       } else {
-        this.wasmWrapper = createInstanceWrapperForModel(model.wkrm.graphId, wkri.id);
+        this.wasmWrapper = createInstanceWrapperForModel(model.modelId, wkri.id);
         recordNativeTiming("createInstanceWrapperForModel", performance.now() - t0);
       }
       this._pseudoCache = /* @__PURE__ */ new Map();
       this.cache = resource ? resource.__cache : void 0;
       this.scopes = resource ? resource.__scopes : void 0;
-      this.metadata = resource ? resource.metadata : void 0;
       if (typeof this.wasmWrapper.setLazy === "function") {
         t0 = performance.now();
         this.wasmWrapper.setLazy(lazy);
@@ -10618,40 +11261,26 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       if (!pseudo) return null;
       return pseudo.getValue();
     }
-    addPseudo(childNode, tile) {
-      const key = childNode.alias;
-      if (!key) {
-        throw Error(`Cannot add a pseudo node with no alias ${childNode.nodeid}`);
-      }
-      try {
-        const isPermitted = this.model.isNodegroupPermitted(childNode.nodegroup_id || "", tile);
-        const rustValue = this.wasmWrapper.makePseudoValue(key, (tile == null ? void 0 : tile.tileid) || null, isPermitted, false);
-        if (rustValue === null || rustValue === void 0) {
-          const child2 = new PseudoUnavailable(childNode);
-          this.setDefaultPseudo(key, []).then((val) => val.push(child2));
-          return child2;
-        }
-        const child = wrapRustPseudo(rustValue, this.wkri, this.model);
-        this.setDefaultPseudo(key, []).then((val) => val.push(child));
-        return child;
-      } catch (e) {
-        console.error("Rust makePseudoValue failed:", e);
-        throw new Error(`Rust makePseudoValue failed: ${e}. This should not happen - check Rust implementation.`);
-      }
-    }
     allEntries() {
       return this._pseudoCache.entries();
     }
-    async keys() {
-      return (await this.getRootViewModel()).keys();
+    get traversalMode() {
+      return this._traversalMode;
     }
-    async values() {
-      return (await this.getRootViewModel()).values();
-    }
-    async entries() {
-      return (await this.getRootViewModel()).entries();
+    set traversalMode(mode) {
+      if (mode !== "node" && mode !== "card") {
+        throw Error(`traversalMode must be 'node' or 'card', got '${mode}'`);
+      }
+      this._traversalMode = mode;
     }
     async getRootViewModel() {
+      if (this._traversalMode === "card") {
+        const unloaded = this.model.getNodegroupIds().filter((id) => !this.wasmWrapper.isNodegroupLoaded(id));
+        if (unloaded.length && this.wasmWrapper.getResourceId()) {
+          await this.fetchNodegroups(unloaded);
+        }
+        return new RootCardViewModel(this, this.wasmWrapper.serializeRootCards() ?? []);
+      }
       const root = await this.getRoot();
       let value = null;
       if (root) {
@@ -10787,7 +11416,6 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       this._pseudoCache.clear();
       this.cache = void 0;
       this.scopes = void 0;
-      this.metadata = void 0;
       this.wasmWrapper.release();
       this.resource = void 0;
     }
@@ -10882,11 +11510,10 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     }
   };
   ResourceModelWrapper = class {
-    constructor(wkrm, graph, viewModelClass, defaultAllow = false, store = staticStore) {
+    constructor(wkrm, graph, viewModelClass, defaultAllow, store = staticStore) {
       __publicField(this, "_backend");
       __publicField(this, "wkrm");
       __publicField(this, "viewModelClass");
-      __publicField(this, "permittedNodegroups");
       __publicField(this, "pruneTiles", true);
       __publicField(this, "staticStore", staticStore);
       __publicField(this, "_nodes", null);
@@ -10895,10 +11522,13 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       __publicField(this, "_nodegroups", null);
       __publicField(this, "_graph", null);
       __publicField(this, "_edgeObjects", null);
+      if (typeof defaultAllow !== "boolean") {
+        throw Error("new ResourceModelWrapper(wkrm, graph, viewModelClass, defaultAllow) needs defaultAllow: true (every nodegroup readable) or false (each denied until granted)");
+      }
       this.wkrm = wkrm;
       this._backend = createResourceModelWrapper(wkrm, graph, defaultAllow);
       this.pruneTiles = !defaultAllow;
-      this.viewModelClass = viewModelClass;
+      this.viewModelClass = viewModelClass ?? void 0;
       this.staticStore = store;
     }
     get graph() {
@@ -10957,9 +11587,8 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     getChildNodeAliases(nodeId) {
       return this._backend.getChildNodeAliases(nodeId);
     }
-    getGraphId() {
-      var _a2, _b2;
-      return ((_b2 = (_a2 = this._backend).getGraphId) == null ? void 0 : _b2.call(_a2)) ?? this.wkrm.graphId;
+    get modelId() {
+      return this._backend.modelId ?? this.wkrm.graphId;
     }
     getNodeObjectFromAlias(alias) {
       return this._backend.getNodeObjectFromAlias(alias);
@@ -10977,16 +11606,10 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return this._backend.getNodegroupName(nodegroupId);
     }
     createPseudoNode(alias) {
-      if (typeof this._backend.createPseudoNode === "function") {
-        return this._backend.createPseudoNode(alias);
-      }
-      throw new Error("createPseudoNode not available in current backend");
+      return this._backend.createPseudoNode(alias);
     }
     createPseudoNodeChild(childNode, parent) {
-      if (typeof this._backend.createPseudoNodeChild === "function") {
-        return this._backend.createPseudoNodeChild(childNode, parent);
-      }
-      throw new Error("createPseudoNodeChild not available in current backend");
+      return this._backend.createPseudoNodeChild(childNode, parent);
     }
     getRoot() {
       const node = this.getRootNode();
@@ -11152,60 +11775,19 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       }
     }
     setPermittedNodegroups(permissions) {
-      const nodegroups = this.getNodegroupObjects();
-      const nodes = this.getNodeObjectsByAlias();
-      this.permittedNodegroups = new Map([
+      const rules = new Map([
         ...permissions
-      ].map(([key, value]) => {
-        const k = key ?? "";
-        let resolvedKey;
-        if (nodegroups.has(k) || k === "") {
-          resolvedKey = k;
-        } else {
-          const node = nodes.get(k);
-          if (node) {
-            resolvedKey = node.nodeid ?? "";
-          } else {
-            throw Error(`Could not find ${key} in nodegroups for permissions`);
-          }
-        }
-        return [
-          resolvedKey,
-          value
-        ];
-      }));
-      const permsForBackend = getBackend() === "napi" ? Object.fromEntries(this.permittedNodegroups) : this.permittedNodegroups;
-      this._backend.setPermittedNodegroups(permsForBackend);
+      ].map(([key, value]) => [
+        key ?? "",
+        value
+      ]));
+      this._backend.setPermittedNodegroups(getBackend() === "napi" ? Object.fromEntries(rules) : rules);
     }
     getPermittedNodegroups() {
-      if (!this.permittedNodegroups) {
-        const permissions = new Map([
-          ...this.getNodegroupObjects()
-        ].map(([k, _]) => [
-          k ?? "",
-          true
-        ]));
-        permissions.set("", true);
-        this.setPermittedNodegroups(permissions);
-      }
-      const permittedNodegroups = this.permittedNodegroups;
-      if (permittedNodegroups === void 0) {
-        throw Error("Could not set permitted nodegroups");
-      }
-      return permittedNodegroups;
+      return new Map(Object.entries(this._backend.getPermittedNodegroups() ?? {}));
     }
     isNodegroupPermitted(nodegroupId, _tile) {
-      const permitted = this.getPermittedNodegroups().get(nodegroupId ?? "");
-      if (permitted === void 0 || permitted === false) {
-        return false;
-      }
-      if (permitted === true) {
-        return true;
-      }
-      if (typeof permitted === "object" && "path" in permitted && "allowed" in permitted) {
-        return true;
-      }
-      throw Error(`Ambiguous permission state: ${JSON.stringify(permitted)} for nodegroup ${nodegroupId}`);
+      return this._backend.isNodegroupPermitted(nodegroupId ?? "");
     }
     makeInstance(id, resource, pruneTiles, lazy = false) {
       pruneTiles = this.getPruneTiles(pruneTiles);
@@ -11229,36 +11811,7 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return pop;
     }
     asTree() {
-      const root = this.getRootNode();
-      const nodegroups = this.getNodegroupObjects();
-      const addChildren = (node) => {
-        const branch = {};
-        const children = this.getChildNodes(node.nodeid);
-        if (!children.size) {
-          return false;
-        }
-        for (const child of children.values()) {
-          const nodegroup = nodegroups.get(child.nodegroup_id || "");
-          const multiple = child.nodegroup_id && child.is_collector && nodegroup && nodegroup.cardinality == "n" && node.nodegroup_id !== child.nodegroup_id || child.datatype.endsWith("-list");
-          const childBranch = addChildren(child);
-          const alias = child.alias || "";
-          if (childBranch === false) {
-            branch[alias] = child.datatype;
-          } else {
-            branch[alias] = childBranch;
-            if (child.datatype !== "semantic") {
-              branch[alias]["_"] = child.datatype;
-            }
-          }
-          if (multiple) {
-            branch[alias] = [
-              branch[alias]
-            ];
-          }
-        }
-        return branch;
-      };
-      return addChildren(root) || {};
+      return this._backend.asTree();
     }
   };
   function makeResourceModelWrapper(viewModelClass, wkrm, graph, defaultAllow, store = staticStore) {
@@ -11280,6 +11833,7 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
   GraphManager = class {
     constructor(archesClient2, store = staticStore) {
       __publicField(this, "_initialized", false);
+      __publicField(this, "_initializing");
       __publicField(this, "archesClient");
       __publicField(this, "graphs");
       __publicField(this, "wkrms");
@@ -11296,13 +11850,15 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       }
       return pruneTiles;
     }
-    async initialize(configurationOptions = void 0) {
-      if (this._initialized) {
-        return;
+    initialize(options) {
+      if (typeof (options == null ? void 0 : options.defaultAllowAllNodegroups) !== "boolean") {
+        return Promise.reject(Error("graphManager.initialize needs defaultAllowAllNodegroups: true (every nodegroup readable) or false (each denied until granted with setPermittedNodegroups)"));
       }
-      if (configurationOptions === void 0) {
-        configurationOptions = new ConfigurationOptions();
-      }
+      this._initializing ?? (this._initializing = this.load(options));
+      return this._initializing;
+    }
+    async load(options) {
+      const configurationOptions = Object.assign(new ConfigurationOptions(), options);
       const graphJsons = await this.archesClient.getGraphs();
       this.defaultAllow = configurationOptions.defaultAllowAllNodegroups;
       let graphs = Object.entries(graphJsons["models"]);
@@ -11340,11 +11896,18 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
         ...this.wkrms.entries()
       ].find(([name]) => normalizeModelName(name) === target)) == null ? void 0 : _a2[1]);
     }
-    async loadGraph(modelClass, defaultAllow = true) {
+    unknownModel(modelClassName) {
+      const known = [
+        ...this.wkrms.keys()
+      ].sort().join(", ") || "none: has initialize() run?";
+      return Error(`No graph metadata for model ${modelClassName}. Give a model's class name (case and spaces aside) or its graph id; known: ${known}`);
+    }
+    async loadGraph(modelClass, defaultAllow) {
+      defaultAllow = defaultAllow ?? this.defaultAllow;
       const modelClassName = typeof modelClass == "string" ? modelClass : modelClass.name;
       const wkrm = this.resolveWkrm(modelClassName);
       if (wkrm === void 0) {
-        throw Error(`Only loading graphs for which metadata is present, not ${modelClassName}`);
+        throw this.unknownModel(modelClassName);
       }
       const wrapper = this.graphs.get(wkrm.graphId);
       if (wrapper !== void 0) {
@@ -11359,17 +11922,20 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       this.graphs.set(graph.graphid, model.prototype.__);
       return model.prototype.__;
     }
-    async get(modelClass, defaultAllow = true) {
+    async get(modelClass, defaultAllow) {
       let modelClassName;
       if (typeof modelClass == "string") {
         modelClassName = modelClass;
       } else {
         modelClassName = modelClass.name;
       }
-      await this.initialize(void 0);
+      if (this._initializing === void 0) {
+        throw Error("graphManager.get before initialize({ defaultAllowAllNodegroups })");
+      }
+      await this._initializing;
       const wkrm = this.resolveWkrm(modelClassName);
       if (wkrm === void 0) {
-        throw Error(`Cannot find model requested: ${modelClassName}`);
+        throw this.unknownModel(modelClassName);
       }
       const wrapper = this.graphs.get(wkrm.graphId);
       if (wrapper === void 0) {
@@ -11389,330 +11955,32 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       }
       return graph.fromStaticResource(rivm, lazy, pruneTiles);
     }
-    getGraph(graphId) {
-      const wrapper = this.graphs.get(graphId);
-      if (wrapper === void 0) {
-        throw Error(`Cannot find graph requested: ${graphId}`);
-      }
-      return wrapper.graph;
-    }
   };
   graphManager = new GraphManager(archesClient);
   viewContext.graphManager = graphManager;
-  CollectionMutator = class {
-    constructor(collection) {
-      __publicField(this, "collection");
-      this.collection = collection;
-    }
-    getCollection() {
-      return this.collection;
-    }
-    static createEmpty(name, options) {
-      const opts = typeof options === "string" ? {
-        collectionId: options
-      } : options || {};
-      const { collectionId, nodeType = "ConceptScheme", uri } = opts;
-      const lang = getCurrentLanguage$2();
-      let prefLabels;
-      let nameValue;
-      if (typeof name === "string") {
-        nameValue = name;
-        prefLabels = {
-          [lang]: StaticValue.create("", "prefLabel", name)
-        };
-      } else {
-        nameValue = name[lang] || Object.values(name)[0];
-        prefLabels = {};
-        for (const [l, v] of Object.entries(name)) {
-          prefLabels[l] = StaticValue.create("", "prefLabel", v);
-        }
-      }
-      const id = collectionId || generateUuidv5([
-        "collection"
-      ], nameValue);
-      const collection = new StaticCollection({
-        id,
-        uri,
-        prefLabels,
-        nodeType,
-        concepts: {},
-        __allConcepts: {},
-        __values: {}
-      });
-      return new CollectionMutator(collection);
-    }
-    static createArchesCollection(name, options) {
-      return CollectionMutator.createEmpty(name, {
-        ...options,
-        nodeType: "Collection"
-      });
-    }
-    addConcept(options) {
-      if (options.parentId) {
-        return this.addChildConcept(options.parentId, options);
-      }
-      const concept = this._createConcept(options);
-      this.collection.concepts[concept.id] = concept;
-      this._indexConcept(concept);
-      return {
-        concept,
-        id: concept.id
-      };
-    }
-    addMember(options) {
-      if (this.collection.nodeType === "ConceptScheme") {
-        console.warn("addMember called on ConceptScheme - use addConcept for clarity");
-      }
-      return this.addConcept(options);
-    }
-    addChildConcept(parentId, options) {
-      const parent = this._findConcept(parentId);
-      if (!parent) {
-        throw new Error(`Parent concept with ID ${parentId} not found`);
-      }
-      const concept = this._createConcept(options);
-      if (!parent.children) {
-        parent.children = [];
-      }
-      parent.children.push(concept);
-      parent.children.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
-      this._indexConcept(concept);
-      return {
-        concept,
-        id: concept.id
-      };
-    }
-    addConcepts(concepts, parentId) {
-      const results = [];
-      for (const conceptData of concepts) {
-        const { children, ...conceptOptions } = conceptData;
-        const result = parentId ? this.addChildConcept(parentId, conceptOptions) : this.addConcept(conceptOptions);
-        results.push(result);
-        if (children && children.length > 0) {
-          const childResults = this.addConcepts(children, result.id);
-          results.push(...childResults);
-        }
-      }
-      return results;
-    }
-    removeConcept(conceptId) {
-      if (this.collection.concepts[conceptId]) {
-        const concept = this.collection.concepts[conceptId];
-        this._unindexConcept(concept);
-        delete this.collection.concepts[conceptId];
-        return true;
-      }
-      for (const topConcept of Object.values(this.collection.concepts)) {
-        if (this._removeFromChildren(topConcept, conceptId)) {
-          return true;
-        }
-      }
-      return false;
-    }
-    moveConcept(conceptId, newParentId) {
-      const concept = this._findConcept(conceptId);
-      if (!concept) {
-        return false;
-      }
-      this.removeConcept(conceptId);
-      this._indexConcept(concept);
-      if (newParentId === null) {
-        this.collection.concepts[concept.id] = concept;
-      } else {
-        const newParent = this._findConcept(newParentId);
-        if (!newParent) {
-          this.collection.concepts[concept.id] = concept;
-          return false;
-        }
-        if (!newParent.children) {
-          newParent.children = [];
-        }
-        newParent.children.push(concept);
-        newParent.children.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
-      }
-      return true;
-    }
-    updateConcept(conceptId, updates) {
-      const concept = this._findConcept(conceptId);
-      if (!concept) {
-        return false;
-      }
-      if (updates.label !== void 0) {
-        for (const value of Object.values(concept.prefLabels)) {
-          delete this.collection.__values[value.id];
-        }
-        if (typeof updates.label === "string") {
-          const lang = getCurrentLanguage$2();
-          const valueId = generateUuidv5([
-            "value"
-          ], `${concept.id}/prefLabel/${updates.label}/${lang}`);
-          const newValue = new StaticValue({
-            id: valueId,
-            value: updates.label
-          }, concept);
-          concept.prefLabels = {
-            [lang]: newValue
-          };
-        } else {
-          concept.prefLabels = {};
-          for (const [lang, value] of Object.entries(updates.label)) {
-            const valueId = generateUuidv5([
-              "value"
-            ], `${concept.id}/prefLabel/${value}/${lang}`);
-            const newValue = new StaticValue({
-              id: valueId,
-              value
-            }, concept);
-            concept.prefLabels[lang] = newValue;
-          }
-        }
-        for (const value of Object.values(concept.prefLabels)) {
-          this.collection.__values[value.id] = value;
-        }
-      }
-      if (updates.source !== void 0) {
-        concept.source = updates.source;
-      }
-      if (updates.sortOrder !== void 0) {
-        concept.sortOrder = updates.sortOrder;
-      }
-      if (updates.uri !== void 0) {
-        concept.source = updates.uri;
-      }
-      return true;
-    }
-    getConcept(conceptId) {
-      return this._findConcept(conceptId);
-    }
-    getAllConceptIds() {
-      return Object.keys(this.collection.__allConcepts);
-    }
-    getConceptPath(conceptId) {
-      const path = [];
-      const findPath = (concepts, targetId) => {
-        for (const concept of concepts) {
-          if (concept.id === targetId) {
-            path.push(concept.id);
-            return true;
-          }
-          if (concept.children) {
-            path.push(concept.id);
-            if (findPath(concept.children, targetId)) {
-              return true;
-            }
-            path.pop();
-          }
-        }
-        return false;
-      };
-      if (findPath(Object.values(this.collection.concepts), conceptId)) {
-        return path;
-      }
-      return null;
-    }
-    _createConcept(options) {
-      const lang = getCurrentLanguage$2();
-      let labelValue;
-      if (typeof options.label === "string") {
-        labelValue = options.label;
-      } else {
-        labelValue = options.label[lang] || Object.values(options.label)[0];
-      }
-      const conceptId = options.id || generateUuidv5([
-        "concept"
-      ], `${this.collection.id}/${labelValue}`);
-      const prefLabels = {};
-      if (typeof options.label === "string") {
-        const valueId = generateUuidv5([
-          "value"
-        ], `${conceptId}/prefLabel/${options.label}/${lang}`);
-        prefLabels[lang] = {
-          id: valueId,
-          value: options.label
-        };
-      } else {
-        for (const [l, v] of Object.entries(options.label)) {
-          const valueId = generateUuidv5([
-            "value"
-          ], `${conceptId}/prefLabel/${v}/${l}`);
-          prefLabels[l] = {
-            id: valueId,
-            value: v
-          };
-        }
-      }
-      return new StaticConcept({
-        id: conceptId,
-        prefLabels,
-        source: options.source || options.uri || null,
-        sortOrder: options.sortOrder ?? null,
-        children: null
-      });
-    }
-    _findConcept(conceptId) {
-      return this.collection.__allConcepts[conceptId] || null;
-    }
-    _indexConcept(concept) {
-      this.collection.__allConcepts[concept.id] = concept;
-      for (const value of Object.values(concept.prefLabels)) {
-        this.collection.__values[value.id] = value;
-      }
-      if (concept.children) {
-        for (const child of concept.children) {
-          this._indexConcept(child);
-        }
-      }
-    }
-    _unindexConcept(concept) {
-      delete this.collection.__allConcepts[concept.id];
-      for (const value of Object.values(concept.prefLabels)) {
-        delete this.collection.__values[value.id];
-      }
-      if (concept.children) {
-        for (const child of concept.children) {
-          this._unindexConcept(child);
-        }
-      }
-    }
-    _removeFromChildren(parent, conceptId) {
-      if (!parent.children) {
-        return false;
-      }
-      const index2 = parent.children.findIndex((c) => c.id === conceptId);
-      if (index2 !== -1) {
-        const removed = parent.children[index2];
-        this._unindexConcept(removed);
-        parent.children.splice(index2, 1);
-        if (parent.children.length === 0) {
-          parent.children = null;
-        }
-        return true;
-      }
-      for (const child of parent.children) {
-        if (this._removeFromChildren(child, conceptId)) {
-          return true;
-        }
-      }
-      return false;
-    }
-  };
-  buildGraphFromModelCsvs = function(graphCsv, nodesCsv, rdmNamespace, collectionsCsv) {
+  buildGraphFromModelCsvs = function(graphCsv, nodesCsv, collectionsCsv, rdmNamespace, autocreateCard, autocreateWidget) {
     if (getBackend() === "napi") {
       const napi = getNapiModule();
-      if (napi == null ? void 0 : napi.buildGraphFromCsvs) {
-        return napi.buildGraphFromCsvs(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
+      if (napi == null ? void 0 : napi.buildGraphFromModelCsvs) {
+        return napi.buildGraphFromModelCsvs(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace, autocreateCard, autocreateWidget);
       }
     }
-    return buildGraphFromModelCsvs$1(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace);
+    return buildGraphFromModelCsvs$1(graphCsv, nodesCsv, collectionsCsv ?? null, rdmNamespace, autocreateCard, autocreateWidget);
   };
   validateModelCsvs = function(graphCsv, nodesCsv, collectionsCsv) {
+    if (getBackend() === "napi") {
+      const napi = getNapiModule();
+      if (napi == null ? void 0 : napi.validateModelCsvs) {
+        return napi.validateModelCsvs(graphCsv, nodesCsv, collectionsCsv ?? null);
+      }
+    }
     return validateModelCsvs$1(graphCsv, nodesCsv, collectionsCsv ?? null);
   };
   buildResourcesFromBusinessCsv = function(csvData, graph, collections, defaultLanguage, strictConcepts, uuidNamespace) {
     if (getBackend() === "napi") {
       const napi = getNapiModule();
-      if (napi == null ? void 0 : napi.buildBusinessDataFromCsv) {
-        return napi.buildBusinessDataFromCsv(csvData, safeStringify(graph), safeStringify(collections), defaultLanguage ?? "en", strictConcepts ?? null, uuidNamespace ?? null);
+      if (napi == null ? void 0 : napi.buildResourcesFromBusinessCsv) {
+        return napi.buildResourcesFromBusinessCsv(csvData, safeStringify(graph), safeStringify(collections), defaultLanguage ?? "en", strictConcepts ?? null, uuidNamespace ?? null);
       }
     }
     return buildResourcesFromBusinessCsv$1(csvData, safeStringify(graph), safeStringify(collections), defaultLanguage ?? null, strictConcepts ?? null, uuidNamespace ?? null);
@@ -11845,14 +12113,10 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       return await value.forJson();
     }
     renderBlock(block, depth) {
-      const renderedBlock = {};
-      const promises = [];
-      for (const [key, value] of Object.entries(block)) {
-        promises.push(this.renderValue(value, depth + 1).then((val) => {
-          renderedBlock[key] = val;
-        }));
-      }
-      return Promise.all(promises).then(() => renderedBlock);
+      return Promise.all(Object.entries(block).map(([key, value]) => this.renderValue(value, depth + 1).then((val) => [
+        key,
+        val
+      ]))).then(Object.fromEntries);
     }
     async renderArray(value, depth) {
       return Promise.all(value.map((val) => this.renderValue(val, depth + 1)));
@@ -11875,77 +12139,73 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
       this.nodeToUrl = callbacks.nodeToUrl;
       this.renderExtension = callbacks.extensionToMarkdown;
     }
-    async renderUrl(value, _depth) {
-      const text = `[${value}](${value})`;
+    fragment(input) {
+      const { text, clean } = renderMarkdownFragment$1(input);
       const wrapper = new Cleanable(text);
-      wrapper.__clean = value.href();
+      wrapper.__clean = clean;
       return wrapper;
+    }
+    async renderUrl(value, _depth) {
+      return this.fragment({
+        kind: "url",
+        text: `${value}`,
+        href: value.href()
+      });
     }
     async renderDomainValue(domainValue, _) {
       const value = await domainValue.getValue();
       const url = this.domainValueToUrl ? await this.domainValueToUrl(domainValue) : null;
-      const text = url ? `[${value.toString()}](${url.trim()})` : value.toString();
-      const wrapper = new Cleanable(`
-    <span
-      class='alizarin-domain-value' data-id='${value.id}'
-    >
-      ${text}
-    </span>`.replace(/\n/g, " ").trim());
-      wrapper.__clean = domainValue.toString();
-      return wrapper;
+      return this.fragment({
+        kind: "domain_value",
+        id: value.id,
+        text: value.toString(),
+        url: url || null,
+        clean: domainValue.toString()
+      });
     }
     async renderDate(date, _) {
       const value = await date;
       const text = this.dateToText ? await this.dateToText(value) : value.toISOString();
-      const wrapper = new Cleanable(`
-    <time datetime='${text}'>
-      ${text}
-    </time>`.replace(/\n/g, " ").trim());
-      wrapper.__clean = text;
-      return wrapper;
+      return this.fragment({
+        kind: "date",
+        text
+      });
     }
     async renderConceptValue(conceptValue, _) {
+      var _a2, _b2;
       const value = await conceptValue.getValue();
       const url = this.conceptValueToUrl ? await this.conceptValueToUrl(conceptValue) : null;
-      const text = url ? `[${value.value}](${url.trim()})` : value.value;
-      const wrapper = new Cleanable(`
-    <span
-      class='alizarin-concept-value' data-id='${value.id}'
-      data-concept-id='${value.__concept ? value.__concept.id : ""}'
-      data-concept-ref='$${value.__concept ? value.__concept.source : ""}'
-    >
-      ${text}
-    </span>`.replace(/\n/g, " ").trim());
-      wrapper.__clean = conceptValue.toString();
-      return wrapper;
+      return this.fragment({
+        kind: "concept_value",
+        id: value.id,
+        text: value.value,
+        url: url || null,
+        concept_id: ((_a2 = value.__concept) == null ? void 0 : _a2.id) ?? null,
+        concept_source: ((_b2 = value.__concept) == null ? void 0 : _b2.source) ?? null,
+        clean: conceptValue.toString()
+      });
     }
     async renderResourceReference(rivm, _) {
       const value = await rivm.forJson(false);
       const url = this.resourceReferenceToUrl ? await this.resourceReferenceToUrl(rivm) : null;
-      let title = value.title || value.type || "Resource";
-      const text = url ? `[${title}](${url.trim()})` : title;
-      const resourceMetadata = await staticStore.getMeta(value.id);
-      if (resourceMetadata) {
-        title = resourceMetadata.name;
-      }
-      const wrapper = new Cleanable(`
-    <span
-      class='alizarin-resource-instance alizarin-related-resource' data-id='${value.id}'
-      data-graph-id='${value.graphId}'
-    >
-      ${text}
-    </span>`.replace(/\n/g, " ").trim());
-      wrapper.__clean = rivm.toString();
-      return wrapper;
+      return this.fragment({
+        kind: "resource_reference",
+        id: value.id,
+        graph_id: value.graphId ?? "",
+        title: value.title || value.type || "Resource",
+        url: url || null,
+        clean: rivm.toString()
+      });
     }
     async renderGeoJSON(geojson, _depth) {
       const label = geojson.toString();
       const url = this.geojsonToUrl ? await this.geojsonToUrl(geojson) : null;
       if (url) {
-        const text = `[${label}](${url})`;
-        const wrapper = new Cleanable(text);
-        wrapper.__clean = label;
-        return wrapper;
+        return this.fragment({
+          kind: "geojson",
+          label,
+          url
+        });
       }
       return await geojson.forJson();
     }
@@ -11957,30 +12217,21 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
         alias,
         vm.__parentWkri.$.model.getNodeObjectFromAlias(alias)
       ]));
-      return super.renderSemantic(vm, depth).then(async (block) => {
-        const text = [
-          `* <span class='node-type'>${vm.__node.name}</span> &rarr;`,
-          ...Object.entries(await block).map(([key, value]) => {
-            const node = nodes[key];
-            let nodeName = node.name;
-            if (this.nodeToUrl) {
-              nodeName = `[${node.name}](${this.nodeToUrl(node)})`;
-            }
-            if ((typeof value == "string" || value instanceof String) && value.indexOf("\n") != -1) {
-              return `  * <span class='node-name'>${nodeName}</span> <span class='node-alias'>[*${node.alias}*]</span>:<span class='node-value'>
-${value.split("\n").map((x) => `    ${x}`).join("\n")}
-    </span>`;
-            } else {
-              return `  * <span class='node-name'>${nodeName}</span> <span class='node-alias'>[*${node.alias}*]</span>: <span class='node-value'>${value}</span>`;
-            }
-          }).join("\n").split("\n")
-        ];
-        if (text[1] == "") {
-          text[0] += `<span class='node-empty'>&lt;empty&gt;</span>`;
-          text.pop();
-        }
-        return text.map((line) => `  ${line}`).join("\n");
+      const block = await super.renderSemantic(vm, depth);
+      const entries = Object.entries(block).map(([key, value]) => {
+        const node = nodes[key];
+        return {
+          name: node.name,
+          url: this.nodeToUrl ? this.nodeToUrl(node) : null,
+          alias: node.alias,
+          value: value === null || typeof value === "string" || value instanceof String || typeof value !== "object" ? `${value}` : JSON.stringify(value)
+        };
       });
+      return renderMarkdownFragment$1({
+        kind: "flat_semantic",
+        node_name: vm.__node.name,
+        entries
+      }).text;
     }
     async renderArray(value, depth) {
       const rows = await super.renderArray(value, depth);
@@ -12005,7 +12256,7 @@ ${value.split("\n").map((x) => `    ${x}`).join("\n")}
   }, Symbol.toStringTag, {
     value: "Module"
   }));
-  version = "2.0.0-alpha.147";
+  version = "2.0.0-alpha.156";
   registerAlizarinTimingGetter(getTimingStats);
   registerWasmTimingGetter(getWasmTimings);
   let _wasmReadyResolve;
@@ -12029,64 +12280,76 @@ ${value.split("\n").map((x) => `    ${x}`).join("\n")}
   slugify = slugify$1;
 })();
 export {
-  getBackend as $,
+  resourceLifecycleState as $,
   AlizarinModel as A,
-  resetTimingStats as B,
+  foldMayMatch$1 as B,
   CUSTOM_DATATYPES as C,
-  getTimingStats as D,
-  logTimingStats as E,
-  index as F,
+  formatMemoryUsage as D,
+  getCurrentLanguage as E,
+  getMemoryUsage as F,
   GraphManager as G,
-  _parseSkosXml as H,
-  _parseSkosXmlToCollection as I,
-  _collectionToSkosXml as J,
-  _collectionsToSkosXml as K,
-  CollectionMutator as L,
-  buildGraphFromModelCsvs as M,
-  validateModelCsvs as N,
-  buildResourcesFromBusinessCsv as O,
-  composeResourceLayers as P,
-  resourceLifecycleState as Q,
+  getRdmNamespaceRaw$1 as H,
+  getTimingStats as I,
+  getWKRMClass as J,
+  graphManager as K,
+  hasDeriveProvider$1 as L,
+  hasExtensionMutation$1 as M,
+  _wrappedInitWasm as N,
+  interfaces as O,
+  logTimingStats as P,
+  mergeResources$1 as Q,
   RDM as R,
   StaticStore as S,
-  transitionResourceLifecycle as T,
-  registerDeriveProvider$1 as U,
-  hasDeriveProvider$1 as V,
-  foldMayMatch$1 as W,
-  setBackend as X,
-  setNapiModule as Y,
-  setWasmModule as Z,
-  _wrappedInitWasm as _,
+  nodeConfig as T,
+  _parseSkosXml as U,
+  _parseSkosXmlToCollection as V,
+  parseStaticGraph as W,
+  registerDeriveProvider$1 as X,
+  renderers as Y,
+  resetTimingStats as Z,
+  _collectionToSkosXml as _,
   __tla,
-  registerNodeConfigAdapter as a,
-  autoDetectBackend as a0,
-  createResourceRegistry as a1,
-  parseStaticGraph as a2,
-  getMemoryUsage as a3,
-  formatMemoryUsage as a4,
-  registerResolvableDatatype as b,
-  client as c,
-  graphManager as d,
-  slugify as e,
-  viewModels as f,
+  getBackend as a,
+  setBackend as a0,
+  setCurrentLanguage as a1,
+  setNapiModule as a2,
+  setRdmNamespace$1 as a3,
+  setWasmModule as a4,
+  setWasmURL as a5,
+  slugify as a6,
+  staticStore as a7,
+  staticTypes as a8,
+  tilesToTree$1 as a9,
+  index as aa,
+  transitionResourceLifecycle as ab,
+  treeToTiles$1 as ac,
+  utils as ad,
+  validateModelCsvs as ae,
+  version as af,
+  viewModels as ag,
+  registerExtensionMutation$1 as b,
+  registerNodeConfigAdapter as c,
+  CardListViewModel as d,
+  CardViewModel as e,
+  GraphMutator as f,
   getCurrentLanguage$2 as g,
-  staticStore as h,
-  unregisterResolvableDatatype as i,
-  renderers as j,
-  interfaces as k,
-  createWKRM as l,
-  getWKRMClass as m,
+  ResourceModelWrapper as h,
+  RootCardViewModel as i,
+  autoDetectBackend as j,
+  batchMergeResources$1 as k,
+  batchTilesToTrees$1 as l,
+  batchTreesToTiles$1 as m,
   nodeConfigManager as n,
-  nodeConfig as o,
-  ResourceModelWrapper as p,
-  GraphMutator as q,
+  buildGraphFromModelCsvs as o,
+  buildResourcesFromBusinessCsv as p,
+  cardsToTree$1 as q,
   registerExtensionHandler$1 as r,
-  staticTypes as s,
-  setCurrentLanguage as t,
-  utils as u,
-  version as v,
+  client as s,
+  _collectionsToSkosXml as t,
+  compareNodes as u,
+  composeResourceLayers as v,
   wasmReady as w,
-  getCurrentLanguage as x,
-  setWasmURL as y,
+  createResourceRegistry as x,
+  createWKRM as y,
   ensureWasmRdmCache as z
 };

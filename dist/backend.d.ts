@@ -50,8 +50,11 @@ export declare function safeStringify(value: any): string;
  *
  * If registry is provided in NAPI mode, tiles are loaded directly from Rust
  * (avoids the JS→Rust serialization round-trip for tile data).
+ *
+ * `modelId` is the model wrapper's `modelId`: the instance then reads through
+ * that model (its permissions and prunes); without it, the graph's latest.
  */
-export declare function createInstanceWrapperForResource(resource: StaticResource, registry?: any): any;
+export declare function createInstanceWrapperForResource(resource: StaticResource, registry?: any, modelId?: string): any;
 /**
  * Load tiles onto an instance wrapper from a resource object.
  * In NAPI mode, stringifies the full resource for single-pass Rust deserialization.
@@ -69,7 +72,9 @@ export declare function loadTiles(wrapper: any, tiles: any): void;
  * Create an instance wrapper for a model (no resource data yet).
  *
  * If `resourceId` is provided, a minimal resource metadata is set so the
- * tile-source fast path can look up tiles by resource.
+ * tile-source fast path can look up tiles by resource. `graphId` may be a
+ * model wrapper's `modelId`, to read through that model rather than the
+ * graph's latest.
  */
 export declare function createInstanceWrapperForModel(graphId: string, resourceId?: string): any;
 /**
@@ -91,10 +96,12 @@ export declare function getNodeConfigManager(): any;
  * In WASM mode, the handler (JS object with coerce/renderDisplay/resolveMarkers)
  * is passed to Rust via wasm-bindgen.
  *
- * In NAPI mode, extension handlers are compiled into the native binary (Rust
- * crates linked at build time). The JS call serves as activation — the NAPI
- * module already has the Rust implementation, so the JS handler object is not
- * needed. This keeps the hot path entirely in Rust without FFI boundary crossings.
+ * In NAPI mode, an extension registers itself in Rust through its own native
+ * module (e.g. `@alizarin/clm-napi`), which hands its handler to
+ * `@alizarin/napi` by pointer; the base crates link no extension. The JS
+ * handler object is not used: this call only warns if no handler for
+ * `datatype` has been registered (`hasExtensionHandler`), and otherwise does
+ * nothing. The hot path stays in Rust, with no FFI boundary crossings.
  */
 export declare function registerExtensionHandler(datatype: string, handler: any): void;
 /**
@@ -109,6 +116,19 @@ export declare function registerExtensionHandler(datatype: string, handler: any)
  * As Python's `register_derive_provider`.
  */
 export declare function registerDeriveProvider(providerId: string, provider: any): void;
+/**
+ * Register an extension's graph mutation for the active backend.
+ *
+ * - WASM: `handler` is `(graph, params) => graph`, over plain objects.
+ * - NAPI: `handler` is the extension's `MutationHandlerInfo` pointer, as a
+ *   BigInt from its native module; `name` is checked against it.
+ *
+ * `conformance` is WASM's; a native handler carries its own. As Python's
+ * `register_extension_mutation`.
+ */
+export declare function registerExtensionMutation(name: string, handler: any, conformance?: string): void;
+/** Whether an extension mutation is registered under `name` on the active backend. */
+export declare function hasExtensionMutation(name: string): boolean;
 /** Whether a derive provider is registered under `providerId` on the active backend. */
 export declare function hasDeriveProvider(providerId: string): boolean;
 /**
@@ -138,11 +158,9 @@ export declare function createWKRM(meta: any): any;
  */
 export declare function getWKRMClass(): any;
 /**
- * Generic factory: create a WASM type instance, or return plain object in NAPI mode.
- *
- * ALL WASM types (StaticGraph, StaticNode, StaticTile, etc.) are serde wrappers
- * that take a JS object, deserialize into Rust, and provide getters. In NAPI mode,
- * we just use plain objects — NAPI stringifies them when it needs them in Rust.
+ * Generic factory: a static type built by core from a JS object. On WASM, an
+ * instance of the class (StaticNode, StaticResource, ...), a serde wrapper with
+ * getters; on NAPI, the plain object core builds (`constructStatic`).
  */
 export declare function createWasmType(className: string, data: any): any;
 export declare function createStaticGraphMeta(data: any): any;
@@ -182,8 +200,59 @@ export declare function parseStaticGraph(jsonText: string): any;
  */
 export declare function applyGraphMutations(graph: any, mutationsJson: string): any;
 /**
- * Parse a business_data JSON string into StaticResource[].
- * In WASM mode uses the Rust bulk parser; in NAPI mode JSON.parse.
+ * Registered graphs (all, or `graphIds`) as prebuild files, by core on either
+ * backend: `{graphFiles, referenceDataFiles, businessDataFiles}`, each a list
+ * of `{relativePath, content}`.
+ */
+export declare function buildPrebuildExport(baseUri: string, graphIds?: string[] | null): any;
+/**
+ * How the ORM names a field, and a field's group, by core on either backend:
+ * `"<model> - <node name>"` / `"<model> - <nodegroup name>"`, the node name
+ * alone without a model, a list's in brackets.
+ */
+export declare function describeField(modelName: string | null, nodeName: string, list: boolean): string;
+export declare function describeFieldGroup(modelName: string | null, nodeName: string, nodegroupName: string | null, list: boolean): string;
+/**
+ * An EDTF value's days since 1970-01-01 (`upper` inclusive, `null` for an open
+ * end) and qualifiers, or `null` if it can't be read: core's, on either backend.
+ */
+export declare function quantizeEdtf(value: string): {
+    lower: number | null;
+    upper: number | null;
+    approximate: boolean;
+    uncertain: boolean;
+} | null;
+/** The markdown renderers' markup for one value (`{kind, ...}`): core's, on either backend. */
+export declare function renderMarkdownFragment(input: {
+    [key: string]: any;
+}): {
+    text: string;
+    clean: string;
+};
+/**
+ * Trees to tiles, and resource merging, by core on either backend, against
+ * registered graph `graphId` (`registerGraph`), with the arguments and
+ * defaults every binding has (fromCamel false, strict true, randomIds false,
+ * resolveMarkers true, skipExtensions false). Concept values resolve against
+ * the global RDM cache (a cache's own `treeToTiles` / `batchTreesToTiles` uses
+ * that cache first). Each returns core's JSON: `{business_data: {resources}}`;
+ * batch adds `errors`, `error_count`, `warnings`, `warning_count`; merges give
+ * `{resource, warnings}` / `{resources, warnings}`.
+ */
+export declare function treeToTiles(treeJson: string, graphId: string, resourceId?: string | null, idKey?: string | null, fromCamel?: boolean | null, strict?: boolean | null, randomIds?: boolean | null, scopes?: string | null, tileNamespace?: string | null): any;
+export declare function batchTreesToTiles(treesJson: string, graphId: string, idKeys?: string[] | null, fromCamel?: boolean | null, strict?: boolean | null, randomIds?: boolean | null, resolveMarkers?: boolean | null, scopes?: string | null, skipExtensions?: boolean | null, tileNamespace?: string | null): any;
+export declare function mergeResources(resourcesJson: string): any;
+export declare function batchMergeResources(batchesJson: string, recomputeDescriptors?: boolean, strict?: boolean): any;
+/**
+ * Whether two nodes (StaticNodes or plain, possibly partial, objects) are the
+ * same apart from their ids, by core on either backend: `"same"`,
+ * `"same_ids_partial"`, `"nodeid_conflict"`, `"nodegroup_id_conflict"`,
+ * `"graph_id_conflict"` or `"different"`.
+ */
+export declare function compareNodes(a: any, b: any): string;
+/**
+ * Parse a business_data JSON string into StaticResource[], by core on either
+ * backend (WASM classes, or NAPI's plain objects).
  */
 export declare function parseStaticResources(jsonText: string): any[];
 /**
@@ -201,6 +270,35 @@ export declare function findNeededCollections(treeJson: string, aliasToCollectio
  * Backend-aware: calls WASM or NAPI implementation.
  */
 export declare function isValidUuid(s: string): boolean;
+/**
+ * Set the global RDM namespace (UUID or http(s) URL) for deterministic IDs;
+ * the string itself is the base URI for SKOS collections read from XML.
+ * Backend-aware: calls WASM or NAPI implementation.
+ */
+export declare function setRdmNamespace(namespace: string): void;
+/**
+ * The string the global RDM namespace was set from, or null if not set.
+ * Backend-aware: calls WASM or NAPI implementation.
+ */
+export declare function getRdmNamespaceRaw(): string | null;
+/**
+ * One resource's JSON (a StaticResource, or flat `{resourceinstanceid,
+ * graph_id, tiles}`) as a node tree, against the registered graph the
+ * resource names (registered when a `ResourceModelWrapper` is made for it, or
+ * with `registerGraph`). Core does the work, on either backend.
+ */
+export declare function tilesToTree(resourceJson: string): any;
+/**
+ * One resource's JSON as a card tree (`{resourceinstance, cards}`), as for
+ * `tilesToTree`.
+ */
+export declare function cardsToTree(resourceJson: string): any;
+/**
+ * Each resource of a JSON array as a node tree, as for `tilesToTree`:
+ * `{success, results, count, errors, error_count}`. Strict (the default), the
+ * first failure throws.
+ */
+export declare function batchTilesToTrees(resourcesJson: string, strict?: boolean | null): any;
 /**
  * Get the default resolvable datatypes.
  * Backend-aware: calls WASM or NAPI implementation.

@@ -9,7 +9,12 @@ declare function setCurrentLanguage(lang: string): void;
 declare function slugify(name: string, maxLength?: number, useUnderscoreForHyphen?: boolean): string;
 declare class AttrPromise<T> extends Promise<T> implements IStringKeyedObject {
     [key: string | symbol]: any;
-    [Symbol.toPrimitive]: undefined;
+    /** Used as a string or number before it's awaited: always wrong (it can't
+     * wait for a lazy load), so it says so rather than giving
+     * "[object Promise]". */
+    [Symbol.toPrimitive](hint: string): never;
+    /** As Python's `str()`: an explicit call fails the same way. */
+    toString(): never;
     constructor(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason: any) => void) => void);
 }
 declare function generateUuidv5(group: [type: string, id?: string], key: string | string[]): string;

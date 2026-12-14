@@ -8,6 +8,7 @@ export declare class DomainValueListViewModel extends Array implements IViewMode
     describeField: () => string;
     describeFieldGroup: () => string;
     _value: Promise<(DomainValueViewModel | null)[]> | null;
+    toString(): string;
     forJson(): Promise<import("../static-types").StaticDomainValue[]>;
     __forJsonCache(): null;
     static __create(tile: StaticTile, node: StaticNode, value: any): Promise<DomainValueListViewModel>;

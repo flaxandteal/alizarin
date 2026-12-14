@@ -14,8 +14,6 @@ declare class PseudoUnavailable implements IPseudo {
     describeField(): string;
     describeFieldGroup(): string;
     getValue(): AttrPromise<null>;
-    getLength(): number;
-    getChildren(_?: boolean): any[];
     isIterable(): boolean;
 }
 /**
@@ -29,6 +27,7 @@ declare class PseudoUnavailable implements IPseudo {
  */
 declare class PseudoValue<VM extends IViewModel> implements IPseudo {
     private _wasm;
+    /** @internal The resource view model holding this value (needed for getViewModel). */
     parent: IRIVM<any> | null;
     _parentValue: PseudoValue<any> | null;
     private _inner;
@@ -41,12 +40,8 @@ declare class PseudoValue<VM extends IViewModel> implements IPseudo {
     get isOuter(): boolean;
     get tile(): StaticTile | null;
     set tile(t: StaticTile | null);
-    get valueLoaded(): boolean | undefined;
-    get accessed(): boolean;
     get independent(): boolean;
-    get originalTile(): StaticTile | null;
     get node(): StaticNode;
-    get nodeid(): string;
     get inner(): PseudoValue<any> | null;
     get parentValue(): PseudoValue<any> | null;
     set parentValue(newParentValue: PseudoValue<any> | null);
@@ -67,9 +62,7 @@ declare class PseudoValue<VM extends IViewModel> implements IPseudo {
     updateValue(newTile?: StaticTile | null): AttrPromise<VM>;
     private _updateValueReal;
     getValue(): AttrPromise<VM | null>;
-    getLength(): number;
     getChildTypes(): Promise<object>;
-    getChildren(direct?: boolean | null): IPseudo[];
     forJson(): Promise<{
         [key: string]: any;
     } | {
@@ -77,12 +70,17 @@ declare class PseudoValue<VM extends IViewModel> implements IPseudo {
     }[] | string | number | boolean | null>;
 }
 declare class PseudoList extends Array implements IPseudo {
+    /** @internal */
     node: StaticNode | undefined;
+    /** @internal */
     parent: IRIVM<any> | null | undefined;
+    /** @internal */
     parentValue: PseudoValue<any> | null;
+    /** @internal */
     tile: StaticTile | undefined;
+    /** @internal */
     parenttileId: string | undefined;
-    ghostChildren: Set<PseudoValue<any>> | null;
+    /** @internal */
     isOuter: boolean;
     /** Whether this list represents a cardinality-1 node (should unwrap to single value in forJson) */
     isSingle: boolean;
@@ -107,6 +105,7 @@ declare class PseudoList extends Array implements IPseudo {
     sorted(): Promise<any[]>;
     describeField(): string;
     describeFieldGroup(): string;
+    /** @internal */
     initialize(node: StaticNode, parent: IRIVM<any> | null): void;
     forJson(): Promise<{
         [key: string]: any;

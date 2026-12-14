@@ -17,7 +17,6 @@ declare class StaticNodeConfigBoolean implements INodeConfig {
     get trueLabel(): {
         [key: string]: string;
     };
-    getLabel(value: boolean, language: string): string | undefined;
 }
 declare class StaticNodeConfigConcept implements INodeConfig {
     private _wasm;

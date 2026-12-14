@@ -27,10 +27,12 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
     };
     /** Drop every value assigned since the last commit. As Python's `discard()`. */
     $discard(): void;
-    getName(retrieveIfNeeded?: boolean): Promise<string>;
-    getSlug(retrieveIfNeeded?: boolean): Promise<string>;
-    getDescription(retrieveIfNeeded?: boolean): Promise<string>;
-    getMapPopup(retrieveIfNeeded?: boolean): Promise<string>;
+    describeField: () => string;
+    describeFieldGroup: () => string;
+    getName(retrieveIfNeeded?: boolean): Promise<string | null>;
+    getSlug(retrieveIfNeeded?: boolean): Promise<string | null>;
+    getDescription(retrieveIfNeeded?: boolean): Promise<string | null>;
+    getMapPopup(retrieveIfNeeded?: boolean): Promise<string | null>;
     getDescriptors(retrieveIfNeeded?: boolean): Promise<ResourceDescriptors | undefined>;
     __has(key: string): Promise<boolean | undefined>;
     __asTileData(): Promise<IStringKeyedObject>;

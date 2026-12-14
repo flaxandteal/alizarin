@@ -8,6 +8,7 @@ export declare class ResourceInstanceListViewModel extends Array implements IVie
     describeField: () => string;
     describeFieldGroup: () => string;
     _value: Promise<(ResourceInstanceViewModel<any> | null)[]> | null;
+    toString(): string;
     forJson(): Promise<{
         type: string;
         graphId: string;

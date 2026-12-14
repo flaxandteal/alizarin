@@ -55,7 +55,6 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
     };
     discardEdits(): void;
     allEntries(): MapIterator<[string, Array<IPseudo> | false | null]>;
-    addPseudo(childNode: StaticNode, tile: StaticTile | null, node: StaticNode): IPseudo;
     setOrmAttribute(key: string, value: any): Promise<void>;
     getOrmAttribute(key: string): Promise<any>;
     getValueCache(build: boolean, getMeta: GetMeta): Promise<{
@@ -95,6 +94,8 @@ interface IModelWrapperBackend {
     readonly nodegroups: Map<string, StaticNodegroup> | Record<string, StaticNodegroup> | null;
     buildNodes(): void;
     getGraphId(): string;
+    /** This wrapper's own core model id (its permissions and prunes). */
+    readonly modelId: string;
     getRootNode(): StaticNode;
     getNodeObjects(): Map<string, StaticNode> | Record<string, StaticNode>;
     getNodeObjectsByAlias(): Map<string, StaticNode> | Record<string, StaticNode>;
@@ -103,17 +104,21 @@ interface IModelWrapperBackend {
     getChildNodes(nodeId: string): Map<string, StaticNode> | Record<string, StaticNode>;
     getChildNodeAliases(nodeId: string): string[];
     getNodeIdFromAlias(alias: string): string;
+    /** The model's tree of aliases: core's. */
+    asTree(): {
+        [key: string]: any;
+    };
     getEdges(): Map<string, string[]> | Record<string, string[]>;
     getNodegroupObjects(): Map<string, StaticNodegroup> | Record<string, StaticNodegroup>;
     getNodegroupIds(): string[];
     getNodegroupName(nodegroupId: string): string;
     setPermittedNodegroups(permissions: any): void;
-    getPermittedNodegroups(): Map<string, boolean> | Record<string, boolean>;
+    getPermittedNodegroups(): Record<string, PermissionValue>;
     isNodegroupPermitted(nodegroupId: string, tile?: StaticTile | null): boolean;
     setDefaultAllowAllNodegroups?(defaultAllow: boolean): void;
     pruneGraph(keepFunctions?: string[]): void;
-    createPseudoNode?(alias?: string | null): any;
-    createPseudoNodeChild?(childNode: string, parent: any): any;
+    createPseudoNode(alias?: string | null): any;
+    createPseudoNodeChild(childNode: string, parent: any): any;
 }
 interface IModelWrapper<T extends IRIVM<T>> {
     all(params: {

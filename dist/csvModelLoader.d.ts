@@ -6,8 +6,8 @@
  * nodes.csv, collections.csv) and builds an Arches resource model graph
  * with SKOS collections.
  *
- * The build functions route to native NAPI implementations when that backend
- * is active and exposes them; validateModelCsvs always uses WASM.
+ * Each function routes to the native NAPI implementation when that backend
+ * is active and exposes it.
  *
  * @module csvModelLoader
  */
@@ -26,12 +26,14 @@ export interface CsvModelBuildResult {
  *
  * @param graphCsv - Contents of graph.csv
  * @param nodesCsv - Contents of nodes.csv
+ * @param collectionsCsv - Contents of collections.csv, or null
  * @param rdmNamespace - RDM namespace string (UUID or URL) for deterministic ID generation
- * @param collectionsCsv - Contents of collections.csv (optional)
+ * @param autocreateCard - Whether to create cards for nodegroups (default true)
+ * @param autocreateWidget - Whether to create widgets for nodes (default true)
  * @returns The built graph and collections
  * @throws Error with diagnostics if validation or build fails
  */
-export declare function buildGraphFromModelCsvs(graphCsv: string, nodesCsv: string, rdmNamespace: string, collectionsCsv?: string): CsvModelBuildResult;
+export declare function buildGraphFromModelCsvs(graphCsv: string, nodesCsv: string, collectionsCsv: string | null | undefined, rdmNamespace: string, autocreateCard?: boolean, autocreateWidget?: boolean): CsvModelBuildResult;
 /**
  * Validate 3-CSV model files without building.
  *
