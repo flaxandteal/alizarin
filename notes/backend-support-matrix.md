@@ -33,10 +33,12 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 `forDisplayJson` on `NapiResourceInstanceWrapper`); it simply lacks the
 *standalone* `serialize_card` entry point.
 
-The WASM registry returns class instances and the NAPI registry returns plain
-JSON objects, so `tilesLoaded`, `toMetadata()` and `fromSummary()` are not methods
-you can call on NAPI results. Use `resourceTilesLoaded`, `summaryToMetadata` and
-`createStaticResourceFromSummary` from `js/backend.ts`.
+Full resources are classes held in Rust on both (`StaticResource`,
+`NapiStaticResource`), with the same members. Summaries are classes on WASM and
+plain JSON objects on NAPI, so `toMetadata()` and `fromSummary()` are not methods
+you can call on NAPI's. Use `summaryToMetadata` and
+`createStaticResourceFromSummary` from `js/backend.ts` (and `resourceTilesLoaded`
+for a resource that may be a plain object).
 
 ## Why the surfaces differ (by design)
 

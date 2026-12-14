@@ -1177,16 +1177,22 @@ impl NapiResourceInstanceWrapper {
         Ok(())
     }
 
-    /// Load tiles directly from a StaticResource JSON string (single-pass
-    /// deserialization); comprehensive unless told otherwise, as `loadTiles`.
+    /// Load tiles from a `NapiStaticResource` (read in Rust) or a resource's
+    /// JSON text; comprehensive unless told otherwise, as `loadTiles`.
     #[napi]
     pub fn load_tiles_from_resource(
         &mut self,
-        resource: String,
+        #[napi(ts_arg_type = "NapiStaticResource | string")] resource: Either<
+            ClassInstance<crate::static_resource_napi::NapiStaticResource>,
+            String,
+        >,
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
     ) -> Result<()> {
-        let resource: StaticResource = serde_json::from_str(&resource)
-            .map_err(|e| napi::Error::from_reason(format!("Invalid resource JSON: {e}")))?;
+        let resource: StaticResource = match resource {
+            Either::A(handle) => handle.inner.clone(),
+            Either::B(json) => serde_json::from_str(&json)
+                .map_err(|e| napi::Error::from_reason(format!("Invalid resource JSON: {e}")))?,
+        };
         let model = self.model()?;
         self.inner.load_resource(
             resource,

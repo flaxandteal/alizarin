@@ -126,11 +126,13 @@ Decided 1 Dec 2026:
       Decided (13 Dec 2026): documented, as ecosystem (still no `Option<&T>`
       at wasm-bindgen 0.2.104; the ORM passes the global caches). The
       support matrix says so; the manifest's reasons are `ecosystem:`.
-- [ ] B-7: NAPI `parseStaticResources` ~10× `JSON.parse`. Now ≈8.5×
-      (14 Dec 2026): native builds at opt-level 3 (WASM keeps `"s"` through
-      `release-wasm`), 2-33% across the NAPI benchmarks. mimalloc tried and
-      dropped (slower on small calls). Left: allocator churn on large calls,
-      and the key sort in `to_value`.
+- [x] B-7: NAPI `parseStaticResources` ~10× `JSON.parse`. Now 2.7×, level
+      with WASM (14 Dec 2026): native builds at opt-level 3 (WASM keeps
+      `"s"` through `release-wasm`), 2-33% across the NAPI benchmarks; and
+      NAPI's resources are `NapiStaticResource` handles, as WASM's, not
+      plain objects (breaking, in the CHANGELOG). mimalloc tried and dropped
+      (slower on small calls). Found on the way: B-17 (WASM's
+      `mergeFromResources` consumes its arguments).
 
 ## 5. Tests and guards
 

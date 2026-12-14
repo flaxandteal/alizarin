@@ -23,6 +23,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - NAPI: a primitive argument (string, number, boolean, null) converts
   directly rather than through `JSON.stringify`, as the same value.
   `tile.data` reads and writes are about 3-4× faster on NAPI.
+- **Breaking (NAPI).** Resources are `NapiStaticResource` objects held in
+  Rust, as WASM's `StaticResource`, not plain objects: from
+  `parseStaticResources` / `resourcesFromBusinessDataJson`,
+  `staticResourceFromSummary`, `createStaticResource` and the registry's
+  `getFull`, `getAllFull` and `getAllFullForGraph`. They have the same
+  members as WASM's (`resourceinstance`, `tiles`, `metadata`, `__cache`,
+  `__scopes`, `tilesLoaded`, `copy()`, `toJSON()`), and `mergeFromResources`
+  and `loadTilesFromResource` read them without a copy through JS (both still
+  take plain objects or JSON text). Parsing a business data file is about 3×
+  faster (2.7× `JSON.parse`, as WASM). As on WASM, `tiles` gives copies:
+  change a resource's tiles by assigning `tiles` whole. Code that spreads a
+  resource (`{...resource}`) or reads `Object.keys(resource)` needs
+  `resource.toJSON()` first.
 
 ## 2.0.0-alpha.156
 

@@ -484,15 +484,15 @@ export declare function describeFieldGroup(modelName: string | undefined | null,
  */
 export declare function compareNodes(a: any, b: any): string
 /**
- * The resources of a business data JSON string, as core builds them: the
- * WASM `StaticResource.fromBusinessDataJsonString`.
+ * The resources of a business data JSON string, as core builds them, held in
+ * Rust: the WASM `StaticResource.fromBusinessDataJsonString`.
  */
-export declare function resourcesFromBusinessDataJson(json: string): JsonOut
+export declare function resourcesFromBusinessDataJson(json: string): Array<NapiStaticResource>
 /**
  * A lightweight resource (no tiles, `tiles_loaded: false`) from a registry
  * summary, as core builds it: the WASM `StaticResource.fromSummary`.
  */
-export declare function staticResourceFromSummary(summary: any): any
+export declare function staticResourceFromSummary(summary: any): NapiStaticResource
 /**
  * One resource as a node tree, against the registered graph it names.
  *
@@ -776,10 +776,10 @@ export declare class NapiResourceInstanceWrapper {
    */
   loadTiles(tiles: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
-   * Load tiles directly from a StaticResource JSON string (single-pass
-   * deserialization); comprehensive unless told otherwise, as `loadTiles`.
+   * Load tiles from a `NapiStaticResource` (read in Rust) or a resource's
+   * JSON text; comprehensive unless told otherwise, as `loadTiles`.
    */
-  loadTilesFromResource(resource: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
+  loadTilesFromResource(resource: NapiStaticResource | string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
    * Load tiles directly from a NapiStaticResourceRegistry by resource ID.
    * This avoids the JS round-trip of serializing tiles to JS and back.
@@ -1068,6 +1068,35 @@ export declare class NapiNodeConfigDomain {
   valueFromId(id: string): NapiStaticDomainValue | null
   getOptionIds(): Array<string>
 }
+export declare class NapiStaticResource {
+  /**
+   * A resource from a plain object, `tiles_loaded` inferred, as WASM's
+   * constructor.
+   */
+  constructor(data: any)
+  /** A resource from its JSON text, as WASM's `fromJsonString`. */
+  static fromJsonString(jsonStr: string): NapiStaticResource
+  copy(): NapiStaticResource
+  /** The resource's header, as a plain object. */
+  get resourceinstance(): JsonOut
+  /**
+   * Copies of the tiles (null if none are held), as WASM's getter gives:
+   * change them through the instance wrapper, or set `tiles` whole.
+   */
+  get tiles(): NapiStaticTile[] | null
+  /** Replace the tiles; null (or anything not tiles) unloads them, as on WASM. */
+  set tiles(value: any)
+  get metadata(): JsonOut
+  /** Anything not a string map is ignored, as by WASM's setter. */
+  set metadata(value: any)
+  get __cache(): JsonOut
+  set __cache(value: any)
+  get __scopes(): JsonOut
+  set __scopes(value: any)
+  get tilesLoaded(): boolean
+  /** Core's serialisation, as WASM's resource gives. */
+  toJSON(): JsonOut
+}
 export declare class NapiStaticGraph {
   /** Parse a graph from a JSON string (the file content, not a file path). */
   static fromJsonString(jsonStr: string): NapiStaticGraph
@@ -1132,11 +1161,12 @@ export declare class NapiStaticResourceRegistry {
    */
   mergeFromResourcesJson(resourcesJson: string, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
   /**
-   * Merge full resources given as JS objects. Same semantics and defaults as the
-   * WASM `mergeFromResources`: summaries only unless `storeFull`, and related
+   * Merge full resources, as `NapiStaticResource` handles (read in Rust) or
+   * plain objects. Same semantics and defaults as the WASM
+   * `mergeFromResources`: summaries only unless `storeFull`, and related
    * resources in `__cache` merged as summaries unless `includeCaches` is false.
    */
-  mergeFromResources(resources: Array<any>, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
+  mergeFromResources(resources: Array<NapiStaticResource | any>, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
   /** Add a single resource summary given as a JS object. */
   insert(summary: any): void
   /**
@@ -1198,13 +1228,16 @@ export declare class NapiStaticResourceRegistry {
    * Equivalent to WASM's and Python's.
    */
   markAggregatePending(targetId: string, count: number): any
-  /** Get the full resource (with tiles) as a JSON object, or null if only summary stored. */
-  getFull(resourceId: string): any | null
   /**
-   * Get all full resources for a graph as JSON objects. Summary-only entries are
-   * skipped; an unknown graph id gives an empty array.
+   * A copy of the full resource (with tiles), or null if only its summary
+   * is stored.
    */
-  getAllFullForGraph(graphId: string): Array<any>
+  getFull(resourceId: string): NapiStaticResource | null
+  /**
+   * Copies of a graph's full resources. Summary-only entries are skipped;
+   * an unknown graph id gives an empty array.
+   */
+  getAllFullForGraph(graphId: string): Array<NapiStaticResource>
   /**
    * The ids of a graph's full resources, in registration order, for a
    * caller to load each with `loadFromRegistry` rather than copy them all
@@ -1212,10 +1245,10 @@ export declare class NapiStaticResourceRegistry {
    */
   getFullIdsForGraph(graphId: string): Array<string>
   /**
-   * Every full resource as JSON objects (summary-only entries skipped), as
+   * Copies of every full resource (summary-only entries skipped), as
    * WASM's and Python's getAllFull.
    */
-  getAllFull(): Array<any>
+  getAllFull(): Array<NapiStaticResource>
   /** Whether the registry holds no resources. */
   get isEmpty(): boolean
   /** A known resource's graph id, if any. */

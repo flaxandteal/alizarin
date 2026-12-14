@@ -81,9 +81,7 @@ describe(`graph, list and model members [${backend} backend]`, () => {
   test("a list's matching entries at the root are its root-level values", () => {
     const w = createInstanceWrapperForModel(graph.graphid);
     w.loadTilesFromResource(
-      backend === "napi"
-        ? JSON.stringify(resourceFixture)
-        : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+      parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
     );
     const list = w.getValuesAtPath("name");
     const tileIds = (values: any[]) => values.map((v: any) => v.tile?.tileid ?? null);

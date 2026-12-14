@@ -44,6 +44,7 @@ CLASS_GROUPS = {
     "resourceRegistry": ("StaticResourceRegistry", "NapiStaticResourceRegistry", "ResourceRegistry"),
     "pseudoNode": ("PseudoNode", "NapiPseudoNode", "PseudoNode"),
     "staticGraph": ("StaticGraph", "NapiStaticGraph", None),
+    "staticResource": ("StaticResource", "NapiStaticResource", None),
     "ontologyValidator": ("OntologyValidator", "OntologyValidator", "OntologyValidator"),
 }
 
@@ -132,6 +133,10 @@ REASONS = [
     ("fn:construct_static", {"wasm": "ecosystem: WASM's static classes' constructors (new StaticNode(...)) build through core"}),
     ("fn:resources_from_business_data_json",
      {"wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromBusinessDataJsonString"}),
+    ("op:staticResource.from_business_data_json_string",
+     {"napi": "ecosystem: the free function resourcesFromBusinessDataJson, as Python's"}),
+    ("op:staticResource.from_summary",
+     {"napi": "ecosystem: the free function staticResourceFromSummary, as Python's"}),
     ("fn:number_display", {"wasm": "ecosystem: JavaScript's own String(n), which core's display matches",
                            "napi": "ecosystem: JavaScript's own String(n), which core's display matches"}),
     ("fn:compare_nodes", {"wasm": "ecosystem: a static method on WASM's node class, StaticNode.compare"}),

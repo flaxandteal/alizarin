@@ -3657,26 +3657,25 @@
     },
     "staticResource": {
       "wasm": "StaticResource",
-      "napi": null,
+      "napi": "NapiStaticResource",
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
         {
           "wasm": "__cache",
-          "napi": null,
+          "napi": "__cache",
           "python": null
         },
         {
           "wasm": "__scopes",
-          "napi": null,
+          "napi": "__scopes",
           "python": null
         },
         {
           "wasm": "copy",
-          "napi": null,
+          "napi": "copy",
           "python": null,
           "params": []
         },
@@ -3684,6 +3683,9 @@
           "wasm": "fromBusinessDataJsonString",
           "napi": null,
           "python": null,
+          "why": {
+            "napi": "ecosystem: the free function resourcesFromBusinessDataJson, as Python's"
+          },
           "params": [
             [
               "json_str",
@@ -3693,7 +3695,7 @@
         },
         {
           "wasm": "fromJsonString",
-          "napi": null,
+          "napi": "fromJsonString",
           "python": null,
           "params": [
             [
@@ -3706,6 +3708,9 @@
           "wasm": "fromSummary",
           "napi": null,
           "python": null,
+          "why": {
+            "napi": "ecosystem: the free function staticResourceFromSummary, as Python's"
+          },
           "params": [
             [
               "summary",
@@ -3715,22 +3720,22 @@
         },
         {
           "wasm": "metadata",
-          "napi": null,
+          "napi": "metadata",
           "python": null
         },
         {
           "wasm": "resourceinstance",
-          "napi": null,
+          "napi": "resourceinstance",
           "python": null
         },
         {
           "wasm": "tiles",
-          "napi": null,
+          "napi": "tiles",
           "python": null
         },
         {
           "wasm": "tilesLoaded",
-          "napi": null,
+          "napi": "tilesLoaded",
           "python": null
         }
       ]

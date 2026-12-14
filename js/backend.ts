@@ -284,14 +284,14 @@ export function createInstanceWrapperForResource(resource: StaticResource, regis
 }
 
 /**
- * Load tiles onto an instance wrapper from a resource object.
- * In NAPI mode, stringifies the full resource for single-pass Rust deserialization.
- * In WASM mode, if `resource` is a WasmStaticResource, passes it directly;
- * otherwise falls back to loadTiles with the tiles array.
+ * Load tiles onto an instance wrapper from a resource. A resource class
+ * (WASM's StaticResource, NAPI's NapiStaticResource) is read in Rust as it
+ * is; on NAPI a plain object goes as its JSON text, on WASM as its tiles.
  */
 export function loadTilesFromResource(wrapper: any, resource: any, assumeComprehensive?: boolean): void {
   if (_backend === 'napi') {
-    wrapper.loadTilesFromResource(JSON.stringify(resource), assumeComprehensive);
+    const isHandle = resource instanceof getNapiModule().NapiStaticResource;
+    wrapper.loadTilesFromResource(isHandle ? resource : JSON.stringify(resource), assumeComprehensive);
   } else if (resource.constructor?.name === 'StaticResource') {
     // WASM class instance — pass reference directly (no serialization)
     wrapper.loadTilesFromResource(resource, assumeComprehensive);
@@ -623,16 +623,19 @@ const STATIC_KINDS = new Map<string, string>([
   ['StaticCard', 'card'],
   ['StaticCardsXNodesXWidgets', 'cards_x_nodes_x_widgets'],
   ['StaticPublication', 'publication'],
-  ['StaticResource', 'resource'],
 ]);
 
 /**
  * Generic factory: a static type built by core from a JS object. On WASM, an
  * instance of the class (StaticNode, StaticResource, ...), a serde wrapper with
- * getters; on NAPI, the plain object core builds (`constructStatic`).
+ * getters; on NAPI, the plain object core builds (`constructStatic`), except
+ * a resource, which is a NapiStaticResource held in Rust as on WASM.
  */
 export function createWasmType(className: string, data: any): any {
   if (_backend === 'napi') {
+    if (className === 'StaticResource') {
+      return new (getNapiModule().NapiStaticResource)(data);
+    }
     const kind = STATIC_KINDS.get(className);
     if (!kind) throw new Error(`Unknown static type: ${className}`);
     return getNapiModule().constructStatic(kind, data);
@@ -691,9 +694,10 @@ export function createStaticResource(data: any): any {
 }
 
 /**
- * Whether a resource carries its tiles. WASM has a `tilesLoaded` getter; the
- * plain objects NAPI returns only have `tiles_loaded` when something set it, so
- * fall back to the rule the WASM constructor applies: tiles present and non-empty.
+ * Whether a resource carries its tiles. The resource classes have a
+ * `tilesLoaded` getter; a plain object only has `tiles_loaded` when something
+ * set it, so fall back to the rule their constructors apply: tiles present and
+ * non-empty.
  */
 export function resourceTilesLoaded(resource: any): boolean {
   return resource.tilesLoaded ?? resource.tiles_loaded ?? (resource.tiles?.length > 0);
@@ -888,8 +892,8 @@ export function compareNodes(a: any, b: any): string {
 }
 
 /**
- * Parse a business_data JSON string into StaticResource[], by core on either
- * backend (WASM classes, or NAPI's plain objects).
+ * Parse a business_data JSON string into resources held in Rust, by core on
+ * either backend (WASM's StaticResource, NAPI's NapiStaticResource).
  */
 export function parseStaticResources(jsonText: string): any[] {
   if (_backend === 'napi') {

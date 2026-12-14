@@ -2,9 +2,11 @@ mod graph_ids_napi;
 mod instance_wrapper_napi;
 mod json_arg;
 mod node_config_napi;
+mod static_resource_napi;
 
 use instance_wrapper_napi::NapiRdmCache;
 pub(crate) use json_arg::{JsonArg, JsonOut, JsonText};
+use static_resource_napi::NapiStaticResource;
 
 use std::collections::HashMap;
 
@@ -604,21 +606,23 @@ impl NapiStaticResourceRegistry {
         Ok(())
     }
 
-    /// Merge full resources given as JS objects. Same semantics and defaults as the
-    /// WASM `mergeFromResources`: summaries only unless `storeFull`, and related
+    /// Merge full resources, as `NapiStaticResource` handles (read in Rust) or
+    /// plain objects. Same semantics and defaults as the WASM
+    /// `mergeFromResources`: summaries only unless `storeFull`, and related
     /// resources in `__cache` merged as summaries unless `includeCaches` is false.
     #[napi]
     pub fn merge_from_resources(
         &mut self,
-        #[napi(ts_arg_type = "Array<any>")] resources: Vec<JsonArg>,
+        #[napi(ts_arg_type = "Array<NapiStaticResource | any>")] resources: Vec<
+            static_resource_napi::ResourceArg,
+        >,
         store_full: Option<bool>,
         include_caches: Option<bool>,
     ) -> Result<()> {
         let resources = resources
             .into_iter()
-            .map(|resource| serde_json::from_value(resource.0))
-            .collect::<std::result::Result<Vec<StaticResource>, _>>()
-            .map_err(|e| napi::Error::from_reason(format!("Invalid resource: {}", e)))?;
+            .map(static_resource_napi::resource_from_arg)
+            .collect::<Result<Vec<StaticResource>>>()?;
         self.inner.merge_from_resources(
             &resources,
             store_full.unwrap_or(false),
@@ -845,27 +849,22 @@ impl NapiStaticResourceRegistry {
         serde_json::to_value(changed).map_err(|e| napi::Error::from_reason(e.to_string()))
     }
 
-    /// Get the full resource (with tiles) as a JSON object, or null if only summary stored.
+    /// A copy of the full resource (with tiles), or null if only its summary
+    /// is stored.
     #[napi]
-    pub fn get_full(&self, resource_id: String) -> Result<Option<serde_json::Value>> {
-        match self.inner.get_full(&resource_id) {
-            Some(r) => serde_json::to_value(r)
-                .map(Some)
-                .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e))),
-            None => Ok(None),
-        }
+    pub fn get_full(&self, resource_id: String) -> Option<NapiStaticResource> {
+        self.inner
+            .get_full(&resource_id)
+            .map(|r| NapiStaticResource::from_core(r.clone()))
     }
 
-    /// Get all full resources for a graph as JSON objects. Summary-only entries are
-    /// skipped; an unknown graph id gives an empty array.
+    /// Copies of a graph's full resources. Summary-only entries are skipped;
+    /// an unknown graph id gives an empty array.
     #[napi]
-    pub fn get_all_full_for_graph(&self, graph_id: String) -> Result<Vec<serde_json::Value>> {
+    pub fn get_all_full_for_graph(&self, graph_id: String) -> Vec<NapiStaticResource> {
         self.inner
             .iter_full_for_graph(&graph_id)
-            .map(|(_, r)| {
-                serde_json::to_value(r)
-                    .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
-            })
+            .map(|(_, r)| NapiStaticResource::from_core(r.clone()))
             .collect()
     }
 
@@ -880,16 +879,13 @@ impl NapiStaticResourceRegistry {
             .collect()
     }
 
-    /// Every full resource as JSON objects (summary-only entries skipped), as
+    /// Copies of every full resource (summary-only entries skipped), as
     /// WASM's and Python's getAllFull.
     #[napi]
-    pub fn get_all_full(&self) -> Result<Vec<serde_json::Value>> {
+    pub fn get_all_full(&self) -> Vec<NapiStaticResource> {
         self.inner
             .iter_full()
-            .map(|(_, r)| {
-                serde_json::to_value(r)
-                    .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
-            })
+            .map(|(_, r)| NapiStaticResource::from_core(r.clone()))
             .collect()
     }
 
@@ -1953,16 +1949,16 @@ pub fn compare_nodes(
         .to_string()
 }
 
-/// The resources of a business data JSON string, as core builds them: the
-/// WASM `StaticResource.fromBusinessDataJsonString`.
+/// The resources of a business data JSON string, as core builds them, held in
+/// Rust: the WASM `StaticResource.fromBusinessDataJsonString`.
 #[napi]
-pub fn resources_from_business_data_json(json: String) -> Result<JsonOut> {
+pub fn resources_from_business_data_json(json: String) -> Result<Vec<NapiStaticResource>> {
     let resources = alizarin_core::resources_from_business_data_json(&json)
         .map_err(napi::Error::from_reason)?;
-    drop(json);
-    serde_json::to_value(resources)
-        .map(JsonOut)
-        .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+    Ok(resources
+        .into_iter()
+        .map(NapiStaticResource::from_core)
+        .collect())
 }
 
 /// A lightweight resource (no tiles, `tiles_loaded: false`) from a registry
@@ -1970,11 +1966,12 @@ pub fn resources_from_business_data_json(json: String) -> Result<JsonOut> {
 #[napi]
 pub fn static_resource_from_summary(
     #[napi(ts_arg_type = "any")] summary: JsonArg,
-) -> Result<serde_json::Value> {
+) -> Result<NapiStaticResource> {
     let summary: StaticResourceSummary = serde_json::from_value(summary.0)
         .map_err(|e| napi::Error::from_reason(format!("Invalid summary: {}", e)))?;
-    serde_json::to_value(alizarin_core::StaticResource::from_summary(&summary))
-        .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+    Ok(NapiStaticResource::from_core(
+        alizarin_core::StaticResource::from_summary(&summary),
+    ))
 }
 
 /// One resource as a node tree, against the registered graph it names.

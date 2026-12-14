@@ -548,9 +548,7 @@ function routes(): [string, string, () => any][] {
     () => {
       const w = createInstanceWrapperForModel(graph.graphid);
       w.loadTilesFromResource(
-        backend === "napi"
-          ? JSON.stringify(resourceFixture)
-          : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+        parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
       );
       return w.toJson();
     },
@@ -563,9 +561,7 @@ function routes(): [string, string, () => any][] {
     () => {
       const w = createInstanceWrapperForModel(nestedGraph.graphid);
       w.loadTilesFromResource(
-        backend === "napi"
-          ? nestedText
-          : parseStaticResources(JSON.stringify({ business_data: { resources: [nestedResourceFixture] } }))[0],
+        parseStaticResources(JSON.stringify({ business_data: { resources: [nestedResourceFixture] } }))[0],
       );
       return w.toJson();
     },
@@ -582,9 +578,7 @@ function routes(): [string, string, () => any][] {
       const orphans = monumentResources[1];
       const w = createInstanceWrapperForModel(monumentGraph.graphid);
       w.loadTilesFromResource(
-        backend === "napi"
-          ? JSON.stringify(orphans)
-          : parseStaticResources(JSON.stringify({ business_data: { resources: [orphans] } }))[0],
+        parseStaticResources(JSON.stringify({ business_data: { resources: [orphans] } }))[0],
       );
       return w.toJson();
     },
@@ -595,9 +589,7 @@ function routes(): [string, string, () => any][] {
     () => {
       const w = createInstanceWrapperForModel(graph.graphid);
       w.loadTilesFromResource(
-        backend === "napi"
-          ? JSON.stringify(resourceFixture)
-          : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+        parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
       );
       const ids = [...new Set<string>(resourceFixture.tiles.map((t: any) => t.nodegroup_id))].sort();
       const result = w.populate(false, ids, graph.root.alias);
@@ -815,9 +807,7 @@ describe(`output parity [${backend} backend]`, () => {
   test("routes returning a string give core's JSON, keys aside", () => {
     const w = createInstanceWrapperForModel(graph.graphid);
     w.loadTilesFromResource(
-      backend === "napi"
-        ? JSON.stringify(resourceFixture)
-        : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+      parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
     );
     const exported = JSON.parse(w.exportTilesJson());
     resourceFixture.tiles.forEach((t: any, i: number) => {
@@ -836,9 +826,7 @@ describe(`output parity [${backend} backend]`, () => {
   test("a pseudo value's tile is core's JSON", () => {
     const w = createInstanceWrapperForModel(graph.graphid);
     w.loadTilesFromResource(
-      backend === "napi"
-        ? JSON.stringify(resourceFixture)
-        : parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
+      parseStaticResources(JSON.stringify({ business_data: { resources: [resourceFixture] } }))[0],
     );
     const tile = w.getValuesAtPath("name").getValue(0).tile;
     expect(JSON.stringify(tile)).toBe(golden[`tile:${resourceFixture.tiles[0].tileid}`]);
