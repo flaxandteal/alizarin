@@ -49,7 +49,7 @@
     }
   },
   "scripts": {
-    "build:wasm": "wasm-pack build crates/alizarin-wasm --target web --out-dir ../../pkg --out-name alizarin --release",
+    "build:wasm": "wasm-pack build crates/alizarin-wasm --target web --out-dir ../../pkg --out-name alizarin --profile release-wasm",
     "build:wasm:dev": "wasm-pack build crates/alizarin-wasm --target web --out-dir ../../pkg --out-name alizarin --dev",
     "build:wasm:release": "npm run build:wasm && wasm-opt -Os -o pkg/alizarin_bg.wasm pkg/alizarin_bg.wasm",
     "build:wasm:ext-geo": "wasm-pack build ext/geo/wasm --target web --release",

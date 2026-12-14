@@ -32,10 +32,18 @@ authors = ["Phil Weir <phil.weir@flaxandteal.co.uk>"]
 edition = "2021"
 
 [profile.release]
-# Tell `rustc` to optimize for small code size.
-opt-level = "s"
+# Native builds (NAPI, Python) optimise for speed: "s" made NAPI 2-33% slower
+# across the benchmarks (B-7). mimalloc was tried too: faster on large calls,
+# 18-63% slower on small ones, so not used.
+opt-level = 3
 # Include debug symbols for better panic backtraces
 debug = true
+
+# The WASM bundle is downloaded, so it optimises for size:
+# `wasm-pack build --profile release-wasm`.
+[profile.release-wasm]
+inherits = "release"
+opt-level = "s"
 
 [profile.dev]
 # Enable debug symbols for better error messages

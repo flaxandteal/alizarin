@@ -53,3 +53,7 @@ features = [
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
+
+# `--profile release-wasm` (the workspace's size profile) reads this one.
+[package.metadata.wasm-pack.profile.custom]
+wasm-opt = false
