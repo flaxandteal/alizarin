@@ -24,7 +24,124 @@ let _wasmModule: any = null;
  */
 export function setWasmModule(mod: any) {
   _wasmModule = mod;
+  installTileData(mod.StaticTile);
   applyCoreLanguage();
+}
+
+// ============================================================================
+// tile.data: one write-through Map per tile, on either backend
+// ============================================================================
+
+/** Core's key order (a byte-wise sort of UTF-8, which is code-point order). */
+function compareKeys(a: string, b: string): number {
+  const ai = a[Symbol.iterator]();
+  const bi = b[Symbol.iterator]();
+  for (;;) {
+    const x = ai.next();
+    const y = bi.next();
+    if (x.done || y.done) return x.done === y.done ? 0 : x.done ? -1 : 1;
+    const d = x.value.codePointAt(0)! - y.value.codePointAt(0)!;
+    if (d !== 0) return d;
+  }
+}
+
+/**
+ * A tile's data as a Map that writes through: `set`, `delete` and `clear`
+ * also change the native tile, one entry at a time, so `tile.data.set(k, v)`
+ * persists on WASM and NAPI alike. Reads are plain Map reads. Iteration is in
+ * core's key order, as the tile serialises them: a new key is appended and
+ * the order restored at the next iteration, so adding keys stays O(1).
+ */
+class TileDataMap extends Map<string, any> {
+  #tile: any;
+  #unsorted = false;
+
+  constructor(tile: any, entries: Iterable<[string, any]>) {
+    super();
+    this.#tile = tile;
+    for (const [key, value] of entries) super.set(key, value);
+  }
+
+  #sort(): void {
+    if (!this.#unsorted) return;
+    const entries = [...super.entries()].sort((a, b) => compareKeys(a[0], b[0]));
+    super.clear();
+    for (const [k, v] of entries) super.set(k, v);
+    this.#unsorted = false;
+  }
+
+  set(key: string, value: any): this {
+    this.#tile.setDataEntry(key, value);
+    if (!super.has(key)) this.#unsorted = true;
+    super.set(key, value);
+    return this;
+  }
+
+  entries(): MapIterator<[string, any]> {
+    this.#sort();
+    return super.entries();
+  }
+
+  keys(): MapIterator<string> {
+    this.#sort();
+    return super.keys();
+  }
+
+  values(): MapIterator<any> {
+    this.#sort();
+    return super.values();
+  }
+
+  forEach(callback: (value: any, key: string, map: Map<string, any>) => void, thisArg?: any): void {
+    this.#sort();
+    super.forEach(callback, thisArg);
+  }
+
+  [Symbol.iterator](): MapIterator<[string, any]> {
+    return this.entries();
+  }
+
+  delete(key: string): boolean {
+    this.#tile.deleteDataEntry(key);
+    return super.delete(key);
+  }
+
+  clear(): void {
+    for (const key of [...this.keys()]) this.#tile.deleteDataEntry(key);
+    super.clear();
+  }
+}
+
+const _tileDataMaps = new WeakMap<object, TileDataMap>();
+const _tileDataInstalled = Symbol('alizarin.tileData');
+
+/**
+ * Give a native tile class (WASM's StaticTile, NAPI's NapiStaticTile) the
+ * write-through `data` Map, in place of its own `data`, which returns a copy.
+ * Assigning `tile.data` (a Map or a plain object) still replaces it all.
+ */
+function installTileData(TileClass: any): void {
+  if (!TileClass || TileClass.prototype[_tileDataInstalled]) return;
+  const native = Object.getOwnPropertyDescriptor(TileClass.prototype, 'data');
+  if (!native?.get || !native.set) return;
+  Object.defineProperty(TileClass.prototype, 'data', {
+    configurable: true,
+    enumerable: native.enumerable,
+    get(this: any) {
+      let map = _tileDataMaps.get(this);
+      if (!map) {
+        const copy = native.get!.call(this);
+        map = new TileDataMap(this, copy instanceof Map ? copy : Object.entries(copy ?? {}));
+        _tileDataMaps.set(this, map);
+      }
+      return map;
+    },
+    set(this: any, value: any) {
+      native.set!.call(this, value instanceof Map ? Object.fromEntries(value) : value);
+      _tileDataMaps.delete(this);
+    },
+  });
+  TileClass.prototype[_tileDataInstalled] = true;
 }
 
 function getWasmModule(): any {
@@ -56,6 +173,7 @@ export function getNapiModule(): any {
   // Check globalThis in case setNapiModule was called from another module instance
   if ((globalThis as any).__alizarin_napi) {
     _napiModule = (globalThis as any).__alizarin_napi;
+    installTileData(_napiModule.NapiStaticTile);
     return _napiModule;
   }
   return null;
@@ -68,6 +186,7 @@ export function getNapiModule(): any {
 export function setNapiModule(mod: any) {
   _napiModule = mod;
   _backend = 'napi';
+  installTileData(mod.NapiStaticTile);
   // Expose for modules that can't import backend.ts without circular deps
   (globalThis as any).__alizarin_napi = mod;
   applyCoreLanguage();
@@ -554,14 +673,9 @@ export function createStaticTile(data: any): any {
       data.parenttile_id || null,
       data.provisionaledits ?? null,
     );
-    // If initial data entries provided, populate them
+    // Initial data entries, in one assignment
     if (data.data) {
-      const entries = data.data instanceof Map
-        ? data.data
-        : Object.entries(data.data || {});
-      for (const [key, value] of entries) {
-        tile.data.set(key, value);
-      }
+      tile.data = data.data;
     }
     return tile;
   }

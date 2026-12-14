@@ -5,6 +5,25 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- `tile.data` is one write-through `Map` per tile on WASM and NAPI:
+  `tile.data.set`, `delete` and `clear` change the tile, `tile.data ===
+  tile.data`, and iteration is in the tile's own (sorted) key order.
+  Assigning `tile.data` (a `Map` or an object) still replaces it all.
+  - Fixed on WASM: `tile.data` returned a fresh copy, so `tile.data.set(k, v)`
+    was silently lost; only an assignment persisted.
+  - **Breaking (NAPI).** `tile.data` is a `Map` (it was a `NapiTileData`
+    object with `has`/`get`/`set`/`delete`/`keys`, not iterable), and
+    `NapiTileData` is gone. Those methods are a `Map`'s, so most code is
+    unchanged; `keys()` is now an iterator, not an array (`[...tile.data.keys()]`).
+  - Native tiles gain `setDataEntry(key, value)` and `deleteDataEntry(key)`,
+    which the `Map` uses.
+- NAPI: a primitive argument (string, number, boolean, null) converts
+  directly rather than through `JSON.stringify`, as the same value.
+  `tile.data` reads and writes are about 3-4× faster on NAPI.
+
 ## 2.0.0-alpha.156
 
 ### Added

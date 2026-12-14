@@ -1102,6 +1102,20 @@ impl StaticTile {
         }
     }
 
+    /// Set one entry of the tile's data. `data` returns a copy, so this is
+    /// how js/backend.ts's write-through `tile.data` Map reaches the tile.
+    #[wasm_bindgen(js_name = setDataEntry)]
+    pub fn set_data_entry(&mut self, key: String, value: JsValue) -> Result<(), JsValue> {
+        self.0.data.insert(key, crate::js_json::from_value(value)?);
+        Ok(())
+    }
+
+    /// Remove one entry of the tile's data; true if it was there.
+    #[wasm_bindgen(js_name = deleteDataEntry)]
+    pub fn delete_data_entry(&mut self, key: &str) -> bool {
+        self.0.data.remove(key).is_some()
+    }
+
     #[wasm_bindgen(getter = nodegroup_id)]
     pub fn get_nodegroup_id(&self) -> String {
         self.0.nodegroup_id.clone()

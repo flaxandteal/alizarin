@@ -4,7 +4,7 @@
 /// the TypeScript ViewModel layer (ResourceInstanceWrapper / PseudoValue / PseudoList)
 /// can work with either backend.
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
@@ -661,50 +661,8 @@ impl NapiNodeConfigManager {
 }
 
 // =============================================================================
-// NapiTileData — Map-like interface over a tile's BTreeMap<String, Value>
-// =============================================================================
-
-#[napi]
-pub struct NapiTileData {
-    entries: Arc<Mutex<BTreeMap<String, serde_json::Value>>>,
-}
-
-#[napi]
-impl NapiTileData {
-    #[napi]
-    pub fn has(&self, key: String) -> bool {
-        self.entries.lock().unwrap().contains_key(&key)
-    }
-
-    #[napi]
-    pub fn get(&self, key: String) -> serde_json::Value {
-        self.entries
-            .lock()
-            .unwrap()
-            .get(&key)
-            .cloned()
-            .unwrap_or(serde_json::Value::Null)
-    }
-
-    #[napi]
-    pub fn set(&mut self, key: String, #[napi(ts_arg_type = "any")] value: crate::JsonArg) {
-        self.entries.lock().unwrap().insert(key, value.0);
-    }
-
-    #[napi]
-    pub fn delete(&mut self, key: String) -> bool {
-        self.entries.lock().unwrap().remove(&key).is_some()
-    }
-
-    /// Keys in sorted order, matching the WASM `data` Map and serialized tiles.
-    #[napi]
-    pub fn keys(&self) -> Vec<String> {
-        alizarin_core::sorted_serde::sorted_keys(self.entries.lock().unwrap().keys())
-    }
-}
-
-// =============================================================================
-// NapiStaticTile — Rust-owned tile with Map-like .data access
+// NapiStaticTile — Rust-owned tile; js/backend.ts gives it a write-through
+// `data` Map, as WASM's StaticTile
 // =============================================================================
 
 #[napi]
@@ -715,7 +673,7 @@ pub struct NapiStaticTile {
     resourceinstance_id: String,
     parenttile_id: Option<String>,
     provisionaledits: Option<Vec<serde_json::Value>>,
-    data_store: Arc<Mutex<BTreeMap<String, serde_json::Value>>>,
+    data: BTreeMap<String, serde_json::Value>,
 }
 
 #[napi]
@@ -739,23 +697,40 @@ impl NapiStaticTile {
                 Some(crate::JsonArg(serde_json::Value::Array(edits))) => Some(edits),
                 _ => None,
             },
-            data_store: Arc::new(Mutex::new(BTreeMap::new())),
+            data: BTreeMap::new(),
         }
     }
 
+    /// A copy of the tile's data, keys sorted. js/backend.ts builds the
+    /// write-through `tile.data` Map from it, as from WASM's copy.
     #[napi(getter)]
-    pub fn data(&self) -> NapiTileData {
-        NapiTileData {
-            entries: self.data_store.clone(),
+    pub fn data(&self) -> crate::JsonOut {
+        crate::JsonOut(serde_json::to_value(&self.data).unwrap_or(serde_json::Value::Null))
+    }
+
+    /// Replace the tile's data with an object's entries (js/backend.ts passes
+    /// a Map as one). Anything else is ignored, as by WASM's setter.
+    #[napi(setter)]
+    pub fn set_data(&mut self, #[napi(ts_arg_type = "any")] value: crate::JsonArg) {
+        if let serde_json::Value::Object(entries) = value.0 {
+            self.data = entries.into_iter().collect();
         }
     }
 
-    /// Setter is a no-op — data is always accessed via the NapiTileData getter.
-    /// Exists to prevent TypeError in strict mode when JS does
-    /// `tile.data = tile.data || new Map()`.
-    #[napi(setter)]
-    pub fn set_data(&mut self, #[napi(ts_arg_type = "any")] _value: napi::JsUnknown) {
-        // No-op: mutations go through NapiTileData.set/delete
+    /// Set one entry of the tile's data, as WASM's `setDataEntry`.
+    #[napi(js_name = "setDataEntry")]
+    pub fn set_data_entry(
+        &mut self,
+        key: String,
+        #[napi(ts_arg_type = "any")] value: crate::JsonArg,
+    ) {
+        self.data.insert(key, value.0);
+    }
+
+    /// Remove one entry of the tile's data; true if it was there.
+    #[napi(js_name = "deleteDataEntry")]
+    pub fn delete_data_entry(&mut self, key: String) -> bool {
+        self.data.remove(&key).is_some()
     }
 
     #[napi(getter)]
@@ -823,7 +798,7 @@ impl NapiStaticTile {
 impl NapiStaticTile {
     /// Convert to core StaticTile for storage in PseudoValueCore.
     pub(crate) fn to_static_tile(&self) -> StaticTile {
-        let data = self.data_store.lock().unwrap().clone();
+        let data = self.data.clone();
         StaticTile {
             tileid: self.tileid.clone(),
             nodegroup_id: self.nodegroup_id.clone(),
@@ -844,7 +819,7 @@ impl NapiStaticTile {
             resourceinstance_id: tile.resourceinstance_id.clone(),
             parenttile_id: tile.parenttile_id.clone(),
             provisionaledits: tile.provisionaledits.clone(),
-            data_store: Arc::new(Mutex::new(tile.data.clone())),
+            data: tile.data.clone(),
         }
     }
 }

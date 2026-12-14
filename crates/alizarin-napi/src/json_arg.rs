@@ -42,8 +42,42 @@ unsafe fn stringify(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Resu
     Ok(Some(text.coerce_to_string()?.into_utf8()?.into_owned()?))
 }
 
+/// The number serde reads from JSON.stringify's text for `n`: no finite
+/// value is null; an integral one under 1e21 (printed as digits) is an
+/// integer if it fits, so `-0` is `0`; anything else is the same f64.
+fn json_number(n: f64) -> serde_json::Value {
+    if !n.is_finite() {
+        return serde_json::Value::Null;
+    }
+    if n.trunc() == n && n.abs() < 1e21 {
+        if (0.0..18_446_744_073_709_551_616.0).contains(&n) {
+            return serde_json::Value::from(n as u64);
+        }
+        if (-9_223_372_036_854_775_808.0..0.0).contains(&n) {
+            return serde_json::Value::from(n as i64);
+        }
+    }
+    serde_json::Number::from_f64(n)
+        .map(serde_json::Value::Number)
+        .unwrap_or(serde_json::Value::Null)
+}
+
 impl FromNapiValue for JsonArg {
     unsafe fn from_napi_value(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Self> {
+        // A primitive converts directly, as JSON.stringify then serde would
+        // read it, without the call (most of a small argument's cost).
+        let value = JsUnknown::from_raw_unchecked(env, napi_val);
+        match value.get_type()? {
+            ValueType::Null | ValueType::Undefined => return Ok(JsonArg(serde_json::Value::Null)),
+            ValueType::Boolean => return Ok(JsonArg(bool::from_napi_value(env, napi_val)?.into())),
+            ValueType::String => {
+                return Ok(JsonArg(String::from_napi_value(env, napi_val)?.into()))
+            }
+            ValueType::Number => {
+                return Ok(JsonArg(json_number(f64::from_napi_value(env, napi_val)?)))
+            }
+            _ => {}
+        }
         let Some(text) = stringify(env, napi_val)? else {
             return Ok(JsonArg(serde_json::Value::Null));
         };

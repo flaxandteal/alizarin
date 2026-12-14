@@ -2153,6 +2153,13 @@
         }
       ]
     },
+    "TileDataMap": {
+      "ts": "TileDataMap",
+      "python": null,
+      "why": {
+        "python": "ecosystem: the write-through Map TS gives a native tile's `data` (B-15); Python's StaticTile.data is a dict, live already"
+      }
+    },
     "Tracer": {
       "ts": "Tracer",
       "python": null,

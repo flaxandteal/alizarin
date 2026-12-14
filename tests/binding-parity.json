@@ -737,71 +737,6 @@
         }
       ]
     },
-    "napiTileData": {
-      "wasm": null,
-      "napi": "NapiTileData",
-      "python": null,
-      "why": {
-        "wasm": "ecosystem: NAPI's live view of StaticTile.data; WASM returns the map itself",
-        "python": "ecosystem: NAPI's live view of StaticTile.data; Python returns the dict itself"
-      },
-      "operations": [
-        {
-          "wasm": null,
-          "napi": "delete",
-          "python": null,
-          "params": [
-            [
-              "key",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": null,
-          "napi": "get",
-          "python": null,
-          "params": [
-            [
-              "key",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": null,
-          "napi": "has",
-          "python": null,
-          "params": [
-            [
-              "key",
-              false
-            ]
-          ]
-        },
-        {
-          "wasm": null,
-          "napi": "keys",
-          "python": null,
-          "params": []
-        },
-        {
-          "wasm": null,
-          "napi": "set",
-          "python": null,
-          "params": [
-            [
-              "key",
-              false
-            ],
-            [
-              "value",
-              false
-            ]
-          ]
-        }
-      ]
-    },
     "nodeConfigBoolean": {
       "wasm": "WasmNodeConfigBoolean",
       "napi": "NapiNodeConfigBoolean",
@@ -4058,10 +3993,36 @@
           "python": null
         },
         {
+          "wasm": "deleteDataEntry",
+          "napi": "deleteDataEntry",
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ]
+          ]
+        },
+        {
           "wasm": "ensureId",
           "napi": "ensureId",
           "python": null,
           "params": []
+        },
+        {
+          "wasm": "setDataEntry",
+          "napi": "setDataEntry",
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ],
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "nodegroup_id",

@@ -97,7 +97,7 @@ function sortKeys(value: any): any {
  * A getter not listed here and named after a field must return that field.
  */
 const GETTER_EXCEPTIONS: Record<string, Record<string, string>> = {
-  tile: { data: "Map-like by design: tile.data.get/set (a Map on WASM, NapiTileData on NAPI)" },
+  tile: { data: "a Map by design: js/backend.ts's write-through tile.data, on WASM and NAPI" },
 };
 
 let graph: any;

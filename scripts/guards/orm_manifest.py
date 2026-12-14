@@ -78,6 +78,8 @@ REASONS = [
     ("class:GraphLoadingValidator", {"python": "ecosystem: TS's validation entry point (alizarin/validation, "
                                                "JSON Schema with ajv)"}),
     ("class:PseudoUnavailable", {"python": ECO_INTERNAL_TS}),
+    ("class:TileDataMap", {"python": "ecosystem: the write-through Map TS gives a native tile's `data` (B-15); "
+                                     "Python's StaticTile.data is a dict, live already"}),
     ("class:Span*", {"python": ECO_TRACING}),
     ("class:Tracer*", {"python": ECO_TRACING}),
     ("class:SummaryExporter", {"python": ECO_TRACING}),

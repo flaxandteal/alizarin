@@ -115,8 +115,6 @@ REASONS = [
         "python": "ecosystem: WASM factory used by js/backend.ts; Python constructs its wrapper class directly"}),
     ("class:pyPseudoListIterator", {"wasm": "ecosystem: Python iterator protocol object", "napi": "ecosystem: Python iterator protocol object"}),
     ("class:treeToTilesIterator", {"wasm": "ecosystem: Python iterator protocol object", "napi": "ecosystem: Python iterator protocol object"}),
-    ("class:napiTileData", {"wasm": "ecosystem: NAPI's live view of StaticTile.data; WASM returns the map itself",
-                            "python": "ecosystem: NAPI's live view of StaticTile.data; Python returns the dict itself"}),
     ("op:pseudoNode.to_json", {"wasm": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)",
                                "napi": "ecosystem: spelt toJSON, the JSON.stringify protocol (filtered as plumbing)"}),
     ("op:rdmCache.length", {"python": "ecosystem: len(cache)"}),

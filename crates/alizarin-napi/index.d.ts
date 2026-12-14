@@ -672,23 +672,22 @@ export declare class NapiNodeConfigManager {
   /** Number of cached configs. */
   get length(): number
 }
-export declare class NapiTileData {
-  has(key: string): boolean
-  get(key: string): any
-  set(key: string, value: any): void
-  delete(key: string): boolean
-  /** Keys in sorted order, matching the WASM `data` Map and serialized tiles. */
-  keys(): Array<string>
-}
 export declare class NapiStaticTile {
   constructor(nodegroupId: string, tileid?: string | undefined | null, sortorder?: number | undefined | null, resourceinstanceId?: string | undefined | null, parenttileId?: string | undefined | null, provisionaledits?: any[] | null)
-  get data(): NapiTileData
   /**
-   * Setter is a no-op — data is always accessed via the NapiTileData getter.
-   * Exists to prevent TypeError in strict mode when JS does
-   * `tile.data = tile.data || new Map()`.
+   * A copy of the tile's data, keys sorted. js/backend.ts builds the
+   * write-through `tile.data` Map from it, as from WASM's copy.
+   */
+  get data(): JsonOut
+  /**
+   * Replace the tile's data with an object's entries (js/backend.ts passes
+   * a Map as one). Anything else is ignored, as by WASM's setter.
    */
   set data(value: any)
+  /** Set one entry of the tile's data, as WASM's `setDataEntry`. */
+  setDataEntry(key: string, value: any): void
+  /** Remove one entry of the tile's data; true if it was there. */
+  deleteDataEntry(key: string): boolean
   get tileid(): string | null
   set tileid(value?: string | undefined | null)
   get nodegroup_id(): string
