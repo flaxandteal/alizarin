@@ -102,14 +102,18 @@ describe(`Model registration [${backend}]`, () => {
 describe(`Tile loading [${backend}]`, () => {
   const tilesOnly = resources[0]?.tiles || [];
 
+  // Free each wrapper: GC can't see the WASM heap behind the handle, so in a
+  // loop like this the finalizers lag and WASM runs out of memory.
   bench("loadTiles (tiles array only)", () => {
     const wrapper = createInstanceWrapperForModel(groupGraph.graphid);
     loadTiles(wrapper, tilesOnly);
+    wrapper.free?.();
   });
 
   bench("loadTilesFromResource (full resource)", () => {
     const wrapper = createInstanceWrapperForModel(groupGraph.graphid);
     loadTilesFromResource(wrapper, resources[0]);
+    wrapper.free?.();
   });
 });
 
