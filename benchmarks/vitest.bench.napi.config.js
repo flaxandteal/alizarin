@@ -19,11 +19,8 @@ export default defineConfig({
       outputJson: "benchmarks/results-napi.json",
     },
     pool: "threads",
-    poolOptions: {
-      threads: {
-        execArgv: ["--experimental-wasm-modules"],
-      },
-    },
+    // Per-pool options went in vitest 4: the workers' flags are top-level.
+    execArgv: ["--experimental-wasm-modules"],
     environment: "node",
   },
   server: {

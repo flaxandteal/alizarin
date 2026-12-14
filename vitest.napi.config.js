@@ -41,11 +41,8 @@ export default defineConfig({
     // A process per file: the native module's state (current language,
     // registries) is per process, so worker threads would share it and race.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        execArgv: ["--experimental-wasm-modules"],
-      },
-    },
+    // Per-pool options went in vitest 4: the workers' flags are top-level.
+    execArgv: ["--experimental-wasm-modules"],
     environment: "node",
   },
   server: {

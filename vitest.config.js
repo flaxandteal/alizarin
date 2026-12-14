@@ -34,11 +34,8 @@ export default defineConfig({
     setupFiles: ["./tests/setupVitest.js"],
     bail: 1, // Exit immediately on first test failure
     pool: "threads",
-    poolOptions: {
-      threads: {
-        execArgv: ["--experimental-wasm-modules"],
-      },
-    },
+    // Per-pool options went in vitest 4: the workers' flags are top-level.
+    execArgv: ["--experimental-wasm-modules"],
     environment: "node",
     environmentOptions: {
       // Enable experimental WASM support
