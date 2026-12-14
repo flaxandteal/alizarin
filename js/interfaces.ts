@@ -139,9 +139,9 @@ interface IModelWrapperBackend {
   // Graph pruning
   pruneGraph(keepFunctions?: string[]): void;
 
-  // PseudoNode creation (WASM-only; may be undefined in NAPI)
-  createPseudoNode?(alias?: string | null): any;
-  createPseudoNodeChild?(childNode: string, parent: any): any;
+  // PseudoNode creation (on WASM and NAPI)
+  createPseudoNode(alias?: string | null): any;
+  createPseudoNodeChild(childNode: string, parent: any): any;
 };
 
 interface IModelWrapper<T extends IRIVM<T>> {

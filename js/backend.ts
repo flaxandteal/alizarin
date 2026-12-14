@@ -281,14 +281,16 @@ export function getNodeConfigManager(): any {
  * In WASM mode, the handler (JS object with coerce/renderDisplay/resolveMarkers)
  * is passed to Rust via wasm-bindgen.
  *
- * In NAPI mode, extension handlers are compiled into the native binary (Rust
- * crates linked at build time). The JS call serves as activation — the NAPI
- * module already has the Rust implementation, so the JS handler object is not
- * needed. This keeps the hot path entirely in Rust without FFI boundary crossings.
+ * In NAPI mode, an extension registers itself in Rust through its own native
+ * module (e.g. `@alizarin/clm-napi`), which hands its handler to
+ * `@alizarin/napi` by pointer; the base crates link no extension. The JS
+ * handler object is not used: this call only warns if no handler for
+ * `datatype` has been registered (`hasExtensionHandler`), and otherwise does
+ * nothing. The hot path stays in Rust, with no FFI boundary crossings.
  */
 export function registerExtensionHandler(datatype: string, handler: any): void {
   if (_backend === 'napi') {
-    // NAPI: handlers are compiled into the native binary. Verify it's known.
+    // NAPI: the extension's own native module registered it. Verify it's known.
     const napi = getNapiModule();
     if (napi && typeof napi.hasExtensionHandler === 'function') {
       if (!napi.hasExtensionHandler(datatype)) {

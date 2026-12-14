@@ -932,19 +932,13 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this._backend.getNodegroupName(nodegroupId);
   }
 
-  // PseudoNode creation — only available in WASM mode (used for NodeViewModel)
+  // PseudoNode creation (used for NodeViewModel), on WASM and NAPI
   createPseudoNode(alias?: string): any {
-    if (typeof this._backend.createPseudoNode === 'function') {
-      return this._backend.createPseudoNode(alias);
-    }
-    throw new Error('createPseudoNode not available in current backend');
+    return this._backend.createPseudoNode(alias);
   }
 
   createPseudoNodeChild(childNode: string, parent: any): any {
-    if (typeof this._backend.createPseudoNodeChild === 'function') {
-      return this._backend.createPseudoNodeChild(childNode, parent);
-    }
-    throw new Error('createPseudoNodeChild not available in current backend');
+    return this._backend.createPseudoNodeChild(childNode, parent);
   }
 
   // =========================================================================
