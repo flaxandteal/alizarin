@@ -78,7 +78,7 @@ From the realign reply; the call sites in RM:
 | `resource_tiles_to_tree_with_context` leaves out an empty semantic node (was `{}`) | Wherever RM pins trees | Re-take snapshots |
 | `UpdateNode` / `ChangeNodeType` re-check links; strict builds refuse unknown targets | `tests/realign_asks.rs` | The tests that recorded the old acceptance now see refusals, as asked |
 
-## 4. New since alpha.155 (`205498d`, not yet released)
+## 4. New since alpha.155 (`205498d`, released in alpha.156)
 
 On WASM, NAPI and Python, for `ros-madair-wasm` and `ros-madair-python` if they
 want them; RM's Rust code already has them from core:
@@ -91,7 +91,29 @@ want them; RM's Rust code already has them from core:
 
 ## 5. Not yet available
 
-- Realignment phase 2: `Convert`, `Move`, `Merge`, `Fill`, `RefreshLabels`, and
-  term-list edits as steps (`notes/realign-design.md`, items 1, 2 and 5). Next
-  in alizarin.
+- Realignment phases 2 and 3 (`Convert`, `Move`, `Merge`, `Fill`,
+  `RefreshLabels`, term-list edits as steps) are no longer on this list: they
+  are in alpha.156, as RM's realign hand-off reply lists.
 - A realignment of a layer whose steps change it is deferred to 2.1.
+
+## 6. Available since alpha.152, not yet used: tiles by value
+
+`resource_tiles_to_tree_with_context` (and `resource_tiles_to_tree`) take any
+`IntoIterator` of `IntoSharedTile`: `StaticTile` moved, `Arc<StaticTile>`
+shared, or `&StaticTile` cloned (`4e75b1f`). `ros-madair-read`'s
+`hydrate_tiles_with_labels` passes `&[StaticTile]`, so core clones every tile;
+about 10% of a hydrate when measured. To take them by value, build the
+metadata first (`build_descriptors` borrows the tiles), then pass the tiles
+themselves:
+
+```rust
+pub fn hydrate_tiles_with_labels(
+    tiles: Vec<StaticTile>,
+    ...
+) -> Result<serde_json::Value, ReadError> {
+    let metadata = build_metadata(uuid, graph, &tiles);
+    ...
+    resource_tiles_to_tree_with_context(tiles, &metadata, graph, &options, &ctx)
+```
+
+Callers that keep their tiles can pass `Arc<StaticTile>`s instead.

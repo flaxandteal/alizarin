@@ -160,7 +160,9 @@ Decided 1 Dec 2026:
 
 ## 8. Rós Madair
 
-- [ ] Take tiles by value in `hydrate_tiles_with_labels` (~10%).
+- [x] Take tiles by value in `hydrate_tiles_with_labels` (~10%). Core has
+      taken them since alpha.152 (`4e75b1f`); the change left is RM's own
+      signature, given in `notes/rm-handoff-alpha155.md` section 6.
 - [x] A handoff for alpha.152. Overtaken: the alpha.155 one (`a935e40`).
 - [x] RM's branch-graft hand-off (`docs/alizarin-handoff-branch-graft.md`
       in RM), decided 3-4 Dec 2026:
