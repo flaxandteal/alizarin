@@ -564,6 +564,10 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
       // Initialize allNodegroups from Rust result
       const allNodegroups: Map<string, boolean> = new Map();
       const updatedNodegroups = result.allNodegroupsMap;
+      // On WASM the result holds a copy of the pseudo cache on the WASM heap,
+      // which GC can't see: free it now, or a bulk load runs out of memory
+      // before the finalizers catch up. NAPI's is plain data.
+      result.free?.();
       if (updatedNodegroups instanceof Map) {
         for (const [key, value] of updatedNodegroups.entries()) {
           if (typeof value === 'boolean') {
