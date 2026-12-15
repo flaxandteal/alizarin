@@ -514,7 +514,7 @@ def routes():
     def graph_registry():
         graph_id = alizarin.register_graph(from_csv())
         schema = alizarin.get_graph_schema(graph_id)
-        alizarin.set_descriptor_template(graph_id, "name", "<Name>")
+        alizarin.override_descriptor_template(graph_id, "name", "<Name>")
         return {
             "exported": alizarin.export_graphs([graph_id]),
             "id": graph_id,

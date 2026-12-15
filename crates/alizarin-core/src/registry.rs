@@ -203,9 +203,11 @@ pub fn registered_graph_schema(graph_id: &str) -> Result<serde_json::Value, Stri
     Ok(registered_graph(graph_id)?.get_schema())
 }
 
-/// Set a registered graph's `descriptor_type` template, registering the
-/// changed graph: every binding's `set_descriptor_template`.
-pub fn set_registered_graph_descriptor_template(
+/// Override a registered graph's `descriptor_type` template in place,
+/// registering the changed graph: every binding's
+/// `override_descriptor_template`. A migration's change is the
+/// `SetDescriptorTemplate` mutation.
+pub fn override_registered_graph_descriptor_template(
     graph_id: &str,
     descriptor_type: &str,
     template: &str,

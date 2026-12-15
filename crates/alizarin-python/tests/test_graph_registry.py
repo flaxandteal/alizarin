@@ -17,7 +17,7 @@ def test_a_graph_that_isnt_registered_is_an_error_as_core_gives_it():
     with pytest.raises(ValueError, match=MISSING):
         alizarin.get_graph_json("nope")
     with pytest.raises(ValueError, match=MISSING):
-        alizarin.set_descriptor_template("nope", "name", "<Name>")
+        alizarin.override_descriptor_template("nope", "name", "<Name>")
     with pytest.raises(ValueError, match="Failed to parse graph"):
         alizarin.register_graph("{")
 

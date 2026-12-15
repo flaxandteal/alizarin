@@ -408,7 +408,7 @@ function routes(): [string, string, () => any][] {
     () => {
       const id = native.registerGraph(JSON.stringify(fromCsv().toJSON()));
       const schema = native.getGraphSchema(id);
-      native.setDescriptorTemplate(id, "name", "<Name>");
+      native.overrideDescriptorTemplate(id, "name", "<Name>");
       return {
         exported: native.exportGraphs([id]),
         id,

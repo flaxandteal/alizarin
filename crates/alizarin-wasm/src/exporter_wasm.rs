@@ -66,15 +66,16 @@ pub fn get_graph_schema(graph_id: &str) -> Result<JsValue, JsError> {
     to_js(&alizarin_core::registered_graph_schema(graph_id).map_err(|e| JsError::new(&e))?)
 }
 
-/// Set a registered graph's descriptor template (`slug`, `name`,
-/// `description`, `map_popup`), `<Node Name>` placeholders and all.
-#[wasm_bindgen(js_name = setDescriptorTemplate)]
-pub fn set_descriptor_template(
+/// Override a registered graph's descriptor template (`slug`, `name`,
+/// `description`, `map_popup`), `<Node Name>` placeholders and all, in place:
+/// a migration's change is the `SetDescriptorTemplate` mutation.
+#[wasm_bindgen(js_name = overrideDescriptorTemplate)]
+pub fn override_descriptor_template(
     graph_id: &str,
     descriptor_type: &str,
     string_template: &str,
 ) -> Result<(), JsError> {
-    alizarin_core::set_registered_graph_descriptor_template(
+    alizarin_core::override_registered_graph_descriptor_template(
         graph_id,
         descriptor_type,
         string_template,

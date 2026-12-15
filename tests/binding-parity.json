@@ -3045,6 +3045,21 @@
           "python": null
         },
         {
+          "wasm": "overrideDescriptorTemplate",
+          "napi": "overrideDescriptorTemplate",
+          "python": null,
+          "params": [
+            [
+              "descriptor_type",
+              false
+            ],
+            [
+              "string_template",
+              false
+            ]
+          ]
+        },
+        {
           "wasm": "register",
           "napi": "register",
           "python": null,
@@ -3064,21 +3079,6 @@
           "wasm": "root",
           "napi": "root",
           "python": null
-        },
-        {
-          "wasm": "setDescriptorTemplate",
-          "napi": "setDescriptorTemplate",
-          "python": null,
-          "params": [
-            [
-              "descriptor_type",
-              false
-            ],
-            [
-              "string_template",
-              false
-            ]
-          ]
         },
         {
           "wasm": "slug",
@@ -5547,6 +5547,25 @@
         ]
       ]
     },
+    "override_descriptor_template": {
+      "wasm": "overrideDescriptorTemplate",
+      "napi": "overrideDescriptorTemplate",
+      "python": "override_descriptor_template",
+      "params": [
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "descriptor_type",
+          false
+        ],
+        [
+          "string_template",
+          false
+        ]
+      ]
+    },
     "parse_rdm_namespace": {
       "wasm": "parseRdmNamespace",
       "napi": "parseRdmNamespace",
@@ -5806,25 +5825,6 @@
       "params": [
         [
           "language",
-          false
-        ]
-      ]
-    },
-    "set_descriptor_template": {
-      "wasm": "setDescriptorTemplate",
-      "napi": "setDescriptorTemplate",
-      "python": "set_descriptor_template",
-      "params": [
-        [
-          "graph_id",
-          false
-        ],
-        [
-          "descriptor_type",
-          false
-        ],
-        [
-          "string_template",
           false
         ]
       ]

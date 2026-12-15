@@ -560,12 +560,14 @@ impl GraphHandle {
         alizarin_core::register_graph_owned(self.inner.clone());
     }
 
-    /// Set a descriptor template for computing resource name/description/slug.
+    /// Override this graph's descriptor template for computing resource
+    /// name/description/slug, in place, for this copy only: a migration's
+    /// change is the `SetDescriptorTemplate` mutation.
     ///
     /// Template placeholders use `<Node Name>` syntax, e.g. `"<Headword>"`.
     /// Descriptor types: "name", "description", "slug".
-    #[napi(js_name = "setDescriptorTemplate")]
-    pub fn set_descriptor_template(
+    #[napi(js_name = "overrideDescriptorTemplate")]
+    pub fn override_descriptor_template(
         &mut self,
         descriptor_type: String,
         string_template: String,
@@ -1234,15 +1236,16 @@ pub fn get_graph_schema(graph_id: String) -> Result<crate::js::Value> {
         .map(crate::js::Value)
 }
 
-/// Set a registered graph's descriptor template (`slug`, `name`,
-/// `description`, `map_popup`), `<Node Name>` placeholders and all.
+/// Override a registered graph's descriptor template (`slug`, `name`,
+/// `description`, `map_popup`), `<Node Name>` placeholders and all, in place:
+/// a migration's change is the `SetDescriptorTemplate` mutation.
 #[napi]
-pub fn set_descriptor_template(
+pub fn override_descriptor_template(
     graph_id: String,
     descriptor_type: String,
     string_template: String,
 ) -> Result<()> {
-    alizarin_core::set_registered_graph_descriptor_template(
+    alizarin_core::override_registered_graph_descriptor_template(
         &graph_id,
         &descriptor_type,
         &string_template,

@@ -2093,7 +2093,8 @@ fn fold_may_match(
     ))
 }
 
-/// Set a descriptor template on a registered graph.
+/// Override a registered graph's descriptor template, in place: a
+/// migration's change is the `SetDescriptorTemplate` mutation.
 ///
 /// Creates or updates the descriptor function config for the given type.
 /// The nodegroup_id is inferred from the <Node Name> placeholders in the template.
@@ -2105,12 +2106,12 @@ fn fold_may_match(
 ///     string_template: Template string with <Node Name> placeholders
 #[pyfunction]
 #[pyo3(signature = (graph_id, descriptor_type, string_template))]
-fn set_descriptor_template(
+fn override_descriptor_template(
     graph_id: &str,
     descriptor_type: &str,
     string_template: &str,
 ) -> PyResult<()> {
-    alizarin_core::set_registered_graph_descriptor_template(
+    alizarin_core::override_registered_graph_descriptor_template(
         graph_id,
         descriptor_type,
         string_template,
@@ -2561,7 +2562,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(fold_may_match, m)?)?;
     m.add_function(wrap_pyfunction!(get_graph_json, m)?)?;
     m.add_function(wrap_pyfunction!(get_graph_schema, m)?)?;
-    m.add_function(wrap_pyfunction!(set_descriptor_template, m)?)?;
+    m.add_function(wrap_pyfunction!(override_descriptor_template, m)?)?;
     m.add_function(wrap_pyfunction!(get_registered_graph_ids, m)?)?;
 
     // Prebuild exporter / importer

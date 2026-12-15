@@ -580,7 +580,7 @@ def test_batch_duplicate_slugs_raises_error():
     person_graph = load_graph('Person')
     graph_json = json.dumps(person_graph)
     graph_id = alizarin.register_graph(graph_json)
-    alizarin.set_descriptor_template(graph_id, "slug", "<Forename>")
+    alizarin.override_descriptor_template(graph_id, "slug", "<Forename>")
 
     # Two trees with the SAME forename → same slug → duplicate
     trees = [
@@ -598,9 +598,9 @@ def test_batch_duplicate_slugs_raises_error():
         )
 
 
-def test_set_descriptor_template_invalid_node_raises_error():
+def test_override_descriptor_template_invalid_node_raises_error():
     """
-    set_descriptor_template should raise ValueError when the template
+    override_descriptor_template should raise ValueError when the template
     references a <NodeName> that doesn't exist in the graph.
     """
     person_graph = load_graph('Person')
@@ -608,7 +608,7 @@ def test_set_descriptor_template_invalid_node_raises_error():
     graph_id = alizarin.register_graph(graph_json)
 
     with pytest.raises(ValueError, match="not found in graph"):
-        alizarin.set_descriptor_template(graph_id, "slug", "<NonExistentNode>")
+        alizarin.override_descriptor_template(graph_id, "slug", "<NonExistentNode>")
 
 
 def test_slug_unresolved_placeholder_raises_error():
@@ -623,7 +623,7 @@ def test_slug_unresolved_placeholder_raises_error():
 
     # Slug template references both Forename and Surname (same nodegroup),
     # but we only provide forename data — Surname stays unresolved
-    alizarin.set_descriptor_template(graph_id, "slug", "<Forename>-<Surname>")
+    alizarin.override_descriptor_template(graph_id, "slug", "<Forename>-<Surname>")
 
     trees = [
         {"name": [{"forenames": [{"forename": "Alice"}]}]},

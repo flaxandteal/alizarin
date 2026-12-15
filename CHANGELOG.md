@@ -58,6 +58,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `NapiStaticTile` / `NapiStaticResourceRegistry`. `js/static-types` still
   exports the old `Static*` names for them until the ORM moves onto the
   wrappers.
+- **Breaking (in-place graph changes):** a graph handle is a snapshot that
+  changes in place in one way only, `overrideDescriptorTemplate` (was
+  `setDescriptorTemplate`), on the graph handle and as the registry
+  function on every binding (Python's `override_descriptor_template`; core's
+  `override_registered_graph_descriptor_template`). The name says the change
+  is this copy's, unrecorded; a migration's change is still the
+  `SetDescriptorTemplate` mutation, unchanged. WASM's graph handle loses its
+  list setters (`nodes`, `edges`, `nodegroups`, `cards`,
+  `cards_x_nodes_x_widgets`), which NAPI never had and nothing used: a graph
+  changes through its mutations, which give a new graph.
 
 ### Fixed
 - The ORM frees WASM's `populate` result once read: it held a copy of the

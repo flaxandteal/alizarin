@@ -263,10 +263,11 @@ export declare function getGraphJson(graphId: string): string
 /** A registered graph's schema: its node aliases and structure. */
 export declare function getGraphSchema(graphId: string): any
 /**
- * Set a registered graph's descriptor template (`slug`, `name`,
- * `description`, `map_popup`), `<Node Name>` placeholders and all.
+ * Override a registered graph's descriptor template (`slug`, `name`,
+ * `description`, `map_popup`), `<Node Name>` placeholders and all, in place:
+ * a migration's change is the `SetDescriptorTemplate` mutation.
  */
-export declare function setDescriptorTemplate(graphId: string, descriptorType: string, stringTemplate: string): void
+export declare function overrideDescriptorTemplate(graphId: string, descriptorType: string, stringTemplate: string): void
 /**
  * The registered graphs `graphIds` as prebuild files, `[{relativePath,
  * content}]`, in memory: core's, as WASM's and Python's.
@@ -1158,12 +1159,14 @@ export declare class GraphHandle {
   /** Register this graph in the global registry so NapiResourceInstanceWrapper can use it. */
   register(): void
   /**
-   * Set a descriptor template for computing resource name/description/slug.
+   * Override this graph's descriptor template for computing resource
+   * name/description/slug, in place, for this copy only: a migration's
+   * change is the `SetDescriptorTemplate` mutation.
    *
    * Template placeholders use `<Node Name>` syntax, e.g. `"<Headword>"`.
    * Descriptor types: "name", "description", "slug".
    */
-  setDescriptorTemplate(descriptorType: string, stringTemplate: string): void
+  overrideDescriptorTemplate(descriptorType: string, stringTemplate: string): void
 }
 export declare class RegistryHandle {
   constructor()

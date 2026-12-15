@@ -18,7 +18,7 @@ describe(`graph registry [${getBackend()} backend]`, () => {
   test("a graph that isn't registered is an error, as core gives it", () => {
     expect(() => module.getGraphJson("nope")).toThrow(MISSING);
     expect(() => module.getGraphSchema("nope")).toThrow(MISSING);
-    expect(() => module.setDescriptorTemplate("nope", "name", "<Name>")).toThrow(MISSING);
+    expect(() => module.overrideDescriptorTemplate("nope", "name", "<Name>")).toThrow(MISSING);
     expect(() => module.registerGraph("{")).toThrow(/Failed to parse graph/);
   });
 

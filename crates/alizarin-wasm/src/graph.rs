@@ -1401,13 +1401,8 @@ impl StaticGraph {
         array
     }
 
-    #[wasm_bindgen(setter = nodes)]
-    pub fn set_nodes(&mut self, value: JsValue) {
-        if let Ok(nodes) = crate::js_json::from_value(value) {
-            self.0.nodes = nodes;
-            self.0.build_indices();
-        }
-    }
+    // No setters for the lists: a graph changes through its mutations, which
+    // give a new graph (the wrappers cache a graph's lists per handle).
 
     #[wasm_bindgen(getter = edges)]
     pub fn get_edges(&self) -> js_sys::Array {
@@ -1418,13 +1413,6 @@ impl StaticGraph {
         array
     }
 
-    #[wasm_bindgen(setter = edges)]
-    pub fn set_edges(&mut self, value: JsValue) {
-        if let Ok(edges) = crate::js_json::from_value(value) {
-            self.0.edges = edges;
-        }
-    }
-
     #[wasm_bindgen(getter = nodegroups)]
     pub fn get_nodegroups(&self) -> js_sys::Array {
         let array = js_sys::Array::new();
@@ -1432,13 +1420,6 @@ impl StaticGraph {
             array.push(&JsValue::from(StaticNodegroup(nodegroup.clone())));
         }
         array
-    }
-
-    #[wasm_bindgen(setter = nodegroups)]
-    pub fn set_nodegroups(&mut self, value: JsValue) {
-        if let Ok(nodegroups) = crate::js_json::from_value(value) {
-            self.0.nodegroups = nodegroups;
-        }
     }
 
     #[wasm_bindgen(getter = cards)]
@@ -1455,15 +1436,6 @@ impl StaticGraph {
         }
     }
 
-    #[wasm_bindgen(setter = cards)]
-    pub fn set_cards(&mut self, value: JsValue) {
-        if let Ok(cards) =
-            crate::js_json::from_value::<Option<Vec<alizarin_core::StaticCard>>>(value)
-        {
-            self.0.cards = cards;
-        }
-    }
-
     #[wasm_bindgen(getter = cards_x_nodes_x_widgets)]
     pub fn get_cards_x_nodes_x_widgets(&self) -> JsValue {
         match &self.0.cards_x_nodes_x_widgets {
@@ -1475,16 +1447,6 @@ impl StaticGraph {
                 JsValue::from(array)
             }
             None => JsValue::NULL,
-        }
-    }
-
-    #[wasm_bindgen(setter = cards_x_nodes_x_widgets)]
-    pub fn set_cards_x_nodes_x_widgets(&mut self, value: JsValue) {
-        if let Ok(cards_x_nodes_x_widgets) = crate::js_json::from_value::<
-            Option<Vec<alizarin_core::StaticCardsXNodesXWidgets>>,
-        >(value)
-        {
-            self.0.cards_x_nodes_x_widgets = cards_x_nodes_x_widgets;
         }
     }
 
@@ -1588,10 +1550,12 @@ impl StaticGraph {
             .map_err(|e| JsValue::from_str(&format!("Failed to serialize schema: {}", e)))
     }
 
-    /// Set a descriptor template for a given type (e.g. "slug", "name").
-    /// The nodegroup_id is inferred from the placeholder node names in the template.
-    #[wasm_bindgen(js_name = setDescriptorTemplate)]
-    pub fn set_descriptor_template(
+    /// Override this graph's descriptor template for a type (e.g. "slug",
+    /// "name") in place, for this copy only: a migration's change is the
+    /// `SetDescriptorTemplate` mutation. The nodegroup_id is inferred from the
+    /// placeholder node names in the template.
+    #[wasm_bindgen(js_name = overrideDescriptorTemplate)]
+    pub fn override_descriptor_template(
         &mut self,
         descriptor_type: &str,
         string_template: &str,

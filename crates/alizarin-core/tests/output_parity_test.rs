@@ -513,7 +513,8 @@ fn outputs() -> BTreeMap<String, String> {
             alizarin_core::register_graph_from_json(&serde_json::to_string(&from_csv).unwrap())
                 .unwrap();
         let schema = alizarin_core::registered_graph_schema(&id).unwrap();
-        alizarin_core::set_registered_graph_descriptor_template(&id, "name", "<Name>").unwrap();
+        alizarin_core::override_registered_graph_descriptor_template(&id, "name", "<Name>")
+            .unwrap();
         let registry = serde_json::json!({
             "id": id,
             "registered": alizarin_core::get_registered_graph_ids().contains(&id),

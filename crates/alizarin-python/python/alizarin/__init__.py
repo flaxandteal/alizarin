@@ -47,7 +47,7 @@ streamed_merge_from_files = _alizarin_rust.streamed_merge_from_files
 TreeToTilesIterator = _alizarin_rust.TreeToTilesIterator
 ResourceRegistry = _alizarin_rust.ResourceRegistry
 validate_concept_values = _alizarin_rust.validate_concept_values
-set_descriptor_template = _alizarin_rust.set_descriptor_template
+override_descriptor_template = _alizarin_rust.override_descriptor_template
 PyResourceModelWrapper = _alizarin_rust.PyResourceModelWrapper
 import_prebuild = _alizarin_rust.import_prebuild
 export_prebuild = _alizarin_rust.export_prebuild
@@ -478,7 +478,7 @@ __all__ = [
     "TreeToTilesIterator",
     "ResourceRegistry",
     "validate_concept_values",
-    "set_descriptor_template",
+    "override_descriptor_template",
     # Static Types
     "StaticTranslatableString",
     "StaticNode",
