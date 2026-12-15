@@ -11,12 +11,12 @@ use napi::bindgen_prelude::{ClassInstance, Either};
 use napi::Result;
 use napi_derive::napi;
 
-use crate::instance_wrapper_napi::NapiStaticTile;
+use crate::instance_wrapper_napi::TileHandle;
 use crate::{JsonArg, JsonOut};
 
 /// A resource as either a handle or a plain object (read through
 /// JSON.stringify), for a call that takes either.
-pub(crate) type ResourceArg = Either<ClassInstance<NapiStaticResource>, JsonArg>;
+pub(crate) type ResourceArg = Either<ClassInstance<ResourceHandle>, JsonArg>;
 
 /// The core resource a [`ResourceArg`] holds: a handle's copy, or the object
 /// read as WASM's constructor reads it.
@@ -39,18 +39,18 @@ fn to_out<T: serde::Serialize>(value: &T) -> JsonOut {
 }
 
 #[napi]
-pub struct NapiStaticResource {
+pub struct ResourceHandle {
     pub(crate) inner: StaticResource,
 }
 
-impl NapiStaticResource {
+impl ResourceHandle {
     pub(crate) fn from_core(inner: StaticResource) -> Self {
-        NapiStaticResource { inner }
+        ResourceHandle { inner }
     }
 }
 
 #[napi]
-impl NapiStaticResource {
+impl ResourceHandle {
     /// A resource from a plain object, `tiles_loaded` inferred, as WASM's
     /// constructor.
     #[napi(constructor)]
@@ -80,12 +80,12 @@ impl NapiStaticResource {
 
     /// Copies of the tiles (null if none are held), as WASM's getter gives:
     /// change them through the instance wrapper, or set `tiles` whole.
-    #[napi(getter, ts_return_type = "NapiStaticTile[] | null")]
-    pub fn tiles(&self) -> Option<Vec<NapiStaticTile>> {
+    #[napi(getter, ts_return_type = "TileHandle[] | null")]
+    pub fn tiles(&self) -> Option<Vec<TileHandle>> {
         self.inner
             .tiles
             .as_ref()
-            .map(|tiles| tiles.iter().map(NapiStaticTile::from_static_tile).collect())
+            .map(|tiles| tiles.iter().map(TileHandle::from_static_tile).collect())
     }
 
     /// Replace the tiles; null (or anything not tiles) unloads them, as on WASM.

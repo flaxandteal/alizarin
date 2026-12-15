@@ -21,15 +21,17 @@ import {
   StaticCardsXNodesXWidgets as _WasmStaticCardsXNodesXWidgets,
   StaticFunctionsXGraphs,
   StaticPublication,
-  StaticTile as _WasmStaticTile,
-  StaticGraph as _WasmStaticGraph,
+  TileHandle as _WasmStaticTile,
+  GraphHandle as _WasmStaticGraph,
   StaticEdge as _WasmStaticEdge,
   StaticResourceDescriptors,
   StaticResourceMetadata,
   StaticResourceSummary,
   StaticResourceReference,
-  StaticResource as _WasmStaticResource,
-  StaticResourceRegistry,
+  ResourceHandle as _WasmStaticResource,
+  // The handles' old names, until the ORM moves onto the wrappers (phase 3,
+  // notes/static-wrapper-design.md).
+  RegistryHandle as StaticResourceRegistry,
 } from '../pkg/alizarin';
 
 // Backend-aware proxies: intercept `new` calls to route through the factory

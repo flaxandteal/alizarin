@@ -41,10 +41,12 @@ CLASS_GROUPS = {
     "rdmCache": ("WasmRdmCache", "NapiRdmCache", "RustRdmCache"),
     "staticDomainValue": ("WasmStaticDomainValue", "NapiStaticDomainValue", "RustStaticDomainValue"),
     "populateResult": ("WasmPopulateResult", "NapiPopulateResult", "RustPopulateResult"),
-    "resourceRegistry": ("StaticResourceRegistry", "NapiStaticResourceRegistry", "ResourceRegistry"),
+    # The handles (notes/static-wrapper-design.md): one JS name on both backends.
+    "resourceRegistry": ("RegistryHandle", "RegistryHandle", "ResourceRegistry"),
     "pseudoNode": ("PseudoNode", "NapiPseudoNode", "PseudoNode"),
-    "staticGraph": ("StaticGraph", "NapiStaticGraph", None),
-    "staticResource": ("StaticResource", "NapiStaticResource", None),
+    "staticGraph": ("GraphHandle", "GraphHandle", None),
+    "staticResource": ("ResourceHandle", "ResourceHandle", None),
+    "staticTile": ("TileHandle", "TileHandle", None),
     "ontologyValidator": ("OntologyValidator", "OntologyValidator", "OntologyValidator"),
 }
 

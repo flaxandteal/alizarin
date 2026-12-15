@@ -50,6 +50,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - Python's `StaticResourceDescriptors.to_dict()` and
   `StaticResourceMetadata.to_dict()` leave out fields core leaves out when
   empty, rather than writing `null`: core's JSON.
+- **Breaking (native classes):** the graph, resource, tile and registry
+  classes are the handles, one name on WASM and NAPI: `GraphHandle`,
+  `ResourceHandle`, `TileHandle`, `RegistryHandle`. They were WASM's
+  `StaticGraph` / `StaticResource` / `StaticTile` / `StaticResourceRegistry`
+  (from `pkg`) and NAPI's `NapiStaticGraph` / `NapiStaticResource` /
+  `NapiStaticTile` / `NapiStaticResourceRegistry`. `js/static-types` still
+  exports the old `Static*` names for them until the ORM moves onto the
+  wrappers.
+
+### Fixed
+- The ORM frees WASM's `populate` result once read: it held a copy of the
+  resource's values on the WASM heap, which garbage collection can't see, so
+  loading many resources in one go could run WASM out of memory.
 
 ## 2.0.0-alpha.157
 

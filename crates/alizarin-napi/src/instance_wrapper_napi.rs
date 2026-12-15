@@ -578,9 +578,9 @@ impl NapiNodeConfigManager {
             .map_err(napi::Error::from_reason)
     }
 
-    /// Build node configs from a NapiStaticGraph.
+    /// Build node configs from a GraphHandle.
     #[napi]
-    pub fn build_from_graph(&mut self, graph: &crate::NapiStaticGraph) -> Result<()> {
+    pub fn build_from_graph(&mut self, graph: &crate::GraphHandle) -> Result<()> {
         self.inner.build_from_graph(graph.inner_ref());
         Ok(())
     }
@@ -664,12 +664,12 @@ impl NapiNodeConfigManager {
 }
 
 // =============================================================================
-// NapiStaticTile — Rust-owned tile; js/backend.ts gives it a write-through
+// TileHandle — Rust-owned tile; js/backend.ts gives it a write-through
 // `data` Map, as WASM's StaticTile
 // =============================================================================
 
 #[napi]
-pub struct NapiStaticTile {
+pub struct TileHandle {
     tileid: Option<String>,
     nodegroup_id: String,
     sortorder: Option<i32>,
@@ -680,7 +680,7 @@ pub struct NapiStaticTile {
 }
 
 #[napi]
-impl NapiStaticTile {
+impl TileHandle {
     #[napi(constructor)]
     pub fn new(
         nodegroup_id: String,
@@ -690,7 +690,7 @@ impl NapiStaticTile {
         parenttile_id: Option<String>,
         #[napi(ts_arg_type = "any[] | null")] provisionaledits: Option<crate::JsonArg>,
     ) -> Self {
-        NapiStaticTile {
+        TileHandle {
             tileid,
             nodegroup_id,
             sortorder,
@@ -802,7 +802,7 @@ impl NapiStaticTile {
     }
 }
 
-impl NapiStaticTile {
+impl TileHandle {
     /// Convert to core StaticTile for storage in PseudoValueCore.
     pub(crate) fn to_static_tile(&self) -> StaticTile {
         let data = self.data.clone();
@@ -819,7 +819,7 @@ impl NapiStaticTile {
 
     /// Create from a core StaticTile.
     pub(crate) fn from_static_tile(tile: &StaticTile) -> Self {
-        NapiStaticTile {
+        TileHandle {
             tileid: tile.tileid.clone(),
             nodegroup_id: tile.nodegroup_id.clone(),
             sortorder: tile.sortorder,
@@ -946,18 +946,18 @@ impl NapiPseudoValue {
         self.inner.tile_data = None;
     }
 
-    // -- Tile getter/setter (NapiStaticTile, Rust-owned) --
+    // -- Tile getter/setter (TileHandle, Rust-owned) --
 
     #[napi(getter, js_name = "tile")]
-    pub fn get_tile(&self) -> Option<NapiStaticTile> {
+    pub fn get_tile(&self) -> Option<TileHandle> {
         self.inner
             .tile
             .as_ref()
-            .map(|t| NapiStaticTile::from_static_tile(t.as_ref()))
+            .map(|t| TileHandle::from_static_tile(t.as_ref()))
     }
 
     #[napi(setter, js_name = "tile")]
-    pub fn set_tile(&mut self, tile: Option<&NapiStaticTile>) {
+    pub fn set_tile(&mut self, tile: Option<&TileHandle>) {
         // Core's, keeping tileData in step, as on WASM.
         self.inner
             .set_tile(tile.map(|t| Arc::new(t.to_static_tile())));
@@ -1192,13 +1192,13 @@ impl NapiResourceInstanceWrapper {
         Ok(())
     }
 
-    /// Load tiles from a `NapiStaticResource` (read in Rust) or a resource's
+    /// Load tiles from a `ResourceHandle` (read in Rust) or a resource's
     /// JSON text; comprehensive unless told otherwise, as `loadTiles`.
     #[napi]
     pub fn load_tiles_from_resource(
         &mut self,
-        #[napi(ts_arg_type = "NapiStaticResource | string")] resource: Either<
-            ClassInstance<crate::static_resource_napi::NapiStaticResource>,
+        #[napi(ts_arg_type = "ResourceHandle | string")] resource: Either<
+            ClassInstance<crate::static_resource_napi::ResourceHandle>,
             String,
         >,
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
@@ -1217,13 +1217,13 @@ impl NapiResourceInstanceWrapper {
         Ok(())
     }
 
-    /// Load tiles directly from a NapiStaticResourceRegistry by resource ID.
+    /// Load tiles directly from a RegistryHandle by resource ID.
     /// This avoids the JS round-trip of serializing tiles to JS and back.
     #[napi]
     pub fn load_from_registry(
         &mut self,
         resource_id: String,
-        registry: &crate::NapiStaticResourceRegistry,
+        registry: &crate::RegistryHandle,
         assume_tiles_comprehensive_for_nodegroup: Option<bool>,
     ) -> Result<bool> {
         let resource = match registry.inner.get_full(&resource_id) {
@@ -1634,7 +1634,7 @@ impl NapiResourceInstanceWrapper {
         rdm_cache: &NapiRdmCache,
         node_config_manager: &NapiNodeConfigManager,
         language: Option<String>,
-        resource_registry: Option<&crate::NapiStaticResourceRegistry>,
+        resource_registry: Option<&crate::RegistryHandle>,
     ) -> Result<crate::js::Value> {
         self.ensure_populated()?;
         let lang = language.unwrap_or_else(|| "en".to_string());
@@ -1691,7 +1691,7 @@ impl NapiResourceInstanceWrapper {
         parent_nodegroup_id: Option<String>,
         max_depth: Option<u32>,
         language: Option<String>,
-        resource_registry: Option<&crate::NapiStaticResourceRegistry>,
+        resource_registry: Option<&crate::RegistryHandle>,
     ) -> Result<crate::js::Value> {
         self.serialize_cards_with(
             Some(&card_id),
@@ -1716,7 +1716,7 @@ impl NapiResourceInstanceWrapper {
         node_config_manager: &NapiNodeConfigManager,
         max_depth: Option<u32>,
         language: Option<String>,
-        resource_registry: Option<&crate::NapiStaticResourceRegistry>,
+        resource_registry: Option<&crate::RegistryHandle>,
     ) -> Result<crate::js::Value> {
         self.serialize_cards_with(
             None,
@@ -2180,9 +2180,9 @@ impl NapiResourceModelWrapper {
         Self::register(Arc::new(graph), default_allow)
     }
 
-    /// Create from an already-loaded NapiStaticGraph.
+    /// Create from an already-loaded GraphHandle.
     #[napi(factory)]
-    pub fn from_graph(graph: &crate::NapiStaticGraph, default_allow: bool) -> Result<Self> {
+    pub fn from_graph(graph: &crate::GraphHandle, default_allow: bool) -> Result<Self> {
         let mut cloned = graph.inner_ref().clone();
         cloned.build_indices();
         Self::register(Arc::new(cloned), default_allow)
@@ -2204,13 +2204,11 @@ impl NapiResourceModelWrapper {
     // Graph getter/setter
     // =========================================================================
 
-    /// The model's graph, as a `NapiStaticGraph` (as WASM gives its StaticGraph).
+    /// The model's graph, as a `GraphHandle` (as WASM gives its StaticGraph).
     #[napi(getter)]
-    pub fn graph(&self) -> Result<crate::NapiStaticGraph> {
+    pub fn graph(&self) -> Result<crate::GraphHandle> {
         let model = self.model()?;
-        Ok(crate::NapiStaticGraph::from_inner(
-            model.get_graph().clone(),
-        ))
+        Ok(crate::GraphHandle::from_inner(model.get_graph().clone()))
     }
 
     #[napi(setter)]

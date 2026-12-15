@@ -44,24 +44,25 @@ The NAPI module also exposes lower-level classes for direct use without the ORM 
 
 | Class | Description |
 |-------|-------------|
-| `NapiStaticGraph` | Parse and register graph definitions |
-| `NapiStaticResourceRegistry` | Index and query resources with native performance |
+| `GraphHandle` | Parse and register graph definitions |
+| `RegistryHandle` | Index and query resources with native performance |
+| `ResourceHandle`, `TileHandle` | A resource and a tile held in Rust (as WASM's, under the same names) |
 | `NapiResourceModelWrapper` | Graph-level model wrapper: nodes, nodegroups, permissions |
 | `NapiResourceInstanceWrapper` | Per-resource wrapper the ORM drives: tile loading, `checkEditable` / `applyEdits`, `toJson` / `toDisplayJson`, card serialisation |
 | `NapiRdmCache` | Reference data concept cache |
 
-### NapiStaticGraph
+### GraphHandle
 
 ```javascript
-const graph = NapiStaticGraph.fromJsonString(graphJsonString);
+const graph = GraphHandle.fromJsonString(graphJsonString);
 console.log(graph.graphId, graph.name);
 graph.register(); // register in global registry
 ```
 
-### NapiStaticResourceRegistry
+### RegistryHandle
 
 ```javascript
-const registry = new NapiStaticResourceRegistry();
+const registry = new RegistryHandle();
 registry.mergeFromResourcesJson(resourcesJson, true);
 
 // Or load from business data bytes (Buffer)

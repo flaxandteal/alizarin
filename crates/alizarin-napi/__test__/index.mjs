@@ -4,30 +4,30 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { NapiStaticGraph, NapiStaticResourceRegistry, NapiResourceModelWrapper, NapiResourceInstanceWrapper, NapiNodeConfigManager } from '../index.js';
+import { GraphHandle, RegistryHandle, NapiResourceModelWrapper, NapiResourceInstanceWrapper, NapiNodeConfigManager } from '../index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TEST_DATA = path.resolve(__dirname, '..', '..', '..', 'tests');
 
-describe('NapiStaticGraph', () => {
+describe('GraphHandle', () => {
   it('parses a graph from JSON string', () => {
     const graphJson = fs.readFileSync(
       path.join(TEST_DATA, 'data', 'models', 'Person.json'),
       'utf-8'
     );
-    const graph = NapiStaticGraph.fromJsonString(graphJson);
+    const graph = GraphHandle.fromJsonString(graphJson);
     assert.ok(graph.graphId, 'graph should have an ID');
     assert.ok(graph.name, 'graph should have a name');
   });
 
   it('throws on invalid JSON', () => {
-    assert.throws(() => NapiStaticGraph.fromJsonString('not json'), /error/i);
+    assert.throws(() => GraphHandle.fromJsonString('not json'), /error/i);
   });
 });
 
-describe('NapiStaticResourceRegistry', () => {
+describe('RegistryHandle', () => {
   it('starts empty', () => {
-    const registry = new NapiStaticResourceRegistry();
+    const registry = new RegistryHandle();
     assert.equal(registry.length, 0);
   });
 
@@ -48,13 +48,13 @@ describe('NapiStaticResourceRegistry', () => {
       },
     };
 
-    const registry = new NapiStaticResourceRegistry();
+    const registry = new RegistryHandle();
     registry.loadFromBusinessDataBytes(Buffer.from(JSON.stringify(businessData)), true);
     assert.ok(registry.length > 0, 'registry should have resources after merge');
   });
 
   it('contains returns false for unknown IDs', () => {
-    const registry = new NapiStaticResourceRegistry();
+    const registry = new RegistryHandle();
     assert.equal(registry.contains('nonexistent'), false);
   });
 });
@@ -82,8 +82,8 @@ describe('NapiResourceModelWrapper', () => {
     assert.equal(wrapper.graph.graphid, '07883c9e-b25c-11e9-975a-a4d18cec433a');
   });
 
-  it('constructs from NapiStaticGraph via fromGraph()', () => {
-    const graph = NapiStaticGraph.fromJsonString(groupJson);
+  it('constructs from GraphHandle via fromGraph()', () => {
+    const graph = GraphHandle.fromJsonString(groupJson);
     const wrapper = NapiResourceModelWrapper.fromGraph(graph, true);
     assert.equal(wrapper.graph.graphid, '07883c9e-b25c-11e9-975a-a4d18cec433a');
   });
@@ -474,8 +474,8 @@ describe('NapiResourceInstanceWrapper methods', () => {
 });
 
 // =============================================================================
-// NapiNodeConfigManager + NapiStaticGraph integration
-// Regression: loadFromGraph used JSON.stringify on a NapiStaticGraph, which
+// NapiNodeConfigManager + GraphHandle integration
+// Regression: loadFromGraph used JSON.stringify on a GraphHandle, which
 // produced {} because NAPI class getters are not enumerable own properties.
 // The fix uses buildFromGraph (direct struct reference) instead.
 // =============================================================================
@@ -486,17 +486,17 @@ describe('NapiNodeConfigManager', () => {
     'utf-8'
   );
 
-  it('buildFromGraph accepts a NapiStaticGraph without error', () => {
-    const graph = NapiStaticGraph.fromJsonString(personJson);
+  it('buildFromGraph accepts a GraphHandle without error', () => {
+    const graph = GraphHandle.fromJsonString(personJson);
     const ncm = new NapiNodeConfigManager();
     // This is the path that failed when using JSON.stringify(napiGraph)
     ncm.buildFromGraph(graph);
   });
 
-  it('buildFromGraphJson works on JSON.stringify of a NapiStaticGraph', () => {
-    const graph = NapiStaticGraph.fromJsonString(personJson);
+  it('buildFromGraphJson works on JSON.stringify of a GraphHandle', () => {
+    const graph = GraphHandle.fromJsonString(personJson);
     const ncm = new NapiNodeConfigManager();
-    // NapiStaticGraph has toJSON, so it stringifies as the whole graph
+    // GraphHandle has toJSON, so it stringifies as the whole graph
     assert.doesNotThrow(() => ncm.buildFromGraphJson(JSON.stringify(graph)));
   });
 
@@ -510,39 +510,39 @@ describe('NapiNodeConfigManager', () => {
 });
 
 // =============================================================================
-// NapiStaticGraph serialization guard
-// Regression: JSON.stringify(NapiStaticGraph) produces {} because NAPI class
+// GraphHandle serialization guard
+// Regression: JSON.stringify(GraphHandle) produces {} because NAPI class
 // getters are not enumerable own properties. Any code path that does
-// JSON.stringify(graph) where graph could be a NapiStaticGraph will break.
+// JSON.stringify(graph) where graph could be a GraphHandle will break.
 // =============================================================================
 
-describe('NapiStaticGraph serialization', () => {
+describe('GraphHandle serialization', () => {
   const groupJson = fs.readFileSync(
     path.join(TEST_DATA, 'data', 'models', 'Group.json'),
     'utf-8'
   );
 
-  it('JSON.stringify of NapiStaticGraph gives the whole graph', () => {
-    const graph = NapiStaticGraph.fromJsonString(groupJson);
+  it('JSON.stringify of GraphHandle gives the whole graph', () => {
+    const graph = GraphHandle.fromJsonString(groupJson);
     const stringified = JSON.parse(JSON.stringify(graph));
     // toJSON: the graph's data, which parses back to the same graph
     assert.equal(stringified.graphid, '07883c9e-b25c-11e9-975a-a4d18cec433a');
     assert.equal(stringified.nodes.length, graph.nodes.length);
     assert.equal(
-      NapiStaticGraph.fromJsonString(JSON.stringify(graph)).nodes.length,
+      GraphHandle.fromJsonString(JSON.stringify(graph)).nodes.length,
       graph.nodes.length
     );
   });
 
-  it('NapiResourceModelWrapper.fromGraph accepts NapiStaticGraph directly', () => {
-    const graph = NapiStaticGraph.fromJsonString(groupJson);
+  it('NapiResourceModelWrapper.fromGraph accepts GraphHandle directly', () => {
+    const graph = GraphHandle.fromJsonString(groupJson);
     // This is the correct NAPI path — no JSON.stringify needed
     const wrapper = NapiResourceModelWrapper.fromGraph(graph, true);
     assert.equal(wrapper.graph.graphid, '07883c9e-b25c-11e9-975a-a4d18cec433a');
   });
 
-  it('NapiResourceModelWrapper constructor accepts JSON.stringify of NapiStaticGraph', () => {
-    const graph = NapiStaticGraph.fromJsonString(groupJson);
+  it('NapiResourceModelWrapper constructor accepts JSON.stringify of GraphHandle', () => {
+    const graph = GraphHandle.fromJsonString(groupJson);
     const wrapper = new NapiResourceModelWrapper(JSON.stringify(graph), true);
     assert.equal(wrapper.graph.graphid, '07883c9e-b25c-11e9-975a-a4d18cec433a');
   });

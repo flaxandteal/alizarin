@@ -1032,6 +1032,7 @@ impl StaticCard {
 // StaticTile - wrapper around core type with custom data handling
 wasm_wrapper! {
     pub struct StaticTile wraps alizarin_core::StaticTile {
+        js_name = TileHandle,
         no_constructor,
         no_copy,
     }
@@ -1050,7 +1051,7 @@ impl StaticTile {
     }
 }
 
-#[wasm_bindgen]
+#[wasm_bindgen(js_class = TileHandle)]
 impl StaticTile {
     #[wasm_bindgen(constructor)]
     pub fn new(json_data: JsValue) -> Result<StaticTile, JsValue> {
@@ -1291,6 +1292,7 @@ use alizarin_core::StaticGraph as CoreStaticGraph;
 
 wasm_wrapper! {
     pub struct StaticGraph wraps alizarin_core::StaticGraph {
+        js_name = GraphHandle,
         no_constructor,
         no_copy,
         // Note: Most getters defined manually in impl block below to wrap types properly
@@ -1309,7 +1311,7 @@ wasm_wrapper! {
     }
 }
 
-#[wasm_bindgen]
+#[wasm_bindgen(js_class = GraphHandle)]
 impl StaticGraph {
     #[wasm_bindgen(constructor)]
     pub fn new(json_data: JsValue) -> Result<StaticGraph, JsValue> {
@@ -2061,12 +2063,13 @@ impl StaticResourceReference {
 // StaticResource - Complete resource data with tiles
 wasm_wrapper! {
     pub struct StaticResource wraps alizarin_core::StaticResource {
+        js_name = ResourceHandle,
         no_constructor,
         no_copy,
     }
 }
 
-#[wasm_bindgen]
+#[wasm_bindgen(js_class = ResourceHandle)]
 impl StaticResource {
     #[wasm_bindgen(constructor)]
     pub fn new(data: JsValue) -> Result<StaticResource, JsValue> {
@@ -2225,7 +2228,7 @@ impl StaticResource {
 ///   console.warn('Unknown references:', result.unknownReferences);
 /// }
 /// ```
-#[wasm_bindgen]
+#[wasm_bindgen(js_name = RegistryHandle)]
 pub struct StaticResourceRegistry(CoreStaticResourceRegistry);
 
 impl StaticResourceRegistry {
@@ -2235,7 +2238,7 @@ impl StaticResourceRegistry {
     }
 }
 
-#[wasm_bindgen]
+#[wasm_bindgen(js_class = RegistryHandle)]
 impl StaticResourceRegistry {
     #[wasm_bindgen(constructor)]
     pub fn new() -> StaticResourceRegistry {

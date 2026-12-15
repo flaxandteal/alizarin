@@ -24,7 +24,7 @@ let _wasmModule: any = null;
  */
 export function setWasmModule(mod: any) {
   _wasmModule = mod;
-  installTileData(mod.StaticTile);
+  installTileData(mod.TileHandle);
   applyCoreLanguage();
 }
 
@@ -116,7 +116,7 @@ const _tileDataMaps = new WeakMap<object, TileDataMap>();
 const _tileDataInstalled = Symbol('alizarin.tileData');
 
 /**
- * Give a native tile class (WASM's StaticTile, NAPI's NapiStaticTile) the
+ * Give a native tile class (the TileHandle on WASM and NAPI) the
  * write-through `data` Map, in place of its own `data`, which returns a copy.
  * Assigning `tile.data` (a Map or a plain object) still replaces it all.
  */
@@ -173,7 +173,7 @@ export function getNapiModule(): any {
   // Check globalThis in case setNapiModule was called from another module instance
   if ((globalThis as any).__alizarin_napi) {
     _napiModule = (globalThis as any).__alizarin_napi;
-    installTileData(_napiModule.NapiStaticTile);
+    installTileData(_napiModule.TileHandle);
     return _napiModule;
   }
   return null;
@@ -186,7 +186,7 @@ export function getNapiModule(): any {
 export function setNapiModule(mod: any) {
   _napiModule = mod;
   _backend = 'napi';
-  installTileData(mod.NapiStaticTile);
+  installTileData(mod.TileHandle);
   // Expose for modules that can't import backend.ts without circular deps
   (globalThis as any).__alizarin_napi = mod;
   applyCoreLanguage();
@@ -224,7 +224,7 @@ function applyCoreLanguage(): void {
 // ============================================================================
 
 /**
- * Safely serialize a value to JSON. NAPI class instances (e.g. NapiStaticGraph)
+ * Safely serialize a value to JSON. NAPI class instances (e.g. GraphHandle)
  * have getter-only properties that are not enumerable, so JSON.stringify produces
  * "{}". This helper detects that case and uses the NAPI object's own toJson/
  * toJsonString method, or throws a clear error instead of silently producing "{}".
@@ -285,14 +285,14 @@ export function createInstanceWrapperForResource(resource: StaticResource, regis
 
 /**
  * Load tiles onto an instance wrapper from a resource. A resource class
- * (WASM's StaticResource, NAPI's NapiStaticResource) is read in Rust as it
+ * (the ResourceHandle on either backend) is read in Rust as it
  * is; on NAPI a plain object goes as its JSON text, on WASM as its tiles.
  */
 export function loadTilesFromResource(wrapper: any, resource: any, assumeComprehensive?: boolean): void {
   if (_backend === 'napi') {
-    const isHandle = resource instanceof getNapiModule().NapiStaticResource;
+    const isHandle = resource instanceof getNapiModule().ResourceHandle;
     wrapper.loadTilesFromResource(isHandle ? resource : JSON.stringify(resource), assumeComprehensive);
-  } else if (resource.constructor?.name === 'StaticResource') {
+  } else if (resource instanceof getWasmModule().ResourceHandle) {
     // WASM class instance — pass reference directly (no serialization)
     wrapper.loadTilesFromResource(resource, assumeComprehensive);
   } else {
@@ -343,10 +343,9 @@ export function createResourceRegistry(): any {
   if (_backend === 'napi') {
     const napi = getNapiModule();
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    return new napi.NapiStaticResourceRegistry();
+    return new napi.RegistryHandle();
   }
-  const { StaticResourceRegistry } = getWasmModule();
-  return new StaticResourceRegistry();
+  return new (getWasmModule().RegistryHandle)();
 }
 
 // ============================================================================
@@ -522,8 +521,8 @@ export function createResourceModelWrapper(wkrm: any, graph: any, defaultAllow: 
   if (_backend === 'napi') {
     const napi = getNapiModule();
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    // Prefer fromGraph when graph is already a NapiStaticGraph
-    if (napi.NapiStaticGraph && graph instanceof napi.NapiStaticGraph && napi.NapiResourceModelWrapper.fromGraph) {
+    // Prefer fromGraph when graph is already a GraphHandle
+    if (napi.GraphHandle && graph instanceof napi.GraphHandle && napi.NapiResourceModelWrapper.fromGraph) {
       return napi.NapiResourceModelWrapper.fromGraph(graph, defaultAllow);
     }
     const graphJson = typeof graph === 'string' ? graph : safeStringify(graph);
@@ -614,7 +613,7 @@ export function getWKRMClass(): any {
 // ============================================================================
 
 /** Core's name for each static type a factory builds (`constructStatic`).
- * Tiles are left out: on NAPI they are `NapiStaticTile`s (`createStaticTile`). */
+ * Tiles are left out: on NAPI they are `TileHandle`s (`createStaticTile`). */
 const STATIC_KINDS = new Map<string, string>([
   ['StaticGraphMeta', 'graph_meta'],
   ['StaticNode', 'node'],
@@ -625,22 +624,31 @@ const STATIC_KINDS = new Map<string, string>([
   ['StaticPublication', 'publication'],
 ]);
 
+/** The native handle classes, by the static type each holds: the same name on
+ *  WASM and NAPI (notes/static-wrapper-design.md). */
+const HANDLE_NAMES = new Map([
+  ['StaticGraph', 'GraphHandle'],
+  ['StaticResource', 'ResourceHandle'],
+  ['StaticTile', 'TileHandle'],
+  ['StaticResourceRegistry', 'RegistryHandle'],
+]);
+
 /**
  * Generic factory: a static type built by core from a JS object. On WASM, an
  * instance of the class (StaticNode, StaticResource, ...), a serde wrapper with
  * getters; on NAPI, the plain object core builds (`constructStatic`), except
- * a resource, which is a NapiStaticResource held in Rust as on WASM.
+ * a resource, which is a ResourceHandle held in Rust as on WASM.
  */
 export function createWasmType(className: string, data: any): any {
   if (_backend === 'napi') {
     if (className === 'StaticResource') {
-      return new (getNapiModule().NapiStaticResource)(data);
+      return new (getNapiModule().ResourceHandle)(data);
     }
     const kind = STATIC_KINDS.get(className);
     if (!kind) throw new Error(`Unknown static type: ${className}`);
     return getNapiModule().constructStatic(kind, data);
   }
-  const Cls = getWasmModule()[className];
+  const Cls = getWasmModule()[HANDLE_NAMES.get(className) ?? className];
   if (!Cls) throw new Error(`Unknown WASM type: ${className}`);
   return new Cls(data);
 }
@@ -668,11 +676,9 @@ export function createStaticGraphMeta(data: any): any {
 export function createStaticGraph(data: any): any {
   if (_backend === 'napi') {
     // Core's graph, as WASM's StaticGraph is; changes go through GraphMutator.
-    return getNapiModule().NapiStaticGraph.fromJsonString(JSON.stringify(data));
+    return getNapiModule().GraphHandle.fromJsonString(JSON.stringify(data));
   }
-  const Cls = getWasmModule()['StaticGraph'];
-  if (!Cls) throw new Error('Unknown WASM type: StaticGraph');
-  return new Cls(data);
+  return new (getWasmModule().GraphHandle)(data);
 }
 
 export function createStaticNode(data: any): any {
@@ -682,7 +688,7 @@ export function createStaticNode(data: any): any {
 export function createStaticTile(data: any): any {
   if (_backend === 'napi') {
     const napi = getNapiModule();
-    const tile = new napi.NapiStaticTile(
+    const tile = new napi.TileHandle(
       data.nodegroup_id || "",
       data.tileid || null,
       data.sortorder ?? null,
@@ -738,7 +744,7 @@ export function createStaticResourceFromSummary(summary: any): any {
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
     return napi.staticResourceFromSummary(summary);
   }
-  return getWasmModule().StaticResource.fromSummary(summary);
+  return getWasmModule().ResourceHandle.fromSummary(summary);
 }
 
 export function createStaticNodegroup(data: any): any {
@@ -781,8 +787,8 @@ export function createStaticTranslatableString(data: any): any {
 export function parseStaticGraph(jsonText: string): any {
   if (_backend === 'napi') {
     const napi = getNapiModule();
-    if (napi?.NapiStaticGraph?.fromJsonString) {
-      return napi.NapiStaticGraph.fromJsonString(jsonText);
+    if (napi?.GraphHandle?.fromJsonString) {
+      return napi.GraphHandle.fromJsonString(jsonText);
     }
     // Fallback: plain object (pre-setDescriptorTemplate NAPI)
     const parsed = JSON.parse(jsonText);
@@ -791,8 +797,7 @@ export function parseStaticGraph(jsonText: string): any {
     }
     return parsed;
   }
-  const { StaticGraph } = getWasmModule();
-  return StaticGraph.fromJsonString(jsonText);
+  return getWasmModule().GraphHandle.fromJsonString(jsonText);
 }
 
 /**
@@ -907,14 +912,13 @@ export function compareNodes(a: any, b: any): string {
 
 /**
  * Parse a business_data JSON string into resources held in Rust, by core on
- * either backend (WASM's StaticResource, NAPI's NapiStaticResource).
+ * either backend (the ResourceHandle).
  */
 export function parseStaticResources(jsonText: string): any[] {
   if (_backend === 'napi') {
     return getNapiModule().resourcesFromBusinessDataJson(jsonText);
   }
-  const { StaticResource } = getWasmModule();
-  return StaticResource.fromBusinessDataJsonString(jsonText);
+  return getWasmModule().ResourceHandle.fromBusinessDataJsonString(jsonText);
 }
 
 // ============================================================================

@@ -18,7 +18,7 @@ test("StaticGraph preserves custom config keys as a plain object (C11)", () => {
   };
   raw.graph[0].config = { cairn: { scope: "campaign" }, something: 42 };
 
-  // The backend's graph (WASM's StaticGraph, NAPI's NapiStaticGraph).
+  // The backend's graph (the GraphHandle, on WASM or NAPI).
   const graph = parseStaticGraph(JSON.stringify(raw));
   const config = graph.config as Record<string, unknown>;
 

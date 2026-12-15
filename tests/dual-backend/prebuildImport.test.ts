@@ -40,7 +40,7 @@ const CHECKS: Record<string, [string, () => void][]> = {
       expect(result.graphIds).toHaveLength(6);
     }],
     ["a registry loads its business data", () => {
-      const registry = new (getNapiModule().NapiStaticResourceRegistry)();
+      const registry = new (getNapiModule().RegistryHandle)();
       const refs = registry.loadPrebuildBusinessData(dir);
       expect(refs.map((r: any) => r.resourceinstanceid)).toContain(PERSON_ID);
       expect(registry.getFull(PERSON_ID)).not.toBeNull();
@@ -49,7 +49,7 @@ const CHECKS: Record<string, [string, () => void][]> = {
   wasm: [
     ["has no filesystem import, by design", () => {
       expect((wasm as any).importPrebuild).toBeUndefined();
-      expect((wasm.StaticResourceRegistry.prototype as any).loadPrebuildBusinessData).toBeUndefined();
+      expect((wasm.RegistryHandle.prototype as any).loadPrebuildBusinessData).toBeUndefined();
     }],
   ],
 };

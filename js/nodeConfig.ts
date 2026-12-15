@@ -155,12 +155,12 @@ class NodeConfigManager {
 
     const mgr = this.getBackendManager();
     const napi = getNapiModule();
-    const isNapiGraph = napi?.NapiStaticGraph && graph instanceof napi.NapiStaticGraph;
+    const isNapiGraph = napi?.GraphHandle && graph instanceof napi.GraphHandle;
     if (typeof mgr.fromGraph === 'function') {
       // WASM path: direct graph loading
       mgr.fromGraph(graph);
     } else if (isNapiGraph && typeof mgr.buildFromGraph === 'function') {
-      // NAPI path: pass NapiStaticGraph directly
+      // NAPI path: pass the GraphHandle directly
       mgr.buildFromGraph(graph);
     } else if (typeof mgr.buildFromGraphJson === 'function') {
       // NAPI fallback: JSON string (plain object, not NAPI class)

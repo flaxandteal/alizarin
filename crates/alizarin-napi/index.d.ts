@@ -8,13 +8,13 @@
  * `ontologyValidator`, as WASM's, and Python's `plan_realignment(...,
  * ontology_validator=...)`.
  */
-export declare function planRealignmentWithOntology(graph: NapiStaticGraph, requestJson: string, ontologyValidator: OntologyValidator, collectionsJson?: string | undefined | null): any
+export declare function planRealignmentWithOntology(graph: GraphHandle, requestJson: string, ontologyValidator: OntologyValidator, collectionsJson?: string | undefined | null): any
 /**
  * `applyMutationsWithExtensions`, checking classes and properties against
  * `ontologyValidator`, as WASM's, and Python's
  * `apply_mutations_with_extensions(..., ontology_validator=...)`.
  */
-export declare function applyMutationsWithOntology(graph: NapiStaticGraph, mutationsJson: string, ontologyValidator: OntologyValidator): NapiStaticGraph
+export declare function applyMutationsWithOntology(graph: GraphHandle, mutationsJson: string, ontologyValidator: OntologyValidator): GraphHandle
 /**
  * The id `AddNode` gives a node aliased `alias` in the graph `graphId`:
  * core's, as on WASM and Python.
@@ -31,7 +31,7 @@ export declare function graftedId(hostGraphId: string, item: string, branchItemI
  * What the node `node` (an alias or an id) in `graph` is, apart from its
  * name: core's `NodeDefinition`, or null. As on WASM and Python.
  */
-export declare function nodeDefinition(graph: NapiStaticGraph, node: string): any
+export declare function nodeDefinition(graph: GraphHandle, node: string): any
 /**
  * The stable fingerprint of a node definition (JSON, as `nodeDefinition`
  * gives it). As on WASM and Python.
@@ -133,14 +133,14 @@ export declare function getRegisteredExtensionMutations(): Array<string>
  * Apply a mutation request to `graph` with the registered extension
  * mutations, giving a new graph: core's, as on WASM and Python.
  */
-export declare function applyMutationsWithExtensions(graph: NapiStaticGraph, mutationsJson: string): NapiStaticGraph
+export declare function applyMutationsWithExtensions(graph: GraphHandle, mutationsJson: string): GraphHandle
 /**
  * Plan a realignment of `graph` (`requestJson`: `{steps, options}`), with the
  * registered extension mutations, and the term lists its collection steps
  * change (`collectionsJson`: an array of `{id, name, concepts}`): `{graph,
  * collections, transform}`, core's, as on WASM and Python.
  */
-export declare function planRealignment(graph: NapiStaticGraph, requestJson: string, collectionsJson?: string | undefined | null): any
+export declare function planRealignment(graph: GraphHandle, requestJson: string, collectionsJson?: string | undefined | null): any
 /**
  * Apply a realignment's transform to one resource (JSON), or one layer of
  * it with `contextJson` (a JSON array of the resource's other tiles, read
@@ -212,12 +212,12 @@ export declare function exportPrebuild(outDir: string, baseUri: string, graphIds
  * a new graph: core's, as WASM's `applyMutationsFromJson` and Python's
  * `apply_mutations_from_json`.
  */
-export declare function applyMutationsFromJson(graph: NapiStaticGraph, mutationsJson: string): NapiStaticGraph
+export declare function applyMutationsFromJson(graph: GraphHandle, mutationsJson: string): GraphHandle
 /**
  * Apply a mutation request that may start with `CreateGraph` (then `graph`
  * is omitted): core's, as WASM's and Python's `applyMutationsCreate`.
  */
-export declare function applyMutationsCreate(mutationsJson: string, graph?: NapiStaticGraph | undefined | null): NapiStaticGraph
+export declare function applyMutationsCreate(mutationsJson: string, graph?: GraphHandle | undefined | null): GraphHandle
 /** The documented shape of each mutation type: core's, as on WASM and Python. */
 export declare function getMutationSchema(): any
 /**
@@ -242,18 +242,18 @@ export declare function validateModelCsvs(graphCsv: string, nodesCsv: string, co
  * is `{autocreate_card, autocreate_widget, skip_publication,
  * published_time}`, each optional.
  */
-export declare function buildGraphFromCsv(csvText: string, options?: any): NapiStaticGraph
+export declare function buildGraphFromCsv(csvText: string, options?: any): GraphHandle
 /**
  * `buildGraphFromCsv`, validating the graph's classes and properties against
  * `ontologyValidator`, as WASM's, and Python's `build_graph_from_csv(...,
  * ontology_validator=...)`.
  */
-export declare function buildGraphFromCsvWithOntology(csvText: string, options: any, ontologyValidator: OntologyValidator): NapiStaticGraph
+export declare function buildGraphFromCsvWithOntology(csvText: string, options: any, ontologyValidator: OntologyValidator): GraphHandle
 /**
  * Build a graph from JSON instructions, `{instructions, options}`: core's,
  * as WASM's and Python's `buildGraphFromInstructions`.
  */
-export declare function buildGraphFromInstructions(instructionsJson: string): NapiStaticGraph
+export declare function buildGraphFromInstructions(instructionsJson: string): GraphHandle
 /** Parse a graph (the graph, or `{graph: [graph]}`) and register it: its id. */
 export declare function registerGraph(graphJson: string): string
 /** Every registered graph's id. */
@@ -494,7 +494,7 @@ export declare function compareNodes(a: any, b: any): string
  * The resources of a business data JSON string, as core builds them, held in
  * Rust: the WASM `StaticResource.fromBusinessDataJsonString`.
  */
-export declare function resourcesFromBusinessDataJson(json: string): Array<NapiStaticResource>
+export declare function resourcesFromBusinessDataJson(json: string): Array<ResourceHandle>
 /**
  * The summaries of a business data JSON string's resources, without their
  * tiles: core's `summaries_from_business_data_json`, the WASM
@@ -505,7 +505,7 @@ export declare function summariesFromBusinessDataJson(json: string): JsonOut
  * A lightweight resource (no tiles, `tiles_loaded: false`) from a registry
  * summary, as core builds it: the WASM `StaticResource.fromSummary`.
  */
-export declare function staticResourceFromSummary(summary: any): NapiStaticResource
+export declare function staticResourceFromSummary(summary: any): ResourceHandle
 /**
  * One resource as a node tree, against the registered graph it names.
  *
@@ -660,8 +660,8 @@ export declare class NapiNodeConfigManager {
   constructor()
   /** Build node configs from a graph JSON string. */
   buildFromGraphJson(graphJson: string): void
-  /** Build node configs from a NapiStaticGraph. */
-  buildFromGraph(graph: NapiStaticGraph): void
+  /** Build node configs from a GraphHandle. */
+  buildFromGraph(graph: GraphHandle): void
   /** Boolean config for a node, or null. */
   getBoolean(nodeid: string): NapiNodeConfigBoolean | null
   /** Concept config for a node, or null. */
@@ -685,7 +685,7 @@ export declare class NapiNodeConfigManager {
   /** Number of cached configs. */
   get length(): number
 }
-export declare class NapiStaticTile {
+export declare class TileHandle {
   constructor(nodegroupId: string, tileid?: string | undefined | null, sortorder?: number | undefined | null, resourceinstanceId?: string | undefined | null, parenttileId?: string | undefined | null, provisionaledits?: any[] | null)
   /**
    * A copy of the tile's data, keys sorted. js/backend.ts builds the
@@ -737,8 +737,8 @@ export declare class NapiPseudoValue {
   toSnapshot(): any
   /** Clear tile data */
   clear(): void
-  get tile(): NapiStaticTile | null
-  set tile(tile?: NapiStaticTile | undefined | null)
+  get tile(): TileHandle | null
+  set tile(tile?: TileHandle | undefined | null)
   /** Get the inner PseudoValueCore wrapped as NapiPseudoValue. */
   get inner(): NapiPseudoValue | null
 }
@@ -789,15 +789,15 @@ export declare class NapiResourceInstanceWrapper {
    */
   loadTiles(tiles: string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
-   * Load tiles from a `NapiStaticResource` (read in Rust) or a resource's
+   * Load tiles from a `ResourceHandle` (read in Rust) or a resource's
    * JSON text; comprehensive unless told otherwise, as `loadTiles`.
    */
-  loadTilesFromResource(resource: NapiStaticResource | string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
+  loadTilesFromResource(resource: ResourceHandle | string, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): void
   /**
-   * Load tiles directly from a NapiStaticResourceRegistry by resource ID.
+   * Load tiles directly from a RegistryHandle by resource ID.
    * This avoids the JS round-trip of serializing tiles to JS and back.
    */
-  loadFromRegistry(resourceId: string, registry: NapiStaticResourceRegistry, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): boolean
+  loadFromRegistry(resourceId: string, registry: RegistryHandle, assumeTilesComprehensiveForNodegroup?: boolean | undefined | null): boolean
   /**
    * Append tiles incrementally (for lazy loading); comprehensive unless
    * told otherwise, as WASM's `appendTiles` is.
@@ -898,7 +898,7 @@ export declare class NapiResourceInstanceWrapper {
    * Serialize to display JSON (resolved labels), populating from the loaded
    * tiles first if needed. As on WASM and Python.
    */
-  toDisplayJson(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, language?: string | undefined | null, resourceRegistry?: NapiStaticResourceRegistry | undefined | null): any
+  toDisplayJson(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * Serialize card `cardId` from the pseudo cache (populate the nodegroups
    * `nodegroupIdsForCard` lists first). `maxDepth`: null for unlimited, 0
@@ -908,9 +908,9 @@ export declare class NapiResourceInstanceWrapper {
   /** Serialize every root card from the pseudo cache. */
   serializeRootCards(maxDepth?: number | undefined | null): any
   /** Serialize card `cardId` in display mode (labels for UUIDs). */
-  serializeCardDisplay(cardId: string, rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, parentTileId?: string | undefined | null, parentNodegroupId?: string | undefined | null, maxDepth?: number | undefined | null, language?: string | undefined | null, resourceRegistry?: NapiStaticResourceRegistry | undefined | null): any
+  serializeCardDisplay(cardId: string, rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, parentTileId?: string | undefined | null, parentNodegroupId?: string | undefined | null, maxDepth?: number | undefined | null, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
   /** Serialize every root card in display mode. */
-  serializeRootCardsDisplay(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, maxDepth?: number | undefined | null, language?: string | undefined | null, resourceRegistry?: NapiStaticResourceRegistry | undefined | null): any
+  serializeRootCardsDisplay(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, maxDepth?: number | undefined | null, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * The nodegroups card `cardId` and its descendants (to `maxDepth`) need
    * populated before `serializeCard`.
@@ -978,14 +978,14 @@ export declare class NapiResourceModelWrapper {
    * NapiResourceInstanceWrapper can look it up by graph_id.
    */
   constructor(graphJson: string, defaultAllow: boolean)
-  /** Create from an already-loaded NapiStaticGraph. */
-  static fromGraph(graph: NapiStaticGraph, defaultAllow: boolean): NapiResourceModelWrapper
+  /** Create from an already-loaded GraphHandle. */
+  static fromGraph(graph: GraphHandle, defaultAllow: boolean): NapiResourceModelWrapper
   /** The registered model for `graphId`, or null. As on WASM and Python. */
   static getModelByGraphId(graphId: string): NapiResourceModelWrapper | null
   /** Whether a model is registered for `graphId`. As on WASM and Python. */
   static isModelRegistered(graphId: string): boolean
-  /** The model's graph, as a `NapiStaticGraph` (as WASM gives its StaticGraph). */
-  get graph(): NapiStaticGraph
+  /** The model's graph, as a `GraphHandle` (as WASM gives its StaticGraph). */
+  get graph(): GraphHandle
   set graph(graphJson: string)
   /** Get the root node of the graph. */
   getRootNode(): any
@@ -1081,22 +1081,22 @@ export declare class NapiNodeConfigDomain {
   valueFromId(id: string): NapiStaticDomainValue | null
   getOptionIds(): Array<string>
 }
-export declare class NapiStaticResource {
+export declare class ResourceHandle {
   /**
    * A resource from a plain object, `tiles_loaded` inferred, as WASM's
    * constructor.
    */
   constructor(data: any)
   /** A resource from its JSON text, as WASM's `fromJsonString`. */
-  static fromJsonString(jsonStr: string): NapiStaticResource
-  copy(): NapiStaticResource
+  static fromJsonString(jsonStr: string): ResourceHandle
+  copy(): ResourceHandle
   /** The resource's header, as a plain object. */
   get resourceinstance(): JsonOut
   /**
    * Copies of the tiles (null if none are held), as WASM's getter gives:
    * change them through the instance wrapper, or set `tiles` whole.
    */
-  get tiles(): NapiStaticTile[] | null
+  get tiles(): TileHandle[] | null
   /** Replace the tiles; null (or anything not tiles) unloads them, as on WASM. */
   set tiles(value: any)
   get metadata(): JsonOut
@@ -1110,9 +1110,9 @@ export declare class NapiStaticResource {
   /** Core's serialisation, as WASM's resource gives. */
   toJSON(): JsonOut
 }
-export declare class NapiStaticGraph {
+export declare class GraphHandle {
   /** Parse a graph from a JSON string (the file content, not a file path). */
-  static fromJsonString(jsonStr: string): NapiStaticGraph
+  static fromJsonString(jsonStr: string): GraphHandle
   get graphId(): string
   /** Alias matching the WASM `graphid` property for backend consistency. */
   get graphid(): string
@@ -1148,7 +1148,7 @@ export declare class NapiStaticGraph {
   getSchema(): any
   /** The whole graph as plain data, so `JSON.stringify` works on it. */
   toJSON(): any
-  copy(): NapiStaticGraph
+  copy(): GraphHandle
   get name(): any
   /**
    * Graph-level config as a plain JS object, preserving arbitrary host keys —
@@ -1165,7 +1165,7 @@ export declare class NapiStaticGraph {
    */
   setDescriptorTemplate(descriptorType: string, stringTemplate: string): void
 }
-export declare class NapiStaticResourceRegistry {
+export declare class RegistryHandle {
   constructor()
   /**
    * Merge resources from a JSON array of StaticResource, as
@@ -1174,12 +1174,12 @@ export declare class NapiStaticResourceRegistry {
    */
   mergeFromResourcesJson(resourcesJson: string, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
   /**
-   * Merge full resources, as `NapiStaticResource` handles (read in Rust) or
+   * Merge full resources, as `ResourceHandle` handles (read in Rust) or
    * plain objects. Same semantics and defaults as the WASM
    * `mergeFromResources`: summaries only unless `storeFull`, and related
    * resources in `__cache` merged as summaries unless `includeCaches` is false.
    */
-  mergeFromResources(resources: Array<NapiStaticResource | any>, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
+  mergeFromResources(resources: Array<ResourceHandle | any>, storeFull?: boolean | undefined | null, includeCaches?: boolean | undefined | null): void
   /** Add a single resource summary given as a JS object. */
   insert(summary: any): void
   /**
@@ -1245,12 +1245,12 @@ export declare class NapiStaticResourceRegistry {
    * A copy of the full resource (with tiles), or null if only its summary
    * is stored.
    */
-  getFull(resourceId: string): NapiStaticResource | null
+  getFull(resourceId: string): ResourceHandle | null
   /**
    * Copies of a graph's full resources. Summary-only entries are skipped;
    * an unknown graph id gives an empty array.
    */
-  getAllFullForGraph(graphId: string): Array<NapiStaticResource>
+  getAllFullForGraph(graphId: string): Array<ResourceHandle>
   /**
    * The ids of a graph's full resources, in registration order, for a
    * caller to load each with `loadFromRegistry` rather than copy them all
@@ -1261,7 +1261,7 @@ export declare class NapiStaticResourceRegistry {
    * Copies of every full resource (summary-only entries skipped), as
    * WASM's and Python's getAllFull.
    */
-  getAllFull(): Array<NapiStaticResource>
+  getAllFull(): Array<ResourceHandle>
   /** Whether the registry holds no resources. */
   get isEmpty(): boolean
   /** A known resource's graph id, if any. */

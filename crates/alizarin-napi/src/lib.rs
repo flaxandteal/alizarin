@@ -10,7 +10,7 @@ mod static_resource_napi;
 
 use instance_wrapper_napi::NapiRdmCache;
 pub(crate) use json_arg::{js, JsonArg, JsonOut, JsonText};
-use static_resource_napi::NapiStaticResource;
+use static_resource_napi::ResourceHandle;
 
 use std::collections::HashMap;
 
@@ -105,14 +105,14 @@ pub fn get_registered_extension_mutations() -> Vec<String> {
 /// mutations, giving a new graph: core's, as on WASM and Python.
 #[napi(js_name = "applyMutationsWithExtensions")]
 pub fn apply_mutations_with_extensions(
-    graph: &NapiStaticGraph,
+    graph: &GraphHandle,
     mutations_json: String,
-) -> Result<NapiStaticGraph> {
+) -> Result<GraphHandle> {
     alizarin_core::mutation_abi::apply_mutations_with_registered_extensions(
         &graph.inner,
         &mutations_json,
     )
-    .map(|inner| NapiStaticGraph { inner })
+    .map(|inner| GraphHandle { inner })
     .map_err(napi::Error::from_reason)
 }
 
@@ -122,7 +122,7 @@ pub fn apply_mutations_with_extensions(
 /// collections, transform}`, core's, as on WASM and Python.
 #[napi(js_name = "planRealignment")]
 pub fn plan_realignment(
-    graph: &NapiStaticGraph,
+    graph: &GraphHandle,
     request_json: String,
     collections_json: Option<String>,
 ) -> Result<crate::js::Value> {
@@ -334,31 +334,37 @@ pub fn export_prebuild(
 }
 
 // ============================================================================
-// NapiStaticGraph
+// GraphHandle
 // ============================================================================
+//
+// The handles (GraphHandle, ResourceHandle, TileHandle, RegistryHandle) carry
+// their JS names as Rust names, not through `#[napi(js_name)]`: napi-derive
+// (backend 1.0.75) validates a class argument by the Rust name while it
+// registers the class under the JS one, so an `Either<&T, _>` or a typed
+// `&T` argument of a renamed class never matches.
 
 #[napi]
-pub struct NapiStaticGraph {
+pub struct GraphHandle {
     inner: StaticGraph,
 }
 
-impl NapiStaticGraph {
+impl GraphHandle {
     pub(crate) fn inner_ref(&self) -> &StaticGraph {
         &self.inner
     }
 
     pub(crate) fn from_inner(inner: StaticGraph) -> Self {
-        NapiStaticGraph { inner }
+        GraphHandle { inner }
     }
 }
 
 #[napi]
-impl NapiStaticGraph {
+impl GraphHandle {
     /// Parse a graph from a JSON string (the file content, not a file path).
     #[napi(factory)]
     pub fn from_json_string(json_str: String) -> Result<Self> {
         let graph = StaticGraph::from_json_string(&json_str).map_err(napi::Error::from_reason)?;
-        Ok(NapiStaticGraph { inner: graph })
+        Ok(GraphHandle { inner: graph })
     }
 
     #[napi(getter)]
@@ -530,8 +536,8 @@ impl NapiStaticGraph {
     }
 
     #[napi]
-    pub fn copy(&self) -> NapiStaticGraph {
-        NapiStaticGraph {
+    pub fn copy(&self) -> GraphHandle {
+        GraphHandle {
             inner: self.inner.clone(),
         }
     }
@@ -571,25 +577,25 @@ impl NapiStaticGraph {
 }
 
 // ============================================================================
-// NapiStaticResourceRegistry
+// RegistryHandle
 // ============================================================================
 
 #[napi]
-pub struct NapiStaticResourceRegistry {
+pub struct RegistryHandle {
     pub(crate) inner: StaticResourceRegistry,
 }
 
-impl Default for NapiStaticResourceRegistry {
+impl Default for RegistryHandle {
     fn default() -> Self {
         Self::new()
     }
 }
 
 #[napi]
-impl NapiStaticResourceRegistry {
+impl RegistryHandle {
     #[napi(constructor)]
     pub fn new() -> Self {
-        NapiStaticResourceRegistry {
+        RegistryHandle {
             inner: StaticResourceRegistry::new(),
         }
     }
@@ -614,14 +620,14 @@ impl NapiStaticResourceRegistry {
         Ok(())
     }
 
-    /// Merge full resources, as `NapiStaticResource` handles (read in Rust) or
+    /// Merge full resources, as `ResourceHandle` handles (read in Rust) or
     /// plain objects. Same semantics and defaults as the WASM
     /// `mergeFromResources`: summaries only unless `storeFull`, and related
     /// resources in `__cache` merged as summaries unless `includeCaches` is false.
     #[napi]
     pub fn merge_from_resources(
         &mut self,
-        #[napi(ts_arg_type = "Array<NapiStaticResource | any>")] resources: Vec<
+        #[napi(ts_arg_type = "Array<ResourceHandle | any>")] resources: Vec<
             static_resource_napi::ResourceArg,
         >,
         store_full: Option<bool>,
@@ -870,19 +876,19 @@ impl NapiStaticResourceRegistry {
     /// A copy of the full resource (with tiles), or null if only its summary
     /// is stored.
     #[napi]
-    pub fn get_full(&self, resource_id: String) -> Option<NapiStaticResource> {
+    pub fn get_full(&self, resource_id: String) -> Option<ResourceHandle> {
         self.inner
             .get_full(&resource_id)
-            .map(|r| NapiStaticResource::from_core(r.clone()))
+            .map(|r| ResourceHandle::from_core(r.clone()))
     }
 
     /// Copies of a graph's full resources. Summary-only entries are skipped;
     /// an unknown graph id gives an empty array.
     #[napi]
-    pub fn get_all_full_for_graph(&self, graph_id: String) -> Vec<NapiStaticResource> {
+    pub fn get_all_full_for_graph(&self, graph_id: String) -> Vec<ResourceHandle> {
         self.inner
             .iter_full_for_graph(&graph_id)
-            .map(|(_, r)| NapiStaticResource::from_core(r.clone()))
+            .map(|(_, r)| ResourceHandle::from_core(r.clone()))
             .collect()
     }
 
@@ -900,10 +906,10 @@ impl NapiStaticResourceRegistry {
     /// Copies of every full resource (summary-only entries skipped), as
     /// WASM's and Python's getAllFull.
     #[napi]
-    pub fn get_all_full(&self) -> Vec<NapiStaticResource> {
+    pub fn get_all_full(&self) -> Vec<ResourceHandle> {
         self.inner
             .iter_full()
-            .map(|(_, r)| NapiStaticResource::from_core(r.clone()))
+            .map(|(_, r)| ResourceHandle::from_core(r.clone()))
             .collect()
     }
 
@@ -1008,11 +1014,11 @@ fn csv_err(e: alizarin_core::CsvModelError) -> napi::Error {
 /// `apply_mutations_from_json`.
 #[napi(js_name = "applyMutationsFromJson")]
 pub fn apply_mutations_from_json(
-    graph: &NapiStaticGraph,
+    graph: &GraphHandle,
     mutations_json: String,
-) -> Result<NapiStaticGraph> {
+) -> Result<GraphHandle> {
     alizarin_core::graph_mutator::apply_mutations_from_json(&graph.inner, &mutations_json)
-        .map(|inner| NapiStaticGraph { inner })
+        .map(|inner| GraphHandle { inner })
         .map_err(napi::Error::from_reason)
 }
 
@@ -1026,13 +1032,13 @@ fn json_or_null<T: serde::Serialize>(value: &T) -> serde_json::Value {
 #[napi(js_name = "applyMutationsCreate")]
 pub fn apply_mutations_create(
     mutations_json: String,
-    graph: Option<&NapiStaticGraph>,
-) -> Result<NapiStaticGraph> {
+    graph: Option<&GraphHandle>,
+) -> Result<GraphHandle> {
     alizarin_core::graph_mutator::apply_mutations_create_from_json(
         &mutations_json,
         graph.map(|g| &g.inner),
     )
-    .map(|inner| NapiStaticGraph { inner })
+    .map(|inner| GraphHandle { inner })
     .map_err(napi::Error::from_reason)
 }
 
@@ -1102,7 +1108,7 @@ pub fn validate_model_csvs(
 pub fn build_graph_from_csv(
     csv_text: String,
     #[napi(ts_arg_type = "any")] options: Option<JsonArg>,
-) -> Result<NapiStaticGraph> {
+) -> Result<GraphHandle> {
     let options = options
         .map(|o| o.0)
         .filter(|o| !o.is_null())
@@ -1114,7 +1120,7 @@ pub fn build_graph_from_csv(
         &csv_text,
         options.into(),
     )
-    .map(|inner| NapiStaticGraph { inner })
+    .map(|inner| GraphHandle { inner })
     .map_err(napi::Error::from_reason)
 }
 
@@ -1126,7 +1132,7 @@ pub fn build_graph_from_csv_with_ontology(
     csv_text: String,
     #[napi(ts_arg_type = "any")] options: Option<JsonArg>,
     ontology_validator: &OntologyValidator,
-) -> Result<NapiStaticGraph> {
+) -> Result<GraphHandle> {
     let options = options
         .map(|o| o.0)
         .filter(|o| !o.is_null())
@@ -1141,7 +1147,7 @@ pub fn build_graph_from_csv_with_ontology(
             ..options.into()
         },
     )
-    .map(|inner| NapiStaticGraph { inner })
+    .map(|inner| GraphHandle { inner })
     .map_err(napi::Error::from_reason)
 }
 
@@ -1194,9 +1200,9 @@ impl OntologyValidator {
 /// Build a graph from JSON instructions, `{instructions, options}`: core's,
 /// as WASM's and Python's `buildGraphFromInstructions`.
 #[napi]
-pub fn build_graph_from_instructions(instructions_json: String) -> Result<NapiStaticGraph> {
+pub fn build_graph_from_instructions(instructions_json: String) -> Result<GraphHandle> {
     alizarin_core::graph_mutator::build_graph_from_instructions_json(&instructions_json)
-        .map(|inner| NapiStaticGraph { inner })
+        .map(|inner| GraphHandle { inner })
         .map_err(napi::Error::from_reason)
 }
 
@@ -2007,12 +2013,12 @@ pub fn compare_nodes(
 /// The resources of a business data JSON string, as core builds them, held in
 /// Rust: the WASM `StaticResource.fromBusinessDataJsonString`.
 #[napi]
-pub fn resources_from_business_data_json(json: String) -> Result<Vec<NapiStaticResource>> {
+pub fn resources_from_business_data_json(json: String) -> Result<Vec<ResourceHandle>> {
     let resources = alizarin_core::resources_from_business_data_json(&json)
         .map_err(napi::Error::from_reason)?;
     Ok(resources
         .into_iter()
-        .map(NapiStaticResource::from_core)
+        .map(ResourceHandle::from_core)
         .collect())
 }
 
@@ -2033,10 +2039,10 @@ pub fn summaries_from_business_data_json(json: String) -> Result<JsonOut> {
 #[napi]
 pub fn static_resource_from_summary(
     #[napi(ts_arg_type = "any")] summary: JsonArg,
-) -> Result<NapiStaticResource> {
+) -> Result<ResourceHandle> {
     let summary: StaticResourceSummary = serde_json::from_value(summary.0)
         .map_err(|e| napi::Error::from_reason(format!("Invalid summary: {}", e)))?;
-    Ok(NapiStaticResource::from_core(
+    Ok(ResourceHandle::from_core(
         alizarin_core::StaticResource::from_summary(&summary),
     ))
 }

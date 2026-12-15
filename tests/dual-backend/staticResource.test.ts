@@ -1,6 +1,6 @@
 /**
  * Dual-backend: a parsed resource is held in Rust on both JS backends
- * (WASM's StaticResource, NAPI's NapiStaticResource, B-7), and reads,
+ * (the ResourceHandle, on WASM and NAPI, B-7), and reads,
  * writes and returns to core the same way. Python's resources are
  * dataclasses (python/alizarin/static_types.py), tested there.
  *
@@ -22,7 +22,7 @@ import {
 
 const DIR = path.join(__dirname, "../data/output-parity");
 const backend = getBackend();
-const ResourceClass: any = backend === "napi" ? getNapiModule().NapiStaticResource : wasm.StaticResource;
+const ResourceClass: any = (backend === "napi" ? getNapiModule() : wasm).ResourceHandle;
 const fixture = JSON.parse(fs.readFileSync(path.join(DIR, "resource.json"), "utf8"));
 const plain = (value: any) => JSON.parse(JSON.stringify(value));
 const parseOne = () => parseStaticResources(JSON.stringify({ business_data: { resources: [fixture] } }))[0];

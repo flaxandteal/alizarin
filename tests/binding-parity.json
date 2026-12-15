@@ -1833,8 +1833,8 @@
       ]
     },
     "resourceRegistry": {
-      "wasm": "StaticResourceRegistry",
-      "napi": "NapiStaticResourceRegistry",
+      "wasm": "RegistryHandle",
+      "napi": "RegistryHandle",
       "python": "ResourceRegistry",
       "why": null,
       "operations": [
@@ -2892,8 +2892,8 @@
       ]
     },
     "staticGraph": {
-      "wasm": "StaticGraph",
-      "napi": "NapiStaticGraph",
+      "wasm": "GraphHandle",
+      "napi": "GraphHandle",
       "python": null,
       "why": {
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
@@ -3656,8 +3656,8 @@
       ]
     },
     "staticResource": {
-      "wasm": "StaticResource",
-      "napi": "NapiStaticResource",
+      "wasm": "ResourceHandle",
+      "napi": "ResourceHandle",
       "python": null,
       "why": {
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
@@ -3985,11 +3985,11 @@
       ]
     },
     "staticTile": {
-      "wasm": "StaticTile",
-      "napi": "NapiStaticTile",
+      "wasm": "TileHandle",
+      "napi": "TileHandle",
       "python": null,
       "why": {
-        "python": "ecosystem: Python's StaticTile is a Python dataclass, not a native class"
+        "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
         {
@@ -4015,21 +4015,6 @@
           "params": []
         },
         {
-          "wasm": "setDataEntry",
-          "napi": "setDataEntry",
-          "python": null,
-          "params": [
-            [
-              "key",
-              false
-            ],
-            [
-              "value",
-              false
-            ]
-          ]
-        },
-        {
           "wasm": "nodegroup_id",
           "napi": "nodegroup_id",
           "python": null
@@ -4048,6 +4033,21 @@
           "wasm": "resourceinstance_id",
           "napi": "resourceinstance_id",
           "python": null
+        },
+        {
+          "wasm": "setDataEntry",
+          "napi": "setDataEntry",
+          "python": null,
+          "params": [
+            [
+              "key",
+              false
+            ],
+            [
+              "value",
+              false
+            ]
+          ]
         },
         {
           "wasm": "sortorder",

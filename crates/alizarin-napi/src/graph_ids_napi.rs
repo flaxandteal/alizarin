@@ -6,14 +6,14 @@
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
-use crate::{NapiStaticGraph, OntologyValidator};
+use crate::{GraphHandle, OntologyValidator};
 
 /// `planRealignment`, checking classes and properties against
 /// `ontologyValidator`, as WASM's, and Python's `plan_realignment(...,
 /// ontology_validator=...)`.
 #[napi(js_name = "planRealignmentWithOntology")]
 pub fn plan_realignment_with_ontology(
-    graph: &NapiStaticGraph,
+    graph: &GraphHandle,
     request_json: String,
     ontology_validator: &OntologyValidator,
     collections_json: Option<String>,
@@ -38,16 +38,16 @@ pub fn plan_realignment_with_ontology(
 /// `apply_mutations_with_extensions(..., ontology_validator=...)`.
 #[napi(js_name = "applyMutationsWithOntology")]
 pub fn apply_mutations_with_ontology(
-    graph: &NapiStaticGraph,
+    graph: &GraphHandle,
     mutations_json: String,
     ontology_validator: &OntologyValidator,
-) -> Result<NapiStaticGraph> {
+) -> Result<GraphHandle> {
     alizarin_core::mutation_abi::apply_mutations_validated_with_registered_extensions(
         &graph.inner,
         &mutations_json,
         Some(ontology_validator.inner.clone()),
     )
-    .map(|inner| NapiStaticGraph { inner })
+    .map(|inner| GraphHandle { inner })
     .map_err(napi::Error::from_reason)
 }
 
@@ -83,7 +83,7 @@ pub fn grafted_id(
 /// What the node `node` (an alias or an id) in `graph` is, apart from its
 /// name: core's `NodeDefinition`, or null. As on WASM and Python.
 #[napi(js_name = "nodeDefinition")]
-pub fn node_definition(graph: &NapiStaticGraph, node: String) -> Result<crate::js::Value> {
+pub fn node_definition(graph: &GraphHandle, node: String) -> Result<crate::js::Value> {
     serde_json::to_value(alizarin_core::NodeDefinition::of(&graph.inner, &node))
         .map_err(|e| napi::Error::from_reason(e.to_string()))
         .map(crate::js::Value)

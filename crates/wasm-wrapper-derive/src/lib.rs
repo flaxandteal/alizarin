@@ -356,6 +356,8 @@ struct WasmWrapInput {
     no_to_json: bool,
     no_copy: bool,
     impl_default: bool,
+    /// The JS class name, when it isn't the Rust one (`js_name = GraphHandle`).
+    js_name: Option<Ident>,
 }
 
 impl Parse for WasmWrapInput {
@@ -379,6 +381,7 @@ impl Parse for WasmWrapInput {
         let mut no_to_json = false;
         let mut no_copy = false;
         let mut impl_default = false;
+        let mut js_name = None;
 
         // Optional block with accessors and options
         if input.peek(syn::token::Brace) {
@@ -418,6 +421,12 @@ impl Parse for WasmWrapInput {
                         let _: Ident = content.parse()?;
                         let _ = content.parse::<Token![,]>();
                         continue;
+                    } else if kw == "js_name" {
+                        let _: Ident = content.parse()?;
+                        let _: Token![=] = content.parse()?;
+                        js_name = Some(content.parse::<Ident>()?);
+                        let _ = content.parse::<Token![,]>();
+                        continue;
                     } else {
                         break;
                     }
@@ -453,6 +462,7 @@ impl Parse for WasmWrapInput {
             no_to_json,
             no_copy,
             impl_default,
+            js_name,
         })
     }
 }
@@ -467,6 +477,13 @@ impl Parse for WasmWrapInput {
 ///         get nodeid,
 ///         get name,
 ///         get set alias,
+///     }
+/// }
+///
+/// // Under another JS class name (wasm-bindgen's `js_name` / `js_class`)
+/// wasm_wrapper! {
+///     pub struct StaticGraph wraps alizarin_core::StaticGraph {
+///         js_name = GraphHandle,
 ///     }
 /// }
 ///
@@ -492,7 +509,18 @@ pub fn wasm_wrapper(input: TokenStream) -> TokenStream {
         no_to_json,
         no_copy,
         impl_default,
+        js_name,
     } = parse_macro_input!(input as WasmWrapInput);
+
+    // The struct's and its impls' wasm_bindgen attributes, under the JS name
+    // if there is one (wasm-bindgen wants it on the struct and on every impl).
+    let (bindgen_struct, bindgen_impl) = match &js_name {
+        Some(js) => (
+            quote! { #[wasm_bindgen(js_name = #js)] },
+            quote! { #[wasm_bindgen(js_class = #js)] },
+        ),
+        None => (quote! { #[wasm_bindgen] }, quote! { #[wasm_bindgen] }),
+    };
 
     // Generate getters
     let getter_impls: Vec<_> = getters.iter().map(|field| {
@@ -527,7 +555,7 @@ pub fn wasm_wrapper(input: TokenStream) -> TokenStream {
         quote! {}
     } else {
         quote! {
-            #[wasm_bindgen]
+            #bindgen_impl
             impl #name {
                 #(#getter_impls)*
                 #(#setter_impls)*
@@ -586,7 +614,7 @@ pub fn wasm_wrapper(input: TokenStream) -> TokenStream {
     };
 
     let expanded = quote! {
-        #[wasm_bindgen]
+        #bindgen_struct
         #[repr(transparent)]
         #[derive(Clone, Debug)]
         #vis struct #name(#[wasm_bindgen(skip)] pub #core_type);
@@ -636,7 +664,7 @@ pub fn wasm_wrapper(input: TokenStream) -> TokenStream {
             }
         }
 
-        #[wasm_bindgen]
+        #bindgen_impl
         impl #name {
             #constructor_impl
             #copy_impl
