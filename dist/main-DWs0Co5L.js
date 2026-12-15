@@ -712,6 +712,18 @@ let __tla = (async () => {
     const { StaticResource: StaticResource2 } = getWasmModule();
     return StaticResource2.fromBusinessDataJsonString(jsonText);
   }
+  function collectionsForTree$1(treeJson, graphId) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.collectionsForTree(treeJson, graphId);
+  }
+  function globalRdmHasCollection$1(collectionId) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.globalRdmHasCollection(collectionId);
+  }
+  function addToGlobalRdmCacheFromSkosJson$1(json) {
+    const module2 = _backend === "napi" ? getNapiModule() : getWasmModule();
+    return module2.addToGlobalRdmCacheFromSkosJson(json);
+  }
   setRdmNamespace$1 = function(namespace) {
     if (_backend === "napi") {
       const napi = getNapiModule();
@@ -2360,6 +2372,27 @@ ${val.stack}`;
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v1;
   }
+  function newWASMResourceInstanceWrapperForResource(resource, model_id) {
+    _assertClass(resource, StaticResource$1);
+    var ptr0 = isLikeNone(model_id) ? 0 : passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len0 = WASM_VECTOR_LEN;
+    const ret = wasm.newWASMResourceInstanceWrapperForResource(resource.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return WASMResourceInstanceWrapper.__wrap(ret[0]);
+  }
+  function newWASMResourceInstanceWrapperForModel(model_id, resource_id) {
+    const ptr0 = passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.newWASMResourceInstanceWrapperForModel(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return WASMResourceInstanceWrapper.__wrap(ret[0]);
+  }
   function findNeededCollections(tree_json, alias_to_collection) {
     const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
@@ -2383,6 +2416,19 @@ ${val.stack}`;
       throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+  }
+  function collectionsForTree(tree_json, graph_id) {
+    const ptr0 = passStringToWasm0(tree_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.collectionsForTree(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+      throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v3;
   }
   function isValidUuid(s) {
     const ptr0 = passStringToWasm0(s, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -2412,28 +2458,7 @@ ${val.stack}`;
     const ret = wasm.getRscvTimings();
     return ret;
   }
-  function newWASMResourceInstanceWrapperForResource(resource, model_id) {
-    _assertClass(resource, StaticResource$1);
-    var ptr0 = isLikeNone(model_id) ? 0 : passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len0 = WASM_VECTOR_LEN;
-    const ret = wasm.newWASMResourceInstanceWrapperForResource(resource.__wbg_ptr, ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return WASMResourceInstanceWrapper.__wrap(ret[0]);
-  }
-  function newWASMResourceInstanceWrapperForModel(model_id, resource_id) {
-    const ptr0 = passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.newWASMResourceInstanceWrapperForModel(ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return WASMResourceInstanceWrapper.__wrap(ret[0]);
-  }
-  function __wbg_adapter_10(arg0, arg1, arg2, arg3) {
+  function __wbg_adapter_6(arg0, arg1, arg2, arg3) {
     const ptr0 = passStringToWasm0(arg2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ptr1 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -2447,7 +2472,7 @@ ${val.stack}`;
     const ret = wasm.closure17_externref_shim(arg0, arg1, arg2, ptr0, len0);
     return ret;
   }
-  function __wbg_adapter_804(arg0, arg1, arg2, arg3) {
+  function __wbg_adapter_805(arg0, arg1, arg2, arg3) {
     wasm.closure737_externref_shim(arg0, arg1, arg2, arg3);
   }
   const OntologyValidatorFinalization = typeof FinalizationRegistry === "undefined" ? {
@@ -6605,7 +6630,7 @@ ${val.stack}`;
           const a = state0.a;
           state0.a = 0;
           try {
-            return __wbg_adapter_804(a, state0.b, arg02, arg12);
+            return __wbg_adapter_805(a, state0.b, arg02, arg12);
           } finally {
             state0.a = a;
           }
@@ -6965,7 +6990,7 @@ ${val.stack}`;
       return ret;
     };
     imports.wbg.__wbindgen_cast_cf73a3b59cc50dfc = function(arg0, arg1) {
-      const ret = makeMutClosure(arg0, arg1, 42, __wbg_adapter_10);
+      const ret = makeMutClosure(arg0, arg1, 42, __wbg_adapter_6);
       return ret;
     };
     imports.wbg.__wbindgen_cast_d6cd19b81560fd6e = function(arg0) {
@@ -7086,6 +7111,7 @@ ${val.stack}`;
     clearRdmNamespace,
     clearRscvTimings,
     collectionToSkosXml,
+    collectionsForTree,
     collectionsToSkosXml,
     composeCollectionsFromCsvInGlobalRdmCache,
     composeCollectionsInGlobalRdmCache,
@@ -7991,6 +8017,16 @@ ${val.stack}`;
       collection = this.archesClient.getCollection(id).then((jsonData) => new StaticCollection(jsonData));
       this.collections.set(id, collection);
       return collection;
+    }
+    async loadCollectionsForTree(tree, graphId) {
+      const treeJson = typeof tree === "string" ? tree : JSON.stringify(tree);
+      const ids = collectionsForTree$1(treeJson, graphId);
+      const missing = ids.filter((id) => !globalRdmHasCollection$1(id));
+      const collections = await Promise.all(missing.map((id) => this.retrieveCollection(id)));
+      if (collections.length > 0) {
+        addToGlobalRdmCacheFromSkosJson$1(JSON.stringify(collections, (key, value) => key.startsWith("__") ? void 0 : value));
+      }
+      return ids;
     }
     addCollection(collection) {
       this.collections.set(collection.id, Promise.resolve(collection));
