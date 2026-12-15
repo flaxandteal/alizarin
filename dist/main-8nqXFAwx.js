@@ -1,9 +1,20 @@
 var __defProp = Object.defineProperty;
+var __getProtoOf = Object.getPrototypeOf;
+var __reflectGet = Reflect.get;
+var __typeError = (msg) => {
+  throw TypeError(msg);
+};
 var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
+var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
+var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
+var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
+var __privateMethod = (obj, member, method) => (__accessCheck(obj, member, "access private method"), method);
+var __superGet = (cls, obj, key) => __reflectGet(__getProtoOf(cls), key, obj);
 let resourceLifecycleState, AlizarinModel, foldMayMatch$1, CUSTOM_DATATYPES, formatMemoryUsage, getCurrentLanguage, getMemoryUsage, GraphManager, getRdmNamespaceRaw$1, getTimingStats, getWKRMClass, graphManager, hasDeriveProvider$1, hasExtensionMutation$1, _wrappedInitWasm, interfaces, logTimingStats, mergeResources$1, RDM, StaticStore, nodeConfig, _parseSkosXml, _parseSkosXmlToCollection, parseStaticGraph, registerDeriveProvider$1, renderers, resetTimingStats, _collectionToSkosXml, getBackend, setBackend, setCurrentLanguage, setNapiModule, setRdmNamespace$1, setWasmModule, setWasmURL, slugify, staticStore, staticTypes, tilesToTree$1, index, transitionResourceLifecycle, treeToTiles$1, utils, validateModelCsvs, version, viewModels, registerExtensionMutation$1, registerNodeConfigAdapter, CardListViewModel, CardViewModel, GraphMutator, getCurrentLanguage$2, ResourceModelWrapper, RootCardViewModel, autoDetectBackend, batchMergeResources$1, batchTilesToTrees$1, batchTreesToTiles$1, nodeConfigManager, buildGraphFromModelCsvs, buildResourcesFromBusinessCsv, cardsToTree$1, registerExtensionHandler$1, client, _collectionsToSkosXml, compareNodes, composeResourceLayers, wasmReady, createResourceRegistry, createWKRM, ensureWasmRdmCache;
 let __tla = (async () => {
-  var _a, _b, _c, _d;
+  var _tile, _unsorted, _TileDataMap_instances, sort_fn, _a, _b, _c, _d;
   const REGEX = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
   function validate(uuid) {
     return typeof uuid === "string" && REGEX.test(uuid);
@@ -174,8 +185,103 @@ let __tla = (async () => {
   let _wasmModule = null;
   setWasmModule = function(mod) {
     _wasmModule = mod;
+    installTileData(mod.StaticTile);
     applyCoreLanguage();
   };
+  function compareKeys(a, b) {
+    const ai = a[Symbol.iterator]();
+    const bi = b[Symbol.iterator]();
+    for (; ; ) {
+      const x = ai.next();
+      const y = bi.next();
+      if (x.done || y.done) return x.done === y.done ? 0 : x.done ? -1 : 1;
+      const d = x.value.codePointAt(0) - y.value.codePointAt(0);
+      if (d !== 0) return d;
+    }
+  }
+  const _TileDataMap = class _TileDataMap extends Map {
+    constructor(tile, entries) {
+      super();
+      __privateAdd(this, _TileDataMap_instances);
+      __privateAdd(this, _tile);
+      __privateAdd(this, _unsorted, false);
+      __privateSet(this, _tile, tile);
+      for (const [key, value] of entries) super.set(key, value);
+    }
+    set(key, value) {
+      __privateGet(this, _tile).setDataEntry(key, value);
+      if (!super.has(key)) __privateSet(this, _unsorted, true);
+      super.set(key, value);
+      return this;
+    }
+    entries() {
+      __privateMethod(this, _TileDataMap_instances, sort_fn).call(this);
+      return super.entries();
+    }
+    keys() {
+      __privateMethod(this, _TileDataMap_instances, sort_fn).call(this);
+      return super.keys();
+    }
+    values() {
+      __privateMethod(this, _TileDataMap_instances, sort_fn).call(this);
+      return super.values();
+    }
+    forEach(callback, thisArg) {
+      __privateMethod(this, _TileDataMap_instances, sort_fn).call(this);
+      super.forEach(callback, thisArg);
+    }
+    [Symbol.iterator]() {
+      return this.entries();
+    }
+    delete(key) {
+      __privateGet(this, _tile).deleteDataEntry(key);
+      return super.delete(key);
+    }
+    clear() {
+      for (const key of [
+        ...this.keys()
+      ]) __privateGet(this, _tile).deleteDataEntry(key);
+      super.clear();
+    }
+  };
+  _tile = new WeakMap();
+  _unsorted = new WeakMap();
+  _TileDataMap_instances = new WeakSet();
+  sort_fn = function() {
+    if (!__privateGet(this, _unsorted)) return;
+    const entries = [
+      ...__superGet(_TileDataMap.prototype, this, "entries").call(this)
+    ].sort((a, b) => compareKeys(a[0], b[0]));
+    __superGet(_TileDataMap.prototype, this, "clear").call(this);
+    for (const [k, v] of entries) __superGet(_TileDataMap.prototype, this, "set").call(this, k, v);
+    __privateSet(this, _unsorted, false);
+  };
+  let TileDataMap = _TileDataMap;
+  const _tileDataMaps = /* @__PURE__ */ new WeakMap();
+  const _tileDataInstalled = Symbol("alizarin.tileData");
+  function installTileData(TileClass) {
+    if (!TileClass || TileClass.prototype[_tileDataInstalled]) return;
+    const native2 = Object.getOwnPropertyDescriptor(TileClass.prototype, "data");
+    if (!(native2 == null ? void 0 : native2.get) || !native2.set) return;
+    Object.defineProperty(TileClass.prototype, "data", {
+      configurable: true,
+      enumerable: native2.enumerable,
+      get() {
+        let map = _tileDataMaps.get(this);
+        if (!map) {
+          const copy = native2.get.call(this);
+          map = new TileDataMap(this, copy instanceof Map ? copy : Object.entries(copy ?? {}));
+          _tileDataMaps.set(this, map);
+        }
+        return map;
+      },
+      set(value) {
+        native2.set.call(this, value instanceof Map ? Object.fromEntries(value) : value);
+        _tileDataMaps.delete(this);
+      }
+    });
+    TileClass.prototype[_tileDataInstalled] = true;
+  }
   function getWasmModule() {
     if (!_wasmModule) {
       throw new Error('WASM module not loaded. Call initWasm() first, or use setBackend("napi").');
@@ -195,6 +301,7 @@ let __tla = (async () => {
     if (_napiModule) return _napiModule;
     if (globalThis.__alizarin_napi) {
       _napiModule = globalThis.__alizarin_napi;
+      installTileData(_napiModule.NapiStaticTile);
       return _napiModule;
     }
     return null;
@@ -202,6 +309,7 @@ let __tla = (async () => {
   setNapiModule = function(mod) {
     _napiModule = mod;
     _backend = "napi";
+    installTileData(mod.NapiStaticTile);
     globalThis.__alizarin_napi = mod;
     applyCoreLanguage();
   };
@@ -254,7 +362,8 @@ let __tla = (async () => {
   function loadTilesFromResource(wrapper, resource, assumeComprehensive) {
     var _a2;
     if (_backend === "napi") {
-      wrapper.loadTilesFromResource(JSON.stringify(resource), assumeComprehensive);
+      const isHandle = resource instanceof getNapiModule().NapiStaticResource;
+      wrapper.loadTilesFromResource(isHandle ? resource : JSON.stringify(resource), assumeComprehensive);
     } else if (((_a2 = resource.constructor) == null ? void 0 : _a2.name) === "StaticResource") {
       wrapper.loadTilesFromResource(resource, assumeComprehensive);
     } else {
@@ -430,14 +539,13 @@ let __tla = (async () => {
     [
       "StaticPublication",
       "publication"
-    ],
-    [
-      "StaticResource",
-      "resource"
     ]
   ]);
   function createWasmType(className, data) {
     if (_backend === "napi") {
+      if (className === "StaticResource") {
+        return new (getNapiModule()).NapiStaticResource(data);
+      }
       const kind = STATIC_KINDS.get(className);
       if (!kind) throw new Error(`Unknown static type: ${className}`);
       return getNapiModule().constructStatic(kind, data);
@@ -465,10 +573,7 @@ let __tla = (async () => {
       const napi = getNapiModule();
       const tile = new napi.NapiStaticTile(data.nodegroup_id || "", data.tileid || null, data.sortorder ?? null, data.resourceinstance_id || "", data.parenttile_id || null, data.provisionaledits ?? null);
       if (data.data) {
-        const entries = data.data instanceof Map ? data.data : Object.entries(data.data || {});
-        for (const [key, value] of entries) {
-          tile.data.set(key, value);
-        }
+        tile.data = data.data;
       }
       return tile;
     }
@@ -1163,406 +1268,6 @@ ${val.stack}`;
     WASM_VECTOR_LEN = arg.length;
     return ptr;
   }
-  function main() {
-    wasm.main();
-  }
-  function applyMutationsWithOntology(graph, mutations_json, ontology_validator) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    _assertClass(ontology_validator, OntologyValidator);
-    const ret = wasm.applyMutationsWithOntology(graph.__wbg_ptr, ptr0, len0, ontology_validator.__wbg_ptr);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function planRealignment(graph, request_json, collections_json) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(collections_json) ? 0 : passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.planRealignment(graph.__wbg_ptr, ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function applyMutationsFromJson(graph, mutations_json) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.applyMutationsFromJson(graph.__wbg_ptr, ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function addedNodeId(graph_id, alias) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ptr1 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len1 = WASM_VECTOR_LEN;
-      const ret = wasm.addedNodeId(ptr0, len0, ptr1, len1);
-      deferred3_0 = ret[0];
-      deferred3_1 = ret[1];
-      return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-  }
-  function registerExtensionMutation(name, handler, conformance) {
-    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(conformance) ? 0 : passStringToWasm0(conformance, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.registerExtensionMutation(ptr0, len0, handler, ptr1, len1);
-    if (ret[1]) {
-      throw takeFromExternrefTable0(ret[0]);
-    }
-  }
-  function undecidedValues(resource_json, transform_json) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(transform_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.undecidedValues(ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function applyMutationsWithExtensions(graph, mutations_json) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.applyMutationsWithExtensions(graph.__wbg_ptr, ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function buildGraphFromCsvWithOntology(csv_text, options, ontology_validator) {
-    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    _assertClass(ontology_validator, OntologyValidator);
-    const ret = wasm.buildGraphFromCsvWithOntology(ptr0, len0, options, ontology_validator.__wbg_ptr);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function hasExtensionMutation(name) {
-    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.hasExtensionMutation(ptr0, len0);
-    return ret !== 0;
-  }
-  function proposeConceptMap(values_json, to_json, language, from_json) {
-    const ptr0 = passStringToWasm0(values_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(to_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    var ptr3 = isLikeNone(from_json) ? 0 : passStringToWasm0(from_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len3 = WASM_VECTOR_LEN;
-    const ret = wasm.proposeConceptMap(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function buildGraphFromInstructions(instructions_json) {
-    const ptr0 = passStringToWasm0(instructions_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.buildGraphFromInstructions(ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function planRealignmentWithOntology(graph, request_json, ontology_validator, collections_json) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    _assertClass(ontology_validator, OntologyValidator);
-    var ptr1 = isLikeNone(collections_json) ? 0 : passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.planRealignmentWithOntology(graph.__wbg_ptr, ptr0, len0, ontology_validator.__wbg_ptr, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function getRegisteredExtensionMutations() {
-    const ret = wasm.getRegisteredExtensionMutations();
-    return ret;
-  }
-  function applyMutationsCreate(mutations_json, graph) {
-    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    let ptr1 = 0;
-    if (!isLikeNone(graph)) {
-      _assertClass(graph, StaticGraph$1);
-      ptr1 = graph.__destroy_into_raw();
-    }
-    const ret = wasm.applyMutationsCreate(ptr0, len0, ptr1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function orphanedTiles(resource_json) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.orphanedTiles(ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function unregisterExtensionMutation(name) {
-    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    wasm.unregisterExtensionMutation(ptr0, len0);
-  }
-  function buildResourcesFromBusinessCsv$1(csv_data, graph_json, collections_json, default_language, strict_concepts, uuid_namespace) {
-    const ptr0 = passStringToWasm0(csv_data, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    const ptr2 = passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len2 = WASM_VECTOR_LEN;
-    var ptr3 = isLikeNone(default_language) ? 0 : passStringToWasm0(default_language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len3 = WASM_VECTOR_LEN;
-    var ptr4 = isLikeNone(uuid_namespace) ? 0 : passStringToWasm0(uuid_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len4 = WASM_VECTOR_LEN;
-    const ret = wasm.buildResourcesFromBusinessCsv(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(strict_concepts) ? 16777215 : strict_concepts ? 1 : 0, ptr4, len4);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function generateUuidV5(group_type, group_id, key) {
-    let deferred4_0;
-    let deferred4_1;
-    try {
-      const ptr0 = passStringToWasm0(group_type, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      var ptr1 = isLikeNone(group_id) ? 0 : passStringToWasm0(group_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len1 = WASM_VECTOR_LEN;
-      const ptr2 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len2 = WASM_VECTOR_LEN;
-      const ret = wasm.generateUuidV5(ptr0, len0, ptr1, len1, ptr2, len2);
-      deferred4_0 = ret[0];
-      deferred4_1 = ret[1];
-      return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
-    }
-  }
-  function graftedId(host_graph_id, item, branch_item_id, attach_node_id, alias_suffix) {
-    let deferred7_0;
-    let deferred7_1;
-    try {
-      const ptr0 = passStringToWasm0(host_graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ptr1 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len1 = WASM_VECTOR_LEN;
-      const ptr2 = passStringToWasm0(branch_item_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len2 = WASM_VECTOR_LEN;
-      const ptr3 = passStringToWasm0(attach_node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len3 = WASM_VECTOR_LEN;
-      var ptr4 = isLikeNone(alias_suffix) ? 0 : passStringToWasm0(alias_suffix, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len4 = WASM_VECTOR_LEN;
-      const ret = wasm.graftedId(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
-      var ptr6 = ret[0];
-      var len6 = ret[1];
-      if (ret[3]) {
-        ptr6 = 0;
-        len6 = 0;
-        throw takeFromExternrefTable0(ret[2]);
-      }
-      deferred7_0 = ptr6;
-      deferred7_1 = len6;
-      return getStringFromWasm0(ptr6, len6);
-    } finally {
-      wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
-    }
-  }
-  function nodeDefinitionFingerprint(definition_json) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-      const ptr0 = passStringToWasm0(definition_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len0 = WASM_VECTOR_LEN;
-      const ret = wasm.nodeDefinitionFingerprint(ptr0, len0);
-      var ptr2 = ret[0];
-      var len2 = ret[1];
-      if (ret[3]) {
-        ptr2 = 0;
-        len2 = 0;
-        throw takeFromExternrefTable0(ret[2]);
-      }
-      deferred3_0 = ptr2;
-      deferred3_1 = len2;
-      return getStringFromWasm0(ptr2, len2);
-    } finally {
-      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-  }
-  function getMutationSchema() {
-    const ret = wasm.getMutationSchema();
-    return ret;
-  }
-  function applyTileTransform(resource_json, transform_json, context_json) {
-    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(transform_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len2 = WASM_VECTOR_LEN;
-    const ret = wasm.applyTileTransform(ptr0, len0, ptr1, len1, ptr2, len2);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function buildGraphFromCsv(csv_text, options) {
-    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.buildGraphFromCsv(ptr0, len0, options);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return StaticGraph$1.__wrap(ret[0]);
-  }
-  function validateModelCsvs$1(graph_csv, nodes_csv, collections_csv) {
-    const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(nodes_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(collections_csv) ? 0 : passStringToWasm0(collections_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len2 = WASM_VECTOR_LEN;
-    const ret = wasm.validateModelCsvs(ptr0, len0, ptr1, len1, ptr2, len2);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function buildGraphFromModelCsvs$1(graph_csv, nodes_csv, collections_csv, rdm_namespace, autocreate_card, autocreate_widget) {
-    const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ptr1 = passStringToWasm0(nodes_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len1 = WASM_VECTOR_LEN;
-    var ptr2 = isLikeNone(collections_csv) ? 0 : passStringToWasm0(collections_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len2 = WASM_VECTOR_LEN;
-    const ptr3 = passStringToWasm0(rdm_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len3 = WASM_VECTOR_LEN;
-    const ret = wasm.buildGraphFromModelCsvs(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(autocreate_card) ? 16777215 : autocreate_card ? 1 : 0, isLikeNone(autocreate_widget) ? 16777215 : autocreate_widget ? 1 : 0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function nodeDefinition(graph, node) {
-    _assertClass(graph, StaticGraph$1);
-    const ptr0 = passStringToWasm0(node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.nodeDefinition(graph.__wbg_ptr, ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function quantizeEdtf(value) {
-    const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.quantizeEdtf(ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function renderMarkdownFragment(input_json) {
-    const ptr0 = passStringToWasm0(input_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.renderMarkdownFragment(ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return takeFromExternrefTable0(ret[0]);
-  }
-  function describeField(model_name, node_name, list) {
-    let deferred3_0;
-    let deferred3_1;
-    try {
-      var ptr0 = isLikeNone(model_name) ? 0 : passStringToWasm0(model_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      const ptr1 = passStringToWasm0(node_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len1 = WASM_VECTOR_LEN;
-      const ret = wasm.describeField(ptr0, len0, ptr1, len1, isLikeNone(list) ? 16777215 : list ? 1 : 0);
-      deferred3_0 = ret[0];
-      deferred3_1 = ret[1];
-      return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-    }
-  }
-  function describeFieldGroup(model_name, node_name, nodegroup_name, list) {
-    let deferred4_0;
-    let deferred4_1;
-    try {
-      var ptr0 = isLikeNone(model_name) ? 0 : passStringToWasm0(model_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len0 = WASM_VECTOR_LEN;
-      const ptr1 = passStringToWasm0(node_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      const len1 = WASM_VECTOR_LEN;
-      var ptr2 = isLikeNone(nodegroup_name) ? 0 : passStringToWasm0(nodegroup_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-      var len2 = WASM_VECTOR_LEN;
-      const ret = wasm.describeFieldGroup(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(list) ? 16777215 : list ? 1 : 0);
-      deferred4_0 = ret[0];
-      deferred4_1 = ret[1];
-      return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
-    }
-  }
-  function registerDeriveProvider(provider_id, options) {
-    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.registerDeriveProvider(ptr0, len0, options);
-    if (ret[1]) {
-      throw takeFromExternrefTable0(ret[0]);
-    }
-  }
-  function hasDeriveProvider(provider_id) {
-    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.hasDeriveProvider(ptr0, len0);
-    return ret !== 0;
-  }
-  function setCurrentLanguage$1(language) {
-    const ptr0 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    wasm.setCurrentLanguage(ptr0, len0);
-  }
-  function getCurrentLanguage$1() {
-    let deferred1_0;
-    let deferred1_1;
-    try {
-      const ret = wasm.getCurrentLanguage();
-      deferred1_0 = ret[0];
-      deferred1_1 = ret[1];
-      return getStringFromWasm0(ret[0], ret[1]);
-    } finally {
-      wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
-    }
-  }
   function getGraphSchema(graph_id) {
     const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
@@ -1990,6 +1695,406 @@ ${val.stack}`;
     }
     return takeFromExternrefTable0(ret[0]);
   }
+  function applyMutationsWithOntology(graph, mutations_json, ontology_validator) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    _assertClass(ontology_validator, OntologyValidator);
+    const ret = wasm.applyMutationsWithOntology(graph.__wbg_ptr, ptr0, len0, ontology_validator.__wbg_ptr);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function planRealignment(graph, request_json, collections_json) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(collections_json) ? 0 : passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.planRealignment(graph.__wbg_ptr, ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function applyMutationsFromJson(graph, mutations_json) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.applyMutationsFromJson(graph.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function addedNodeId(graph_id, alias) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(alias, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.addedNodeId(ptr0, len0, ptr1, len1);
+      deferred3_0 = ret[0];
+      deferred3_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function registerExtensionMutation(name, handler, conformance) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(conformance) ? 0 : passStringToWasm0(conformance, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.registerExtensionMutation(ptr0, len0, handler, ptr1, len1);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function undecidedValues(resource_json, transform_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(transform_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ret = wasm.undecidedValues(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function applyMutationsWithExtensions(graph, mutations_json) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.applyMutationsWithExtensions(graph.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function buildGraphFromCsvWithOntology(csv_text, options, ontology_validator) {
+    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    _assertClass(ontology_validator, OntologyValidator);
+    const ret = wasm.buildGraphFromCsvWithOntology(ptr0, len0, options, ontology_validator.__wbg_ptr);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function hasExtensionMutation(name) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.hasExtensionMutation(ptr0, len0);
+    return ret !== 0;
+  }
+  function proposeConceptMap(values_json, to_json, language, from_json) {
+    const ptr0 = passStringToWasm0(values_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(to_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    var ptr3 = isLikeNone(from_json) ? 0 : passStringToWasm0(from_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len3 = WASM_VECTOR_LEN;
+    const ret = wasm.proposeConceptMap(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function buildGraphFromInstructions(instructions_json) {
+    const ptr0 = passStringToWasm0(instructions_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.buildGraphFromInstructions(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function planRealignmentWithOntology(graph, request_json, ontology_validator, collections_json) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    _assertClass(ontology_validator, OntologyValidator);
+    var ptr1 = isLikeNone(collections_json) ? 0 : passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.planRealignmentWithOntology(graph.__wbg_ptr, ptr0, len0, ontology_validator.__wbg_ptr, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function getRegisteredExtensionMutations() {
+    const ret = wasm.getRegisteredExtensionMutations();
+    return ret;
+  }
+  function applyMutationsCreate(mutations_json, graph) {
+    const ptr0 = passStringToWasm0(mutations_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    let ptr1 = 0;
+    if (!isLikeNone(graph)) {
+      _assertClass(graph, StaticGraph$1);
+      ptr1 = graph.__destroy_into_raw();
+    }
+    const ret = wasm.applyMutationsCreate(ptr0, len0, ptr1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function orphanedTiles(resource_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.orphanedTiles(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function unregisterExtensionMutation(name) {
+    const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.unregisterExtensionMutation(ptr0, len0);
+  }
+  function buildResourcesFromBusinessCsv$1(csv_data, graph_json, collections_json, default_language, strict_concepts, uuid_namespace) {
+    const ptr0 = passStringToWasm0(csv_data, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(graph_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passStringToWasm0(collections_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len2 = WASM_VECTOR_LEN;
+    var ptr3 = isLikeNone(default_language) ? 0 : passStringToWasm0(default_language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len3 = WASM_VECTOR_LEN;
+    var ptr4 = isLikeNone(uuid_namespace) ? 0 : passStringToWasm0(uuid_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len4 = WASM_VECTOR_LEN;
+    const ret = wasm.buildResourcesFromBusinessCsv(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(strict_concepts) ? 16777215 : strict_concepts ? 1 : 0, ptr4, len4);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function generateUuidV5(group_type, group_id, key) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+      const ptr0 = passStringToWasm0(group_type, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      var ptr1 = isLikeNone(group_id) ? 0 : passStringToWasm0(group_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len1 = WASM_VECTOR_LEN;
+      const ptr2 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len2 = WASM_VECTOR_LEN;
+      const ret = wasm.generateUuidV5(ptr0, len0, ptr1, len1, ptr2, len2);
+      deferred4_0 = ret[0];
+      deferred4_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+  }
+  function graftedId(host_graph_id, item, branch_item_id, attach_node_id, alias_suffix) {
+    let deferred7_0;
+    let deferred7_1;
+    try {
+      const ptr0 = passStringToWasm0(host_graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(item, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ptr2 = passStringToWasm0(branch_item_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len2 = WASM_VECTOR_LEN;
+      const ptr3 = passStringToWasm0(attach_node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len3 = WASM_VECTOR_LEN;
+      var ptr4 = isLikeNone(alias_suffix) ? 0 : passStringToWasm0(alias_suffix, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len4 = WASM_VECTOR_LEN;
+      const ret = wasm.graftedId(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+      var ptr6 = ret[0];
+      var len6 = ret[1];
+      if (ret[3]) {
+        ptr6 = 0;
+        len6 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred7_0 = ptr6;
+      deferred7_1 = len6;
+      return getStringFromWasm0(ptr6, len6);
+    } finally {
+      wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
+    }
+  }
+  function nodeDefinitionFingerprint(definition_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(definition_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.nodeDefinitionFingerprint(ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function getMutationSchema() {
+    const ret = wasm.getMutationSchema();
+    return ret;
+  }
+  function applyTileTransform(resource_json, transform_json, context_json) {
+    const ptr0 = passStringToWasm0(resource_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(transform_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.applyTileTransform(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function buildGraphFromCsv(csv_text, options) {
+    const ptr0 = passStringToWasm0(csv_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.buildGraphFromCsv(ptr0, len0, options);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return StaticGraph$1.__wrap(ret[0]);
+  }
+  function validateModelCsvs$1(graph_csv, nodes_csv, collections_csv) {
+    const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(nodes_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(collections_csv) ? 0 : passStringToWasm0(collections_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ret = wasm.validateModelCsvs(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function buildGraphFromModelCsvs$1(graph_csv, nodes_csv, collections_csv, rdm_namespace, autocreate_card, autocreate_widget) {
+    const ptr0 = passStringToWasm0(graph_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passStringToWasm0(nodes_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len1 = WASM_VECTOR_LEN;
+    var ptr2 = isLikeNone(collections_csv) ? 0 : passStringToWasm0(collections_csv, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len2 = WASM_VECTOR_LEN;
+    const ptr3 = passStringToWasm0(rdm_namespace, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len3 = WASM_VECTOR_LEN;
+    const ret = wasm.buildGraphFromModelCsvs(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, isLikeNone(autocreate_card) ? 16777215 : autocreate_card ? 1 : 0, isLikeNone(autocreate_widget) ? 16777215 : autocreate_widget ? 1 : 0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function nodeDefinition(graph, node) {
+    _assertClass(graph, StaticGraph$1);
+    const ptr0 = passStringToWasm0(node, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.nodeDefinition(graph.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function main() {
+    wasm.main();
+  }
+  function quantizeEdtf(value) {
+    const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quantizeEdtf(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function renderMarkdownFragment(input_json) {
+    const ptr0 = passStringToWasm0(input_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.renderMarkdownFragment(ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+  }
+  function describeField(model_name, node_name, list) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      var ptr0 = isLikeNone(model_name) ? 0 : passStringToWasm0(model_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(node_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      const ret = wasm.describeField(ptr0, len0, ptr1, len1, isLikeNone(list) ? 16777215 : list ? 1 : 0);
+      deferred3_0 = ret[0];
+      deferred3_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  function describeFieldGroup(model_name, node_name, nodegroup_name, list) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+      var ptr0 = isLikeNone(model_name) ? 0 : passStringToWasm0(model_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      const ptr1 = passStringToWasm0(node_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len1 = WASM_VECTOR_LEN;
+      var ptr2 = isLikeNone(nodegroup_name) ? 0 : passStringToWasm0(nodegroup_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len2 = WASM_VECTOR_LEN;
+      const ret = wasm.describeFieldGroup(ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(list) ? 16777215 : list ? 1 : 0);
+      deferred4_0 = ret[0];
+      deferred4_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+  }
+  function registerDeriveProvider(provider_id, options) {
+    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.registerDeriveProvider(ptr0, len0, options);
+    if (ret[1]) {
+      throw takeFromExternrefTable0(ret[0]);
+    }
+  }
+  function hasDeriveProvider(provider_id) {
+    const ptr0 = passStringToWasm0(provider_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.hasDeriveProvider(ptr0, len0);
+    return ret !== 0;
+  }
+  function setCurrentLanguage$1(language) {
+    const ptr0 = passStringToWasm0(language, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.setCurrentLanguage(ptr0, len0);
+  }
+  function getCurrentLanguage$1() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+      const ret = wasm.getCurrentLanguage();
+      deferred1_0 = ret[0];
+      deferred1_1 = ret[1];
+      return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+      wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+  }
   function composeCollectionsInGlobalRdmCache(target_id, source_ids, target_name) {
     const ptr0 = passStringToWasm0(target_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
@@ -2133,27 +2238,6 @@ ${val.stack}`;
     var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v2;
-  }
-  function newWASMResourceInstanceWrapperForResource(resource, model_id) {
-    _assertClass(resource, StaticResource$1);
-    var ptr0 = isLikeNone(model_id) ? 0 : passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len0 = WASM_VECTOR_LEN;
-    const ret = wasm.newWASMResourceInstanceWrapperForResource(resource.__wbg_ptr, ptr0, len0);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return WASMResourceInstanceWrapper.__wrap(ret[0]);
-  }
-  function newWASMResourceInstanceWrapperForModel(model_id, resource_id) {
-    const ptr0 = passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    var ptr1 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    var len1 = WASM_VECTOR_LEN;
-    const ret = wasm.newWASMResourceInstanceWrapperForModel(ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-      throw takeFromExternrefTable0(ret[1]);
-    }
-    return WASMResourceInstanceWrapper.__wrap(ret[0]);
   }
   function isListDatatype(datatype) {
     const ptr0 = passStringToWasm0(datatype, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -2328,21 +2412,42 @@ ${val.stack}`;
     const ret = wasm.getRscvTimings();
     return ret;
   }
+  function newWASMResourceInstanceWrapperForResource(resource, model_id) {
+    _assertClass(resource, StaticResource$1);
+    var ptr0 = isLikeNone(model_id) ? 0 : passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len0 = WASM_VECTOR_LEN;
+    const ret = wasm.newWASMResourceInstanceWrapperForResource(resource.__wbg_ptr, ptr0, len0);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return WASMResourceInstanceWrapper.__wrap(ret[0]);
+  }
+  function newWASMResourceInstanceWrapperForModel(model_id, resource_id) {
+    const ptr0 = passStringToWasm0(model_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    var ptr1 = isLikeNone(resource_id) ? 0 : passStringToWasm0(resource_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    const ret = wasm.newWASMResourceInstanceWrapperForModel(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    return WASMResourceInstanceWrapper.__wrap(ret[0]);
+  }
   function __wbg_adapter_10(arg0, arg1, arg2, arg3) {
     const ptr0 = passStringToWasm0(arg2, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ptr1 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len1 = WASM_VECTOR_LEN;
-    const ret = wasm.closure16_externref_shim(arg0, arg1, ptr0, len0, ptr1, len1);
+    const ret = wasm.closure18_externref_shim(arg0, arg1, ptr0, len0, ptr1, len1);
     return ret;
   }
-  function __wbg_adapter_13(arg0, arg1, arg2, arg3) {
+  function __wbg_adapter_15(arg0, arg1, arg2, arg3) {
     const ptr0 = passStringToWasm0(arg3, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.closure17_externref_shim(arg0, arg1, arg2, ptr0, len0);
     return ret;
   }
-  function __wbg_adapter_802(arg0, arg1, arg2, arg3) {
+  function __wbg_adapter_804(arg0, arg1, arg2, arg3) {
     wasm.closure737_externref_shim(arg0, arg1, arg2, arg3);
   }
   const OntologyValidatorFinalization = typeof FinalizationRegistry === "undefined" ? {
@@ -4586,9 +4691,10 @@ ${val.stack}`;
       }
     }
     mergeFromResources(resources, store_full, include_caches) {
-      const ptr0 = passArrayJsValueToWasm0(resources, wasm.__wbindgen_malloc);
-      const len0 = WASM_VECTOR_LEN;
-      wasm.staticresourceregistry_mergeFromResources(this.__wbg_ptr, ptr0, len0, isLikeNone(store_full) ? 16777215 : store_full ? 1 : 0, isLikeNone(include_caches) ? 16777215 : include_caches ? 1 : 0);
+      const ret = wasm.staticresourceregistry_mergeFromResources(this.__wbg_ptr, resources, isLikeNone(store_full) ? 16777215 : store_full ? 1 : 0, isLikeNone(include_caches) ? 16777215 : include_caches ? 1 : 0);
+      if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+      }
     }
     getNodeValuesIndex(graph_id, node_identifier) {
       const ptr0 = passStringToWasm0(graph_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -4883,6 +4989,14 @@ ${val.stack}`;
     set sortorder(value) {
       wasm.statictile_set_sortorder(this.__wbg_ptr, value);
     }
+    setDataEntry(key, value) {
+      const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.statictile_setDataEntry(this.__wbg_ptr, ptr0, len0, value);
+      if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+      }
+    }
     get nodegroup_id() {
       let deferred1_0;
       let deferred1_1;
@@ -4899,6 +5013,12 @@ ${val.stack}`;
       const ptr0 = passStringToWasm0(value, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
       const len0 = WASM_VECTOR_LEN;
       wasm.statictile_set_nodegroup_id(this.__wbg_ptr, ptr0, len0);
+    }
+    deleteDataEntry(key) {
+      const ptr0 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.statictile_deleteDataEntry(this.__wbg_ptr, ptr0, len0);
+      return ret !== 0;
     }
     get parenttile_id() {
       const ret = wasm.statictile_get_parenttile_id(this.__wbg_ptr);
@@ -6485,7 +6605,7 @@ ${val.stack}`;
           const a = state0.a;
           state0.a = 0;
           try {
-            return __wbg_adapter_802(a, state0.b, arg02, arg12);
+            return __wbg_adapter_804(a, state0.b, arg02, arg12);
           } finally {
             state0.a = a;
           }
@@ -6828,10 +6948,6 @@ ${val.stack}`;
       const ret = getStringFromWasm0(arg0, arg1);
       return ret;
     };
-    imports.wbg.__wbindgen_cast_435c22a251ba55b0 = function(arg0, arg1) {
-      const ret = makeClosure(arg0, arg1, 15, __wbg_adapter_13);
-      return ret;
-    };
     imports.wbg.__wbindgen_cast_4625c577ab2ec9ee = function(arg0) {
       const ret = BigInt.asUintN(64, arg0);
       return ret;
@@ -6840,12 +6956,16 @@ ${val.stack}`;
       const ret = arg0;
       return ret;
     };
+    imports.wbg.__wbindgen_cast_cb7cae7119c78b9e = function(arg0, arg1) {
+      const ret = makeClosure(arg0, arg1, 42, __wbg_adapter_15);
+      return ret;
+    };
     imports.wbg.__wbindgen_cast_cb9088102bce6b30 = function(arg0, arg1) {
       const ret = getArrayU8FromWasm0(arg0, arg1);
       return ret;
     };
-    imports.wbg.__wbindgen_cast_d15978392b52a34a = function(arg0, arg1) {
-      const ret = makeMutClosure(arg0, arg1, 15, __wbg_adapter_10);
+    imports.wbg.__wbindgen_cast_cf73a3b59cc50dfc = function(arg0, arg1) {
+      const ret = makeMutClosure(arg0, arg1, 42, __wbg_adapter_10);
       return ret;
     };
     imports.wbg.__wbindgen_cast_d6cd19b81560fd6e = function(arg0) {
@@ -11786,7 +11906,7 @@ ${possiblePaths.map((p) => `  - ${p}`).join("\n")}`);
     getPermittedNodegroups() {
       return new Map(Object.entries(this._backend.getPermittedNodegroups() ?? {}));
     }
-    isNodegroupPermitted(nodegroupId, _tile) {
+    isNodegroupPermitted(nodegroupId, _tile2) {
       return this._backend.isNodegroupPermitted(nodegroupId ?? "");
     }
     makeInstance(id, resource, pruneTiles, lazy = false) {

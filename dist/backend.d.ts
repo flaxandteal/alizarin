@@ -56,10 +56,9 @@ export declare function safeStringify(value: any): string;
  */
 export declare function createInstanceWrapperForResource(resource: StaticResource, registry?: any, modelId?: string): any;
 /**
- * Load tiles onto an instance wrapper from a resource object.
- * In NAPI mode, stringifies the full resource for single-pass Rust deserialization.
- * In WASM mode, if `resource` is a WasmStaticResource, passes it directly;
- * otherwise falls back to loadTiles with the tiles array.
+ * Load tiles onto an instance wrapper from a resource. A resource class
+ * (WASM's StaticResource, NAPI's NapiStaticResource) is read in Rust as it
+ * is; on NAPI a plain object goes as its JSON text, on WASM as its tiles.
  */
 export declare function loadTilesFromResource(wrapper: any, resource: any, assumeComprehensive?: boolean): void;
 /**
@@ -160,7 +159,8 @@ export declare function getWKRMClass(): any;
 /**
  * Generic factory: a static type built by core from a JS object. On WASM, an
  * instance of the class (StaticNode, StaticResource, ...), a serde wrapper with
- * getters; on NAPI, the plain object core builds (`constructStatic`).
+ * getters; on NAPI, the plain object core builds (`constructStatic`), except
+ * a resource, which is a NapiStaticResource held in Rust as on WASM.
  */
 export declare function createWasmType(className: string, data: any): any;
 export declare function createStaticGraphMeta(data: any): any;
@@ -170,9 +170,10 @@ export declare function createStaticTile(data: any): any;
 export declare function createStaticEdge(data: any): any;
 export declare function createStaticResource(data: any): any;
 /**
- * Whether a resource carries its tiles. WASM has a `tilesLoaded` getter; the
- * plain objects NAPI returns only have `tiles_loaded` when something set it, so
- * fall back to the rule the WASM constructor applies: tiles present and non-empty.
+ * Whether a resource carries its tiles. The resource classes have a
+ * `tilesLoaded` getter; a plain object only has `tiles_loaded` when something
+ * set it, so fall back to the rule their constructors apply: tiles present and
+ * non-empty.
  */
 export declare function resourceTilesLoaded(resource: any): boolean;
 /**
@@ -251,8 +252,8 @@ export declare function batchMergeResources(batchesJson: string, recomputeDescri
  */
 export declare function compareNodes(a: any, b: any): string;
 /**
- * Parse a business_data JSON string into StaticResource[], by core on either
- * backend (WASM classes, or NAPI's plain objects).
+ * Parse a business_data JSON string into resources held in Rust, by core on
+ * either backend (WASM's StaticResource, NAPI's NapiStaticResource).
  */
 export declare function parseStaticResources(jsonText: string): any[];
 /**
