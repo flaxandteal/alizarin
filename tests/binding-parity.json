@@ -4777,12 +4777,9 @@
       ]
     },
     "construct_static": {
-      "wasm": null,
+      "wasm": "constructStatic",
       "napi": "constructStatic",
       "python": "construct_static",
-      "why": {
-        "wasm": "ecosystem: WASM's static classes' constructors (new StaticNode(...)) build through core"
-      },
       "params": [
         [
           "kind",
@@ -5899,12 +5896,9 @@
       ]
     },
     "summaries_from_business_data_json": {
-      "wasm": null,
+      "wasm": "summariesFromBusinessDataJson",
       "napi": "summariesFromBusinessDataJson",
       "python": "summaries_from_business_data_json",
-      "why": {
-        "wasm": "ecosystem: a static method on WASM's summary class, StaticResourceSummary.summariesFromBusinessDataJsonString"
-      },
       "params": [
         [
           "json",

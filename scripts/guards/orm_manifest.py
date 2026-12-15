@@ -32,7 +32,28 @@ UNCLASSIFIED = "gap: unclassified"
 SIDES = ("ts", "python")
 
 # The same class, named differently: TS name -> Python name.
-CLASS_RENAMES = {"TSWkrm": "WKRM"}
+CLASS_RENAMES = {
+    "TSWkrm": "WKRM",
+    # TS's static wrappers (js/static) and Python's dataclasses, which are its
+    # wrappers (notes/static-wrapper-design.md).
+    "Card": "StaticCard",
+    "CardsXNodesXWidgets": "StaticCardsXNodesXWidgets",
+    "Constraint": "StaticConstraint",
+    "Edge": "StaticEdge",
+    "FunctionsXGraphs": "StaticFunctionsXGraphs",
+    "GraphMeta": "StaticGraphMeta",
+    "Node": "StaticNode",
+    "Nodegroup": "StaticNodegroup",
+    "Publication": "StaticPublication",
+    "ResourceDescriptors": "StaticResourceDescriptors",
+    "ResourceMetadata": "StaticResourceMetadata",
+    "ResourceReference": "StaticResourceReference",
+    "ResourceSummary": "StaticResourceSummary",
+    "TranslatableString": "StaticTranslatableString",
+}
+STATIC_WRAPPERS = {ts for ts, py in CLASS_RENAMES.items() if py.startswith("Static")}
+# The wrappers' word table: core's field name -> the wrapper's (js/static/fields.ts).
+STATIC_FIELD_NAMES = json.loads((ROOT / "js/static/fields.json").read_text())
 
 # The same member, named differently: (TS class, TS member) -> Python member.
 MEMBER_RENAMES = {
@@ -168,6 +189,29 @@ REASONS = [
     ("op:TSWkrm.*", {"ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"}),
     # Static types.
     ("op:Static*.from_dict", {"ts": ECO_FROM_DICT}),
+    # TS's static wrappers (js/static) and Python's dataclasses.
+    ("class:JsonWrapper", {"python": "ecosystem: the base of TS's static wrappers; Python's dataclasses need none"}),
+    ("op:*.to_dict", {"ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"}),
+    ("op:TranslatableString.to_json", {"ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"}),
+    ("op:*.copy", {"python": "ecosystem: Python copies a dataclass with copy.deepcopy"}),
+    ("op:Node.compare", {"python": "ecosystem: Python's is the free function compare_nodes, over core's"}),
+    ("op:ResourceSummary.fromBusinessData", {"python": "ecosystem: Python's is the free function "
+                                                       "summaries_from_business_data_json, over core's"}),
+    ("op:Constraint.create", {"python": "gap: Python's StaticConstraint has no from_dict"}),
+    ("op:Resource[MR]e*.from_dict", {"ts": "gap: core's construct_static has no resource_metadata or "
+                                           "resource_reference kind, for a TS create"}),
+    ("op:ResourceDescriptors.empty", {"python": "gap: Python's StaticResourceDescriptors() is empty, but has "
+                                                "no named builder"}),
+    ("op:ResourceDescriptors.isEmpty", {"python": "gap: Python's StaticResourceDescriptors has no is_empty"}),
+    ("op:TranslatableString.languages", {"python": "gap: Python's StaticTranslatableString has no languages"}),
+    ("op:TranslatableString.set", {"python": "gap: Python's StaticTranslatableString has no set"}),
+    ("op:GraphMeta.extra", {"python": "gap: Python's StaticGraphMeta drops Arches' other graph fields"}),
+    ("op:GraphMeta.*", {"python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind "
+                                  "the Rust struct)"}),
+    ("op:ResourceSummary.*", {"python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py "
+                                        "is behind the Rust struct)",
+                              "ts": "gap: not a field of core's summary, only Python's dataclass"}),
+    ("op:Publication.*", {"ts": "gap: not a field of core's publication, only Python's dataclass"}),
 ]
 
 
@@ -199,6 +243,11 @@ def pair_members(ts_class, ts_members, py_members):
     pairs, used = [], set()
     for name in ts_members:
         candidates = [MEMBER_RENAMES.get((ts_class, name)), name, snake(name), "__str__" if name == "toString" else None]
+        if ts_class in STATIC_WRAPPERS:
+            # A static wrapper's field reads core's field of that name; its
+            # builders are Python's from Arches' JSON.
+            candidates += [field for field, wrapper in STATIC_FIELD_NAMES.items() if wrapper == name]
+            candidates += [{"create": "from_dict", "from": "from_json"}.get(name)]
         match = next((c for c in candidates if c and c in python and c not in used), None)
         if match:
             used.add(match)

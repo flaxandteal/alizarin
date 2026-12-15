@@ -2706,3 +2706,24 @@ impl Default for StaticResourceRegistry {
         Self::new()
     }
 }
+
+/// A static type (`"node"`, `"resource"`, ...) built from a JS object, as
+/// core builds it: core's JSON, as NAPI's `constructStatic` and Python's
+/// `construct_static` return it.
+#[wasm_bindgen(js_name = constructStatic)]
+pub fn construct_static(kind: &str, value: JsValue) -> Result<JsValue, JsValue> {
+    let json: serde_json::Value = crate::js_json::from_value(value)
+        .map_err(|e| JsValue::from_str(&format!("{kind}: {e}")))?;
+    let built = alizarin_core::construct_static(kind, json).map_err(|e| JsValue::from_str(&e))?;
+    crate::js_json::to_value(&built).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// The summaries of a business data file's resources, without reading their
+/// tiles, as core's JSON: core's `summaries_from_business_data_json`, as
+/// NAPI's and Python's.
+#[wasm_bindgen(js_name = summariesFromBusinessDataJson)]
+pub fn summaries_from_business_data_json(json: &str) -> Result<JsValue, JsValue> {
+    let summaries = alizarin_core::summaries_from_business_data_json(json)
+        .map_err(|e| JsValue::from_str(&e))?;
+    crate::js_json::to_value(&summaries).map_err(|e| JsValue::from_str(&e.to_string()))
+}

@@ -50,6 +50,7 @@ import {
   mergeResources,
   batchMergeResources,
   buildPrebuildExport,
+  summariesFromBusinessDataJson,
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
 import { composeResourceLayers, buildGraphFromModelCsvs, buildResourcesFromBusinessCsv, validateModelCsvs } from "../../js/csvModelLoader";
@@ -537,9 +538,7 @@ function routes(): [string, string, () => any][] {
   out.push([
     "summariesFromBusinessDataJson",
     "business_data:summaries",
-    () => backend === "napi"
-      ? getNapiModule().summariesFromBusinessDataJson(read("business-data.json"))
-      : wasm.StaticResourceSummary.summariesFromBusinessDataJsonString(read("business-data.json")),
+    () => summariesFromBusinessDataJson(read("business-data.json")),
   ]);
   out.push([
     "registry.populateCachesFromJson",

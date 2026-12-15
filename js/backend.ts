@@ -645,6 +645,20 @@ export function createWasmType(className: string, data: any): any {
   return new Cls(data);
 }
 
+/**
+ * A static type (`"node"`, `"card"`, ...) built from a JS object by core:
+ * core's JSON, defaults filled, on either backend. The wrappers' `create`.
+ */
+export function constructStatic(kind: string, data: unknown): any {
+  return (_backend === 'napi' ? getNapiModule() : getWasmModule()).constructStatic(kind, data);
+}
+
+/** The summaries of a business data file's resources, without reading their
+ *  tiles, as core's JSON: core's reading on either backend. */
+export function summariesFromBusinessDataJson(json: string): any[] {
+  return (_backend === 'napi' ? getNapiModule() : getWasmModule()).summariesFromBusinessDataJson(json);
+}
+
 // Convenience wrappers for commonly-used types:
 
 export function createStaticGraphMeta(data: any): any {

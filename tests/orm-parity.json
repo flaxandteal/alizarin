@@ -134,6 +134,95 @@
         }
       ]
     },
+    "Card": {
+      "ts": "Card",
+      "python": "StaticCard",
+      "members": [
+        {
+          "ts": "active",
+          "python": "active"
+        },
+        {
+          "ts": "cardId",
+          "python": "cardid"
+        },
+        {
+          "ts": "componentId",
+          "python": "component_id"
+        },
+        {
+          "ts": "config",
+          "python": "config"
+        },
+        {
+          "ts": "constraints",
+          "python": "constraints"
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "cssClass",
+          "python": "cssclass"
+        },
+        {
+          "ts": "description",
+          "python": "description"
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "helpEnabled",
+          "python": "helpenabled"
+        },
+        {
+          "ts": "helpText",
+          "python": "helptext"
+        },
+        {
+          "ts": "helpTitle",
+          "python": "helptitle"
+        },
+        {
+          "ts": "instructions",
+          "python": "instructions"
+        },
+        {
+          "ts": "isEditable",
+          "python": "is_editable"
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "nodegroupId",
+          "python": "nodegroup_id"
+        },
+        {
+          "ts": "sortOrder",
+          "python": "sortorder"
+        },
+        {
+          "ts": "sourceIdentifierId",
+          "python": "source_identifier_id"
+        },
+        {
+          "ts": "visible",
+          "python": "visible"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "CardComponent": {
       "ts": "CardComponent",
       "python": null,
@@ -177,6 +266,59 @@
           "python": null,
           "why": {
             "python": "ecosystem: TS's guard against being taken for a promise when awaited; Python awaits only what defines __await__"
+          }
+        }
+      ]
+    },
+    "CardsXNodesXWidgets": {
+      "ts": "CardsXNodesXWidgets",
+      "python": "StaticCardsXNodesXWidgets",
+      "members": [
+        {
+          "ts": "cardId",
+          "python": "card_id"
+        },
+        {
+          "ts": "config",
+          "python": "config"
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "label",
+          "python": "label"
+        },
+        {
+          "ts": "nodeId",
+          "python": "node_id"
+        },
+        {
+          "ts": "sortOrder",
+          "python": "sortorder"
+        },
+        {
+          "ts": "sourceIdentifierId",
+          "python": "source_identifier_id"
+        },
+        {
+          "ts": "visible",
+          "python": "visible"
+        },
+        {
+          "ts": "widgetId",
+          "python": "widget_id"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
           }
         }
       ]
@@ -292,6 +434,42 @@
         "python": "ecosystem: internal to the TS ORM, not exported from js/main.ts"
       }
     },
+    "Constraint": {
+      "ts": "Constraint",
+      "python": "StaticConstraint",
+      "members": [
+        {
+          "ts": "cardId",
+          "python": "card_id"
+        },
+        {
+          "ts": "constraintId",
+          "python": "constraintid"
+        },
+        {
+          "ts": "create",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticConstraint has no from_dict"
+          }
+        },
+        {
+          "ts": "nodes",
+          "python": "nodes"
+        },
+        {
+          "ts": "uniqueToAllInstances",
+          "python": "uniquetoallinstances"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "CoreCollection": {
       "ts": null,
       "python": "CoreCollection",
@@ -387,6 +565,62 @@
         }
       ]
     },
+    "Edge": {
+      "ts": "Edge",
+      "python": "StaticEdge",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "description",
+          "python": "description"
+        },
+        {
+          "ts": "domainNodeId",
+          "python": "domainnode_id"
+        },
+        {
+          "ts": "edgeId",
+          "python": "edgeid"
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "ontologyProperty",
+          "python": "ontologyproperty"
+        },
+        {
+          "ts": "rangeNodeId",
+          "python": "rangenode_id"
+        },
+        {
+          "ts": "sourceIdentifierId",
+          "python": "source_identifier_id"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "EditableList": {
       "ts": null,
       "python": "EditableList",
@@ -409,6 +643,46 @@
         {
           "ts": "renderString",
           "python": "render_string"
+        }
+      ]
+    },
+    "FunctionsXGraphs": {
+      "ts": "FunctionsXGraphs",
+      "python": "StaticFunctionsXGraphs",
+      "members": [
+        {
+          "ts": "config",
+          "python": "config"
+        },
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "functionId",
+          "python": "function_id"
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
         }
       ]
     },
@@ -534,6 +808,163 @@
         }
       ]
     },
+    "GraphMeta": {
+      "ts": "GraphMeta",
+      "python": "StaticGraphMeta",
+      "members": [
+        {
+          "ts": "author",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "cards",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "cardsXNodesXWidgets",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "color",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "description",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "edges",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "extra",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta drops Arches' other graph fields"
+          }
+        },
+        {
+          "ts": "graphId",
+          "python": "graphid"
+        },
+        {
+          "ts": "iconClass",
+          "python": "iconclass"
+        },
+        {
+          "ts": "isEditable",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "isResource",
+          "python": "isresource"
+        },
+        {
+          "ts": "jsonLdContext",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "nodegroups",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "nodes",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "ontologyId",
+          "python": "ontology_id"
+        },
+        {
+          "ts": "publication",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "relatableResourceModelIds",
+          "python": "relatable_resource_model_ids"
+        },
+        {
+          "ts": "resource2ResourceConstraints",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "root",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "slug",
+          "python": "slug"
+        },
+        {
+          "ts": "subtitle",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "version",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "GraphMutator": {
       "ts": "GraphMutator",
       "python": "GraphMutator",
@@ -637,6 +1068,13 @@
         "ts": "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
       }
     },
+    "JsonWrapper": {
+      "ts": "JsonWrapper",
+      "python": null,
+      "why": {
+        "python": "ecosystem: the base of TS's static wrappers; Python's dataclasses need none"
+      }
+    },
     "MarkdownRenderer": {
       "ts": "MarkdownRenderer",
       "python": "MarkdownRenderer",
@@ -688,6 +1126,121 @@
         {
           "ts": "resourceReferenceToUrl",
           "python": "resource_reference_to_url"
+        }
+      ]
+    },
+    "Node": {
+      "ts": "Node",
+      "python": "StaticNode",
+      "members": [
+        {
+          "ts": "alias",
+          "python": "alias"
+        },
+        {
+          "ts": "compare",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's is the free function compare_nodes, over core's"
+          }
+        },
+        {
+          "ts": "config",
+          "python": "config"
+        },
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "datatype",
+          "python": "datatype"
+        },
+        {
+          "ts": "description",
+          "python": "description"
+        },
+        {
+          "ts": "exportable",
+          "python": "exportable"
+        },
+        {
+          "ts": "fieldName",
+          "python": "fieldname"
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "hasCustomAlias",
+          "python": "hascustomalias"
+        },
+        {
+          "ts": "isCollector",
+          "python": "is_collector"
+        },
+        {
+          "ts": "isImmutable",
+          "python": "is_immutable"
+        },
+        {
+          "ts": "isRequired",
+          "python": "isrequired"
+        },
+        {
+          "ts": "isSearchable",
+          "python": "issearchable"
+        },
+        {
+          "ts": "isTopNode",
+          "python": "istopnode"
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "nodeId",
+          "python": "nodeid"
+        },
+        {
+          "ts": "nodegroupId",
+          "python": "nodegroup_id"
+        },
+        {
+          "ts": "ontologyClass",
+          "python": "ontologyclass"
+        },
+        {
+          "ts": "parentProperty",
+          "python": "parentproperty"
+        },
+        {
+          "ts": "sortOrder",
+          "python": "sortorder"
+        },
+        {
+          "ts": "sourceBranchPublicationId",
+          "python": "sourcebranchpublication_id"
+        },
+        {
+          "ts": "sourceIdentifierId",
+          "python": "source_identifier_id"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
         }
       ]
     },
@@ -744,6 +1297,54 @@
         {
           "ts": "toString",
           "python": "__str__"
+        }
+      ]
+    },
+    "Nodegroup": {
+      "ts": "Nodegroup",
+      "python": "StaticNodegroup",
+      "members": [
+        {
+          "ts": "cardinality",
+          "python": "cardinality"
+        },
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "groupingNodeId",
+          "python": "grouping_node_id"
+        },
+        {
+          "ts": "legacyGroupId",
+          "python": "legacygroupid"
+        },
+        {
+          "ts": "nodegroupId",
+          "python": "nodegroupid"
+        },
+        {
+          "ts": "parentNodegroupId",
+          "python": "parentnodegroup_id"
+        },
+        {
+          "ts": "sourceBranchGraphId",
+          "python": "sourcebranch_graph_id"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
         }
       ]
     },
@@ -952,6 +1553,60 @@
         }
       ]
     },
+    "Publication": {
+      "ts": "Publication",
+      "python": "StaticPublication",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "notes",
+          "python": "notes"
+        },
+        {
+          "ts": "publicationId",
+          "python": "publicationid"
+        },
+        {
+          "ts": "publishedTime",
+          "python": "published_time"
+        },
+        {
+          "ts": null,
+          "python": "as_raw",
+          "why": {
+            "ts": "gap: not a field of core's publication, only Python's dataclass"
+          }
+        },
+        {
+          "ts": null,
+          "python": "extra",
+          "why": {
+            "ts": "gap: not a field of core's publication, only Python's dataclass"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "ReferenceDataManager": {
       "ts": "ReferenceDataManager",
       "python": "ReferenceDataManager",
@@ -1036,6 +1691,64 @@
         {
           "ts": "renderUrl",
           "python": "render_url"
+        }
+      ]
+    },
+    "ResourceDescriptors": {
+      "ts": "ResourceDescriptors",
+      "python": "StaticResourceDescriptors",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "description",
+          "python": "description"
+        },
+        {
+          "ts": "empty",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceDescriptors() is empty, but has no named builder"
+          }
+        },
+        {
+          "ts": "isEmpty",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceDescriptors has no is_empty"
+          }
+        },
+        {
+          "ts": "mapPopup",
+          "python": "map_popup"
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "point",
+          "python": "point"
+        },
+        {
+          "ts": "slug",
+          "python": "slug"
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
         }
       ]
     },
@@ -1401,6 +2114,81 @@
         }
       ]
     },
+    "ResourceMetadata": {
+      "ts": "ResourceMetadata",
+      "python": "StaticResourceMetadata",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "createdTime",
+          "python": "createdtime"
+        },
+        {
+          "ts": "descriptors",
+          "python": "descriptors"
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "graphPublicationId",
+          "python": "graph_publication_id"
+        },
+        {
+          "ts": "lastModified",
+          "python": "lastmodified"
+        },
+        {
+          "ts": "legacyId",
+          "python": "legacyid"
+        },
+        {
+          "ts": "lifecycleStateConflict",
+          "python": "lifecycle_state_conflict"
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "principalUserId",
+          "python": "principaluser_id"
+        },
+        {
+          "ts": "publicationId",
+          "python": "publication_id"
+        },
+        {
+          "ts": "resourceInstanceId",
+          "python": "resourceinstanceid"
+        },
+        {
+          "ts": "resourceInstanceLifecycleStateId",
+          "python": "resource_instance_lifecycle_state_id"
+        },
+        {
+          "ts": null,
+          "python": "from_dict",
+          "why": {
+            "ts": "gap: core's construct_static has no resource_metadata or resource_reference kind, for a TS create"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "ResourceModelWrapper": {
       "ts": "ResourceModelWrapper",
       "python": "ResourceModelWrapper",
@@ -1629,6 +2417,183 @@
         }
       ]
     },
+    "ResourceReference": {
+      "ts": "ResourceReference",
+      "python": "StaticResourceReference",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "graphId",
+          "python": "graphId"
+        },
+        {
+          "ts": "id",
+          "python": "id"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        },
+        {
+          "ts": "root",
+          "python": "root"
+        },
+        {
+          "ts": "title",
+          "python": "title"
+        },
+        {
+          "ts": "type",
+          "python": "type"
+        },
+        {
+          "ts": null,
+          "python": "from_dict",
+          "why": {
+            "ts": "gap: core's construct_static has no resource_metadata or resource_reference kind, for a TS create"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
+    "ResourceSummary": {
+      "ts": "ResourceSummary",
+      "python": "StaticResourceSummary",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "createdTime",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "descriptors",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "fromBusinessData",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's is the free function summaries_from_business_data_json, over core's"
+          }
+        },
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "graphPublicationId",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "lastModified",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "legacyId",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "lifecycleStateConflict",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "metadata",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "name",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "principalUserId",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "publicationId",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": "resourceInstanceId",
+          "python": "resourceinstanceid"
+        },
+        {
+          "ts": "resourceInstanceLifecycleStateId",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "displaydescription",
+          "why": {
+            "ts": "gap: not a field of core's summary, only Python's dataclass"
+          }
+        },
+        {
+          "ts": null,
+          "python": "displayname",
+          "why": {
+            "ts": "gap: not a field of core's summary, only Python's dataclass"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_dict",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
+    },
     "RootCardViewModel": {
       "ts": "RootCardViewModel",
       "python": "RootCardViewModel",
@@ -1691,20 +2656,6 @@
       "python": null,
       "why": {
         "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
-      }
-    },
-    "StaticCard": {
-      "ts": null,
-      "python": "StaticCard",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticCardsXNodesXWidgets": {
-      "ts": null,
-      "python": "StaticCardsXNodesXWidgets",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
       }
     },
     "StaticCollection": {
@@ -1815,13 +2766,6 @@
         }
       ]
     },
-    "StaticConstraint": {
-      "ts": null,
-      "python": "StaticConstraint",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
     "StaticDomainValue": {
       "ts": "StaticDomainValue",
       "python": "StaticDomainValue",
@@ -1859,37 +2803,9 @@
         }
       ]
     },
-    "StaticEdge": {
-      "ts": null,
-      "python": "StaticEdge",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticFunctionsXGraphs": {
-      "ts": null,
-      "python": "StaticFunctionsXGraphs",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
     "StaticGraph": {
       "ts": null,
       "python": "StaticGraph",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticGraphMeta": {
-      "ts": null,
-      "python": "StaticGraphMeta",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticNode": {
-      "ts": null,
-      "python": "StaticNode",
       "why": {
         "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
       }
@@ -1965,51 +2881,9 @@
         }
       ]
     },
-    "StaticNodegroup": {
-      "ts": null,
-      "python": "StaticNodegroup",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticPublication": {
-      "ts": null,
-      "python": "StaticPublication",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
     "StaticResource": {
       "ts": null,
       "python": "StaticResource",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticResourceDescriptors": {
-      "ts": null,
-      "python": "StaticResourceDescriptors",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticResourceMetadata": {
-      "ts": null,
-      "python": "StaticResourceMetadata",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticResourceReference": {
-      "ts": null,
-      "python": "StaticResourceReference",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticResourceSummary": {
-      "ts": null,
-      "python": "StaticResourceSummary",
       "why": {
         "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
       }
@@ -2024,13 +2898,6 @@
     "StaticTile": {
       "ts": null,
       "python": "StaticTile",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
-    "StaticTranslatableString": {
-      "ts": null,
-      "python": "StaticTranslatableString",
       "why": {
         "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
       }
@@ -2177,6 +3044,45 @@
       "why": {
         "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
       }
+    },
+    "TranslatableString": {
+      "ts": "TranslatableString",
+      "python": "StaticTranslatableString",
+      "members": [
+        {
+          "ts": "from",
+          "python": "from_json"
+        },
+        {
+          "ts": "get",
+          "python": "get"
+        },
+        {
+          "ts": "languages",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticTranslatableString has no languages"
+          }
+        },
+        {
+          "ts": "set",
+          "python": null,
+          "why": {
+            "python": "gap: Python's StaticTranslatableString has no set"
+          }
+        },
+        {
+          "ts": "toString",
+          "python": "__str__"
+        },
+        {
+          "ts": null,
+          "python": "to_json",
+          "why": {
+            "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
+          }
+        }
+      ]
     },
     "Url": {
       "ts": "Url",

@@ -40,3 +40,5 @@ chrono = "0.4"
 ryu-js = "1"
 
 [dev-dependencies]
+# Field lists of the static types, for tests/data/static-fields.json.
+serde-aux = { version = "4", default-features = false }

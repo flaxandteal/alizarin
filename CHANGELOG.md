@@ -12,7 +12,20 @@ entries is tracked in `PARITY-RESEARCH.md`.
   (`summaries_from_business_data_json`): a business data file's resource
   summaries without their tiles, as WASM's
   `StaticResourceSummary.summariesFromBusinessDataJsonString`, which now reads
-  them through core too (golden `business_data:summaries`).
+  them through core too (golden `business_data:summaries`). WASM now has the
+  free function too, so the call is the same on both JS backends.
+- `constructStatic(kind, value)` on WASM, as NAPI's and Python's
+  `construct_static`: a static type built by core from a JS object, as core's
+  JSON.
+- The static types' wrappers, from `js/static/wrappers` (the first step of
+  `notes/static-wrapper-design.md`, which will replace the `Static*` classes):
+  `Node`, `Nodegroup`, `Edge`, `Card`, `Constraint`, `CardsXNodesXWidgets`,
+  `FunctionsXGraphs`, `Publication`, `GraphMeta`, `ResourceDescriptors`,
+  `ResourceSummary`, `ResourceMetadata`, `ResourceReference` and
+  `TranslatableString`. Each reads and writes core's JSON through camelCase
+  fields (`node.nodeId`, `node.isTopNode`, `card.helpText`), the same on WASM
+  and NAPI; `toJSON()` is core's JSON. `TranslatableString`'s text is the
+  current language's, else English's, else the lowest language code's.
 
 ## 2.0.0-alpha.157
 

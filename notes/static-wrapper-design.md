@@ -140,7 +140,15 @@ Each phase lands green on all three backends, with its CHANGELOG entries.
 3. The ORM (`graphManager`, view models, `semantic`, renderers, CSV loader,
    client, static store) and the extension JS packages moved onto the wrappers;
    tests ported; G-2's files off `NAPI_EXCLUDED`.
-4. Python: handle names; ORM manifest pairs; `static_types.py` unchanged.
+4. Python: handle names. The ORM manifest pairs each wrapper with its
+   dataclass (by the word table, `js/static/fields.json`), which found
+   `static_types.py` behind the Rust structs: `StaticGraphMeta` and
+   `StaticResourceSummary` lack most of core's fields, and
+   `StaticPublication` / `StaticResourceSummary` carry fields core doesn't
+   have (each a `gap:` in `tests/orm-parity.json`). Also to align, which the
+   manifest can't see as it pairs names: `StaticTranslatableString.__str__`
+   takes English first and `get` has no fallback, where the wrapper (and
+   core's `get`) takes the language, then English, then the lowest code.
 5. Manifests (`binding-parity.json` class names and reasons, the
    `ecosystem: core's JSON as plain objects` entries), the support matrix,
    measurements as above.
@@ -148,3 +156,15 @@ Each phase lands green on all three backends, with its CHANGELOG entries.
 Already done on the way: resource summaries from business data are read by
 core (`summaries_from_business_data_json`, 6ebf293), so the `Summary`
 wrapper's static is one call on every backend.
+
+Progress: phases 0 and 1's wrappers are in `js/static` (`fields.json` the
+word table, `data.ts` the `Static*` interfaces, `wrappers.ts` the wrappers),
+beside the old exports, which consumers still use: the proxies go once phase 3
+has moved them. Core's field lists are `tests/data/static-fields.json`
+(`crates/alizarin-core/tests/static_fields_test.rs`); WASM gained
+`constructStatic` and `summariesFromBusinessDataJson`, as NAPI's. Names
+settled on the way: `ResourceDescriptors`, `ResourceSummary`,
+`ResourceMetadata`, `ResourceReference` (the table's bare `Descriptors`,
+`Summary`, ... are too generic to export). `TranslatableString.toString()`
+is the current language's text; WASM's class took whichever language its
+`HashMap` held first.
