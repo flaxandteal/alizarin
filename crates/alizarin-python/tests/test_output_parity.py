@@ -290,6 +290,13 @@ def routes():
         business_data_text = f.read()
     out.append(
         (
+            "summaries_from_business_data_json",
+            "business_data:summaries",
+            lambda: alizarin.summaries_from_business_data_json(business_data_text),
+        )
+    )
+    out.append(
+        (
             "resources_from_business_data_json",
             "business_data:resources",
             lambda: alizarin.resources_from_business_data_json(business_data_text),

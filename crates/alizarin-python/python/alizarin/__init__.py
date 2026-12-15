@@ -389,6 +389,7 @@ construct_static = _alizarin_rust.construct_static
 compare_nodes = _alizarin_rust.compare_nodes
 number_display = _alizarin_rust.number_display
 resources_from_business_data_json = _alizarin_rust.resources_from_business_data_json
+summaries_from_business_data_json = _alizarin_rust.summaries_from_business_data_json
 
 # =============================================================================
 # Build Pipeline Utilities
@@ -622,6 +623,7 @@ __all__ = [
     "compare_nodes",
     "number_display",
     "resources_from_business_data_json",
+    "summaries_from_business_data_json",
     # Graph Mutation API
     "apply_mutations_from_json",
     "apply_mutations_create",

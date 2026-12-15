@@ -141,6 +141,8 @@ REASONS = [
                            "napi": "ecosystem: JavaScript's own String(n), which core's display matches"}),
     ("fn:compare_nodes", {"wasm": "ecosystem: a static method on WASM's node class, StaticNode.compare"}),
     ("fn:summary_to_metadata", {"wasm": "ecosystem: a method on WASM's summary class, StaticResourceSummary.toMetadata"}),
+    ("fn:summaries_from_business_data_json",
+     {"wasm": "ecosystem: a static method on WASM's summary class, StaticResourceSummary.summariesFromBusinessDataJsonString"}),
     ("fn:static_resource_from_summary", {"wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromSummary"}),
     ("class:rustRdmCollection", {"wasm": "ecosystem: JS gets RDM collections as plain JSON", "napi": "ecosystem: JS gets RDM collections as plain JSON"}),
     ("class:rustRdmConcept", {"wasm": "ecosystem: JS gets RDM concepts as plain JSON", "napi": "ecosystem: JS gets RDM concepts as plain JSON"}),

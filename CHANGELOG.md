@@ -5,6 +5,15 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Added
+- `summariesFromBusinessDataJson(json)` on NAPI and Python
+  (`summaries_from_business_data_json`): a business data file's resource
+  summaries without their tiles, as WASM's
+  `StaticResourceSummary.summariesFromBusinessDataJsonString`, which now reads
+  them through core too (golden `business_data:summaries`).
+
 ## 2.0.0-alpha.157
 
 ### Added

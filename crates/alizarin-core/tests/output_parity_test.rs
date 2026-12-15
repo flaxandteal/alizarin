@@ -844,6 +844,12 @@ fn outputs() -> BTreeMap<String, String> {
             &alizarin_core::resources_from_business_data_json(&read("business-data.json")).unwrap(),
         ),
     );
+    put(
+        "business_data:summaries".into(),
+        canonical(
+            &alizarin_core::summaries_from_business_data_json(&read("business-data.json")).unwrap(),
+        ),
+    );
 
     // A tile with every optional field empty, as `createStaticTile` makes one.
     let mut empty = StaticTile::new_empty("0a0a0a0a-0000-4000-8000-000000000011".into());

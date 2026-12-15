@@ -496,6 +496,12 @@ export declare function compareNodes(a: any, b: any): string
  */
 export declare function resourcesFromBusinessDataJson(json: string): Array<NapiStaticResource>
 /**
+ * The summaries of a business data JSON string's resources, without their
+ * tiles: core's `summaries_from_business_data_json`, the WASM
+ * `StaticResourceSummary.summariesFromBusinessDataJsonString`.
+ */
+export declare function summariesFromBusinessDataJson(json: string): JsonOut
+/**
  * A lightweight resource (no tiles, `tiles_loaded: false`) from a registry
  * summary, as core builds it: the WASM `StaticResource.fromSummary`.
  */

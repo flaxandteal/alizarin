@@ -155,7 +155,7 @@ pub use graph::{
 
 pub use canonical::{
     canonical_static, construct_static, construct_static_resource,
-    resources_from_business_data_json,
+    resources_from_business_data_json, summaries_from_business_data_json,
 };
 
 // Loader

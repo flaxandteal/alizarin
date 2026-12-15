@@ -668,6 +668,16 @@ fn resources_from_business_data_json(py: Python, json: &str) -> PyResult<PyObjec
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
+/// The summaries of a business data file's resources, without their tiles:
+/// core's `summaries_from_business_data_json`, as WASM's and NAPI's.
+#[pyfunction]
+fn summaries_from_business_data_json(py: Python, json: &str) -> PyResult<PyObject> {
+    let summaries = alizarin_core::summaries_from_business_data_json(json)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+    pythonize::pythonize(py, &summaries)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
+
 fn summary_arg(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<CoreStaticResourceSummary> {
     serde_json::from_value(python_json::python_to_json(py, summary)?).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid summary: {e}"))
@@ -2597,6 +2607,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;
+    m.add_function(wrap_pyfunction!(summaries_from_business_data_json, m)?)?;
     m.add_function(wrap_pyfunction!(summary_to_metadata, m)?)?;
     m.add_function(wrap_pyfunction!(static_resource_from_summary, m)?)?;
     m.add_function(wrap_pyfunction!(cards_to_json_tree, m)?)?;

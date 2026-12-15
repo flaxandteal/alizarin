@@ -535,6 +535,13 @@ function routes(): [string, string, () => any][] {
   out.push(["createStaticResource", "resource:constructed", () => createStaticResource(resourceFixture)]);
   out.push(["parseStaticResources", "business_data:resources", () => parseStaticResources(read("business-data.json"))]);
   out.push([
+    "summariesFromBusinessDataJson",
+    "business_data:summaries",
+    () => backend === "napi"
+      ? getNapiModule().summariesFromBusinessDataJson(read("business-data.json"))
+      : wasm.StaticResourceSummary.summariesFromBusinessDataJsonString(read("business-data.json")),
+  ]);
+  out.push([
     "registry.populateCachesFromJson",
     "populate_caches",
     () => (globalThis as any).__parityRegistry.populateCachesFromJson(`[${resourceText}]`, graph.graphid, true, false, false),

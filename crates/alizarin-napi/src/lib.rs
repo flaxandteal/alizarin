@@ -2012,6 +2012,18 @@ pub fn resources_from_business_data_json(json: String) -> Result<Vec<NapiStaticR
         .collect())
 }
 
+/// The summaries of a business data JSON string's resources, without their
+/// tiles: core's `summaries_from_business_data_json`, the WASM
+/// `StaticResourceSummary.summariesFromBusinessDataJsonString`.
+#[napi]
+pub fn summaries_from_business_data_json(json: String) -> Result<JsonOut> {
+    let summaries = alizarin_core::summaries_from_business_data_json(&json)
+        .map_err(napi::Error::from_reason)?;
+    serde_json::to_value(&summaries)
+        .map(JsonOut)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+}
+
 /// A lightweight resource (no tiles, `tiles_loaded: false`) from a registry
 /// summary, as core builds it: the WASM `StaticResource.fromSummary`.
 #[napi]

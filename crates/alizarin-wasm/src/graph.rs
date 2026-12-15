@@ -1946,96 +1946,15 @@ impl StaticResourceSummary {
     }
 
     /// Extract summaries from a JSON string containing business_data with full resources
-    /// This parses all resources but only keeps the summary fields, avoiding full tile parsing
+    /// This parses all resources but only keeps the summary fields, avoiding full tile parsing:
+    /// core's `summaries_from_business_data_json`, as NAPI's and Python's.
     #[wasm_bindgen(js_name = summariesFromBusinessDataJsonString)]
     pub fn summaries_from_business_data_json_string(
         json_str: &str,
     ) -> Result<Vec<StaticResourceSummary>, JsValue> {
-        // Use serde_json::Value for partial parsing - we only need resourceinstance fields
-        let value: serde_json::Value = serde_json::from_str(json_str).map_err(|e| {
-            JsValue::from_str(&format!("Failed to parse business_data JSON: {}", e))
-        })?;
-
-        let resources = value
-            .get("business_data")
-            .and_then(|bd| bd.get("resources"))
-            .and_then(|r| r.as_array())
-            .ok_or_else(|| JsValue::from_str("Invalid business_data structure"))?;
-
-        let summaries: Result<Vec<StaticResourceSummary>, JsValue> = resources
-            .iter()
-            .map(|resource| {
-                let ri = resource
-                    .get("resourceinstance")
-                    .ok_or_else(|| JsValue::from_str("Missing resourceinstance"))?;
-                let metadata = resource.get("metadata");
-
-                let mut summary = CoreStaticResourceSummary {
-                    resourceinstanceid: ri
-                        .get("resourceinstanceid")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string(),
-                    graph_id: ri
-                        .get("graph_id")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string(),
-                    name: ri
-                        .get("name")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string(),
-                    descriptors: ri
-                        .get("descriptors")
-                        .and_then(|v| serde_json::from_value(v.clone()).ok()),
-                    metadata: metadata
-                        .and_then(|v| serde_json::from_value(v.clone()).ok())
-                        .unwrap_or_default(),
-                    createdtime: ri
-                        .get("createdtime")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    lastmodified: ri
-                        .get("lastmodified")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    publication_id: ri
-                        .get("publication_id")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    principaluser_id: ri
-                        .get("principaluser_id")
-                        .and_then(|v| v.as_i64())
-                        .map(|n| n as i32),
-                    legacyid: ri
-                        .get("legacyid")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    graph_publication_id: ri
-                        .get("graph_publication_id")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    resource_instance_lifecycle_state_id: ri
-                        .get("resource_instance_lifecycle_state_id")
-                        .or_else(|| ri.get("resource_instance_lifecycle_state"))
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    lifecycle_state_conflict: ri
-                        .get("lifecycle_state_conflict")
-                        .and_then(|v| serde_json::from_value(v.clone()).ok())
-                        .unwrap_or_default(),
-                };
-
-                if summary.name.is_empty() {
-                    summary.name = "<Unnamed>".to_string();
-                }
-
-                Ok(StaticResourceSummary(summary))
-            })
-            .collect();
-
-        summaries
+        alizarin_core::summaries_from_business_data_json(json_str)
+            .map(|summaries| summaries.into_iter().map(StaticResourceSummary).collect())
+            .map_err(|e| JsValue::from_str(&e))
     }
 
     pub fn copy(&self) -> StaticResourceSummary {

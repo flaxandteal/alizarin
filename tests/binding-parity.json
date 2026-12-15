@@ -5898,6 +5898,20 @@
         ]
       ]
     },
+    "summaries_from_business_data_json": {
+      "wasm": null,
+      "napi": "summariesFromBusinessDataJson",
+      "python": "summaries_from_business_data_json",
+      "why": {
+        "wasm": "ecosystem: a static method on WASM's summary class, StaticResourceSummary.summariesFromBusinessDataJsonString"
+      },
+      "params": [
+        [
+          "json",
+          false
+        ]
+      ]
+    },
     "summary_to_metadata": {
       "wasm": null,
       "napi": "summaryToMetadata",
