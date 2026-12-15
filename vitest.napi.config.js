@@ -14,7 +14,6 @@ const NAPI_EXCLUDED = [
   "tests/deriveProvider.test.ts",
   // To port: they build WASM objects (pkg/ types) directly, not via backend.ts.
   "tests/buildResourceDescriptors.test.ts",
-  "tests/graphConfig.test.ts",
   "tests/graphs.test.ts",
   "tests/resources.test.ts",
   "tests/static-types.test.ts",

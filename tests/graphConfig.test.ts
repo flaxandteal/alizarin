@@ -1,6 +1,6 @@
 import { test, beforeAll } from "vitest";
 import { assert } from "chai";
-import { StaticGraph } from "../pkg/alizarin";
+import { parseStaticGraph } from "../js/backend";
 import { initWasmForTests } from "./wasm-init";
 import * as GroupJSON from "./data/models/Group.json";
 
@@ -18,7 +18,8 @@ test("StaticGraph preserves custom config keys as a plain object (C11)", () => {
   };
   raw.graph[0].config = { cairn: { scope: "campaign" }, something: 42 };
 
-  const graph = StaticGraph.fromJsonString(JSON.stringify(raw));
+  // The backend's graph (WASM's StaticGraph, NAPI's NapiStaticGraph).
+  const graph = parseStaticGraph(JSON.stringify(raw));
   const config = graph.config as Record<string, unknown>;
 
   // Plain object, not a Map: own keys are directly accessible.
