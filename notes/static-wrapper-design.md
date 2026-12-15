@@ -124,6 +124,21 @@ a large graph (arches-her Monument), ORM traversal (`notes/orm-traversal-perform
 and the Quartz export read in place. Wrappers over lists are made lazily and
 cached per handle if the numbers say so.
 
+Before phase 2 (`benchmarks/backend.bench.ts`, "Static access"; mean per
+operation, one machine, 2026-12-15):
+
+| | WASM | NAPI |
+|---|---|---|
+| `graph.nodes`: read three fields of each (Monument, 433) | 0.43 ms | 3.33 ms |
+| `graph.nodes.find` by alias (Monument) | 0.24 ms | 3.29 ms |
+| `graph.edges` + `graph.cards`: read ids (Monument) | 0.28 ms | 1.29 ms |
+| `resource.tiles`: read each (Monument, 3 resources) | 1.53 ms | 0.92 ms |
+| ORM: 3 Monuments, `all()` and the root's `forJson` | 22.9 ms | 33.6 ms |
+
+NAPI's `graph.nodes` copies every node across the boundary on each read
+(about 3.3 ms for 433), so one `find` costs the whole list: the numbers say
+to cache list wrappers per handle.
+
 ## Order
 
 Each phase lands green on all three backends, with its CHANGELOG entries.

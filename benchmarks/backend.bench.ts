@@ -17,9 +17,15 @@ import {
   createStaticTile,
   loadTiles,
   loadTilesFromResource,
+  parseStaticResources,
 } from "../js/backend";
-import { ResourceModelWrapper, createWKRM } from "../js/graphManager";
+import * as fs from "fs";
+import * as path from "path";
+import { ArchesClientLocal } from "../js/client";
+import { ResourceModelWrapper, createWKRM, graphManager, staticStore } from "../js/graphManager";
+import { RDM } from "../js/rdm";
 import { IWKRM } from "../js/interfaces";
+import * as MonumentJSON from "../tests/data/models/Monument.json";
 import * as GroupJSON from "../tests/data/models/Group.json";
 import * as PersonJSON from "../tests/definitions/models/22477f01-1a44-11e9-b0a9-000d3ab1e588.json";
 import * as GroupResourceJSON from "../tests/definitions/resources/_07883c9e-b25c-11e9-975a-a4d18cec433a.json";
@@ -29,6 +35,29 @@ import * as GroupResourceJSON from "../tests/definitions/resources/_07883c9e-b25
 // ---------------------------------------------------------------------------
 
 const backend = getBackend();
+
+// The ORM over Monument (433 nodes; 3 resources, 43 tiles), read from disk.
+// The local client takes its graph list from a file; this one is in memory.
+const MONUMENT_ID = "076f9381-7b00-11e9-8d6b-80000b44d1d9";
+const MONUMENT_DATA = "tests/data/monument/business_data.json";
+class MonumentClient extends ArchesClientLocal {
+  async getGraphs(): Promise<any> {
+    const meta = createStaticGraphMeta({ graphid: MONUMENT_ID, name: { en: "Monument" }, isresource: true });
+    return { models: { [MONUMENT_ID]: meta } };
+  }
+}
+const archesClient = new MonumentClient({
+  allGraphFile: () => "",
+  graphIdToGraphFile: (graphId: string) => (graphId === MONUMENT_ID ? "tests/data/models/Monument.json" : ""),
+  graphIdToResourcesFiles: (graphId: string) => (graphId === MONUMENT_ID ? [MONUMENT_DATA] : []),
+  resourceIdToFile: () => MONUMENT_DATA,
+  collectionIdToFile: (collectionId: string) => `tests/definitions/collections/${collectionId}.json`,
+});
+graphManager.archesClient = archesClient;
+staticStore.archesClient = archesClient;
+RDM.archesClient = archesClient;
+await graphManager.initialize({ defaultAllowAllNodegroups: true });
+const monuments = await graphManager.get("Monument");
 
 function createTestWKRM(graphData: any): IWKRM {
   const meta = createStaticGraphMeta({
@@ -131,8 +160,9 @@ describe(`Populate + serialize [${backend}]`, () => {
   // Ensure populated before serialization benchmarks
   groupWrapper.populate(false, [], groupRootAlias);
 
+  // Freed, as the ORM frees it: on WASM the result is on the WASM heap.
   bench("populate (full)", () => {
-    groupWrapper.populate(false, [], groupRootAlias);
+    groupWrapper.populate(false, [], groupRootAlias).free?.();
   });
 
   bench("toJson (full serialization)", () => {
@@ -196,5 +226,49 @@ describe(`Resource registry [${backend}]`, () => {
   bench("registry: loadFromBusinessDataBytes (bulk ~100KB)", () => {
     const registry = createResourceRegistry();
     registry.loadFromBusinessDataBytes(bulkBytes, true, true);
+  });
+});
+
+// What the static wrappers (notes/static-wrapper-design.md) change: reading
+// fields across a large graph's lists and a resource's tiles, through the
+// public objects, and the ORM walking resources over them. Run before and
+// after each phase.
+describe(`Static access [${backend}]`, () => {
+  const monumentGraph = parseStaticGraph(
+    JSON.stringify((MonumentJSON as any).graph[0]),
+  );
+  const monumentResources = parseStaticResources(fs.readFileSync(
+    path.resolve(__dirname, "../tests/data/monument/business_data.json"), "utf8",
+  ));
+  let sink = 0;
+
+  bench("graph.nodes: read alias, nodegroup_id, datatype (Monument, 433)", () => {
+    for (const node of monumentGraph.nodes) {
+      sink += (node.alias?.length ?? 0) + (node.nodegroup_id ? 1 : 0) + node.datatype.length;
+    }
+  });
+
+  bench("graph.nodes: find by alias (Monument)", () => {
+    sink += monumentGraph.nodes.find((node: any) => node.alias === "monument_names") ? 1 : 0;
+  });
+
+  bench("graph.edges + cards: read ids (Monument)", () => {
+    for (const edge of monumentGraph.edges) sink += edge.domainnode_id.length;
+    for (const card of monumentGraph.cards) sink += card.nodegroup_id.length;
+  });
+
+  bench("resource.tiles: read nodegroup_id and data (Monument, 3 resources)", () => {
+    for (const resource of monumentResources) {
+      for (const tile of resource.tiles ?? []) {
+        sink += tile.nodegroup_id.length + (tile.data ? 1 : 0);
+      }
+    }
+  });
+
+  bench("ORM: Monument resources, all() and the root's forJson (3)", async () => {
+    for (const monument of await monuments.all({ pruneTiles: false })) {
+      const root = await monument.$.getRootViewModel();
+      sink += JSON.stringify(await root.forJson()).length;
+    }
   });
 });
