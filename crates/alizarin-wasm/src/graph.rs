@@ -2529,22 +2529,41 @@ impl StaticResourceRegistry {
     /// If storeFull is false (default), stores only summaries (memory efficient).
     /// If includeCaches is true (default), also merges any __cache.relatedResources as summaries.
     ///
+    /// The resources are copied, so the caller's stay usable, as on NAPI
+    /// (B-17): a `Vec<StaticResource>` parameter took them, leaving each a
+    /// dead handle.
+    ///
     /// @param resources - Array of StaticResource objects
     /// @param storeFull - If true, store full resources; if false, store only summaries
     /// @param includeCaches - If true, also merge related resources from __cache
     #[wasm_bindgen(js_name = mergeFromResources)]
     pub fn merge_from_resources(
         &mut self,
-        resources: Vec<StaticResource>,
+        #[wasm_bindgen(unchecked_param_type = "StaticResource[]")] resources: js_sys::Array,
         store_full: Option<bool>,
         include_caches: Option<bool>,
-    ) {
-        let core_resources: Vec<CoreStaticResource> = resources.into_iter().map(|r| r.0).collect();
+    ) -> Result<(), JsValue> {
+        use wasm_bindgen::convert::TryFromJsValue;
+        let copy = JsValue::from_str("copy");
+        let core_resources = resources
+            .iter()
+            .map(|resource| {
+                // A copy made by the resource's own `copy()`, which the
+                // conversion may take; the original is left as it was.
+                let copy_fn: js_sys::Function = js_sys::Reflect::get(&resource, &copy)?
+                    .dyn_into()
+                    .map_err(|_| {
+                        JsValue::from_str("mergeFromResources takes StaticResource objects")
+                    })?;
+                StaticResource::try_from_js_value(copy_fn.call0(&resource)?).map(|r| r.0)
+            })
+            .collect::<Result<Vec<CoreStaticResource>, JsValue>>()?;
         self.0.merge_from_resources(
             &core_resources,
             store_full.unwrap_or(false),
             include_caches.unwrap_or(true),
         );
+        Ok(())
     }
 
     /// Load a business_data file from raw bytes, parse it entirely in Rust,

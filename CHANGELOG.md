@@ -37,6 +37,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   resource (`{...resource}`) or reads `Object.keys(resource)` needs
   `resource.toJSON()` first.
 
+### Fixed
+- WASM: `StaticResourceRegistry.mergeFromResources` no longer takes the
+  resources passed to it; each was left a dead handle that threw on its next
+  use. It merges copies, as NAPI's does.
+
 ## 2.0.0-alpha.156
 
 ### Added

@@ -132,7 +132,7 @@ Decided 1 Dec 2026:
       NAPI's resources are `NapiStaticResource` handles, as WASM's, not
       plain objects (breaking, in the CHANGELOG). mimalloc tried and dropped
       (slower on small calls). Found on the way: B-17 (WASM's
-      `mergeFromResources` consumes its arguments).
+      `mergeFromResources` consumed its arguments), fixed 15 Dec 2026.
 
 ## 5. Tests and guards
 

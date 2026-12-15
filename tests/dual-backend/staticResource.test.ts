@@ -63,7 +63,10 @@ describe(`static resource [${backend} backend]`, () => {
   test("the registry takes resources as they are parsed and gives back the same", () => {
     const expected = plain(parseOne());
     const registry = createResourceRegistry();
-    registry.mergeFromResources([parseOne()], true, true);
+    const merged = parseOne();
+    registry.mergeFromResources([merged], true, true);
+    // The registry copies it: the caller's resource is still usable (B-17).
+    expect(plain(merged)).toEqual(expected);
     const full = registry.getFull(fixture.resourceinstance.resourceinstanceid);
     expect(full).toBeInstanceOf(ResourceClass);
     expect(plain(full)).toEqual(expected);
