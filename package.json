@@ -65,7 +65,7 @@
     "test:all": "NODE_OPTIONS='--experimental-wasm-modules' vitest --run",
     "test:watch": "NODE_OPTIONS='--experimental-wasm-modules' vitest",
     "test:ui": "NODE_OPTIONS='--experimental-wasm-modules' vitest --ui",
-    "lint": "eslint js --ext .ts",
+    "lint": "eslint js scripts",
     "dev": "NODE_OPTIONS='--experimental-wasm-modules' vite serve .",
     "validate": "NODE_OPTIONS='--experimental-wasm-modules' node validate-graphs.mjs",
     "validate:csvs": "NODE_OPTIONS='--experimental-wasm-modules' node scripts/validate-model-csvs.mjs",

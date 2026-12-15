@@ -27,8 +27,8 @@ for manifest in ext/*/core/Cargo.toml ext/*/napi/Cargo.toml ext/*/python/Cargo.t
     failed+=("$crate: rustfmt (run: cargo fmt --manifest-path $manifest)")
   fi
   if [ "$fmt_only" = false ]; then
-    if ! cargo clippy --quiet --manifest-path "$manifest" -- -D warnings >/dev/null 2>&1; then
-      failed+=("$crate: clippy (run: cargo clippy --manifest-path $manifest -- -D warnings)")
+    if ! cargo clippy --quiet --manifest-path "$manifest" --all-targets -- -D warnings >/dev/null 2>&1; then
+      failed+=("$crate: clippy (run: cargo clippy --manifest-path $manifest --all-targets -- -D warnings)")
     fi
   fi
 done

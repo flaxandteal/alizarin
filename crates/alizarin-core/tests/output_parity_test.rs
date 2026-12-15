@@ -605,7 +605,7 @@ fn outputs() -> BTreeMap<String, String> {
     // populateCaches over the fixture resource (it references nothing), and a
     // path resolved through the fixture graph.
     let mut registry = alizarin_core::StaticResourceRegistry::new();
-    registry.merge_from_resources(&[resource.clone()], true, true);
+    registry.merge_from_resources(std::slice::from_ref(&resource), true, true);
     put(
         "populate_caches".into(),
         canonical(

@@ -43,7 +43,7 @@ npm test                  # single run
 npm run test:watch        # watch mode
 npm run test:ui           # vitest UI
 
-# Lint (typescript-eslint, currently allows 46 warnings)
+# Lint (typescript-eslint, over js/ and scripts/)
 npm run lint
 
 # Validate graph definitions
@@ -58,7 +58,8 @@ All JS/test commands need `NODE_OPTIONS='--experimental-wasm-modules'` (already 
 Rust linting (pre-commit hooks):
 ```bash
 cargo fmt --all -- --check
-cargo clippy --workspace -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
+bash scripts/check-ext-rust.sh   # the ext/ crates, outside the workspace
 ```
 
 ## Architecture

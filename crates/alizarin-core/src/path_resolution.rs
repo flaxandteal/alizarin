@@ -361,12 +361,15 @@ mod tests {
     ///   │   └── address (ng: ng-address, different nodegroup)
     ///   │       └── city (ng: ng-address, same nodegroup as address)
     ///   └── status (ng: ng-status)
-    fn setup_graph() -> (
+    /// Root, nodes by alias, children by alias, nodegroups by id.
+    type TestGraph = (
         Arc<StaticNode>,
         HashMap<String, Arc<StaticNode>>,
         HashMap<String, Vec<String>>,
         HashMap<String, Arc<StaticNodegroup>>,
-    ) {
+    );
+
+    fn setup_graph() -> TestGraph {
         let root = make_node("root-id", "root", Some("root-id"), false, true);
         let building = make_node("building-id", "building", Some("ng-building"), false, false);
         let name = make_node("name-id", "name", Some("ng-building"), false, false);

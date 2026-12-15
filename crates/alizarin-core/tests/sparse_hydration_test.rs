@@ -198,7 +198,7 @@ fn backfill_merges_without_duplication() {
     // Phase 1: only basic_info.
     core.load_tiles(vec![basic_info_tile(&graph)]);
     let first = core
-        .populate(false, &[basic_info_ng.clone()], "group", &model)
+        .populate(false, std::slice::from_ref(&basic_info_ng), "group", &model)
         .expect("first populate");
     assert_eq!(first.values.get("name").map(|l| l.values.len()), Some(1));
 

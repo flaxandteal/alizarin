@@ -149,8 +149,11 @@ Decided 1 Dec 2026:
       resources made against Monument, three fixes; checked in place against
       a client's real Arches export (not in the repo): B-14 and the outer
       node fix. Left: a publishable real export.
-- [ ] Lint: 27 clippy errors in test code (`--tests` only), 46 allowed eslint
-      warnings, `scripts/` unlinted.
+- [x] Lint: 27 clippy errors in test code (`--tests` only), 46 allowed eslint
+      warnings, `scripts/` unlinted. Clippy runs with `--all-targets` in CI,
+      pre-commit and `check-ext-rust.sh` (33 fixed; NAPI's `#[napi]`
+      functions allowed dead in test builds only); eslint has no warnings left
+      and covers `scripts/` (Node globals); ruff already covered them.
 
 ## 6. Docs
 

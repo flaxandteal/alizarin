@@ -429,7 +429,7 @@ mod tests {
         let tile = make_tile("tile-1", "res-1", "ng-1");
         let resource = make_resource("res-1", "graph-1", vec![tile]);
 
-        let convenience = tiles_to_copy(&[resource.clone()]);
+        let convenience = tiles_to_copy(std::slice::from_ref(&resource));
 
         let mut streamed = Vec::new();
         write_all_tiles(&mut streamed, &[resource]).unwrap();

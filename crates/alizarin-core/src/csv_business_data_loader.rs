@@ -1154,7 +1154,7 @@ john-1,John Smith,1850-03-15";
         assert_eq!(r.resourceinstance.name, "John Smith");
         assert_eq!(r.resourceinstance.legacyid.as_deref(), Some("john-1"));
         assert_eq!(r.resourceinstance.graph_id, graph.graphid);
-        assert!(r.tiles.as_ref().unwrap().len() >= 1);
+        assert!(!r.tiles.as_ref().unwrap().is_empty());
     }
 
     #[test]

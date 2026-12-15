@@ -43,4 +43,16 @@ export default defineConfig([
     },
     extends: [eslint.configs.recommended, tseslint.configs.recommended],
   },
+  // Build and guard scripts run under Node.
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        process: false,
+        console: false,
+        Buffer: false,
+        URL: false,
+      },
+    },
+  },
 ]);

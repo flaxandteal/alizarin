@@ -1,3 +1,7 @@
+// A `#[napi]` function's caller is the Node module, which a test build
+// doesn't link, so there rustc sees it as dead. Normal builds still check it.
+#![cfg_attr(test, allow(dead_code))]
+
 mod graph_ids_napi;
 mod instance_wrapper_napi;
 mod json_arg;

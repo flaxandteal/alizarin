@@ -339,7 +339,7 @@ mod tests {
             index.card_children.get("card1").unwrap(),
             &vec!["card2".to_string()]
         );
-        assert!(index.card_children.get("card2").is_none());
+        assert!(!index.card_children.contains_key("card2"));
 
         // Widgets
         let card1_widgets = index.widgets_by_card.get("card1").unwrap();
