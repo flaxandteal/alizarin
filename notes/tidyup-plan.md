@@ -138,8 +138,9 @@ Decided 1 Dec 2026:
 
 ## 5. Tests and guards
 
-- [ ] D-2 (assert presence first; done), D-5 (geo Python tests), G-2 (7 test
-      files the NAPI config excludes), G-3 (geo validation and folding).
+- [ ] D-2 (assert presence first; done), D-5 (geo Python tests; done), G-2
+      (7 test files the NAPI config excludes), G-3 (geo validation and
+      folding; done, `geo.test.ts` and `test_geo.py`).
       G-2 found that 9 static classes crash on NAPI and the rest are plain
       data without the WASM classes' methods: waits on
       `notes/static-wrapper-design.md` (data, handles and wrappers).
