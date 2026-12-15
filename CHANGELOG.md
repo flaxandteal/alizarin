@@ -38,6 +38,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `resource.toJSON()` first.
 
 ### Fixed
+- Integers past 2^53 (`Number.MAX_SAFE_INTEGER`) in returned data come back
+  as `JSON.parse` reads them, the nearest number, on WASM and NAPI alike.
+  WASM refused them (a tile holding one serialised as `null`), and most NAPI
+  calls gave a `BigInt`, on which `JSON.stringify` throws. Python and core
+  keep them exactly.
 - WASM: `StaticResourceRegistry.mergeFromResources` no longer takes the
   resources passed to it; each was left a dead handle that threw on its next
   use. It merges copies, as NAPI's does.

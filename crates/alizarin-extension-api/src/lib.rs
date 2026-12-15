@@ -24,6 +24,7 @@ use std::ffi::c_void;
 pub mod derive;
 pub mod graph;
 pub mod handler;
+pub mod js_number;
 pub mod mutation;
 pub mod serde_helpers;
 pub mod sorted_serde;

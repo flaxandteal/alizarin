@@ -22,9 +22,11 @@ use wasm_bindgen::prelude::*;
 /// `JSON.stringify` drops) and keys in `serde_json`'s sorted order (not struct
 /// order). `tests/dual-backend/outputParity.test.ts` holds every binding to it.
 pub fn to_value<T: Serialize + ?Sized>(value: &T) -> Result<JsValue, serde_wasm_bindgen::Error> {
-    serde_json::to_value(value)
-        .map_err(|e| serde_wasm_bindgen::Error::new(e.to_string()))?
-        .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
+    let mut json =
+        serde_json::to_value(value).map_err(|e| serde_wasm_bindgen::Error::new(e.to_string()))?;
+    // An integer past 2^53 as JSON.parse reads it; the serialiser refuses it.
+    crate::js_number::round_to_js_numbers(&mut json);
+    json.serialize(&serde_wasm_bindgen::Serializer::json_compatible())
 }
 
 /// An optional result for JS: `None` as `null`, as NAPI gives it.

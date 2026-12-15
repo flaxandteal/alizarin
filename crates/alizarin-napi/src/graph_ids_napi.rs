@@ -17,7 +17,7 @@ pub fn plan_realignment_with_ontology(
     request_json: String,
     ontology_validator: &OntologyValidator,
     collections_json: Option<String>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     alizarin_core::mutation_abi::with_extension_mutations(|registry| {
         alizarin_core::realign::plan_realignment_json(
             &graph.inner,
@@ -30,6 +30,7 @@ pub fn plan_realignment_with_ontology(
     .and_then(|planned| planned)
     .and_then(|planned| serde_json::to_value(planned).map_err(|e| e.to_string()))
     .map_err(napi::Error::from_reason)
+    .map(crate::js::Value)
 }
 
 /// `applyMutationsWithExtensions`, checking classes and properties against
@@ -82,9 +83,10 @@ pub fn grafted_id(
 /// What the node `node` (an alias or an id) in `graph` is, apart from its
 /// name: core's `NodeDefinition`, or null. As on WASM and Python.
 #[napi(js_name = "nodeDefinition")]
-pub fn node_definition(graph: &NapiStaticGraph, node: String) -> Result<serde_json::Value> {
+pub fn node_definition(graph: &NapiStaticGraph, node: String) -> Result<crate::js::Value> {
     serde_json::to_value(alizarin_core::NodeDefinition::of(&graph.inner, &node))
         .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// The stable fingerprint of a node definition (JSON, as `nodeDefinition`

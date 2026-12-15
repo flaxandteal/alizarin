@@ -38,8 +38,8 @@ fn to_json<T: serde::Serialize + ?Sized>(value: &T) -> Result<serde_json::Value>
     serde_json::to_value(value).map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
-fn to_json_opt<T: serde::Serialize>(value: Option<&T>) -> Result<Option<serde_json::Value>> {
-    value.map(to_json).transpose()
+fn to_json_opt<T: serde::Serialize>(value: Option<&T>) -> Result<Option<crate::js::Value>> {
+    value.map(|v| to_json(v).map(crate::js::Value)).transpose()
 }
 
 /// Labels (strings or `{language: label}` objects) as core's `RdmLabel`s.
@@ -121,7 +121,7 @@ impl NapiRdmCache {
 
     /// A collection as core serialises it, `{id, name, concepts}`, or null.
     #[napi]
-    pub fn get_collection(&self, collection_id: String) -> Result<Option<serde_json::Value>> {
+    pub fn get_collection(&self, collection_id: String) -> Result<Option<crate::js::Value>> {
         to_json_opt(self.inner.get_collection(&collection_id))
     }
 
@@ -144,7 +144,7 @@ impl NapiRdmCache {
         &self,
         collection_id: String,
         label: String,
-    ) -> Result<Option<serde_json::Value>> {
+    ) -> Result<Option<crate::js::Value>> {
         to_json_opt(self.inner.lookup_by_label(&collection_id, &label))
     }
 
@@ -154,15 +154,15 @@ impl NapiRdmCache {
         &self,
         collection_id: String,
         label: String,
-    ) -> Result<serde_json::Value> {
-        to_json(&self.inner.lookup_all_by_label(&collection_id, &label))
+    ) -> Result<crate::js::Value> {
+        to_json(&self.inner.lookup_all_by_label(&collection_id, &label)).map(crate::js::Value)
     }
 
     /// Every concept matching `query` in any collection, as `[collectionId,
     /// concept]` pairs.
     #[napi]
-    pub fn search_all(&self, query: String, language: Option<String>) -> Result<serde_json::Value> {
-        to_json(&self.inner.search_all_owned(&query, language.as_deref()))
+    pub fn search_all(&self, query: String, language: Option<String>) -> Result<crate::js::Value> {
+        to_json(&self.inner.search_all_owned(&query, language.as_deref())).map(crate::js::Value)
     }
 
     /// Add `labels` (strings or `{language: label}` objects) to a collection as
@@ -304,8 +304,9 @@ impl NapiRdmCache {
         &self,
         resources_json: String,
         graph_id: String,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         crate::validate_concept_values_against(&resources_json, &graph_id, Some(&self.inner))
+            .map(crate::js::Value)
     }
 
     // As WASM's WasmRdmCache and Python's RustRdmCache: lookups, all core's.
@@ -334,10 +335,10 @@ impl NapiRdmCache {
         &self,
         collection_id: String,
         concept_id: String,
-    ) -> Result<Option<serde_json::Value>> {
+    ) -> Result<Option<crate::js::Value>> {
         self.inner
             .lookup_concept(&collection_id, &concept_id)
-            .map(serde_json::to_value)
+            .map(|v| serde_json::to_value(v).map(crate::js::Value))
             .transpose()
             .map_err(|e| napi::Error::from_reason(e.to_string()))
     }
@@ -348,10 +349,10 @@ impl NapiRdmCache {
         &self,
         collection_id: String,
         value_id: String,
-    ) -> Result<Option<serde_json::Value>> {
+    ) -> Result<Option<crate::js::Value>> {
         self.inner
             .lookup_value_info(&collection_id, &value_id)
-            .map(serde_json::to_value)
+            .map(|v| serde_json::to_value(v).map(crate::js::Value))
             .transpose()
             .map_err(|e| napi::Error::from_reason(e.to_string()))
     }
@@ -480,7 +481,7 @@ pub fn get_global_rdm_cache() -> Option<NapiRdmCache> {
 pub fn global_rdm_lookup_value(
     collection_id: String,
     value_id: String,
-) -> Result<Option<serde_json::Value>> {
+) -> Result<Option<crate::js::Value>> {
     to_json_opt(alizarin_core::global_rdm_lookup_value(&collection_id, &value_id).as_ref())
 }
 
@@ -491,7 +492,7 @@ pub fn global_rdm_concept_pref_label(
     collection_id: String,
     concept_id: String,
     language: String,
-) -> Result<Option<serde_json::Value>> {
+) -> Result<Option<crate::js::Value>> {
     to_json_opt(
         alizarin_core::global_rdm_concept_pref_label(&collection_id, &concept_id, &language)
             .as_ref(),
@@ -609,9 +610,11 @@ impl NapiNodeConfigManager {
     /// it (a plain object; its shape is the extension's), or null if the node
     /// has none or no handler for its datatype is registered.
     #[napi(js_name = "getExtensionConfig")]
-    pub fn get_extension_config(&self, nodeid: String) -> Option<serde_json::Value> {
+    pub fn get_extension_config(&self, nodeid: String) -> Option<crate::js::Value> {
         let registry = alizarin_core::build_extension_registry_from_registered();
-        self.inner.get_extension_config(&nodeid, Some(&registry))
+        self.inner
+            .get_extension_config(&nodeid, Some(&registry))
+            .map(crate::js::Value)
     }
 
     /// Domain config for a node, or null.
@@ -771,10 +774,12 @@ impl NapiStaticTile {
     }
 
     #[napi(getter)]
-    pub fn provisionaledits(&self) -> serde_json::Value {
+    pub fn provisionaledits(&self) -> crate::js::Value {
         match &self.provisionaledits {
-            Some(edits) => serde_json::to_value(edits).unwrap_or(serde_json::Value::Null),
-            None => serde_json::Value::Null,
+            Some(edits) => {
+                crate::js::Value(serde_json::to_value(edits).unwrap_or(serde_json::Value::Null))
+            }
+            None => crate::js::Value(serde_json::Value::Null),
         }
     }
 
@@ -790,8 +795,10 @@ impl NapiStaticTile {
     /// Core's serialisation, as WASM's tile uses, so empty fields follow the
     /// one rule (see `StaticTile` in core). Without it a tile stringified as `{}`.
     #[napi(js_name = "toJSON")]
-    pub fn to_json(&self) -> serde_json::Value {
-        serde_json::to_value(self.to_static_tile()).unwrap_or(serde_json::Value::Null)
+    pub fn to_json(&self) -> crate::js::Value {
+        crate::js::Value(
+            serde_json::to_value(self.to_static_tile()).unwrap_or(serde_json::Value::Null),
+        )
     }
 }
 
@@ -838,8 +845,8 @@ impl NapiPseudoValue {
     // -- Node metadata getters --
 
     #[napi(getter)]
-    pub fn node(&self) -> serde_json::Value {
-        serde_json::to_value(&*self.inner.node).unwrap_or(serde_json::Value::Null)
+    pub fn node(&self) -> crate::js::Value {
+        crate::js::Value(serde_json::to_value(&*self.inner.node).unwrap_or(serde_json::Value::Null))
     }
 
     #[napi(getter)]
@@ -891,8 +898,10 @@ impl NapiPseudoValue {
     }
 
     #[napi(getter)]
-    pub fn name(&self) -> serde_json::Value {
-        serde_json::to_value(&self.inner.node.name).unwrap_or(serde_json::Value::Null)
+    pub fn name(&self) -> crate::js::Value {
+        crate::js::Value(
+            serde_json::to_value(&self.inner.node.name).unwrap_or(serde_json::Value::Null),
+        )
     }
 
     // -- Tile data getters --
@@ -903,11 +912,13 @@ impl NapiPseudoValue {
     }
 
     #[napi(getter)]
-    pub fn tile_data(&self) -> serde_json::Value {
-        self.inner
-            .tile_data
-            .clone()
-            .unwrap_or(serde_json::Value::Null)
+    pub fn tile_data(&self) -> crate::js::Value {
+        crate::js::Value(
+            self.inner
+                .tile_data
+                .clone()
+                .unwrap_or(serde_json::Value::Null),
+        )
     }
 
     #[napi]
@@ -917,7 +928,7 @@ impl NapiPseudoValue {
 
     /// Snapshot all properties in one call (avoids multiple N-API boundary crossings)
     #[napi]
-    pub fn to_snapshot(&self) -> serde_json::Value {
+    pub fn to_snapshot(&self) -> crate::js::Value {
         // Core's (its datatype an inner's "semantic"), as on WASM, with
         // NAPI's runtime state added.
         let mut map = self.inner.snapshot();
@@ -926,7 +937,7 @@ impl NapiPseudoValue {
             "valueLoaded".to_string(),
             serde_json::Value::Bool(self.inner.has_tile()),
         );
-        serde_json::Value::Object(map)
+        crate::js::Value(serde_json::Value::Object(map))
     }
 
     /// Clear tile data
@@ -1081,13 +1092,17 @@ impl NapiPopulateResult {
     }
 
     #[napi(getter)]
-    pub fn all_values_map(&self) -> serde_json::Value {
-        serde_json::to_value(&self.all_values_map).unwrap_or(serde_json::Value::Null)
+    pub fn all_values_map(&self) -> crate::js::Value {
+        crate::js::Value(
+            serde_json::to_value(&self.all_values_map).unwrap_or(serde_json::Value::Null),
+        )
     }
 
     #[napi(getter)]
-    pub fn all_nodegroups_map(&self) -> serde_json::Value {
-        serde_json::to_value(&self.all_nodegroups_map).unwrap_or(serde_json::Value::Null)
+    pub fn all_nodegroups_map(&self) -> crate::js::Value {
+        crate::js::Value(
+            serde_json::to_value(&self.all_nodegroups_map).unwrap_or(serde_json::Value::Null),
+        )
     }
 }
 
@@ -1286,12 +1301,14 @@ impl NapiResourceInstanceWrapper {
     }
 
     #[napi]
-    pub fn get_tile(&self, tile_id: String) -> Result<serde_json::Value> {
+    pub fn get_tile(&self, tile_id: String) -> Result<crate::js::Value> {
         let tile = self
             .inner
             .get_tile(&tile_id)
             .ok_or_else(|| napi::Error::from_reason(format!("Tile '{}' not found", tile_id)))?;
-        serde_json::to_value(tile).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(tile)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     // =========================================================================
@@ -1351,7 +1368,7 @@ impl NapiResourceInstanceWrapper {
     pub fn apply_edits(
         &mut self,
         #[napi(ts_arg_type = "any")] ops: crate::JsonArg,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let ops: Vec<alizarin_core::EditOp> = serde_json::from_value(ops.0)
             .map_err(|e| napi::Error::from_reason(format!("invalid edits: {e}")))?;
         let model = self.model()?;
@@ -1359,7 +1376,9 @@ impl NapiResourceInstanceWrapper {
             .inner
             .apply_edits(&ops, &model)
             .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(delta).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(delta)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Fetch `nodegroupIds` from the compiled-in tile source, if there is one,
@@ -1393,7 +1412,7 @@ impl NapiResourceInstanceWrapper {
     /// The cached descriptors, built from the tiles (and cached) if `recompute`
     /// (default false) or none are cached: core's, as WASM uses.
     #[napi]
-    pub fn get_descriptors(&mut self, recompute: Option<bool>) -> Result<serde_json::Value> {
+    pub fn get_descriptors(&mut self, recompute: Option<bool>) -> Result<crate::js::Value> {
         let model_id = self.inner.model_id.clone();
         let descriptors = self
             .inner
@@ -1404,6 +1423,7 @@ impl NapiResourceInstanceWrapper {
             .map_err(napi::Error::from_reason)?;
         serde_json::to_value(&descriptors)
             .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+            .map(crate::js::Value)
     }
 
     // =========================================================================
@@ -1440,7 +1460,7 @@ impl NapiResourceInstanceWrapper {
     /// Returns { nodegroupId, isSingle, targetNodeId } — enough for the JS layer to
     /// lazy-load just that nodegroup's tiles before calling getValuesAtPath.
     #[napi(js_name = "resolvePath")]
-    pub fn resolve_path(&self, path: String) -> Result<serde_json::Value> {
+    pub fn resolve_path(&self, path: String) -> Result<crate::js::Value> {
         let model = self.model()?;
         let info = self
             .inner
@@ -1448,6 +1468,7 @@ impl NapiResourceInstanceWrapper {
             .map_err(|e| napi::Error::from_reason(e.to_string()))?;
         serde_json::to_value(alizarin_core::ResolvedPath::from(&info))
             .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Resolve a dot-separated path and return a PseudoList.
@@ -1516,7 +1537,7 @@ impl NapiResourceInstanceWrapper {
         parent_tile_id: Option<String>,
         parent_node_id: String,
         parent_nodegroup_id: Option<String>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let model = self.model()?;
         let values = self
             .inner
@@ -1543,7 +1564,7 @@ impl NapiResourceInstanceWrapper {
                 Ok((alias, json))
             })
             .collect::<Result<serde_json::Map<_, _>>>()?;
-        Ok(serde_json::Value::Object(results))
+        Ok(crate::js::Value(serde_json::Value::Object(results)))
     }
 
     // =========================================================================
@@ -1599,9 +1620,10 @@ impl NapiResourceInstanceWrapper {
     /// Serialize to JSON (tile_data mode — raw values), populating from the
     /// loaded tiles first if needed. As on WASM and Python.
     #[napi]
-    pub fn to_json(&self) -> Result<serde_json::Value> {
+    pub fn to_json(&self) -> Result<crate::js::Value> {
         self.ensure_populated()?;
         self.serialize_with_options(SerializationOptions::tile_data(), None, None, None)
+            .map(crate::js::Value)
     }
 
     /// Serialize to display JSON (resolved labels), populating from the loaded
@@ -1613,7 +1635,7 @@ impl NapiResourceInstanceWrapper {
         node_config_manager: &NapiNodeConfigManager,
         language: Option<String>,
         resource_registry: Option<&crate::NapiStaticResourceRegistry>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         self.ensure_populated()?;
         let lang = language.unwrap_or_else(|| "en".to_string());
         self.serialize_with_options(
@@ -1622,6 +1644,7 @@ impl NapiResourceInstanceWrapper {
             Some(&node_config_manager.inner),
             resource_registry.map(|r| &r.inner),
         )
+        .map(crate::js::Value)
     }
 
     // =========================================================================
@@ -1638,7 +1661,7 @@ impl NapiResourceInstanceWrapper {
         parent_tile_id: Option<String>,
         parent_nodegroup_id: Option<String>,
         max_depth: Option<u32>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         self.serialize_cards_with(
             Some(&card_id),
             parent_tile_id.as_deref(),
@@ -1646,12 +1669,14 @@ impl NapiResourceInstanceWrapper {
             max_depth,
             None,
         )
+        .map(crate::js::Value)
     }
 
     /// Serialize every root card from the pseudo cache.
     #[napi]
-    pub fn serialize_root_cards(&self, max_depth: Option<u32>) -> Result<serde_json::Value> {
+    pub fn serialize_root_cards(&self, max_depth: Option<u32>) -> Result<crate::js::Value> {
         self.serialize_cards_with(None, None, None, max_depth, None)
+            .map(crate::js::Value)
     }
 
     /// Serialize card `cardId` in display mode (labels for UUIDs).
@@ -1667,7 +1692,7 @@ impl NapiResourceInstanceWrapper {
         max_depth: Option<u32>,
         language: Option<String>,
         resource_registry: Option<&crate::NapiStaticResourceRegistry>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         self.serialize_cards_with(
             Some(&card_id),
             parent_tile_id.as_deref(),
@@ -1680,6 +1705,7 @@ impl NapiResourceInstanceWrapper {
                 language: language.unwrap_or_else(|| "en".to_string()),
             }),
         )
+        .map(crate::js::Value)
     }
 
     /// Serialize every root card in display mode.
@@ -1691,7 +1717,7 @@ impl NapiResourceInstanceWrapper {
         max_depth: Option<u32>,
         language: Option<String>,
         resource_registry: Option<&crate::NapiStaticResourceRegistry>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         self.serialize_cards_with(
             None,
             None,
@@ -1704,6 +1730,7 @@ impl NapiResourceInstanceWrapper {
                 language: language.unwrap_or_else(|| "en".to_string()),
             }),
         )
+        .map(crate::js::Value)
     }
 
     /// The nodegroups card `cardId` and its descendants (to `maxDepth`) need
@@ -1955,8 +1982,8 @@ impl NapiPseudoNode {
     }
 
     #[napi(getter)]
-    pub fn node(&self) -> serde_json::Value {
-        serde_json::to_value(&*self.core.node).unwrap_or(serde_json::Value::Null)
+    pub fn node(&self) -> crate::js::Value {
+        crate::js::Value(serde_json::to_value(&*self.core.node).unwrap_or(serde_json::Value::Null))
     }
 
     #[napi(getter)]
@@ -1999,13 +2026,15 @@ impl NapiPseudoNode {
     }
 
     #[napi(getter)]
-    pub fn description(&self) -> serde_json::Value {
-        self.core
-            .node
-            .description
-            .as_ref()
-            .and_then(|d| serde_json::to_value(d.to_json()).ok())
-            .unwrap_or(serde_json::Value::Null)
+    pub fn description(&self) -> crate::js::Value {
+        crate::js::Value(
+            self.core
+                .node
+                .description
+                .as_ref()
+                .and_then(|d| serde_json::to_value(d.to_json()).ok())
+                .unwrap_or(serde_json::Value::Null),
+        )
     }
 
     #[napi(getter, js_name = "graphId")]
@@ -2014,11 +2043,11 @@ impl NapiPseudoNode {
     }
 
     #[napi(getter)]
-    pub fn ontologyclass(&self) -> serde_json::Value {
+    pub fn ontologyclass(&self) -> crate::js::Value {
         match self.core.node.ontologyclass.as_deref() {
-            None | Some([]) => serde_json::Value::Null,
-            Some([class]) => serde_json::Value::String(class.clone()),
-            Some(classes) => serde_json::json!(classes),
+            None | Some([]) => crate::js::Value(serde_json::Value::Null),
+            Some([class]) => crate::js::Value(serde_json::Value::String(class.clone())),
+            Some(classes) => crate::js::Value(serde_json::json!(classes)),
         }
     }
 
@@ -2078,8 +2107,10 @@ impl NapiPseudoNode {
     }
 
     #[napi(getter)]
-    pub fn config(&self) -> serde_json::Value {
-        serde_json::to_value(&self.core.node.config).unwrap_or(serde_json::Value::Null)
+    pub fn config(&self) -> crate::js::Value {
+        crate::js::Value(
+            serde_json::to_value(&self.core.node.config).unwrap_or(serde_json::Value::Null),
+        )
     }
 
     /// The datatype, read as `semantic` on an inner node.
@@ -2110,8 +2141,10 @@ impl NapiPseudoNode {
     }
 
     #[napi(js_name = "toJSON")]
-    pub fn to_json(&self) -> serde_json::Value {
-        serde_json::to_value(self.core.node.to_json()).unwrap_or(serde_json::Value::Null)
+    pub fn to_json(&self) -> crate::js::Value {
+        crate::js::Value(
+            serde_json::to_value(self.core.node.to_json()).unwrap_or(serde_json::Value::Null),
+        )
     }
 }
 
@@ -2196,17 +2229,22 @@ impl NapiResourceModelWrapper {
 
     /// Get the root node of the graph.
     #[napi(js_name = "getRootNode")]
-    pub fn get_root_node(&self) -> Result<serde_json::Value> {
+    pub fn get_root_node(&self) -> Result<crate::js::Value> {
         let model = self.model()?;
         let root = model.get_root_node().map_err(napi::Error::from_reason)?;
-        serde_json::to_value(&*root).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(&*root)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// The model's tree of aliases (core's `alias_tree`), as WASM's and
     /// Python's.
     #[napi(js_name = "asTree")]
-    pub fn as_tree(&self) -> Result<serde_json::Value> {
-        self.model()?.alias_tree().map_err(napi::Error::from_reason)
+    pub fn as_tree(&self) -> Result<crate::js::Value> {
+        self.model()?
+            .alias_tree()
+            .map_err(napi::Error::from_reason)
+            .map(crate::js::Value)
     }
 
     /// A pseudo node to navigate from: the root, or the node with `alias`.
@@ -2239,41 +2277,35 @@ impl NapiResourceModelWrapper {
 
     /// Get all nodes as a Map<string, StaticNode>.
     #[napi(js_name = "getNodeObjects")]
-    pub fn get_node_objects(&self) -> Result<HashMap<String, serde_json::Value>> {
+    pub fn get_node_objects(&self) -> Result<HashMap<String, crate::js::Value>> {
         let model = self.model()?;
         let nodes = model
             .get_nodes()
             .ok_or_else(|| napi::Error::from_reason("Nodes not available"))?;
         let mut result = HashMap::new();
         for (k, v) in nodes {
-            result.insert(
-                k.clone(),
-                serde_json::to_value(&**v).map_err(|e| napi::Error::from_reason(e.to_string()))?,
-            );
+            result.insert(k.clone(), crate::js::Value(to_json(&**v)?));
         }
         Ok(result)
     }
 
     /// Get all nodes indexed by alias.
     #[napi(js_name = "getNodeObjectsByAlias")]
-    pub fn get_node_objects_by_alias(&self) -> Result<HashMap<String, serde_json::Value>> {
+    pub fn get_node_objects_by_alias(&self) -> Result<HashMap<String, crate::js::Value>> {
         let model = self.model()?;
         let nodes = model
             .get_nodes_by_alias()
             .ok_or_else(|| napi::Error::from_reason("Nodes by alias not available"))?;
         let mut result = HashMap::new();
         for (k, v) in nodes {
-            result.insert(
-                k.clone(),
-                serde_json::to_value(&**v).map_err(|e| napi::Error::from_reason(e.to_string()))?,
-            );
+            result.insert(k.clone(), crate::js::Value(to_json(&**v)?));
         }
         Ok(result)
     }
 
     /// Get a single node by alias.
     #[napi(js_name = "getNodeObjectFromAlias")]
-    pub fn get_node_object_from_alias(&self, alias: String) -> Result<serde_json::Value> {
+    pub fn get_node_object_from_alias(&self, alias: String) -> Result<crate::js::Value> {
         let model = self.model()?;
         let nodes = model
             .get_nodes_by_alias()
@@ -2281,12 +2313,14 @@ impl NapiResourceModelWrapper {
         let node = nodes.get(&alias).ok_or_else(|| {
             napi::Error::from_reason(format!("Node not found for alias: {}", alias))
         })?;
-        serde_json::to_value(&**node).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(&**node)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Get a single node by node ID.
     #[napi(js_name = "getNodeObjectFromId")]
-    pub fn get_node_object_from_id(&self, id: String) -> Result<serde_json::Value> {
+    pub fn get_node_object_from_id(&self, id: String) -> Result<crate::js::Value> {
         let model = self.model()?;
         let nodes = model
             .get_nodes()
@@ -2294,7 +2328,9 @@ impl NapiResourceModelWrapper {
         let node = nodes
             .get(&id)
             .ok_or_else(|| napi::Error::from_reason(format!("Node not found: {}", id)))?;
-        serde_json::to_value(&**node).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(&**node)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Get child nodes for a parent node ID.
@@ -2302,16 +2338,12 @@ impl NapiResourceModelWrapper {
     pub fn get_child_nodes(
         &self,
         node_id: String,
-    ) -> Result<std::collections::BTreeMap<String, serde_json::Value>> {
+    ) -> Result<std::collections::BTreeMap<String, crate::js::Value>> {
         let model = self.model()?;
         let children = model.get_child_nodes(&node_id);
         let mut result = std::collections::BTreeMap::new();
         for (alias, node) in children.iter() {
-            result.insert(
-                alias.clone(),
-                serde_json::to_value(&**node)
-                    .map_err(|e| napi::Error::from_reason(e.to_string()))?,
-            );
+            result.insert(alias.clone(), crate::js::Value(to_json(&**node)?));
         }
         Ok(result)
     }
@@ -2346,17 +2378,14 @@ impl NapiResourceModelWrapper {
 
     /// Get all nodegroups.
     #[napi(js_name = "getNodegroupObjects")]
-    pub fn get_nodegroup_objects(&self) -> Result<HashMap<String, serde_json::Value>> {
+    pub fn get_nodegroup_objects(&self) -> Result<HashMap<String, crate::js::Value>> {
         let model = self.model()?;
         let nodegroups = model
             .get_nodegroups()
             .ok_or_else(|| napi::Error::from_reason("Nodegroups not available"))?;
         let mut result = HashMap::new();
         for (k, v) in nodegroups {
-            result.insert(
-                k.clone(),
-                serde_json::to_value(&**v).map_err(|e| napi::Error::from_reason(e.to_string()))?,
-            );
+            result.insert(k.clone(), crate::js::Value(to_json(&**v)?));
         }
         Ok(result)
     }
@@ -2400,12 +2429,12 @@ impl NapiResourceModelWrapper {
     // =========================================================================
 
     #[napi(getter)]
-    pub fn nodes(&self) -> Result<HashMap<String, serde_json::Value>> {
+    pub fn nodes(&self) -> Result<HashMap<String, crate::js::Value>> {
         self.get_node_objects()
     }
 
     #[napi(getter, js_name = "nodesByAlias")]
-    pub fn nodes_by_alias(&self) -> Result<HashMap<String, serde_json::Value>> {
+    pub fn nodes_by_alias(&self) -> Result<HashMap<String, crate::js::Value>> {
         self.get_node_objects_by_alias()
     }
 
@@ -2415,7 +2444,7 @@ impl NapiResourceModelWrapper {
     }
 
     #[napi(getter)]
-    pub fn nodegroups(&self) -> Result<HashMap<String, serde_json::Value>> {
+    pub fn nodegroups(&self) -> Result<HashMap<String, crate::js::Value>> {
         self.get_nodegroup_objects()
     }
 
@@ -2426,11 +2455,11 @@ impl NapiResourceModelWrapper {
     /// Each nodegroup's effective rule (its own, else the default) and the
     /// root's, as core's `PermissionRule::rules_to_json`, as on WASM and Python.
     #[napi(js_name = "getPermittedNodegroups")]
-    pub fn get_permitted_nodegroups(&self) -> Result<serde_json::Value> {
+    pub fn get_permitted_nodegroups(&self) -> Result<crate::js::Value> {
         let model = self.model()?;
-        Ok(PermissionRule::rules_to_json(
+        Ok(crate::js::Value(PermissionRule::rules_to_json(
             model.get_permitted_nodegroups_rules(),
-        ))
+        )))
     }
 
     /// Check if a nodegroup is permitted.

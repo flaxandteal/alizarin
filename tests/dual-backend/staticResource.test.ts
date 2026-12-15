@@ -60,6 +60,20 @@ describe(`static resource [${backend} backend]`, () => {
     expect(resource.tiles).toHaveLength(fixture.tiles.length);
   });
 
+  test("an integer past 2^53 comes back as JSON.parse reads it, on every route (B-16)", () => {
+    // 2^53 + 1 has no exact JS form: JSON.parse gives 2^53.
+    const nodeId = Object.keys(fixture.tiles[0].data)[0];
+    const text = JSON.stringify({ business_data: { resources: [fixture] } })
+      .replace(`"${nodeId}":`, `"${nodeId}":9007199254740993,"_was":`);
+    const expected = JSON.parse(text).business_data.resources[0].tiles[0].data[nodeId];
+    expect(expected).toBe(2 ** 53);
+    const [resource] = parseStaticResources(text);
+    const tile = resource.tiles[0];
+    expect(plain(resource).tiles[0].data[nodeId]).toBe(expected);
+    expect(plain(tile).data[nodeId]).toBe(expected);
+    expect(tile.data.get(nodeId)).toBe(expected);
+  });
+
   test("the registry takes resources as they are parsed and gives back the same", () => {
     const expected = plain(parseOne());
     const registry = createResourceRegistry();

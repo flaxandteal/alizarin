@@ -5,7 +5,7 @@ mod node_config_napi;
 mod static_resource_napi;
 
 use instance_wrapper_napi::NapiRdmCache;
-pub(crate) use json_arg::{JsonArg, JsonOut, JsonText};
+pub(crate) use json_arg::{js, JsonArg, JsonOut, JsonText};
 use static_resource_napi::NapiStaticResource;
 
 use std::collections::HashMap;
@@ -121,7 +121,7 @@ pub fn plan_realignment(
     graph: &NapiStaticGraph,
     request_json: String,
     collections_json: Option<String>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     alizarin_core::mutation_abi::with_extension_mutations(|registry| {
         alizarin_core::realign::plan_realignment_json(
             &graph.inner,
@@ -134,6 +134,7 @@ pub fn plan_realignment(
     .and_then(|planned| planned)
     .and_then(|planned| serde_json::to_value(planned).map_err(|e| e.to_string()))
     .map_err(napi::Error::from_reason)
+    .map(crate::js::Value)
 }
 
 /// Apply a realignment's transform to one resource (JSON), or one layer of
@@ -144,7 +145,7 @@ pub fn apply_tile_transform(
     resource_json: String,
     transform_json: String,
     context_json: Option<String>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     alizarin_core::realign::apply_tile_transform_from_json(
         &resource_json,
         &transform_json,
@@ -152,28 +153,28 @@ pub fn apply_tile_transform(
     )
     .and_then(|done| serde_json::to_value(done).map_err(|e| e.to_string()))
     .map_err(napi::Error::from_reason)
+    .map(crate::js::Value)
 }
 
 /// The distinct values, by node, a realignment's transform doesn't settle for
 /// one resource (JSON): what to decide before applying it. As on WASM and
 /// Python.
 #[napi(js_name = "undecidedValues")]
-pub fn undecided_values(
-    resource_json: String,
-    transform_json: String,
-) -> Result<serde_json::Value> {
+pub fn undecided_values(resource_json: String, transform_json: String) -> Result<crate::js::Value> {
     alizarin_core::realign::undecided_values_from_json(&resource_json, &transform_json)
         .and_then(|values| serde_json::to_value(values).map_err(|e| e.to_string()))
         .map_err(napi::Error::from_reason)
+        .map(crate::js::Value)
 }
 
 /// The tiles of a resource (JSON) whose `parenttile_id` names no tile of it:
 /// what every read leaves out (reads don't warn). As on WASM and Python.
 #[napi(js_name = "orphanedTiles")]
-pub fn orphaned_tiles(resource_json: String) -> Result<serde_json::Value> {
+pub fn orphaned_tiles(resource_json: String) -> Result<crate::js::Value> {
     alizarin_core::json_conversion::orphaned_tiles_from_json(&resource_json)
         .and_then(|tiles| serde_json::to_value(tiles).map_err(|e| e.to_string()))
         .map_err(napi::Error::from_reason)
+        .map(crate::js::Value)
 }
 
 /// A proposed `Map` table taking `values` (JSON array, as `undecidedValues`
@@ -187,7 +188,7 @@ pub fn propose_concept_map(
     to_json: String,
     language: String,
     from_json: Option<String>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     alizarin_core::realign::propose_concept_map_from_json(
         &values_json,
         &to_json,
@@ -196,6 +197,7 @@ pub fn propose_concept_map(
     )
     .and_then(|proposal| serde_json::to_value(proposal).map_err(|e| e.to_string()))
     .map_err(napi::Error::from_reason)
+    .map(crate::js::Value)
 }
 
 /// Whether a derive provider is registered under `providerId`. As on WASM
@@ -267,10 +269,12 @@ pub fn set_current_language(language: String) {
 pub fn build_prebuild_export(
     base_uri: String,
     graph_ids: Option<Vec<String>>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let data = alizarin_core::build_prebuild_export(graph_ids.as_deref(), None, &base_uri)
         .map_err(exporter_err)?;
-    serde_json::to_value(data).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(data)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Write the registered graphs `graphIds` to `outDir`, as Python's.
@@ -511,14 +515,14 @@ impl NapiStaticGraph {
 
     /// The graph's tree of aliases (core's `get_schema`), as on WASM.
     #[napi(js_name = "getSchema")]
-    pub fn get_schema(&self) -> serde_json::Value {
-        self.inner.get_schema()
+    pub fn get_schema(&self) -> crate::js::Value {
+        crate::js::Value(self.inner.get_schema())
     }
 
     /// The whole graph as plain data, so `JSON.stringify` works on it.
     #[napi(js_name = "toJSON")]
-    pub fn to_json(&self) -> serde_json::Value {
-        json_or_null(&self.inner)
+    pub fn to_json(&self) -> crate::js::Value {
+        crate::js::Value(json_or_null(&self.inner))
     }
 
     #[napi]
@@ -529,15 +533,15 @@ impl NapiStaticGraph {
     }
 
     #[napi(getter)]
-    pub fn name(&self) -> serde_json::Value {
-        serde_json::to_value(&self.inner.name).unwrap_or(serde_json::Value::Null)
+    pub fn name(&self) -> crate::js::Value {
+        crate::js::Value(serde_json::to_value(&self.inner.name).unwrap_or(serde_json::Value::Null))
     }
 
     /// Graph-level config as a plain JS object, preserving arbitrary host keys —
     /// parity with the WASM `config` getter (C11).
     #[napi(getter)]
-    pub fn config(&self) -> serde_json::Value {
-        self.inner.config.clone()
+    pub fn config(&self) -> crate::js::Value {
+        crate::js::Value(self.inner.config.clone())
     }
 
     /// Register this graph in the global registry so NapiResourceInstanceWrapper can use it.
@@ -650,7 +654,7 @@ impl NapiStaticResourceRegistry {
         prebuild_dir: String,
         store_full: Option<bool>,
         include_caches: Option<bool>,
-    ) -> Result<Vec<serde_json::Value>> {
+    ) -> Result<Vec<crate::js::Value>> {
         let refs = self
             .inner
             .load_prebuild_business_data(
@@ -660,7 +664,7 @@ impl NapiStaticResourceRegistry {
             )
             .map_err(loader_err)?;
         refs.iter()
-            .map(serde_json::to_value)
+            .map(|r| serde_json::to_value(r).map(crate::js::Value))
             .collect::<std::result::Result<_, _>>()
             .map_err(|e| napi::Error::from_reason(e.to_string()))
     }
@@ -676,7 +680,7 @@ impl NapiStaticResourceRegistry {
         bytes: Buffer,
         store_full: Option<bool>,
         include_caches: Option<bool>,
-    ) -> Result<Vec<serde_json::Value>> {
+    ) -> Result<Vec<crate::js::Value>> {
         let refs = self
             .inner
             .load_from_business_data_bytes(
@@ -688,7 +692,7 @@ impl NapiStaticResourceRegistry {
                 napi::Error::from_reason(format!("Failed to parse business data: {}", e))
             })?;
         refs.iter()
-            .map(serde_json::to_value)
+            .map(|r| serde_json::to_value(r).map(crate::js::Value))
             .collect::<std::result::Result<_, _>>()
             .map_err(|e| napi::Error::from_reason(e.to_string()))
     }
@@ -734,7 +738,7 @@ impl NapiStaticResourceRegistry {
         extract_node: String,
         flatten_localized: Option<bool>,
         required_scope: Option<String>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = extension_registry();
@@ -754,7 +758,9 @@ impl NapiStaticResourceRegistry {
                 required_scope.as_deref(),
             )
             .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(&results).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(&results)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Build a forward index: resource ID -> [node values].
@@ -763,13 +769,15 @@ impl NapiStaticResourceRegistry {
         &self,
         graph_id: String,
         node_identifier: String,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let index = self
             .inner
             .get_node_values_index(&graph, &node_identifier)
             .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(&index).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(&index)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     #[napi(getter)]
@@ -796,14 +804,16 @@ impl NapiStaticResourceRegistry {
     /// `[{tileid, nodeid, value}]` (`[]` if nothing did), for a consumer caching
     /// them. Equivalent to Python's `ResourceRegistry.apply_aggregate_functions`.
     #[napi]
-    pub fn apply_aggregate_functions(&mut self, target_id: String) -> Result<serde_json::Value> {
+    pub fn apply_aggregate_functions(&mut self, target_id: String) -> Result<crate::js::Value> {
         let changed = alizarin_core::apply_aggregate_functions_in_registry(
             &mut self.inner,
             &target_id,
             &extension_registry(),
         )
         .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(changed).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(changed)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Expand a resource's Aggregate node values with members added since the
@@ -818,7 +828,7 @@ impl NapiStaticResourceRegistry {
         &mut self,
         target_id: String,
         added_ids: Vec<String>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let changed = alizarin_core::apply_aggregate_additions_in_registry(
             &mut self.inner,
             &target_id,
@@ -826,7 +836,9 @@ impl NapiStaticResourceRegistry {
             &extension_registry(),
         )
         .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(changed).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(changed)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// Add `count` to the pending count each of a resource's Aggregate functions
@@ -839,14 +851,16 @@ impl NapiStaticResourceRegistry {
         &mut self,
         target_id: String,
         count: u32,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let changed = alizarin_core::mark_aggregate_pending_in_registry(
             &mut self.inner,
             &target_id,
             count.into(),
         )
         .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(changed).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(changed)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 
     /// A copy of the full resource (with tiles), or null if only its summary
@@ -903,10 +917,10 @@ impl NapiStaticResourceRegistry {
 
     /// Get a summary for a resource (works for both summary and full entries), or null if unknown.
     #[napi]
-    pub fn get_summary(&self, resource_id: String) -> Result<Option<serde_json::Value>> {
+    pub fn get_summary(&self, resource_id: String) -> Result<Option<crate::js::Value>> {
         match self.inner.get_summary(&resource_id) {
             Some(s) => serde_json::to_value(&s)
-                .map(Some)
+                .map(|v| Some(crate::js::Value(v)))
                 .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e))),
             None => Ok(None),
         }
@@ -914,18 +928,20 @@ impl NapiStaticResourceRegistry {
 
     /// Get diagnostic stats about registry contents (entry counts, tile counts, etc.)
     #[napi]
-    pub fn memory_stats(&self) -> Result<serde_json::Value> {
+    pub fn memory_stats(&self) -> Result<crate::js::Value> {
         let stats = self.inner.memory_stats();
         serde_json::to_value(&stats)
             .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+            .map(crate::js::Value)
     }
 
     /// Get detailed stats including estimated byte sizes (expensive — re-serializes all data)
     #[napi]
-    pub fn memory_stats_detailed(&self) -> Result<serde_json::Value> {
+    pub fn memory_stats_detailed(&self) -> Result<crate::js::Value> {
         let stats = self.inner.memory_stats_detailed();
         serde_json::to_value(&stats)
             .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+            .map(crate::js::Value)
     }
 
     /// Populate __cache on resources with summaries for referenced resources.
@@ -946,7 +962,7 @@ impl NapiStaticResourceRegistry {
         enrich_relationships: Option<bool>,
         strict: Option<bool>,
         recompute_descriptors: Option<bool>,
-    ) -> Result<serde_json::Value> {
+    ) -> Result<crate::js::Value> {
         let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
         let output = self
             .inner
@@ -958,7 +974,9 @@ impl NapiStaticResourceRegistry {
                 recompute_descriptors.unwrap_or(false),
             )
             .map_err(napi::Error::from_reason)?;
-        serde_json::to_value(output).map_err(|e| napi::Error::from_reason(e.to_string()))
+        serde_json::to_value(output)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+            .map(crate::js::Value)
     }
 }
 
@@ -1016,8 +1034,8 @@ pub fn apply_mutations_create(
 
 /// The documented shape of each mutation type: core's, as on WASM and Python.
 #[napi(js_name = "getMutationSchema")]
-pub fn get_mutation_schema() -> serde_json::Value {
-    alizarin_core::graph_mutator::get_mutation_schema()
+pub fn get_mutation_schema() -> crate::js::Value {
+    crate::js::Value(alizarin_core::graph_mutator::get_mutation_schema())
 }
 
 /// Build a StaticGraph from model CSVs (graph.csv, nodes.csv, optional collections.csv).
@@ -1034,7 +1052,7 @@ pub fn build_graph_from_csvs(
     rdm_namespace: String,
     autocreate_card: Option<bool>,
     autocreate_widget: Option<bool>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let built = build_graph_from_model_csvs(
         &graph_csv,
         &nodes_csv,
@@ -1049,6 +1067,7 @@ pub fn build_graph_from_csvs(
     .map_err(csv_err)?;
     serde_json::to_value(alizarin_core::GraphFromCsvs::from(built))
         .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// The diagnostics (`[{level, file, line, message}]`) for model CSVs: core's,
@@ -1058,13 +1077,15 @@ pub fn validate_model_csvs(
     graph_csv: String,
     nodes_csv: String,
     collections_csv: Option<String>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let diagnostics = alizarin_core::csv_model_loader::validate_model_csvs_from_strings(
         &graph_csv,
         &nodes_csv,
         collections_csv.as_deref(),
     );
-    serde_json::to_value(diagnostics).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(diagnostics)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Build or mutate a graph from CSV instructions (`action`, `subject`,
@@ -1197,8 +1218,10 @@ pub fn get_graph_json(graph_id: String) -> Result<String> {
 
 /// A registered graph's schema: its node aliases and structure.
 #[napi]
-pub fn get_graph_schema(graph_id: String) -> Result<serde_json::Value> {
-    alizarin_core::registered_graph_schema(&graph_id).map_err(napi::Error::from_reason)
+pub fn get_graph_schema(graph_id: String) -> Result<crate::js::Value> {
+    alizarin_core::registered_graph_schema(&graph_id)
+        .map_err(napi::Error::from_reason)
+        .map(crate::js::Value)
 }
 
 /// Set a registered graph's descriptor template (`slug`, `name`,
@@ -1220,17 +1243,21 @@ pub fn set_descriptor_template(
 /// The registered graphs `graphIds` as prebuild files, `[{relativePath,
 /// content}]`, in memory: core's, as WASM's and Python's.
 #[napi]
-pub fn export_graphs(graph_ids: Vec<String>) -> Result<serde_json::Value> {
+pub fn export_graphs(graph_ids: Vec<String>) -> Result<crate::js::Value> {
     let files = alizarin_core::export_graphs(&graph_ids).map_err(exporter_err)?;
-    serde_json::to_value(files).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(files)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Every registered graph as prebuild files, in memory: core's, as WASM's and
 /// Python's.
 #[napi]
-pub fn export_all_graphs() -> Result<serde_json::Value> {
+pub fn export_all_graphs() -> Result<crate::js::Value> {
     let files = alizarin_core::export_all_graphs().map_err(exporter_err)?;
-    serde_json::to_value(files).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(files)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Build StaticResources from a business data CSV, given a graph JSON string
@@ -1290,7 +1317,7 @@ pub fn compose_resource_layers(
     base_graph_json: String,
     overlay_graphs_json: String,
     strict: Option<bool>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let composed = alizarin_core::graph::compose_resource_layers_from_json(
         &resources_json,
         &base_graph_json,
@@ -1301,6 +1328,7 @@ pub fn compose_resource_layers(
 
     serde_json::to_value(&composed)
         .map_err(|e| napi::Error::from_reason(format!("Failed to serialize result: {e}")))
+        .map(crate::js::Value)
 }
 
 /// A resource's lifecycle state resolved against its graph's lifecycle
@@ -1310,11 +1338,12 @@ pub fn compose_resource_layers(
 pub fn resource_lifecycle_state(
     resource_json: String,
     lifecycle_json: String,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let report = alizarin_core::graph::lifecycle_state_from_json(&resource_json, &lifecycle_json)
         .map_err(napi::Error::from_reason)?;
     serde_json::to_value(&report)
         .map_err(|e| napi::Error::from_reason(format!("Failed to serialize result: {e}")))
+        .map(crate::js::Value)
 }
 
 /// Move a resource to lifecycle state `target`, returning `{ resource, event }`.
@@ -1326,7 +1355,7 @@ pub fn transition_resource_lifecycle(
     lifecycle_json: String,
     target: String,
     strict: Option<bool>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let result = alizarin_core::graph::transition_from_json(
         &resource_json,
         &lifecycle_json,
@@ -1336,6 +1365,7 @@ pub fn transition_resource_lifecycle(
     .map_err(napi::Error::from_reason)?;
     serde_json::to_value(&result)
         .map_err(|e| napi::Error::from_reason(format!("Failed to serialize result: {e}")))
+        .map(crate::js::Value)
 }
 
 // ============================================================================
@@ -1351,11 +1381,11 @@ pub fn extension_coerce(
     datatype: String,
     #[napi(ts_arg_type = "any")] value: JsonArg,
     #[napi(ts_arg_type = "any")] config: Option<JsonArg>,
-) -> Result<Option<serde_json::Value>> {
+) -> Result<Option<crate::js::Value>> {
     extension_registry()
         .coerce_output(&datatype, &value.0, config.map(|c| c.0).as_ref())
         .map_err(|e| napi::Error::from_reason(e.message))?
-        .map(serde_json::to_value)
+        .map(|c| serde_json::to_value(c).map(crate::js::Value))
         .transpose()
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
@@ -1385,7 +1415,7 @@ pub fn extension_resolve_markers(
     #[napi(ts_arg_type = "any")] tile_data: JsonArg,
     language: String,
     #[napi(ts_arg_type = "any")] config: Option<JsonArg>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let concepts = alizarin_core::ConceptSources::new(None, None);
     let config = config.map(|c| c.0);
     let resolved = extension_registry()
@@ -1397,7 +1427,7 @@ pub fn extension_resolve_markers(
             &concepts,
         )
         .map_err(|e| napi::Error::from_reason(e.message))?;
-    Ok(resolved.unwrap_or(tile_data.0))
+    Ok(crate::js::Value(resolved.unwrap_or(tile_data.0)))
 }
 
 /// Check if an extension handler is registered for the given datatype.
@@ -1500,10 +1530,12 @@ pub fn get_registered_extension_handlers() -> Vec<String> {
 
 /// Parse SKOS RDF/XML and return all collections as a JSON array.
 #[napi(js_name = "parseSkosXml")]
-pub fn parse_skos_xml(xml_content: String, base_uri: String) -> Result<serde_json::Value> {
+pub fn parse_skos_xml(xml_content: String, base_uri: String) -> Result<crate::js::Value> {
     let collections = alizarin_core::skos::parse_skos_to_collections(&xml_content, &base_uri)
         .map_err(napi::Error::from_reason)?;
-    serde_json::to_value(&collections).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(&collections)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Parse SKOS RDF/XML and return a single collection (the first one found).
@@ -1511,7 +1543,7 @@ pub fn parse_skos_xml(xml_content: String, base_uri: String) -> Result<serde_jso
 pub fn parse_skos_xml_to_collection(
     xml_content: String,
     base_uri: String,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let mut collections = alizarin_core::skos::parse_skos_to_collections(&xml_content, &base_uri)
         .map_err(napi::Error::from_reason)?;
     if collections.is_empty() {
@@ -1520,7 +1552,9 @@ pub fn parse_skos_xml_to_collection(
         ));
     }
     let collection = collections.remove(0);
-    serde_json::to_value(&collection).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(&collection)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Serialize a single SkosCollection to SKOS RDF/XML.
@@ -1569,7 +1603,7 @@ pub fn collections_to_skos_xml_napi(
 pub fn apply_aggregate_functions_from_file(
     resource_json: String,
     business_data_path: String,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let mut resource: StaticResource = serde_json::from_str(&resource_json)
         .map_err(|e| napi::Error::from_reason(format!("invalid resource: {e}")))?;
     alizarin_core::apply_aggregate_functions_to_resource(
@@ -1578,7 +1612,9 @@ pub fn apply_aggregate_functions_from_file(
         &extension_registry(),
     )
     .map_err(napi::Error::from_reason)?;
-    serde_json::to_value(&resource).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(&resource)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 // ============================================================================
@@ -1596,7 +1632,7 @@ pub fn build_alias_to_collection_map(
     graph_json: String,
     resolvable_datatypes: Option<Vec<String>>,
     config_keys: Option<Vec<String>>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let registry = alizarin_core::build_extension_registry_from_registered();
     let alias_map = alizarin_core::alias_to_collection_map_from_json(
         &graph_json,
@@ -1605,7 +1641,9 @@ pub fn build_alias_to_collection_map(
         Some(&registry),
     )
     .map_err(napi::Error::from_reason)?;
-    serde_json::to_value(alias_map).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(alias_map)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// Scan a JSON tree to find which collections are needed for resolution.
@@ -1629,11 +1667,12 @@ pub fn find_needed_collections(
 #[napi]
 pub fn summary_to_metadata(
     #[napi(ts_arg_type = "any")] summary: JsonArg,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let summary: StaticResourceSummary = serde_json::from_value(summary.0)
         .map_err(|e| napi::Error::from_reason(format!("Invalid summary: {}", e)))?;
     serde_json::to_value(summary.to_metadata())
         .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+        .map(crate::js::Value)
 }
 
 /// A static type (`"node"`, `"resource"`, ...) built from a JS object, as
@@ -1898,18 +1937,20 @@ pub fn labels_to_deterministic_string(labels: HashMap<String, String>) -> String
 /// The markdown renderers' markup for one value (`{kind, ...}`): core's
 /// `{text, clean}`, as WASM and Python give it.
 #[napi]
-pub fn render_markdown_fragment(input_json: String) -> Result<serde_json::Value> {
+pub fn render_markdown_fragment(input_json: String) -> Result<crate::js::Value> {
     let fragment = alizarin_core::markdown::render_fragment_from_json(&input_json)
         .map_err(napi::Error::from_reason)?;
-    serde_json::to_value(fragment).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(fragment)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }
 
 /// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
 /// uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
 /// end), or `null` if it can't be read, as WASM and Python give it.
 #[napi]
-pub fn quantize_edtf(value: String) -> serde_json::Value {
-    alizarin_core::quantize::quantize_edtf_json(&value)
+pub fn quantize_edtf(value: String) -> crate::js::Value {
+    crate::js::Value(alizarin_core::quantize::quantize_edtf_json(&value))
 }
 
 /// How the ORM names a field: core's `describe_field` (`"<model> - <node
@@ -1979,9 +2020,10 @@ pub fn static_resource_from_summary(
 /// `resourceJson` is a StaticResource, or flat `{resourceinstanceid,
 /// graph_id, tiles}` (see core's `resource_for_tree`).
 #[napi(js_name = "tilesToTree")]
-pub fn tiles_to_tree(resource_json: String) -> Result<serde_json::Value> {
+pub fn tiles_to_tree(resource_json: String) -> Result<crate::js::Value> {
     alizarin_core::tiles_to_tree_from_json_registered(&resource_json)
         .map_err(napi::Error::from_reason)
+        .map(crate::js::Value)
 }
 
 /// Bare tiles (`tilesJson`, a JSON array) of resource `resourceId` as a tree,
@@ -1991,9 +2033,10 @@ pub fn build_tree_from_tiles(
     tiles_json: String,
     resource_id: String,
     graph_id: String,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     alizarin_core::build_tree_from_tiles(&tiles_json, &resource_id, &graph_id)
         .map_err(napi::Error::from_reason)
+        .map(crate::js::Value)
 }
 
 /// Business data's concept values (JSON: resources, or a business data file)
@@ -2005,8 +2048,8 @@ pub fn build_tree_from_tiles(
 pub fn validate_concept_values(
     resources_json: String,
     graph_id: String,
-) -> Result<serde_json::Value> {
-    validate_concept_values_against(&resources_json, &graph_id, None)
+) -> Result<crate::js::Value> {
+    validate_concept_values_against(&resources_json, &graph_id, None).map(crate::js::Value)
 }
 
 /// [`validate_concept_values`] against `cache` first (None: the global cache).
@@ -2024,9 +2067,10 @@ pub(crate) fn validate_concept_values_against(
 /// One resource as a card tree (`{resourceinstance, cards}`), against the
 /// registered graph it names.
 #[napi(js_name = "cardsToTree")]
-pub fn cards_to_tree(resource_json: String) -> Result<serde_json::Value> {
+pub fn cards_to_tree(resource_json: String) -> Result<crate::js::Value> {
     alizarin_core::cards_to_tree_from_json_registered(&resource_json)
         .map_err(napi::Error::from_reason)
+        .map(crate::js::Value)
 }
 
 /// Each resource of a JSON array as a node tree, against the registered graph
@@ -2036,12 +2080,13 @@ pub fn cards_to_tree(resource_json: String) -> Result<serde_json::Value> {
 pub fn batch_tiles_to_trees(
     resources_json: String,
     strict: Option<bool>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     let strict = strict.unwrap_or(alizarin_core::conversion_defaults::STRICT);
     let outcome = alizarin_core::batch_tiles_to_trees_from_json(&resources_json, None, strict)
         .map_err(napi::Error::from_reason)?;
     serde_json::to_value(outcome)
         .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+        .map(crate::js::Value)
 }
 
 /// Set the global RDM namespace (UUID or http(s) URL) for deterministic UUID
@@ -2119,7 +2164,7 @@ pub fn import_prebuild(
     base_uri: Option<String>,
     extra_reference_data_dirs: Option<Vec<String>>,
     extra_ontology_dirs: Option<Vec<String>>,
-) -> Result<serde_json::Value> {
+) -> Result<crate::js::Value> {
     fn strs(dirs: &Option<Vec<String>>) -> Option<Vec<&str>> {
         dirs.as_ref()
             .map(|v| v.iter().map(String::as_str).collect())
@@ -2134,5 +2179,7 @@ pub fn import_prebuild(
         ontology.as_deref(),
     )
     .map_err(loader_err)?;
-    serde_json::to_value(result.summary()).map_err(|e| napi::Error::from_reason(e.to_string()))
+    serde_json::to_value(result.summary())
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
 }

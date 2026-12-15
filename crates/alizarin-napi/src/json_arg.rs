@@ -142,12 +142,46 @@ impl ToNapiValue for JsonOut {
     }
 }
 
+/// The JSON value a binding returns: `crate::js::Value`.
+pub mod js {
+    use napi::bindgen_prelude::{ToNapiValue, TypeName};
+    use napi::{sys, ValueType};
+
+    /// A JSON value returned to JavaScript property by property, as napi-rs
+    /// converts a `serde_json::Value`, but with each integer past 2^53 the
+    /// nearest f64, as [`super::JsonOut`] and WASM give it (B-16). A bare
+    /// `serde_json::Value` return gives those a `BigInt`, on which
+    /// `JSON.stringify` throws. Named `Value` because napi-rs types a return
+    /// by its last path segment, and `Value` is its `any`.
+    pub struct Value(pub serde_json::Value);
+
+    impl TypeName for Value {
+        fn type_name() -> &'static str {
+            "any"
+        }
+
+        fn value_type() -> ValueType {
+            ValueType::Unknown
+        }
+    }
+
+    impl ToNapiValue for Value {
+        unsafe fn to_napi_value(env: sys::napi_env, val: Self) -> napi::Result<sys::napi_value> {
+            let mut value = val.0;
+            alizarin_extension_api::js_number::round_to_js_numbers(&mut value);
+            serde_json::Value::to_napi_value(env, value)
+        }
+    }
+}
+
 /// A Rust value as a JS value, through `serde_json::Value`: keys in its sorted
 /// order, as every `serde_json::Value` return and WASM's `js_json::to_value`
 /// give. `env.to_js_value` on a struct writes field order instead, so the same
 /// value stringified differently by route. `tests/dual-backend/outputParity.test.ts`
 /// holds every route to it.
 pub(crate) fn to_js<T: serde::Serialize + ?Sized>(env: &Env, value: &T) -> napi::Result<JsUnknown> {
-    let json = serde_json::to_value(value).map_err(|e| napi::Error::from_reason(e.to_string()))?;
+    let mut json =
+        serde_json::to_value(value).map_err(|e| napi::Error::from_reason(e.to_string()))?;
+    alizarin_extension_api::js_number::round_to_js_numbers(&mut json);
     env.to_js_value(&json)
 }

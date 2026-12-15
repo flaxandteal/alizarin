@@ -73,10 +73,11 @@ describe("tile.data", () => {
       negZero: -0,
       neg: -7,
       frac: 0.1,
-      // Integers past 2^53 are left out: no route returns them yet (WASM's
-      // serialiser refuses them, NAPI's gives a BigInt).
       maxSafe: Number.MAX_SAFE_INTEGER,
       minSafe: Number.MIN_SAFE_INTEGER,
+      // Past 2^53 (B-16): a plain number, not null (WASM) or a BigInt (NAPI).
+      big: 2 ** 60,
+      bigNeg: -(2 ** 60),
       e21: 1e21,
       huge: 1e300,
       nan: NaN,
