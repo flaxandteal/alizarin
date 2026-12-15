@@ -381,6 +381,7 @@ build_alias_to_collection_map = _alizarin_rust.build_alias_to_collection_map
 get_default_resolvable_datatypes = _alizarin_rust.get_default_resolvable_datatypes
 get_default_config_keys = _alizarin_rust.get_default_config_keys
 find_needed_collections = _alizarin_rust.find_needed_collections
+collections_for_tree = _alizarin_rust.collections_for_tree
 is_valid_uuid = _alizarin_rust.is_valid_uuid
 summary_to_metadata = _alizarin_rust.summary_to_metadata
 static_resource_from_summary = _alizarin_rust.static_resource_from_summary
@@ -613,6 +614,7 @@ __all__ = [
     "get_default_resolvable_datatypes",
     "get_default_config_keys",
     "find_needed_collections",
+    "collections_for_tree",
     "is_valid_uuid",
     "summary_to_metadata",
     "static_resource_from_summary",

@@ -59,6 +59,15 @@ pub fn wasm_find_needed_collections(
     Ok(needed.into_iter().collect())
 }
 
+/// The collections a tree's values are looked up in, against the registered
+/// graph `graphId` (extension datatypes included), sorted: core's
+/// `collections_for_tree_json`, as NAPI's and Python's. js/rdm.ts's
+/// `RDM.loadCollectionsForTree` uses it.
+#[wasm_bindgen(js_name = collectionsForTree)]
+pub fn wasm_collections_for_tree(tree_json: &str, graph_id: &str) -> Result<Vec<String>, JsError> {
+    alizarin_core::collections_for_tree_json(tree_json, graph_id).map_err(|e| JsError::new(&e))
+}
+
 /// Check if a string is a valid UUID.
 ///
 /// @param s - String to check

@@ -1,6 +1,12 @@
 import { StaticCollection } from "./static-types";
 import { ArchesClient, archesClient } from "./client";
-import { getRdmCache, isValidUuid } from "./backend";
+import {
+  addToGlobalRdmCacheFromSkosJson,
+  collectionsForTree,
+  getRdmCache,
+  globalRdmHasCollection,
+  isValidUuid,
+} from "./backend";
 
 // Re-export WASM utilities
 export { isValidUuid };
@@ -25,6 +31,34 @@ class ReferenceDataManager {
       .then((jsonData) => new StaticCollection(jsonData));
     this.collections.set(id, collection);
     return collection;
+  }
+
+  /**
+   * Load the collections a tree's values are looked up in, before tree to
+   * tiles reads it: each resolvable node's collection (extension datatypes
+   * included) where the tree has a value, against registered graph
+   * `graphId`. Those not yet in core's global RDM cache are retrieved, as
+   * `retrieveCollection` does, and added to it. Resolves to the ids the tree
+   * needs, sorted. As Python's `RDM.load_collections_for_tree`.
+   *
+   * @example
+   * ```typescript
+   * await RDM.loadCollectionsForTree(tree, graphId);
+   * const tiles = treeToTiles(JSON.stringify(tree), graphId);
+   * ```
+   */
+  async loadCollectionsForTree(tree: object | string, graphId: string): Promise<string[]> {
+    const treeJson = typeof tree === "string" ? tree : JSON.stringify(tree);
+    const ids = collectionsForTree(treeJson, graphId);
+    const missing = ids.filter((id) => !globalRdmHasCollection(id));
+    const collections = await Promise.all(missing.map((id) => this.retrieveCollection(id)));
+    if (collections.length > 0) {
+      // Alizarin's collection JSON, without StaticCollection's own indexes.
+      addToGlobalRdmCacheFromSkosJson(
+        JSON.stringify(collections, (key, value) => (key.startsWith("__") ? undefined : value)),
+      );
+    }
+    return ids;
   }
 
   /**

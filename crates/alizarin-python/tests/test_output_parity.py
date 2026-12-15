@@ -581,6 +581,13 @@ def routes():
         return alizarin.find_needed_collections(json.dumps(tree), alias_map)
 
     out.append(("find_needed_collections", "labels:neededCollections", needed_collections))
+
+    def collections_for_tree():
+        tree = {"person_type": "Historical Figure", "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}]}
+        graph_id = alizarin.register_graph(json.dumps(csv_graph()["graph"]))
+        return alizarin.collections_for_tree(json.dumps(tree), graph_id)
+
+    out.append(("collections_for_tree", "labels:neededCollections", collections_for_tree))
     out.append(("build_resources_from_business_csv", "csv:business_data", csv_business_data))
     layer_text = json.dumps(LAYER)
     out.append(("merge_resources", "merged", lambda: alizarin.merge_resources(f"[{resource_text},{layer_text}]")))

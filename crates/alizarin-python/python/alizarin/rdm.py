@@ -10,9 +10,12 @@ concept reads with the labels core serialises it with.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import json
+from typing import Any, Dict, List, Optional, Union
 
 from .alizarin import (
+    add_to_global_rdm_cache_from_skos_json,
+    collections_for_tree,
     global_rdm_concept_pref_label,
     global_rdm_get_parent_id,
     global_rdm_has_collection,
@@ -25,6 +28,40 @@ def _static_value(found: Optional[Dict[str, Any]]) -> Optional[StaticValue]:
     if not found:
         return None
     return StaticValue(id=found["id"], value=found["value"], _concept_id=found.get("conceptId"))
+
+
+def _skos_dict(collection: Any) -> Dict[str, Any]:
+    """A StaticCollection as Alizarin's collection JSON (core's SkosCollection),
+    as TypeScript's stringifies. (dataclasses.asdict would follow each value's
+    link back to its concept.)"""
+
+    def values(by_lang: Dict[str, Any]) -> Dict[str, Any]:
+        return {lang: value.to_dict() for lang, value in by_lang.items()}
+
+    def value_lists(by_lang: Dict[str, Any]) -> Dict[str, Any]:
+        return {lang: [value.to_dict() for value in vals] for lang, vals in by_lang.items()}
+
+    def concept(c: Any) -> Dict[str, Any]:
+        return {
+            "id": c.id,
+            "prefLabels": values(c.prefLabels),
+            "altLabels": value_lists(c.altLabels),
+            "hiddenLabels": value_lists(c.hiddenLabels),
+            "scopeNotes": value_lists(c.scopeNotes),
+            "source": c.source,
+            "sortOrder": c.sortOrder,
+            "children": [concept(child) for child in c.children] if c.children else None,
+        }
+
+    return {
+        "id": collection.id,
+        "uri": collection.uri,
+        "prefLabels": values(collection.prefLabels),
+        "altLabels": value_lists(collection.altLabels),
+        "scopeNotes": values(collection.scopeNotes),
+        "nodeType": collection.nodeType,
+        "concepts": {cid: concept(c) for cid, c in collection.concepts.items()},
+    }
 
 
 class CoreCollection:
@@ -74,10 +111,29 @@ class ReferenceDataManager:
             "or load it into core's RDM cache (set_global_rdm_cache)"
         )
 
+    async def load_collections_for_tree(
+        self, tree: Union[Dict[str, Any], str], graph_id: str
+    ) -> List[str]:
+        """Load the collections a tree's values are looked up in, before tree
+        to tiles reads it: each resolvable node's collection (extension
+        datatypes included) where the tree has a value, against registered
+        graph `graph_id`. Those not yet in core's global RDM cache are
+        retrieved, as `retrieve_collection` does (KeyError for one not added
+        here), and added to it. The ids the tree needs, sorted. As
+        TypeScript's `RDM.loadCollectionsForTree`."""
+        tree_json = tree if isinstance(tree, str) else json.dumps(tree)
+        ids: List[str] = collections_for_tree(tree_json, graph_id)
+        missing = [cid for cid in ids if not global_rdm_has_collection(cid)]
+        collections = [await self.retrieve_collection(cid) for cid in missing]
+        if collections:
+            add_to_global_rdm_cache_from_skos_json(json.dumps([_skos_dict(c) for c in collections]))
+        return ids
+
     # TypeScript's names, as the view models were written with them.
     addCollection = add_collection
     hasCollection = has_collection
     retrieveCollection = retrieve_collection
+    loadCollectionsForTree = load_collections_for_tree
 
 
 RDM = ReferenceDataManager()

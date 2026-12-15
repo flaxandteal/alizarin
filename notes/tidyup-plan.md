@@ -117,8 +117,10 @@ Decided 1 Dec 2026:
 - [x] G-15: clm's bare-UUID reference displays differently across the C ABI
       (no resolver passed). One renderer; marker resolution by pointer with
       the node config (ABI 9), measured.
-- [ ] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'
-      lazy loading went).
+- [x] A JS helper to load the collections a tree needs (`RDM.resolveLabels`'
+      lazy loading went). `RDM.loadCollectionsForTree` (TS and Python), over
+      core's `collections_for_tree_json` (`collectionsForTree` on each
+      binding), into the global cache tree to tiles reads.
 - [x] WASM's cache methods can't take the global cache (no `Option<&T>` in
       wasm-bindgen): document, or design around it. That would close the
       last 4 signature gaps from 2 (`serializeCardDisplay`,

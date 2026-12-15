@@ -976,6 +976,10 @@
           "python": "has_collection"
         },
         {
+          "ts": "loadCollectionsForTree",
+          "python": "load_collections_for_tree"
+        },
+        {
           "ts": "retrieveCollection",
           "python": "retrieve_collection"
         }

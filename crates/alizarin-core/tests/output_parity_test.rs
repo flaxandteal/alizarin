@@ -466,6 +466,17 @@ fn outputs() -> BTreeMap<String, String> {
             }),
             &alias_map.clone().into_iter().collect(),
         );
+        // The same, against the registered graph: every binding's
+        // collections_for_tree.
+        let registered =
+            alizarin_core::register_graph_from_json(&serde_json::to_string(&built.graph).unwrap())
+                .unwrap();
+        let tree = r#"{"person_type": "Historical Figure",
+            "names": [{"name_value": "John Smith", "name_type": "Preferred Name"}]}"#;
+        assert_eq!(
+            alizarin_core::collections_for_tree_json(tree, &registered).unwrap(),
+            needed.iter().cloned().collect::<Vec<_>>()
+        );
         put("labels:neededCollections".into(), canonical(&needed));
         put("labels:aliasMap".into(), canonical(&alias_map));
     }

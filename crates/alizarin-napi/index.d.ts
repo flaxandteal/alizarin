@@ -394,6 +394,13 @@ export declare function buildAliasToCollectionMap(graphJson: string, resolvableD
  */
 export declare function findNeededCollections(treeJson: string, aliasToCollection: Record<string, string>): Array<string>
 /**
+ * The collections a tree's values are looked up in, against the registered
+ * graph `graphId` (extension datatypes included), sorted: core's
+ * `collections_for_tree_json`, as WASM's and Python's. js/rdm.ts's
+ * `RDM.loadCollectionsForTree` uses it.
+ */
+export declare function collectionsForTree(treeJson: string, graphId: string): Array<string>
+/**
  * Metadata header for a resource summary given as a JS object. The native
  * registry hands back plain objects, so this stands in for the WASM
  * `StaticResourceSummary.toMetadata()`.

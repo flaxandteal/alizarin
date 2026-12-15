@@ -1661,6 +1661,16 @@ pub fn find_needed_collections(
     Ok(needed.into_iter().collect())
 }
 
+/// The collections a tree's values are looked up in, against the registered
+/// graph `graphId` (extension datatypes included), sorted: core's
+/// `collections_for_tree_json`, as WASM's and Python's. js/rdm.ts's
+/// `RDM.loadCollectionsForTree` uses it.
+#[napi(js_name = "collectionsForTree")]
+pub fn collections_for_tree(tree_json: String, graph_id: String) -> Result<Vec<String>> {
+    alizarin_core::collections_for_tree_json(&tree_json, &graph_id)
+        .map_err(napi::Error::from_reason)
+}
+
 /// Metadata header for a resource summary given as a JS object. The native
 /// registry hands back plain objects, so this stands in for the WASM
 /// `StaticResourceSummary.toMetadata()`.

@@ -1650,6 +1650,16 @@ pub fn get_needed_collections(
     Ok(needed.into_iter().collect())
 }
 
+/// The collections a tree's values are looked up in, against the registered
+/// graph `graph_id` (extension datatypes included), sorted: core's
+/// `collections_for_tree_json`, as WASM's and NAPI's `collectionsForTree`.
+/// `RDM.load_collections_for_tree` uses it.
+#[pyfunction]
+pub fn collections_for_tree(tree_json: &str, graph_id: &str) -> PyResult<Vec<String>> {
+    alizarin_core::collections_for_tree_json(tree_json, graph_id)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+}
+
 /// Check if a string is a valid UUID.
 #[pyfunction]
 pub fn is_valid_uuid(s: &str) -> bool {
@@ -1709,6 +1719,7 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(get_default_resolvable_datatypes, m)?)?;
     m.add_function(wrap_pyfunction!(get_default_config_keys, m)?)?;
     m.add_function(wrap_pyfunction!(get_needed_collections, m)?)?;
+    m.add_function(wrap_pyfunction!(collections_for_tree, m)?)?;
     m.add_function(wrap_pyfunction!(is_valid_uuid, m)?)?;
 
     Ok(())

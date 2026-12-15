@@ -946,6 +946,30 @@ export function findNeededCollections(
 }
 
 /**
+ * The collections a tree's values are looked up in, against registered graph
+ * `graphId` (extension datatypes included), sorted: core's, on either backend.
+ */
+export function collectionsForTree(treeJson: string, graphId: string): string[] {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.collectionsForTree(treeJson, graphId);
+}
+
+/** Whether core's global RDM cache, which tree to tiles reads, holds a collection. */
+export function globalRdmHasCollection(collectionId: string): boolean {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.globalRdmHasCollection(collectionId);
+}
+
+/**
+ * Add collections in Alizarin's collection JSON (one or an array, as core's
+ * SkosCollection reads it) to core's global RDM cache: their ids.
+ */
+export function addToGlobalRdmCacheFromSkosJson(json: string): string[] {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.addToGlobalRdmCacheFromSkosJson(json);
+}
+
+/**
  * Check if a string is a valid UUID.
  * Backend-aware: calls WASM or NAPI implementation.
  */

@@ -479,6 +479,15 @@ function routes(): [string, string, () => any][] {
     },
   ]);
   out.push([
+    "collectionsForTree",
+    "labels:neededCollections",
+    () => {
+      const tree = { person_type: "Historical Figure", names: [{ name_value: "John Smith", name_type: "Preferred Name" }] };
+      const graphId = native.registerGraph(JSON.stringify(csvGraph().graph));
+      return native.collectionsForTree(JSON.stringify(tree), graphId);
+    },
+  ]);
+  out.push([
     "buildResourcesFromBusinessCsv",
     "csv:business_data",
     () => {

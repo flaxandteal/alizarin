@@ -7,6 +7,17 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- `RDM.loadCollectionsForTree(tree, graphId)` (Python
+  `RDM.load_collections_for_tree`, async on both) loads the collections a
+  tree's values are looked up in into core's global RDM cache, before tree to
+  tiles: each resolvable node's collection (extension datatypes included)
+  where the tree has a value, against a registered graph. Only those the cache
+  lacks are retrieved, through `retrieveCollection`. Resolves to the ids,
+  sorted. It stands in for the lazy loading `RDM.resolveLabels` used to do.
+- `collectionsForTree(treeJson, graphId)` on every binding (Python
+  `collections_for_tree`): just the ids, from core.
+
 ### Changed
 - `tile.data` is one write-through `Map` per tile on WASM and NAPI:
   `tile.data.set`, `delete` and `clear` change the tile, `tile.data ===

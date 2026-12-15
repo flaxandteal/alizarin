@@ -254,10 +254,11 @@ pub use type_serialization::{
 // Label resolution
 pub use label_resolution::{
     alias_to_collection_for_graph, alias_to_collection_map_from_json,
-    build_alias_to_collection_map, find_needed_collections, is_valid_uuid, node_collection_id,
-    resolve_concept_value, validate_concept_values, validate_concept_values_from_json,
-    ConceptDiagnostic, ConceptIdKind, ConceptLookup, ConceptSources, ConceptValidation,
-    LabelResolutionConfig, DEFAULT_CONFIG_KEYS, DEFAULT_RESOLVABLE_DATATYPES,
+    build_alias_to_collection_map, collections_for_tree_json, find_needed_collections,
+    is_valid_uuid, node_collection_id, resolve_concept_value, validate_concept_values,
+    validate_concept_values_from_json, ConceptDiagnostic, ConceptIdKind, ConceptLookup,
+    ConceptSources, ConceptValidation, LabelResolutionConfig, DEFAULT_CONFIG_KEYS,
+    DEFAULT_RESOLVABLE_DATATYPES,
 };
 
 // Card-based traversal (card hierarchy instead of node hierarchy)

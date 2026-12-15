@@ -278,6 +278,23 @@ pub fn find_needed_collections(
     needed
 }
 
+/// The collections a tree's values are looked up in, against the registered
+/// graph `graph_id`: each resolvable node's collection
+/// ([`alias_to_collection_for_graph`], extension datatypes through the global
+/// extension registry) where the tree has a value for it. Sorted. Every
+/// binding's `collections_for_tree`, for the ORMs' `RDM` to load them before
+/// tree to tiles looks the values up.
+pub fn collections_for_tree_json(tree_json: &str, graph_id: &str) -> Result<Vec<String>, String> {
+    let tree: Value =
+        serde_json::from_str(tree_json).map_err(|e| format!("Invalid tree JSON: {e}"))?;
+    let graph = crate::registry::registered_graph(graph_id)?;
+    let extensions = crate::get_global_extension_registry();
+    let alias_to_collection = alias_to_collection_for_graph(&graph, extensions.as_ref());
+    Ok(find_needed_collections(&tree, &alias_to_collection)
+        .into_iter()
+        .collect())
+}
+
 // Concept values, as each datatype resolves its own (as Arches'
 // `transform_value_for_tile` does): a value is looked up in its node's own
 // collection only, never another, in the first of these that holds that

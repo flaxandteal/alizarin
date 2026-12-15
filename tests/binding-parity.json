@@ -4675,6 +4675,21 @@
         ]
       ]
     },
+    "collections_for_tree": {
+      "wasm": "collectionsForTree",
+      "napi": "collectionsForTree",
+      "python": "collections_for_tree",
+      "params": [
+        [
+          "tree_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ]
+      ]
+    },
     "collections_to_skos_xml": {
       "wasm": "collectionsToSkosXml",
       "napi": "collectionsToSkosXml",
