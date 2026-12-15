@@ -21,6 +21,7 @@ import { describe, expect, test, beforeAll } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import * as wasm from "../../pkg/alizarin";
+import { GraphMeta, ResourceMetadata, ResourceSummary } from "../../js/static/wrappers";
 import {
   getBackend,
   getNapiModule,
@@ -533,6 +534,17 @@ function routes(): [string, string, () => any][] {
     out.push([`createStaticCardsXNodesXWidgets(${x.id})`, `cxnxw:${x.id}`, () => createStaticCardsXNodesXWidgets(x)]),
   );
   out.push(["createStaticPublication", "publication", () => createStaticPublication(graphFixture.publication)]);
+  // The wrappers, built by core from Arches' JSON or core's own.
+  const summaryJson = () => JSON.parse(JSON.stringify((globalThis as any).__parityRegistry.getSummary(RESOURCE_ID)));
+  out.push(["GraphMeta.create", "graph_meta", () => GraphMeta.create(graphFixture).toJSON()]);
+  out.push(["ResourceSummary.create", "resource.summary", () => ResourceSummary.create(summaryJson()).toJSON()]);
+  out.push([
+    "ResourceMetadata.create",
+    "resource.summary.metadata",
+    () => ResourceMetadata.create(JSON.parse(JSON.stringify(
+      summaryToMetadata((globalThis as any).__parityRegistry.getSummary(RESOURCE_ID)),
+    ))).toJSON(),
+  ]);
   out.push(["createStaticResource", "resource:constructed", () => createStaticResource(resourceFixture)]);
   out.push(["parseStaticResources", "business_data:resources", () => parseStaticResources(read("business-data.json"))]);
   out.push([

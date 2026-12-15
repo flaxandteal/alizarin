@@ -488,6 +488,10 @@ function readDescriptors(json: StaticResourceDescriptors | undefined): ResourceD
 
 /** A resource's summary: its instance fields, without tiles. */
 export class ResourceSummary extends JsonWrapper<StaticResourceSummary> {
+  static create(json: Partial<StaticResourceSummary>): ResourceSummary {
+    return new ResourceSummary(constructStatic('resource_summary', json));
+  }
+
   /** The summaries of a business data file's resources, without reading
    *  their tiles: core's reading, as on every backend. */
   static fromBusinessData(json: string): ResourceSummary[] {
@@ -537,6 +541,10 @@ export class ResourceSummary extends JsonWrapper<StaticResourceSummary> {
 
 /** A resource instance's own fields: a resource's `resourceInstance`. */
 export class ResourceMetadata extends JsonWrapper<StaticResourceMetadata> {
+  static create(json: Partial<StaticResourceMetadata>): ResourceMetadata {
+    return new ResourceMetadata(constructStatic('resource_metadata', json));
+  }
+
   copy(): ResourceMetadata {
     return new ResourceMetadata(structuredClone(this.json));
   }
@@ -575,6 +583,10 @@ export class ResourceMetadata extends JsonWrapper<StaticResourceMetadata> {
 
 /** A reference to a resource, as a resource-instance value holds one. */
 export class ResourceReference extends JsonWrapper<StaticResourceReference> {
+  static create(json: Partial<StaticResourceReference>): ResourceReference {
+    return new ResourceReference(constructStatic('resource_reference', json));
+  }
+
   copy(): ResourceReference {
     return new ResourceReference(structuredClone(this.json));
   }

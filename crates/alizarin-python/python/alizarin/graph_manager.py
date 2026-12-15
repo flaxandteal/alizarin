@@ -258,7 +258,13 @@ class WKRM:
     @classmethod
     def from_meta(cls, meta: StaticGraphMeta) -> WKRM:
         """Create WKRM from StaticGraphMeta."""
-        name = meta.name if isinstance(meta.name, str) else meta.name.get("en", "")
+        from .static_types import StaticTranslatableString
+
+        if isinstance(meta.name, str):
+            name = meta.name
+        else:
+            # English, else the lowest language code's, as core reads a name.
+            name = StaticTranslatableString(meta.name).get("en") if meta.name else ""
         return cls(
             graphid=meta.graphid,
             name=name,

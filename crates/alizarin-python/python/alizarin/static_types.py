@@ -11,7 +11,7 @@ import json
 from typing import Any, Dict, List, Optional, Type, TypeVar, Union
 from dataclasses import dataclass, field
 
-from .alizarin import canonical_static, construct_static
+from .alizarin import canonical_static, construct_static, get_current_language
 
 
 # =============================================================================
@@ -29,22 +29,42 @@ class StaticTranslatableString:
     """
     _value: Dict[str, str] = field(default_factory=dict)
 
-    def __init__(self, value: Union[str, Dict[str, str]] = "") -> None:
+    def __init__(self, value: Union[str, Dict[str, str], StaticTranslatableString] = "") -> None:
         if isinstance(value, str):
             self._value = {"en": value}
+        elif isinstance(value, StaticTranslatableString):
+            self._value = dict(value._value)
         elif isinstance(value, dict):
             self._value = value
         else:
             self._value = {"en": str(value)}
 
     def __str__(self) -> str:
-        return self._value.get("en", "") or next(iter(self._value.values()), "")
+        return self.get()
 
     def __getitem__(self, key: str) -> str:
         return self._value.get(key, "")
 
-    def get(self, key: str, default: str = "") -> str:
-        return self._value.get(key, default)
+    def get(self, lang: Optional[str] = None) -> str:
+        """The text in `lang` (by default the current language), else
+        English's, else the lowest language code's, else empty: core's order,
+        as the TS wrapper's."""
+        lang = lang or get_current_language()
+        if lang in self._value:
+            return self._value[lang]
+        if "en" in self._value:
+            return self._value["en"]
+        return self._value[min(self._value)] if self._value else ""
+
+    def set(self, text: str, lang: Optional[str] = None) -> None:
+        """Set the text in `lang` (by default the current language), keeping
+        the other languages'."""
+        self._value[lang or get_current_language()] = text
+
+    @property
+    def languages(self) -> List[str]:
+        """The languages this has text in."""
+        return list(self._value)
 
     def to_json(self) -> Dict[str, str]:
         return self._value
@@ -240,6 +260,11 @@ class StaticConstraint:
             "nodes": self.nodes,
         }
 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> StaticConstraint:
+        """From Arches' JSON, as core reads it."""
+        return cls(**canonical_static("constraint", data))
+
 
 @dataclass
 class StaticCard:
@@ -412,35 +437,60 @@ class StaticGraphMeta:
     Matches TypeScript/Rust StaticGraphMeta.
     """
     graphid: str
-    name: Union[str, Dict[str, str]]
+    name: Optional[Union[str, Dict[str, str], StaticTranslatableString]]
     slug: Optional[str] = None
     iconclass: Optional[str] = None
-    isresource: bool = True
+    isresource: Optional[bool] = True
     relatable_resource_model_ids: List[str] = field(default_factory=list)
-    ontology_id: Optional[str] = None
+    # One id is written as a string, several as a list, as core writes them.
+    ontology_id: Optional[Union[str, List[str]]] = None
+    author: Optional[str] = None
+    # How many of each the graph has.
+    cards: Optional[int] = None
+    cards_x_nodes_x_widgets: Optional[int] = None
+    edges: Optional[int] = None
+    nodegroups: Optional[int] = None
+    nodes: Optional[int] = None
+    color: Optional[str] = None
+    description: Optional[Union[str, Dict[str, str], StaticTranslatableString]] = None
+    is_editable: Optional[bool] = None
+    jsonldcontext: Optional[Any] = None
+    publication: Optional[Dict[str, Optional[str]]] = None
+    resource_2_resource_constraints: Optional[List[Any]] = None
+    root: Optional[StaticNode] = None
+    subtitle: Optional[Union[str, Dict[str, str], StaticTranslatableString]] = None
+    version: Optional[str] = None
+    # Arches' other graph fields, kept as they came (core's `extra_fields`).
+    extra: Dict[str, Any] = field(default_factory=dict)
+
+    _FIELDS = (
+        "graphid", "name", "slug", "iconclass", "isresource", "relatable_resource_model_ids",
+        "ontology_id", "author", "cards", "cards_x_nodes_x_widgets", "edges", "nodegroups", "nodes",
+        "color", "description", "is_editable", "jsonldcontext", "publication",
+        "resource_2_resource_constraints", "root", "subtitle", "version",
+    )
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
-            "graphid": self.graphid,
-            "name": self.name,
-            "slug": self.slug,
-            "iconclass": self.iconclass,
-            "isresource": self.isresource,
-            "relatable_resource_model_ids": self.relatable_resource_model_ids,
-            "ontology_id": self.ontology_id,
-        }
+        """Core's JSON for this meta: every field, Arches' others beside them."""
+        raw: Dict[str, Any] = {**self.extra}
+        for name in self._FIELDS:
+            value = getattr(self, name)
+            if isinstance(value, StaticTranslatableString):
+                value = value.to_json()
+            elif isinstance(value, StaticNode):
+                value = value.to_dict()
+            raw[name] = value
+        return canonical_static("graph_meta", raw)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StaticGraphMeta:
-        return cls(
-            graphid=data["graphid"],
-            name=data.get("name", ""),
-            slug=data.get("slug"),
-            iconclass=data.get("iconclass"),
-            isresource=data.get("isresource", True),
-            relatable_resource_model_ids=data.get("relatable_resource_model_ids", []),
-            ontology_id=data.get("ontology_id"),
-        )
+        """From Arches' JSON (a graph list's entry, or a graph), as core reads
+        it: a graph's lists read as their counts."""
+        data = canonical_static("graph_meta", data)
+        known = {name: data[name] for name in cls._FIELDS if name in data}
+        if known.get("root") is not None:
+            known["root"] = StaticNode.from_dict(known["root"])
+        return cls(**known, extra={k: v for k, v in data.items() if k not in cls._FIELDS})
 
 
 # =============================================================================
@@ -603,7 +653,10 @@ class StaticGraph:
 
     @property
     def meta(self) -> StaticGraphMeta:
-        """Get graph metadata as StaticGraphMeta."""
+        """The graph's metadata, as core reads a graph as a StaticGraphMeta:
+        counts for its lists, its other fields kept. Built from the graph's
+        fields, without a trip through core."""
+        known = set(StaticGraphMeta._FIELDS)
         return StaticGraphMeta(
             graphid=self.graphid,
             name=self.name,
@@ -612,6 +665,31 @@ class StaticGraph:
             isresource=self.isresource,
             relatable_resource_model_ids=self.relatable_resource_model_ids,
             ontology_id=self.ontology_id,
+            author=self.author,
+            cards=None if self.cards is None else len(self.cards),
+            cards_x_nodes_x_widgets=(
+                None if self.cards_x_nodes_x_widgets is None else len(self.cards_x_nodes_x_widgets)
+            ),
+            edges=len(self.edges),
+            nodegroups=len(self.nodegroups),
+            nodes=len(self.nodes),
+            color=self.color,
+            description=self.description,
+            is_editable=self.is_editable,
+            jsonldcontext=self.jsonldcontext,
+            publication=self.publication.as_raw() if self.publication else None,
+            resource_2_resource_constraints=self.resource_2_resource_constraints,
+            root=self.root,
+            subtitle=self.subtitle,
+            version=self.version,
+            extra={
+                **{k: v for k, v in self.extra.items() if k not in known},
+                "config": self.config,
+                "deploymentdate": self.deploymentdate,
+                "deploymentfile": self.deploymentfile,
+                "functions_x_graphs": [f.to_dict() for f in self.functions_x_graphs],
+                "template_id": self.template_id,
+            },
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -765,22 +843,32 @@ class StaticResourceDescriptors:
     point: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        data: Dict[str, Any] = {
+        """Core's JSON: each descriptor left out when unset, as core does."""
+        data = {
             "name": self.name,
             "description": self.description,
             "map_popup": self.map_popup,
+            "slug": self.slug,
+            "point": self.point,
         }
-        # Left out when unset, as core leaves them out.
-        if self.slug is not None:
-            data["slug"] = self.slug
-        if self.point is not None:
-            data["point"] = self.point
-        return data
+        return {key: value for key, value in data.items() if value is not None}
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StaticResourceDescriptors:
         """Flat, or Arches' per-language form ({"en": {...}}), read by core."""
         return cls(**canonical_static("resource_descriptors", data))
+
+    @classmethod
+    def empty(cls) -> StaticResourceDescriptors:
+        """No descriptors."""
+        return cls()
+
+    def is_empty(self) -> bool:
+        """Whether every descriptor is absent, as core reads it (an empty
+        string is a descriptor)."""
+        return all(
+            value is None for value in (self.name, self.map_popup, self.description, self.slug, self.point)
+        )
 
 
 @dataclass
@@ -806,8 +894,10 @@ class StaticResourceMetadata:
     lifecycle_state_conflict: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
-            "descriptors": self.descriptors.to_dict() if self.descriptors else None,
+        """Core's JSON for this metadata (fields core leaves out when empty are
+        left out)."""
+        return canonical_static("resource_metadata", {
+            "descriptors": self.descriptors.to_dict() if self.descriptors else {},
             "graph_id": self.graph_id,
             "name": self.name,
             "resourceinstanceid": self.resourceinstanceid,
@@ -819,7 +909,7 @@ class StaticResourceMetadata:
             "lastmodified": self.lastmodified,
             "resource_instance_lifecycle_state_id": self.resource_instance_lifecycle_state_id,
             "lifecycle_state_conflict": list(self.lifecycle_state_conflict),
-        }
+        })
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StaticResourceMetadata:
@@ -853,16 +943,49 @@ class StaticResourceSummary:
     """
     resourceinstanceid: str
     graph_id: str
-    displayname: Optional[str] = None
-    displaydescription: Optional[str] = None
+    name: str = ""
+    descriptors: Optional[StaticResourceDescriptors] = None
+    metadata: Dict[str, str] = field(default_factory=dict)
+    createdtime: Optional[str] = None
+    lastmodified: Optional[str] = None
+    publication_id: Optional[str] = None
+    principaluser_id: Optional[int] = None
+    legacyid: Optional[str] = None
+    graph_publication_id: Optional[str] = None
+    # Stored lifecycle state; None means the lifecycle's initial state.
+    resource_instance_lifecycle_state_id: Optional[str] = None
+    # Distinct states composed layers disagreed on; non-empty means Conflict.
+    lifecycle_state_conflict: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        """Core's JSON for this summary (fields core leaves out when empty are
+        left out)."""
+        return canonical_static("resource_summary", {
             "resourceinstanceid": self.resourceinstanceid,
             "graph_id": self.graph_id,
-            "displayname": self.displayname,
-            "displaydescription": self.displaydescription,
-        }
+            "name": self.name,
+            "descriptors": self.descriptors.to_dict() if self.descriptors else None,
+            "metadata": self.metadata,
+            "createdtime": self.createdtime,
+            "lastmodified": self.lastmodified,
+            "publication_id": self.publication_id,
+            "principaluser_id": self.principaluser_id,
+            "legacyid": self.legacyid,
+            "graph_publication_id": self.graph_publication_id,
+            "resource_instance_lifecycle_state_id": self.resource_instance_lifecycle_state_id,
+            "lifecycle_state_conflict": list(self.lifecycle_state_conflict),
+        })
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> StaticResourceSummary:
+        """From core's JSON for a summary (as `summaries_from_business_data_json`
+        and a registry's `get_summary` give it), as core reads it."""
+        data = canonical_static("resource_summary", data)
+        descriptors = data.pop("descriptors", None)
+        return cls(
+            **data,
+            descriptors=StaticResourceDescriptors.from_dict(descriptors) if descriptors is not None else None,
+        )
 
 
 @dataclass

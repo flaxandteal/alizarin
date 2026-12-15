@@ -5,7 +5,8 @@
 use crate::graph::{
     StaticCard, StaticCardsXNodesXWidgets, StaticConstraint, StaticEdge, StaticFunctionsXGraphs,
     StaticGraph, StaticGraphMeta, StaticNode, StaticNodegroup, StaticPublication, StaticResource,
-    StaticResourceDescriptors, StaticResourceSummary, StaticTile,
+    StaticResourceDescriptors, StaticResourceMetadata, StaticResourceReference,
+    StaticResourceSummary, StaticTile,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -33,6 +34,9 @@ pub fn canonical_static(kind: &str, json: Value) -> Result<Value, String> {
         "tile" => via::<StaticTile>(json),
         "resource" => via::<StaticResource>(json),
         "resource_descriptors" => via::<StaticResourceDescriptors>(json),
+        "resource_summary" => via::<StaticResourceSummary>(json),
+        "resource_metadata" => via::<StaticResourceMetadata>(json),
+        "resource_reference" => via::<StaticResourceReference>(json),
         "graph" => via::<StaticGraph>(json),
         other => Err(format!("unknown static type: {other}")),
     }

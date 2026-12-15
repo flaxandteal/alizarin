@@ -140,15 +140,13 @@ Each phase lands green on all three backends, with its CHANGELOG entries.
 3. The ORM (`graphManager`, view models, `semantic`, renderers, CSV loader,
    client, static store) and the extension JS packages moved onto the wrappers;
    tests ported; G-2's files off `NAPI_EXCLUDED`.
-4. Python: handle names. The ORM manifest pairs each wrapper with its
-   dataclass (by the word table, `js/static/fields.json`), which found
-   `static_types.py` behind the Rust structs: `StaticGraphMeta` and
-   `StaticResourceSummary` lack most of core's fields, and
-   `StaticPublication` / `StaticResourceSummary` carry fields core doesn't
-   have (each a `gap:` in `tests/orm-parity.json`). Also to align, which the
-   manifest can't see as it pairs names: `StaticTranslatableString.__str__`
-   takes English first and `get` has no fallback, where the wrapper (and
-   core's `get`) takes the language, then English, then the lowest code.
+4. Python: handle names. The dataclasses are aligned already: the ORM
+   manifest pairs each wrapper with its dataclass by the word table
+   (`js/static/fields.json`), which found `StaticGraphMeta` and
+   `StaticResourceSummary` behind the Rust structs; they now hold core's
+   fields, read and write core's JSON (golden `graph_meta`,
+   `resource.summary`, `resource.summary.metadata` on every backend), and
+   `StaticTranslatableString` takes core's language order.
 5. Manifests (`binding-parity.json` class names and reasons, the
    `ecosystem: core's JSON as plain objects` entries), the support matrix,
    measurements as above.

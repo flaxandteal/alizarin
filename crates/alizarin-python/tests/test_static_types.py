@@ -7,6 +7,8 @@ Tests creation, serialization, and deserialization of static types.
 
 import pytest
 import json
+
+import alizarin
 from alizarin.static_types import (
     StaticTranslatableString,
     StaticNode,
@@ -42,10 +44,25 @@ class TestStaticTranslatableString:
         assert ts["en"] == "Hello"
         assert ts["es"] == "Hola"
 
-    def test_get_with_default(self):
-        """Should return default for missing language."""
-        ts = StaticTranslatableString("Hello")
-        assert ts.get("fr", "default") == "default"
+    def test_get_falls_back_as_core_does(self):
+        """A missing language falls back to English, else the lowest
+        language code's text, else empty: core's order."""
+        assert StaticTranslatableString({"ga": "Dia duit", "en": "Hello"}).get("fr") == "Hello"
+        assert StaticTranslatableString({"ga": "Dia duit", "de": "Hallo"}).get("fr") == "Hallo"
+        assert StaticTranslatableString({}).get("fr") == ""
+
+    def test_str_is_the_current_language(self):
+        """str() is the current language's text, not English's first."""
+        previous = alizarin.get_current_language()
+        try:
+            alizarin.set_current_language("ga")
+            ts = StaticTranslatableString({"en": "Hello", "ga": "Dia duit"})
+            assert str(ts) == "Dia duit"
+            ts.set("Dia daoibh")
+            assert ts.to_json() == {"en": "Hello", "ga": "Dia daoibh"}
+            assert ts.languages == ["en", "ga"]
+        finally:
+            alizarin.set_current_language(previous)
 
     def test_to_json(self):
         """Should serialize to JSON."""

@@ -448,10 +448,7 @@
         },
         {
           "ts": "create",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticConstraint has no from_dict"
-          }
+          "python": "from_dict"
         },
         {
           "ts": "nodes",
@@ -814,31 +811,19 @@
       "members": [
         {
           "ts": "author",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "author"
         },
         {
           "ts": "cards",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "cards"
         },
         {
           "ts": "cardsXNodesXWidgets",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "cards_x_nodes_x_widgets"
         },
         {
           "ts": "color",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "color"
         },
         {
           "ts": "create",
@@ -846,24 +831,15 @@
         },
         {
           "ts": "description",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "description"
         },
         {
           "ts": "edges",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "edges"
         },
         {
           "ts": "extra",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta drops Arches' other graph fields"
-          }
+          "python": "extra"
         },
         {
           "ts": "graphId",
@@ -875,10 +851,7 @@
         },
         {
           "ts": "isEditable",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "is_editable"
         },
         {
           "ts": "isResource",
@@ -886,10 +859,7 @@
         },
         {
           "ts": "jsonLdContext",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "jsonldcontext"
         },
         {
           "ts": "name",
@@ -897,17 +867,11 @@
         },
         {
           "ts": "nodegroups",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "nodegroups"
         },
         {
           "ts": "nodes",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "nodes"
         },
         {
           "ts": "ontologyId",
@@ -915,10 +879,7 @@
         },
         {
           "ts": "publication",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "publication"
         },
         {
           "ts": "relatableResourceModelIds",
@@ -926,17 +887,11 @@
         },
         {
           "ts": "resource2ResourceConstraints",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "resource_2_resource_constraints"
         },
         {
           "ts": "root",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "root"
         },
         {
           "ts": "slug",
@@ -944,17 +899,11 @@
         },
         {
           "ts": "subtitle",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "subtitle"
         },
         {
           "ts": "version",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "version"
         },
         {
           "ts": null,
@@ -1588,14 +1537,14 @@
           "ts": null,
           "python": "as_raw",
           "why": {
-            "ts": "gap: not a field of core's publication, only Python's dataclass"
+            "ts": "ecosystem: TS's toJSON is the raw JSON (it wraps it)"
           }
         },
         {
           "ts": null,
           "python": "extra",
           "why": {
-            "ts": "gap: not a field of core's publication, only Python's dataclass"
+            "ts": "ecosystem: a graph keeps its publication as raw JSON; Python keeps its other keys to write back, TS's wrapper writes through the JSON itself"
           }
         },
         {
@@ -1715,17 +1664,11 @@
         },
         {
           "ts": "empty",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceDescriptors() is empty, but has no named builder"
-          }
+          "python": "empty"
         },
         {
           "ts": "isEmpty",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceDescriptors has no is_empty"
-          }
+          "python": "is_empty"
         },
         {
           "ts": "mapPopup",
@@ -2126,6 +2069,10 @@
           }
         },
         {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
           "ts": "createdTime",
           "python": "createdtime"
         },
@@ -2172,13 +2119,6 @@
         {
           "ts": "resourceInstanceLifecycleStateId",
           "python": "resource_instance_lifecycle_state_id"
-        },
-        {
-          "ts": null,
-          "python": "from_dict",
-          "why": {
-            "ts": "gap: core's construct_static has no resource_metadata or resource_reference kind, for a TS create"
-          }
         },
         {
           "ts": null,
@@ -2429,6 +2369,10 @@
           }
         },
         {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
           "ts": "graphId",
           "python": "graphId"
         },
@@ -2454,13 +2398,6 @@
         },
         {
           "ts": null,
-          "python": "from_dict",
-          "why": {
-            "ts": "gap: core's construct_static has no resource_metadata or resource_reference kind, for a TS create"
-          }
-        },
-        {
-          "ts": null,
           "python": "to_dict",
           "why": {
             "ts": "ecosystem: TS's is toJSON, on the wrappers' base class JsonWrapper"
@@ -2480,18 +2417,16 @@
           }
         },
         {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
           "ts": "createdTime",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "createdtime"
         },
         {
           "ts": "descriptors",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "descriptors"
         },
         {
           "ts": "fromBusinessData",
@@ -2506,59 +2441,35 @@
         },
         {
           "ts": "graphPublicationId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "graph_publication_id"
         },
         {
           "ts": "lastModified",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "lastmodified"
         },
         {
           "ts": "legacyId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "legacyid"
         },
         {
           "ts": "lifecycleStateConflict",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "lifecycle_state_conflict"
         },
         {
           "ts": "metadata",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "metadata"
         },
         {
           "ts": "name",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "name"
         },
         {
           "ts": "principalUserId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "principaluser_id"
         },
         {
           "ts": "publicationId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
+          "python": "publication_id"
         },
         {
           "ts": "resourceInstanceId",
@@ -2566,24 +2477,7 @@
         },
         {
           "ts": "resourceInstanceLifecycleStateId",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py is behind the Rust struct)"
-          }
-        },
-        {
-          "ts": null,
-          "python": "displaydescription",
-          "why": {
-            "ts": "gap: not a field of core's summary, only Python's dataclass"
-          }
-        },
-        {
-          "ts": null,
-          "python": "displayname",
-          "why": {
-            "ts": "gap: not a field of core's summary, only Python's dataclass"
-          }
+          "python": "resource_instance_lifecycle_state_id"
         },
         {
           "ts": null,
@@ -3059,17 +2953,11 @@
         },
         {
           "ts": "languages",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticTranslatableString has no languages"
-          }
+          "python": "languages"
         },
         {
           "ts": "set",
-          "python": null,
-          "why": {
-            "python": "gap: Python's StaticTranslatableString has no set"
-          }
+          "python": "set"
         },
         {
           "ts": "toString",

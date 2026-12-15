@@ -26,6 +26,30 @@ entries is tracked in `PARITY-RESEARCH.md`.
   fields (`node.nodeId`, `node.isTopNode`, `card.helpText`), the same on WASM
   and NAPI; `toJSON()` is core's JSON. `TranslatableString`'s text is the
   current language's, else English's, else the lowest language code's.
+- Core's `canonical_static` / `construct_static` read `resource_summary`,
+  `resource_metadata` and `resource_reference`, so the summary, metadata and
+  reference wrappers have `create` too.
+- Python's `StaticGraphMeta` holds every field core's does (`author`,
+  `description`, `subtitle`, `version`, `root`, the counts `nodes`, `edges`,
+  `nodegroups`, `cards`, ..., and Arches' other fields in `extra`);
+  `from_dict` is core's reading and `to_dict` core's JSON. A graph's `meta`
+  fills them. `StaticConstraint.from_dict`, `StaticResourceDescriptors.empty()`
+  / `is_empty()`, and `StaticTranslatableString.set()` / `languages`, as the
+  TS wrappers'.
+
+### Changed
+- **Breaking (Python):** `StaticResourceSummary` holds core's summary fields
+  (`name`, `descriptors`, `metadata`, the timestamps and lifecycle state), with
+  `from_dict` / `to_dict` over core's JSON; `displayname` and
+  `displaydescription`, which core never had, are gone: use `name` and
+  `descriptors.description`.
+- **Breaking (Python):** `StaticTranslatableString`'s `str()` and `get()` take
+  the current language's text, else English's, else the lowest language
+  code's, as core does (before: English first, and `get(key, default)` with
+  no fallback). `get(lang)` takes a language and no default.
+- Python's `StaticResourceDescriptors.to_dict()` and
+  `StaticResourceMetadata.to_dict()` leave out fields core leaves out when
+  empty, rather than writing `null`: core's JSON.
 
 ## 2.0.0-alpha.157
 

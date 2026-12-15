@@ -21,8 +21,8 @@ use alizarin_core::realign::{
 };
 use alizarin_core::{
     added_node_id, batch_tiles_to_trees_from_json, cards_to_tree_from_json, grafted_id,
-    tiles_to_tree_from_json, GraftedItem, GraphWrapper, NodeDefinition, StaticPublication,
-    StaticResource, StaticTile, StaticTranslatableString,
+    tiles_to_tree_from_json, GraftedItem, GraphWrapper, NodeDefinition, StaticGraphMeta,
+    StaticPublication, StaticResource, StaticTile, StaticTranslatableString,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -65,6 +65,11 @@ fn outputs() -> BTreeMap<String, String> {
         .graph
         .remove(0);
     put("graph".into(), canonical(&graph));
+    // The graph read as its metadata: counts for its lists, Arches' other
+    // fields kept as they came.
+    let graph_value: serde_json::Value = serde_json::from_str(&graph_json).unwrap();
+    let meta: StaticGraphMeta = serde_json::from_value(graph_value["graph"][0].clone()).unwrap();
+    put("graph_meta".into(), canonical(&meta));
     put("graph.name".into(), canonical(&graph.name));
     put("graph.root".into(), canonical(&graph.root));
     for node in &graph.nodes {

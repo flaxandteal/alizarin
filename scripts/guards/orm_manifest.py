@@ -197,21 +197,9 @@ REASONS = [
     ("op:Node.compare", {"python": "ecosystem: Python's is the free function compare_nodes, over core's"}),
     ("op:ResourceSummary.fromBusinessData", {"python": "ecosystem: Python's is the free function "
                                                        "summaries_from_business_data_json, over core's"}),
-    ("op:Constraint.create", {"python": "gap: Python's StaticConstraint has no from_dict"}),
-    ("op:Resource[MR]e*.from_dict", {"ts": "gap: core's construct_static has no resource_metadata or "
-                                           "resource_reference kind, for a TS create"}),
-    ("op:ResourceDescriptors.empty", {"python": "gap: Python's StaticResourceDescriptors() is empty, but has "
-                                                "no named builder"}),
-    ("op:ResourceDescriptors.isEmpty", {"python": "gap: Python's StaticResourceDescriptors has no is_empty"}),
-    ("op:TranslatableString.languages", {"python": "gap: Python's StaticTranslatableString has no languages"}),
-    ("op:TranslatableString.set", {"python": "gap: Python's StaticTranslatableString has no set"}),
-    ("op:GraphMeta.extra", {"python": "gap: Python's StaticGraphMeta drops Arches' other graph fields"}),
-    ("op:GraphMeta.*", {"python": "gap: Python's StaticGraphMeta lacks core's field (static_types.py is behind "
-                                  "the Rust struct)"}),
-    ("op:ResourceSummary.*", {"python": "gap: Python's StaticResourceSummary lacks core's field (static_types.py "
-                                        "is behind the Rust struct)",
-                              "ts": "gap: not a field of core's summary, only Python's dataclass"}),
-    ("op:Publication.*", {"ts": "gap: not a field of core's publication, only Python's dataclass"}),
+    ("op:Publication.extra", {"ts": "ecosystem: a graph keeps its publication as raw JSON; Python keeps its other "
+                                    "keys to write back, TS's wrapper writes through the JSON itself"}),
+    ("op:Publication.as_raw", {"ts": "ecosystem: TS's toJSON is the raw JSON (it wraps it)"}),
 ]
 
 

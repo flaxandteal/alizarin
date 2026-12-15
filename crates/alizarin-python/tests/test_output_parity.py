@@ -18,8 +18,11 @@ import pytest
 import alizarin
 from alizarin.static_types import (
     StaticGraph,
+    StaticGraphMeta,
     StaticPublication,
     StaticResource,
+    StaticResourceMetadata,
+    StaticResourceSummary,
     StaticTile,
 )
 
@@ -109,6 +112,20 @@ def routes():
         registry = alizarin.ResourceRegistry()
         registry.merge_from_resources(json.dumps([RESOURCE]))
         return registry.get_summary(RESOURCE["resourceinstance"]["resourceinstanceid"])
+
+    # The dataclasses read core's JSON and write it back unchanged.
+    out.append(("StaticGraphMeta", "graph_meta", lambda: StaticGraphMeta.from_dict(GRAPH).to_dict()))
+    out.append(("StaticGraph.meta", "graph_meta", lambda: graph.meta.to_dict()))
+    out.append(
+        ("StaticResourceSummary", "resource.summary", lambda: StaticResourceSummary.from_dict(summary()).to_dict())
+    )
+    out.append(
+        (
+            "StaticResourceMetadata",
+            "resource.summary.metadata",
+            lambda: StaticResourceMetadata.from_dict(alizarin.summary_to_metadata(summary())).to_dict(),
+        )
+    )
 
     alizarin.register_graph(json.dumps(GRAPH))
     resource_text = json.dumps(RESOURCE)
