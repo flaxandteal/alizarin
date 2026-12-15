@@ -40,8 +40,12 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      # Pinned, and first on PATH: the cached ~/.cargo/bin can hold an older
+      # wasm-pack, which passes --release with --profile (release-wasm).
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: |
+          curl -sSfL https://github.com/rustwasm/wasm-pack/releases/download/v0.15.1/wasm-pack-v0.15.1-x86_64-unknown-linux-musl.tar.gz | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-pack-v0.15.1-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
 
       - name: Install binaryen (wasm-opt)
         run: |
