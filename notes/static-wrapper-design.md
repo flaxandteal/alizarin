@@ -1,7 +1,25 @@
 # Static types: data, handles and wrappers
 
-Status: proposed (15 Dec 2026). For review before any code moves. Names marked
-*placeholder* are open.
+Status: accepted (15 Dec 2026), to land before 2.0 stable rather than as a
+3.0. Decided:
+
+- Handles are `GraphHandle`, `ResourceHandle`, `TileHandle`,
+  `RegistryHandle` (on every binding; they replace WASM's `StaticGraph` /
+  `StaticResource` / `StaticTile` / `StaticResourceRegistry` classes and
+  NAPI's `NapiStatic*`).
+- Wrappers are camelCase only: no snake_case aliases. The names come from a
+  word table, not mechanical case conversion, so Arches' `graph_id` and
+  `graphid` both read `graphId` (`nodeId`, `tileId`, `nodegroupId`,
+  `resourceInstanceId`, ...), as the tile handles' getters already do.
+  `toJSON` is still core's snake_case JSON, byte for byte.
+- Python's dataclasses are its public types (snake_case is Python's
+  convention); its handles take the same names as JS's. The ORM manifest pairs
+  `Node` with `StaticNode`.
+- The `Static*` classes are removed now: the names survive only as the TS
+  interfaces of core's JSON. Breaking; every rename is in the CHANGELOG.
+
+The sections below are the proposal as reviewed; *placeholder* names in them
+are settled by the list above.
 
 ## The problem
 
@@ -108,13 +126,24 @@ cached per handle if the numbers say so.
 
 ## Order
 
-1. Wrappers for the JSON types, with interfaces; `js/static-types` exports
-   them; the proxies go. Ports G-2's five test files and removes them from
-   `NAPI_EXCLUDED`.
-2. Handle wrappers (`Graph`, `Resource`, `Tile`), the ORM moved onto them.
-3. Python, as decided above; ORM manifest.
-4. CHANGELOG, `notes/backend-support-matrix.md`, `binding-parity.json`
-   reasons (the `ecosystem: core's JSON as plain objects` entries change).
+Each phase lands green on all three backends, with its CHANGELOG entries.
+
+0. The word table and the wrapper base (a JSON-backed wrapper: camelCase
+   getters and setters over the JSON object it holds, `toJSON` returning it),
+   with tests that every core field of every type has exactly one wrapper name.
+1. Wrappers for the JSON types, over `Static*` interfaces; `js/static-types`
+   exports them; the proxies go. `TranslatableString` keeps its string-like
+   behaviour (`toString` in the current language).
+2. Handles renamed on WASM and NAPI (`GraphHandle`, ...), and their wrappers
+   (`Graph`, `Resource`, `Tile`, `ResourceRegistry`); `graph.nodes` gives
+   `Node`s, `resource.tiles` `Tile`s.
+3. The ORM (`graphManager`, view models, `semantic`, renderers, CSV loader,
+   client, static store) and the extension JS packages moved onto the wrappers;
+   tests ported; G-2's files off `NAPI_EXCLUDED`.
+4. Python: handle names; ORM manifest pairs; `static_types.py` unchanged.
+5. Manifests (`binding-parity.json` class names and reasons, the
+   `ecosystem: core's JSON as plain objects` entries), the support matrix,
+   measurements as above.
 
 Already done on the way: resource summaries from business data are read by
 core (`summaries_from_business_data_json`, 6ebf293), so the `Summary`
