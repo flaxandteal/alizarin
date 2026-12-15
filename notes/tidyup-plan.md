@@ -138,10 +138,13 @@ Decided 1 Dec 2026:
 
 ## 5. Tests and guards
 
-- [ ] D-2 (assert presence first), D-5 (geo Python tests), G-2 (7 test files
-      the NAPI config excludes), G-3 (geo validation and folding).
-- [ ] C-5: tsc and mypy in CI against baselines; with C-2 (`.pyi` stubs),
-      C-3/C-4 (duplicate TS interfaces), C-6.
+- [ ] D-2 (assert presence first; done), D-5 (geo Python tests), G-2 (7 test
+      files the NAPI config excludes), G-3 (geo validation and folding).
+      G-2 found that 9 static classes crash on NAPI and the rest are plain
+      data without the WASM classes' methods: waits on
+      `notes/static-wrapper-design.md` (data, handles and wrappers).
+- [ ] C-5: tsc and mypy in CI against baselines (done); with C-2 (`.pyi`
+      stubs), C-3/C-4 (duplicate TS interfaces), C-6.
 - [ ] B-6: more real fixtures. Done: arches-her's graphs (Monument kept),
       resources made against Monument, three fixes; checked in place against
       a client's real Arches export (not in the repo): B-14 and the outer

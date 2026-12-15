@@ -1,0 +1,121 @@
+# Static types: data, handles and wrappers
+
+Status: proposed (15 Dec 2026). For review before any code moves. Names marked
+*placeholder* are open.
+
+## The problem
+
+`js/static-types` exports each static type as a WASM class, and on NAPI swaps
+it underneath:
+
+- Seven (`StaticNode`, `StaticGraph`, `StaticTile`, …) are `Proxy`s over the
+  WASM class: `new` goes to a factory that returns core's plain data on NAPI,
+  and class-level methods are the WASM class's, which fail there because WASM
+  isn't loaded.
+- Nine (`StaticTranslatableString`, `StaticConstraint`,
+  `StaticFunctionsXGraphs`, `StaticPublication`, `StaticResourceDescriptors`,
+  `StaticResourceSummary`, `StaticResourceMetadata`, `StaticResourceReference`,
+  `StaticResourceRegistry`) are the raw WASM classes, so any use on NAPI
+  crashes. Library code reaches two of them: `buildResourceDescriptors`
+  (`StaticResourceDescriptors.empty()`) and
+  `ArchesClientRemoteStatic.getResourceSummaries`
+  (`StaticResourceSummary.summariesFromBusinessDataJsonString`).
+- So on NAPI `instanceof` is false, the WASM getters and methods
+  (`mapPopup`, `getAuthor()`, `copy()`) are missing, and the types
+  (`typeof WasmClass`) describe something that isn't there.
+
+Found porting the five test files `vitest.napi.config.js` excludes (G-2): 49
+of their 80 tests fail on NAPI. Patching more proxies fixes the crashes but
+keeps the mismatch, so G-2 waits on this.
+
+## Proposal: three layers
+
+1. **`Static*`: core's JSON, as types only.** A TS `interface` per type, the
+   shape core serialises (snake_case, absent values `null`). There is no
+   runtime class: `constructStatic` (each binding) already fills defaults and
+   checks input, and an interface gives the typing for nothing. Consumers don't
+   receive these directly.
+2. **Handles, `Proxy*` (*placeholder*; `GraphHandle` etc. may read better
+   beside JS's own `Proxy` and the ORM's pseudo values).** The native objects,
+   one class per backend, for the types too large or too hot to copy across
+   the boundary: graph, resource, tile (whose `data` writes through). These are
+   today's handle-backed `StaticGraph`/`StaticResource`/`StaticTile`
+   (`NapiStaticGraph`/`NapiStaticResource`/`NapiStaticTile` on NAPI). Raw
+   backend objects, no API promise.
+3. **Wrappers: the public API.** camelCase, stateless classes, each over
+   either core's plain JSON (small types) or a handle (large ones). All
+   backend-specific logic lives here, so consumer code never sees the backend.
+   Class-level operations are wrapper statics over a backend free function
+   (`Node.compare` → `compareNodes`, `Descriptors.empty()`,
+   `Summary.fromBusinessData(json)` → `summariesFromBusinessDataJson`).
+   `instanceof` works on both backends. Serialisation (`toJSON`) is the
+   underlying JSON or the handle's `toJSON`: core's, byte for byte, as now.
+
+Why plain JSON for the small types and handles only for the large: a handle
+costs a boundary crossing per field read (on NAPI each getter is a call), which
+is worse than one copy for a node or a card; copying a graph or a resource with
+its tiles is what made NAPI 2.7× slower before B-7.
+
+### The types
+
+| Wrapper (*placeholder*) | Over | Today |
+|---|---|---|
+| `Graph` | handle | `StaticGraph` (WASM class / `NapiStaticGraph`) |
+| `Resource` | handle | `StaticResource` / `NapiStaticResource` |
+| `Tile` | handle | `StaticTile` / `NapiStaticTile` |
+| `ResourceRegistry` | handle | `StaticResourceRegistry` / `NapiStaticResourceRegistry` |
+| `Node`, `Nodegroup`, `Edge`, `Card`, `CardsXNodesXWidgets`, `Constraint`, `FunctionsXGraphs`, `Publication`, `GraphMeta` | JSON | proxied class / plain data on NAPI |
+| `Descriptors`, `Summary`, `Metadata`, `Reference` | JSON | WASM class / crash on NAPI |
+| `TranslatableString` | JSON | WASM class (string-like) / hand-built object on NAPI |
+
+`StaticCollection`, `StaticConcept`, `StaticValue` and `StaticDomainValue` are
+already TS classes over core's JSON (no WASM): they become wrappers in place.
+
+The ORM's own classes (`ResourceModelWrapper`, `ResourceInstanceWrapper`,
+`ResourceInstanceViewModel`, the view models) already are wrappers of this
+kind; they move onto the new ones (`graph.nodes` gives `Node`s), and
+`ResourceInstanceWrapper.wasmWrapper` (it holds the NAPI wrapper too, C-3)
+gets a backend-neutral name.
+
+## Python
+
+Python's dataclasses in `static_types.py` are layer 1 already (core's JSON,
+read and written through `canonical_static`) and stay: dataclasses are how
+Python types data. They are handed out directly today, so for ORM parity
+Python gains the same wrappers over them (the ORM manifest,
+`tests/orm-parity.json`, pairs them), or the dataclasses are declared the
+wrappers there, with snake_case as Python's convention. To decide.
+
+## Compatibility
+
+Breaking for JS consumers that construct static types (`new StaticNode(...)`),
+test `instanceof StaticX`, or read snake_case fields off what the ORM returns
+(`graph.nodes[0].nodegroup_id`). Options, to decide:
+
+- the wrappers keep the snake_case field names as deprecated getters for one
+  release line, beside the camelCase ones;
+- `Static*` names stay exported as deprecated aliases of the wrappers.
+
+Every rename and removal goes in the CHANGELOG, as now.
+
+## Measurement
+
+Wrapping each element of a large list on every access isn't free. Before and
+after, on both backends: the B-7 parse benchmark, `graph.nodes` iteration over
+a large graph (arches-her Monument), ORM traversal (`notes/orm-traversal-performance.md`),
+and the Quartz export read in place. Wrappers over lists are made lazily and
+cached per handle if the numbers say so.
+
+## Order
+
+1. Wrappers for the JSON types, with interfaces; `js/static-types` exports
+   them; the proxies go. Ports G-2's five test files and removes them from
+   `NAPI_EXCLUDED`.
+2. Handle wrappers (`Graph`, `Resource`, `Tile`), the ORM moved onto them.
+3. Python, as decided above; ORM manifest.
+4. CHANGELOG, `notes/backend-support-matrix.md`, `binding-parity.json`
+   reasons (the `ecosystem: core's JSON as plain objects` entries change).
+
+Already done on the way: resource summaries from business data are read by
+core (`summaries_from_business_data_json`, 6ebf293), so the `Summary`
+wrapper's static is one call on every backend.
