@@ -126,6 +126,13 @@ def routes():
             lambda: StaticResourceMetadata.from_dict(alizarin.summary_to_metadata(summary())).to_dict(),
         )
     )
+    out.append(
+        (
+            "StaticResourceSummary.to_metadata",
+            "resource.summary.metadata",
+            lambda: StaticResourceSummary.from_dict(summary()).to_metadata().to_dict(),
+        )
+    )
 
     alizarin.register_graph(json.dumps(GRAPH))
     resource_text = json.dumps(RESOURCE)

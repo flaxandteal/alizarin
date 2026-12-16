@@ -11,7 +11,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, test } from 'vitest';
-import { getBackend } from '../../js/backend';
+import { getBackend, summaryToMetadata } from '../../js/backend';
 import { setCurrentLanguage, getCurrentLanguage } from '../../js/utils';
 import { WRAPPER_FIELD_NAMES } from '../../js/static/fields';
 import {
@@ -179,6 +179,15 @@ describe(`wrappers over core's JSON [${backend} backend]`, () => {
     expect(summaries[0].resourceInstanceId).toBe('r1');
     expect(summaries[0].name).toBe('<Unnamed>');
     expect(summaries[0].lifecycleStateConflict).toEqual([]);
+  });
+
+  test("a summary's metadata, by core", () => {
+    const summary = ResourceSummary.create({ resourceinstanceid: 'r1', graph_id: 'g1', name: 'One' });
+    const meta = summary.toMetadata();
+    expect(meta).toBeInstanceOf(ResourceMetadata);
+    expect(meta.toJSON()).toEqual(summaryToMetadata(summary.toJSON()));
+    expect(meta.resourceInstanceId).toBe('r1');
+    expect(meta.name).toBe('One');
   });
 
   test('empty descriptors, as core reads them', () => {

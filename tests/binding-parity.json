@@ -3773,20 +3773,6 @@
           ]
         },
         {
-          "wasm": "fromSummary",
-          "napi": null,
-          "python": null,
-          "why": {
-            "napi": "ecosystem: the free function staticResourceFromSummary, as Python's"
-          },
-          "params": [
-            [
-              "summary",
-              false
-            ]
-          ]
-        },
-        {
           "wasm": "metadata",
           "napi": "metadata",
           "python": null,
@@ -5938,12 +5924,9 @@
       ]
     },
     "static_resource_from_summary": {
-      "wasm": null,
+      "wasm": "staticResourceFromSummary",
       "napi": "staticResourceFromSummary",
       "python": "static_resource_from_summary",
-      "why": {
-        "wasm": "ecosystem: a static method on WASM's resource class, StaticResource.fromSummary"
-      },
       "params": [
         [
           "summary",
@@ -5993,12 +5976,9 @@
       ]
     },
     "summary_to_metadata": {
-      "wasm": null,
+      "wasm": "summaryToMetadata",
       "napi": "summaryToMetadata",
       "python": "summary_to_metadata",
-      "why": {
-        "wasm": "ecosystem: a method on WASM's summary class, StaticResourceSummary.toMetadata"
-      },
       "params": [
         [
           "summary",

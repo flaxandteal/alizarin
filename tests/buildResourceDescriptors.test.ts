@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildResourceDescriptors, DESCRIPTOR_FUNCTION_ID } from '../js/utils';
-import { StaticGraph, StaticNode, StaticResourceDescriptors, StaticFunctionsXGraphs } from '../js/static-types';
+import type { StaticGraph, StaticNode, StaticFunctionsXGraphs } from '../js/static-types';
+import { ResourceDescriptors } from '../js/static/wrappers';
 
 describe('buildResourceDescriptors', () => {
   let mockGraph: StaticGraph;
@@ -23,7 +24,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
 
-      expect(result).toBeInstanceOf(StaticResourceDescriptors);
+      expect(result).toBeInstanceOf(ResourceDescriptors);
       expect(result.name).toBeNull();
       expect(result.description).toBeNull();
     });
@@ -40,7 +41,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
 
-      expect(result).toBeInstanceOf(StaticResourceDescriptors);
+      expect(result).toBeInstanceOf(ResourceDescriptors);
       expect(result.name).toBeNull();
     });
 
@@ -58,7 +59,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
 
-      expect(result).toBeInstanceOf(StaticResourceDescriptors);
+      expect(result).toBeInstanceOf(ResourceDescriptors);
       expect(result.name).toBeNull();
     });
   });
@@ -402,7 +403,7 @@ describe('buildResourceDescriptors', () => {
 
       expect(result.name).toBe('Ancient Rome');
       expect(result.description).toBe('Description of Ancient Rome');
-      expect(result.map_popup).toBe('Location: Ancient Rome');
+      expect(result.mapPopup).toBe('Location: Ancient Rome');
     });
   });
 

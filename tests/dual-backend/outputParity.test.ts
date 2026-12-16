@@ -545,6 +545,11 @@ function routes(): [string, string, () => any][] {
       summaryToMetadata((globalThis as any).__parityRegistry.getSummary(RESOURCE_ID)),
     ))).toJSON(),
   ]);
+  out.push([
+    "ResourceSummary.toMetadata",
+    "resource.summary.metadata",
+    () => ResourceSummary.create(summaryJson()).toMetadata().toJSON(),
+  ]);
   out.push(["createStaticResource", "resource:constructed", () => createStaticResource(resourceFixture)]);
   out.push(["parseStaticResources", "business_data:resources", () => parseStaticResources(read("business-data.json"))]);
   out.push([

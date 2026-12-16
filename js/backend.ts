@@ -724,27 +724,32 @@ export function resourceTilesLoaded(resource: any): boolean {
 }
 
 /**
- * Metadata header for a registry summary (a WASM class, or a plain object on NAPI).
+ * The metadata header for a summary (core's JSON, a `ResourceSummary`, or
+ * anything with core's JSON as `toJSON()`), as core's JSON.
  */
 export function summaryToMetadata(summary: any): any {
+  const json = typeof summary?.toJSON === 'function' ? summary.toJSON() : summary;
   if (_backend === 'napi') {
     const napi = getNapiModule();
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    return napi.summaryToMetadata(summary);
+    return napi.summaryToMetadata(json);
   }
-  return summary.toMetadata();
+  return getWasmModule().summaryToMetadata(json);
 }
 
 /**
  * Lightweight resource with no tiles, from a registry summary.
  */
+/** A resource handle without tiles from a summary: core's JSON for one, a
+ *  `ResourceSummary`, or anything else with core's JSON as `toJSON()`. */
 export function createStaticResourceFromSummary(summary: any): any {
+  const json = typeof summary?.toJSON === 'function' ? summary.toJSON() : summary;
   if (_backend === 'napi') {
     const napi = getNapiModule();
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    return napi.staticResourceFromSummary(summary);
+    return napi.staticResourceFromSummary(json);
   }
-  return getWasmModule().ResourceHandle.fromSummary(summary);
+  return getWasmModule().staticResourceFromSummary(json);
 }
 
 export function createStaticNodegroup(data: any): any {

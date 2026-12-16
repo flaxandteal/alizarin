@@ -2079,11 +2079,6 @@ impl StaticResource {
         Ok(resources)
     }
 
-    #[wasm_bindgen(js_name = fromSummary)]
-    pub fn from_summary(summary: &StaticResourceSummary) -> StaticResource {
-        StaticResource(CoreStaticResource::from_summary(&summary.0))
-    }
-
     #[wasm_bindgen(getter = resourceinstance)]
     pub fn resourceinstance(&self) -> StaticResourceMetadata {
         StaticResourceMetadata(self.0.resourceinstance.clone())
@@ -2393,9 +2388,12 @@ impl StaticResourceRegistry {
         Ok(())
     }
 
-    /// Add a StaticResourceSummary to the registry
-    pub fn insert(&mut self, summary: &StaticResourceSummary) {
-        self.0.insert(summary.0.clone());
+    /// Add a resource summary, given as core's JSON for one, as on NAPI.
+    pub fn insert(&mut self, summary: JsValue) -> Result<(), JsValue> {
+        let summary: CoreStaticResourceSummary = crate::js_json::from_value(summary)
+            .map_err(|e| JsValue::from_str(&format!("Invalid summary: {e}")))?;
+        self.0.insert(summary);
+        Ok(())
     }
 
     /// Merge resources into the registry from a JSON string
@@ -2704,6 +2702,25 @@ pub fn construct_static(kind: &str, value: JsValue) -> Result<JsValue, JsValue> 
 /// The summaries of a business data file's resources, without reading their
 /// tiles, as core's JSON: core's `summaries_from_business_data_json`, as
 /// NAPI's and Python's.
+/// A lightweight resource (no tiles, `tiles_loaded: false`) from core's JSON
+/// for a summary, as core builds it: NAPI's and Python's
+/// `static_resource_from_summary`.
+#[wasm_bindgen(js_name = staticResourceFromSummary)]
+pub fn static_resource_from_summary(summary: JsValue) -> Result<StaticResource, JsValue> {
+    let summary: CoreStaticResourceSummary = crate::js_json::from_value(summary)
+        .map_err(|e| JsValue::from_str(&format!("Invalid summary: {e}")))?;
+    Ok(StaticResource(CoreStaticResource::from_summary(&summary)))
+}
+
+/// The metadata header for core's JSON for a summary, as core's JSON: NAPI's
+/// and Python's `summary_to_metadata`.
+#[wasm_bindgen(js_name = summaryToMetadata)]
+pub fn summary_to_metadata(summary: JsValue) -> Result<JsValue, JsValue> {
+    let summary: CoreStaticResourceSummary = crate::js_json::from_value(summary)
+        .map_err(|e| JsValue::from_str(&format!("Invalid summary: {e}")))?;
+    crate::js_json::to_value(&summary.to_metadata()).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
 #[wasm_bindgen(js_name = summariesFromBusinessDataJson)]
 pub fn summaries_from_business_data_json(json: &str) -> Result<JsValue, JsValue> {
     let summaries = alizarin_core::summaries_from_business_data_json(json)

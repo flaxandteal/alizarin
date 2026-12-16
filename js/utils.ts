@@ -1,7 +1,8 @@
 import { v5 as uuidv5 } from 'uuid';
 import { setCoreLanguage } from './backend';
 import { IStringKeyedObject, IViewModel, IInstanceWrapper } from "./interfaces";
-import type { StaticGraph, StaticNode, StaticResourceDescriptors, IStaticDescriptorConfig } from "./static-types";
+import type { StaticGraph, StaticNode, IStaticDescriptorConfig } from "./static-types";
+import type { ResourceDescriptors } from "./static/wrappers";
 
 // TODO: make this customizable.
 const DEFAULT_LANGUAGE = "en";
@@ -167,11 +168,13 @@ async function buildResourceDescriptors(
   graph: StaticGraph,
   nodes: Map<string, StaticNode>,
   wrapper: IInstanceWrapper<any>
-): Promise<StaticResourceDescriptors> {
-  // Import StaticResourceDescriptors here to avoid circular dependency
-  const { StaticResourceDescriptors } = await import("./static-types");
+): Promise<ResourceDescriptors> {
+  // Imported here: the wrappers import this module.
+  const { ResourceDescriptors } = await import("./static/wrappers");
 
-  const descriptors = StaticResourceDescriptors.empty();
+  const descriptors = ResourceDescriptors.empty();
+  // Core's JSON, keyed as the descriptor config is (`map_popup`, ...).
+  const fields = descriptors.toJSON() as Record<string, string>;
   let descriptorConfig: IStaticDescriptorConfig | undefined = undefined;
 
   // Find descriptor configuration in graph functions
@@ -284,7 +287,7 @@ async function buildResourceDescriptors(
     }
 
     // Assign to descriptor
-    descriptors[descriptor] = description;
+    fields[descriptor] = description;
   }
 
   return descriptors;

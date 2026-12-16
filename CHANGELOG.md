@@ -8,6 +8,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- `summaryToMetadata(json)` on WASM, as NAPI's and Python's; it and
+  `ResourceSummary.toMetadata()` / Python's `StaticResourceSummary.to_metadata()`
+  give core's metadata header for a summary (golden
+  `resource.summary.metadata` on every route).
 - The handles' wrappers, from `js/static/handles` (phase 2 of
   `notes/static-wrapper-design.md`): `Graph`, `Resource`, `Tile` and
   `ResourceRegistry`, camelCase and the same on WASM and NAPI.
@@ -66,6 +70,21 @@ entries is tracked in `PARITY-RESEARCH.md`.
   TS wrappers'.
 
 ### Changed
+- **Breaking (summaries and metadata, JS):** the ORM hands out the wrappers,
+  the same on WASM and NAPI (phase 3 of `notes/static-wrapper-design.md`).
+  - `StaticStore.getMeta` gives a `ResourceMetadata` and `loadAllSummaries`
+    `ResourceSummary`s: read `meta.resourceInstanceId`, `summary.graphId`
+    for `resourceinstanceid`, `graph_id`.
+  - An `ArchesClient`'s `getResourceSummaries` returns `ResourceSummary`s;
+    a custom client builds them with `ResourceSummary.create(json)` or
+    `ResourceSummary.fromBusinessData(text)`.
+  - `buildResourceDescriptors` gives a `ResourceDescriptors`
+    (`descriptors.mapPopup` for `map_popup`).
+- **Breaking (WASM handles):** `ResourceHandle.fromSummary` is gone; the free
+  function `staticResourceFromSummary(json)` takes core's JSON for a summary,
+  as NAPI's and Python's. `RegistryHandle.insert` takes core's JSON for a
+  summary, as NAPI's (a WASM summary still works: it is read through its
+  `toJSON`).
 - **Breaking (Python):** `StaticResourceSummary` holds core's summary fields
   (`name`, `descriptors`, `metadata`, the timestamps and lifecycle state), with
   `from_dict` / `to_dict` over core's JSON; `displayname` and

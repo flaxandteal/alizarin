@@ -2769,6 +2769,10 @@
           "python": "resource_instance_lifecycle_state_id"
         },
         {
+          "ts": "toMetadata",
+          "python": "to_metadata"
+        },
+        {
           "ts": null,
           "python": "to_dict",
           "why": {

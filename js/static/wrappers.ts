@@ -15,7 +15,7 @@
  * Field names come from ./fields; tests/dual-backend/staticWrappers.test.ts
  * checks every field core writes has its getter and setter here.
  */
-import { compareNodes, constructStatic, summariesFromBusinessDataJson } from '../backend';
+import { compareNodes, constructStatic, summariesFromBusinessDataJson, summaryToMetadata } from '../backend';
 import { getCurrentLanguage } from '../utils';
 import type {
   StaticCard,
@@ -500,6 +500,11 @@ export class ResourceSummary extends JsonWrapper<StaticResourceSummary> {
 
   copy(): ResourceSummary {
     return new ResourceSummary(structuredClone(this.json));
+  }
+
+  /** The resource's metadata header, as core makes it from a summary. */
+  toMetadata(): ResourceMetadata {
+    return new ResourceMetadata(summaryToMetadata(this.json));
   }
 
   get resourceInstanceId(): string { return this.json.resourceinstanceid; }

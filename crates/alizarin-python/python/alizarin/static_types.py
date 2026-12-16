@@ -11,7 +11,7 @@ import json
 from typing import Any, Dict, List, Optional, Type, TypeVar, Union
 from dataclasses import dataclass, field
 
-from .alizarin import canonical_static, construct_static, get_current_language
+from .alizarin import canonical_static, construct_static, get_current_language, summary_to_metadata
 
 
 # =============================================================================
@@ -1011,6 +1011,10 @@ class StaticResourceSummary:
             **data,
             descriptors=StaticResourceDescriptors.from_dict(descriptors) if descriptors is not None else None,
         )
+
+    def to_metadata(self) -> StaticResourceMetadata:
+        """The resource's metadata header, as core makes it from a summary."""
+        return StaticResourceMetadata.from_dict(summary_to_metadata(self.to_dict()))
 
 
 @dataclass

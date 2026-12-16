@@ -13,7 +13,6 @@ const NAPI_EXCLUDED = [
   // module, tested with the geo extension.
   "tests/deriveProvider.test.ts",
   // To port: they build WASM objects (pkg/ types) directly, not via backend.ts.
-  "tests/buildResourceDescriptors.test.ts",
   "tests/graphs.test.ts",
   "tests/resources.test.ts",
   "tests/static-types.test.ts",

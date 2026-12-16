@@ -12,6 +12,8 @@
  */
 import { test, describe, expect } from "vitest";
 import { ResourceModelWrapper, createWKRM } from '../../js/graphManager';
+import { ResourceMetadata, ResourceSummary } from '../../js/static/wrappers';
+import { ResourceRegistry } from '../../js/static/handles';
 import {
   getBackend,
   createResourceRegistry,
@@ -51,7 +53,7 @@ function remoteClient(): any {
     registry: null,
     getResources: async () => [source.getFull(RESOURCE_ID)],
     getResource: async () => source.getFull(RESOURCE_ID),
-    getResourceSummaries: async () => [source.getSummary(RESOURCE_ID)],
+    getResourceSummaries: async () => [new ResourceRegistry(source).getSummary(RESOURCE_ID)],
     getResourceTiles: async () => source.getFull(RESOURCE_ID).tiles,
   };
 }
@@ -119,8 +121,9 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
   describe("StaticStore from a loaded registry", () => {
     test("getMeta returns the resource metadata", async () => {
       const meta = await loadedStore().getMeta(RESOURCE_ID);
-      expect(meta?.resourceinstanceid).toBe(RESOURCE_ID);
-      expect(meta?.graph_id).toBe(GRAPH_ID);
+      expect(meta).toBeInstanceOf(ResourceMetadata);
+      expect(meta?.resourceInstanceId).toBe(RESOURCE_ID);
+      expect(meta?.graphId).toBe(GRAPH_ID);
       expect(meta?.name).toBe('Global Group');
     });
 
@@ -156,7 +159,8 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
     test("loadAllSummaries yields summaries for the graph", async () => {
       const summaries = await collect(loadedStore().loadAllSummaries(GRAPH_ID));
       expect(summaries).toHaveLength(1);
-      expect(summaries[0].resourceinstanceid).toBe(RESOURCE_ID);
+      expect(summaries[0]).toBeInstanceOf(ResourceSummary);
+      expect(summaries[0].resourceInstanceId).toBe(RESOURCE_ID);
       expect(summaries[0].name).toBe('Global Group');
     });
   });
@@ -193,6 +197,7 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
       const store = remoteStore();
       const summaries = await collect(store.loadAllSummaries(GRAPH_ID));
       expect(summaries).toHaveLength(1);
+      expect(summaries[0]).toBeInstanceOf(ResourceSummary);
       expect(store.contains(RESOURCE_ID)).toBe(true);
       expect(store.hasFull(RESOURCE_ID)).toBe(false);
     });

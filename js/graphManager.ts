@@ -9,9 +9,9 @@ import {
   StaticNode,
   StaticNodegroup,
   StaticResource,
-  StaticResourceSummary,
   StaticGraphMeta
 } from "./static-types";
+import type { ResourceSummary } from "./static/wrappers";
 import { PseudoValue, wrapRustPseudo } from "./pseudos.ts";
 import {
   createInstanceWrapperForResource,
@@ -1081,7 +1081,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   }
 
   // New summary-based methods for performance optimization
-  async* summaryGenerator(staticSummaries: AsyncIterable<StaticResourceSummary>, lazy: boolean = true): AsyncGenerator<RIVM> {
+  async* summaryGenerator(staticSummaries: AsyncIterable<ResourceSummary>, lazy: boolean = true): AsyncGenerator<RIVM> {
     for await (const summary of staticSummaries) {
       // Create lightweight resource from summary
       const summaryResource = createStaticResourceFromSummary(summary);

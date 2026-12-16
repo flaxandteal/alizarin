@@ -1,4 +1,6 @@
-import { StaticGraphMeta, StaticGraph, StaticResource, StaticResourceSummary, StaticResourceRegistry, StaticTile } from "./static-types";
+import { StaticGraphMeta, StaticGraph, StaticResource, StaticResourceRegistry, StaticTile } from "./static-types";
+import { ResourceSummary } from "./static/wrappers";
+import { ResourceRegistry } from "./static/handles";
 import { StaticCollection } from "./rdm";
 import { createStaticGraphMeta, parseStaticGraph, parseStaticResources, createStaticResource, getBackend, getNapiModule } from "./backend";
 
@@ -39,7 +41,7 @@ abstract class ArchesClient {
   abstract getResourceSummaries(
     graphId: string,
     limit: number,
-  ): Promise<StaticResourceSummary[]>;
+  ): Promise<ResourceSummary[]>;
 
   abstract getResourceTiles(resourceId: string): Promise<StaticTile[]>;
 }
@@ -93,11 +95,11 @@ class ArchesClientRemote extends ArchesClient {
   async getResourceSummaries(
     graphId: string,
     limit: number,
-  ): Promise<StaticResourceSummary[]> {
+  ): Promise<ResourceSummary[]> {
     // For remote client, this would ideally be a separate endpoint
     // For now, fall back to getting full resources and extracting summaries
     const resources = await this.getResources(graphId, limit, false);
-    return resources.map(resource => new StaticResourceSummary({
+    return resources.map(resource => ResourceSummary.create({
       resourceinstanceid: resource.resourceinstance.resourceinstanceid,
       graph_id: resource.resourceinstance.graph_id,
       name: resource.resourceinstance.name,
@@ -242,8 +244,8 @@ class ArchesClientRemoteStatic extends ArchesClient {
   async getResourceSummaries(
     graphId: string,
     limit: number,
-  ): Promise<StaticResourceSummary[]> {
-    const summaries: StaticResourceSummary[] = [];
+  ): Promise<ResourceSummary[]> {
+    const summaries: ResourceSummary[] = [];
     const result = this.graphIdToResourcesFiles(graphId);
     const files = (typeof result[Symbol.asyncIterator] === 'function' || typeof result[Symbol.iterator] === 'function')
       ? result
@@ -253,7 +255,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
       const response = await fetch(source);
       // Use bulk parsing in Rust - parses entire file, extracts only summary fields
       const jsonText = await response.text();
-      const summarySet: StaticResourceSummary[] = StaticResourceSummary.summariesFromBusinessDataJsonString(jsonText);
+      const summarySet = ResourceSummary.fromBusinessData(jsonText);
       summaries.push(...summarySet);
 
       if (limit && summaries.length >= limit) {
@@ -466,12 +468,13 @@ class ArchesClientLocal extends ArchesClient {
   async getResourceSummaries(
     graphId: string,
     limit: number,
-  ): Promise<StaticResourceSummary[]> {
+  ): Promise<ResourceSummary[]> {
     if (!this.registry) {
       throw new Error('ArchesClientLocal requires a StaticResourceRegistry — set via staticStore');
     }
     const fs = await this.ensureFs();
-    const summaries: StaticResourceSummary[] = [];
+    const registry = new ResourceRegistry(this.registry);
+    const summaries: ResourceSummary[] = [];
     const result = this.graphIdToResourcesFiles(graphId);
     const files = (typeof result[Symbol.asyncIterator] === 'function' || typeof result[Symbol.iterator] === 'function')
       ? result
@@ -484,7 +487,7 @@ class ArchesClientLocal extends ArchesClient {
 
       for (const ref of refs) {
         if (ref.graph_id !== graphId) continue;
-        const summary = this.registry.getSummary(ref.resourceinstanceid);
+        const summary = registry.getSummary(ref.resourceinstanceid);
         if (summary) {
           summaries.push(summary);
           if (limit && summaries.length >= limit) {

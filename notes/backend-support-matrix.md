@@ -35,11 +35,11 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 
 Full resources are classes held in Rust on both (`ResourceHandle`, the same
 name on each, as are `GraphHandle`, `TileHandle` and `RegistryHandle`), with
-the same members. Summaries are classes on WASM and
-plain JSON objects on NAPI, so `toMetadata()` and `fromSummary()` are not methods
-you can call on NAPI's. Use `summaryToMetadata` and
-`createStaticResourceFromSummary` from `js/backend.ts` (and `resourceTilesLoaded`
-for a resource that may be a plain object).
+the same members. A registry's summaries are classes on WASM and plain JSON
+objects on NAPI; the ORM hands out `ResourceSummary` wrappers over core's JSON
+on both. The free functions `summaryToMetadata` and
+`staticResourceFromSummary` take core's JSON for a summary on every binding
+(WASM's `toMetadata()` method aside; its `fromSummary()` static is gone).
 
 ## Why the surfaces differ (by design)
 

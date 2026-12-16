@@ -1,12 +1,12 @@
 import { ArchesClient } from "./client.ts";
 import {
   StaticResource,
-  StaticResourceSummary,
-  StaticResourceMetadata,
   StaticResourceRegistry,
   StaticTile,
 } from "./static-types";
-import { createResourceRegistry, createStaticResource, getBackend, resourceTilesLoaded, summaryToMetadata } from "./backend";
+import { createResourceRegistry, createStaticResource, getBackend, resourceTilesLoaded } from "./backend";
+import { Resource, ResourceRegistry } from "./static/handles";
+import type { ResourceMetadata, ResourceSummary } from "./static/wrappers";
 
 /**
  * StaticStore - Thin wrapper around StaticResourceRegistry with optional archesClient fallback
@@ -61,16 +61,16 @@ class StaticStore {
   /**
    * Get metadata for a resource from the registry (or load via archesClient if available).
    */
-  async getMeta(id: string, onlyIfCached: boolean = true): Promise<StaticResourceMetadata | null> {
-    const summary = this.registry.getSummary(id);
+  async getMeta(id: string, onlyIfCached: boolean = true): Promise<ResourceMetadata | null> {
+    const summary = new ResourceRegistry(this.registry).getSummary(id);
     if (summary) {
-      return summaryToMetadata(summary);
+      return summary.toMetadata();
     }
 
     // Fallback: load via archesClient if not in registry
     if (!onlyIfCached && this.archesClient) {
       const resource = await this.loadOne(id);
-      return resource.resourceinstance;
+      return new Resource(resource).resourceInstance;
     }
     return null;
   }
@@ -165,16 +165,17 @@ class StaticStore {
   async* loadAllSummaries(
     graphId: string,
     limit: number | undefined = undefined,
-  ): AsyncIterable<StaticResourceSummary> {
+  ): AsyncIterable<ResourceSummary> {
     let count = 0;
     const yielded = new Set<string>();
+    const registry = new ResourceRegistry(this.registry);
 
     // First: yield from registry (convert full resources to summaries)
     const resources = this.registry.getAllFullForGraph(graphId);
     for (const resource of resources) {
       if (limit && count >= limit) return;
       yielded.add(resource.resourceinstance.resourceinstanceid);
-      yield this.registry.getSummary(resource.resourceinstance.resourceinstanceid)!;
+      yield registry.getSummary(resource.resourceinstance.resourceinstanceid)!;
       count++;
     }
 
@@ -185,12 +186,12 @@ class StaticStore {
 
       for (const summary of summaries) {
         if (limit && count >= limit) return;
-        if (summary.graph_id !== graphId) continue;
-        if (yielded.has(summary.resourceinstanceid)) continue;
+        if (summary.graphId !== graphId) continue;
+        if (yielded.has(summary.resourceInstanceId)) continue;
 
         // Ensure in registry (remote clients may not have stored yet)
-        if (!this.registry.contains(summary.resourceinstanceid)) {
-          this.registry.insert(summary);
+        if (!registry.contains(summary.resourceInstanceId)) {
+          registry.insert(summary);
         }
 
         yield summary;
