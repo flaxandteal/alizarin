@@ -78,6 +78,18 @@ impl ResourceHandle {
         to_out(&self.inner.resourceinstance)
     }
 
+    /// Replace the header with core's JSON for one; anything else throws, as
+    /// on WASM.
+    #[napi(setter)]
+    pub fn set_resourceinstance(
+        &mut self,
+        #[napi(ts_arg_type = "any")] value: JsonArg,
+    ) -> Result<()> {
+        self.inner.resourceinstance = serde_json::from_value(value.0)
+            .map_err(|e| napi::Error::from_reason(format!("Invalid resourceinstance: {e}")))?;
+        Ok(())
+    }
+
     /// Copies of the tiles (null if none are held), as WASM's getter gives:
     /// change them through the instance wrapper, or set `tiles` whole.
     #[napi(getter, ts_return_type = "TileHandle[] | null")]

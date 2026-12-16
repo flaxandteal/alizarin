@@ -24,6 +24,7 @@ import * as path from "path";
 import { ArchesClientLocal } from "../js/client";
 import { ResourceModelWrapper, createWKRM, graphManager, staticStore } from "../js/graphManager";
 import { RDM } from "../js/rdm";
+import { Graph, Resource } from "../js/static/handles";
 import { IWKRM } from "../js/interfaces";
 import * as MonumentJSON from "../tests/data/models/Monument.json";
 import * as GroupJSON from "../tests/data/models/Group.json";
@@ -261,6 +262,46 @@ describe(`Static access [${backend}]`, () => {
     for (const resource of monumentResources) {
       for (const tile of resource.tiles ?? []) {
         sink += tile.nodegroup_id.length + (tile.data ? 1 : 0);
+      }
+    }
+  });
+
+  // The same through the wrappers (js/static/handles): a graph's lists are
+  // read from the handle once and kept, so these read plain JS.
+  const graph = Graph.from(monumentGraph);
+  const resources = monumentResources.map((handle: any) => new Resource(handle));
+
+  bench("Graph wrapper: nodes, read alias, nodegroupId, datatype (Monument, 433)", () => {
+    for (const node of graph.nodes) {
+      sink += (node.alias?.length ?? 0) + (node.nodegroupId ? 1 : 0) + node.datatype.length;
+    }
+  });
+
+  bench("Graph wrapper: getNodeByAlias (Monument)", () => {
+    sink += graph.getNodeByAlias("monument_names") ? 1 : 0;
+  });
+
+  bench("Graph wrapper: edges + cards, read ids (Monument)", () => {
+    for (const edge of graph.edges) sink += edge.domainNodeId.length;
+    for (const card of graph.cards ?? []) sink += card.nodegroupId.length;
+  });
+
+  bench("Graph wrapper: first nodes read, on a copied handle (Monument)", () => {
+    const copy = monumentGraph.copy();
+    sink += Graph.from(copy).nodes.length;
+    copy.free?.();
+  });
+
+  bench("graph handle: copy alone, the case above's overhead (Monument)", () => {
+    const copy = monumentGraph.copy();
+    sink += copy.graphid.length;
+    copy.free?.();
+  });
+
+  bench("Resource wrapper: tiles, read nodegroupId and data (Monument, 3 resources)", () => {
+    for (const resource of resources) {
+      for (const tile of resource.getTiles()) {
+        sink += tile.nodegroupId.length + (tile.data ? 1 : 0);
       }
     }
   });

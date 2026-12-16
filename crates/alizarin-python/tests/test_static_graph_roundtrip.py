@@ -36,11 +36,25 @@ def test_fields_the_fixtures_lack_survive_too():
     source["nodes"][0].update({"source_identifier_id": "src-node", "is_immutable": True})
     source["edges"][0]["source_identifier_id"] = "src-edge"
     source["cards"][0]["source_identifier_id"] = "src-card"
-    source["is_active"] = True  # not modelled: kept in `extra`
+    source["is_active"] = True
     round_tripped = StaticGraph.from_dict(source).to_dict()
     assert core_view(round_tripped) == core_view(source)
     assert round_tripped["nodes"][0]["is_immutable"] is True
     assert round_tripped["is_active"] is True
+
+
+def test_core_fields_written_only_when_set_are_fields():
+    # Core leaves these out when absent; Python holds them by name, as TS's Graph reads them.
+    source = load("Group.json")
+    source.update({"is_active": True, "source_identifier_id": "src", "spatial_views": [{"id": 1}]})
+    graph = StaticGraph.from_dict(source)
+    assert (graph.is_active, graph.source_identifier_id, graph.spatial_views) == (True, "src", [{"id": 1}])
+    assert graph.user_permissions is None
+    assert "is_active" not in graph.extra
+    written = graph.to_dict()
+    assert written["spatial_views"] == [{"id": 1}]
+    assert "user_permissions" not in written
+    assert graph.meta.extra["is_active"] is True
 
 
 @pytest.mark.parametrize("fixture", FIXTURES)

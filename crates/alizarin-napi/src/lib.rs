@@ -492,9 +492,21 @@ impl GraphHandle {
         self.inner.is_editable
     }
 
-    #[napi(getter, js_name = "ontology_id")]
-    pub fn ontology_id(&self) -> Option<Vec<String>> {
-        self.inner.ontology_id.clone()
+    /// Core's JSON for the field, as WASM's getter gives it: one id as a
+    /// string, several as a list.
+    #[napi(
+        getter,
+        js_name = "ontology_id",
+        ts_return_type = "string | string[] | null"
+    )]
+    pub fn ontology_id(&self) -> crate::js::Value {
+        crate::js::Value(
+            alizarin_extension_api::serde_helpers::optional_string_or_vec::serialize(
+                &self.inner.ontology_id,
+                serde_json::value::Serializer,
+            )
+            .unwrap_or(serde_json::Value::Null),
+        )
     }
 
     #[napi(getter, js_name = "relatable_resource_model_ids")]

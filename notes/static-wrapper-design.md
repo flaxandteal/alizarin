@@ -139,6 +139,25 @@ NAPI's `graph.nodes` copies every node across the boundary on each read
 (about 3.3 ms for 433), so one `find` costs the whole list: the numbers say
 to cache list wrappers per handle.
 
+After phase 2 (the same benchmark, the old and new trees run interleaved,
+2026-12-16). The handles' own reads are unchanged; through the wrappers a
+graph's lists are read once per handle and kept:
+
+| | WASM | NAPI |
+|---|---|---|
+| `graph.nodes`: read three fields of each, through `Graph` | 0.018 ms | 0.018 ms |
+| `getNodeByAlias` (was `nodes.find`) | <0.001 ms | <0.001 ms |
+| `edges` + `cards`: read ids, through `Graph` | 0.004 ms | 0.004 ms |
+| `Graph`'s first `nodes` read on a new handle, less the copy | 6.1 ms | 3.9 ms |
+| `resource.tiles` through `Resource` (read through, not kept) | 1.43 ms | 0.97 ms |
+| ORM, as before (not on the wrappers until phase 3) | 23.0 ms | 34.6 ms |
+
+The first read is the cost: WASM's `nodes` hands back its own objects, each
+copied out to JSON and freed, where its old `graph.nodes` was 0.5 ms a read.
+It is paid once per graph per process. A resource's tiles aren't kept: a
+resource changes in place (its tiles are loaded and set), so a cache would go
+stale, and reading them isn't the slow path.
+
 ## Order
 
 Each phase lands green on all three backends, with its CHANGELOG entries.
@@ -181,3 +200,24 @@ settled on the way: `ResourceDescriptors`, `ResourceSummary`,
 `Summary`, ... are too generic to export). `TranslatableString.toString()`
 is the current language's text; WASM's class took whichever language its
 `HashMap` held first.
+
+Phase 2 is done: the handles are `GraphHandle`, `ResourceHandle`,
+`TileHandle` and `RegistryHandle` on WASM and NAPI (b77a76f), and their
+wrappers are `js/static/handles.ts`. Decided on the way:
+
+- A graph is a snapshot. It changes by migration, its mutations giving a
+  new graph; in place only by `overrideDescriptorTemplate` (was
+  `setDescriptorTemplate`: the name says the change is this copy's,
+  unrecorded, beside the `SetDescriptorTemplate` mutation). WASM's list
+  setters went (03da22c). So `Graph` keeps what it reads, frozen: writing to
+  `graph.nodes[0]` throws rather than change a copy the handle never sees.
+- `Tile` and `Resource` read and write through. A resource's `tiles` and
+  `resourceInstance` are copies: set them to write edits back. Every tile
+  field is settable on both handles (NAPI lacked four), and the binding
+  manifest now records setters (`settable`), so a setter on one binding only
+  fails until matched (d563f15).
+- `Graph` has Python's lookups (`getNode`, `getNodeByAlias`,
+  `getNodegroup`, `getChildEdges`, `meta`); Python's `StaticGraph` holds the
+  eight core fields it kept in `extra` by name, as `Graph` reads them.
+- Field-by-field checks found both handles giving `ontology_id` as a list
+  where core writes one id as a string: now core's form on both.

@@ -41,14 +41,17 @@ CLASS_RENAMES = {
     "Constraint": "StaticConstraint",
     "Edge": "StaticEdge",
     "FunctionsXGraphs": "StaticFunctionsXGraphs",
+    "Graph": "StaticGraph",
     "GraphMeta": "StaticGraphMeta",
     "Node": "StaticNode",
     "Nodegroup": "StaticNodegroup",
     "Publication": "StaticPublication",
+    "Resource": "StaticResource",
     "ResourceDescriptors": "StaticResourceDescriptors",
     "ResourceMetadata": "StaticResourceMetadata",
     "ResourceReference": "StaticResourceReference",
     "ResourceSummary": "StaticResourceSummary",
+    "Tile": "StaticTile",
     "TranslatableString": "StaticTranslatableString",
 }
 STATIC_WRAPPERS = {ts for ts, py in CLASS_RENAMES.items() if py.startswith("Static")}
@@ -63,6 +66,10 @@ MEMBER_RENAMES = {
     ("ResourceInstanceWrapper", "cache"): "value_cache",
     ("StaticDomainValue", "forJson"): "to_dict",
     ("StaticValue", "toJSON"): "to_dict",
+    # The handle wrappers' own toJSON (the JSON wrappers' is JsonWrapper's).
+    ("Graph", "toJSON"): "to_dict",
+    ("Resource", "toJSON"): "to_dict",
+    ("Tile", "toJSON"): "to_dict",
 }
 
 ECO_CLIENT = "ecosystem: Python has no remote client; resources come into its GraphManager's core registry (A-3)"
@@ -85,6 +92,12 @@ ECO_CARD_INFO = (
     "as the resource view model's `$`/`_i`, so no node alias clashes with them"
 )
 ECO_INTERNAL_TS = "ecosystem: internal to the TS ORM, not exported from js/main.ts"
+ECO_GRAPH_REGISTRY = (
+    "ecosystem: Python's graph is a dataclass; registering one, its schema and overriding its descriptor "
+    "template are the module's functions over a registered graph (register_graph, get_graph_schema, "
+    "override_descriptor_template)"
+)
+ECO_CORE_INTERNALS = "ecosystem: core's internals (`__cache`, `__scopes`), which TS's wrappers leave out (js/static/fields.json)"
 
 # Reasons for one-sided items: ("class:<TS or Python name>" or
 # "op:<class>.<member>", fnmatch) -> {side lacking it: reason}.
@@ -113,6 +126,20 @@ REASONS = [
     ("class:EditableList", {"ts": "ecosystem: Python's editable list of a child's values (append, del, ...); "
                                   "TS's PseudoList edits with push and splice"}),
     ("class:Static*", {"ts": ECO_STATIC}),
+    ("class:ResourceRegistry", {"python": "ecosystem: Python's is the binding's ResourceRegistry (A-3), "
+                                          "already snake_case; TS's wraps the handle's results"}),
+    # The handle wrappers (js/static/handles) and Python's dataclasses.
+    ("op:Graph.from", {"python": "ecosystem: TS's graph over a backend's handle, one per handle; Python's "
+                                 "dataclass holds the graph's JSON itself"}),
+    ("op:Graph.register", {"python": ECO_GRAPH_REGISTRY}),
+    ("op:Graph.schema", {"python": ECO_GRAPH_REGISTRY}),
+    ("op:Graph.overrideDescriptorTemplate", {"python": ECO_GRAPH_REGISTRY}),
+    ("op:Graph.build_indices", {"ts": "ecosystem: Python's dataclass builds its lookups when asked; TS's Graph "
+                                      "builds each on first use"}),
+    ("op:Graph.extra", {"ts": "ecosystem: Python keeps the graph fields it doesn't model; TS's Graph reads "
+                              "every core field by name, and toJSON gives the whole"}),
+    ("op:Resource.cache", {"ts": ECO_CORE_INTERNALS}),
+    ("op:Resource.scopes", {"ts": ECO_CORE_INTERNALS}),
     # GraphManager: TS's loads through its client; Python's is a store (A-3).
     ("op:GraphManager.archesClient", {"python": ECO_CLIENT}),
     ("op:GraphManager.staticStore", {"python": ECO_STORE_TS}),
@@ -228,18 +255,30 @@ def existing_why(manifest, key, ts_member, py_member, side):
 
 def pair_members(ts_class, ts_members, py_members):
     python = set(py_members)
-    pairs, used = [], set()
-    for name in ts_members:
-        candidates = [MEMBER_RENAMES.get((ts_class, name)), name, snake(name), "__str__" if name == "toString" else None]
-        if ts_class in STATIC_WRAPPERS:
-            # A static wrapper's field reads core's field of that name; its
-            # builders are Python's from Arches' JSON.
-            candidates += [field for field, wrapper in STATIC_FIELD_NAMES.items() if wrapper == name]
-            candidates += [{"create": "from_dict", "from": "from_json"}.get(name)]
-        match = next((c for c in candidates if c and c in python and c not in used), None)
-        if match:
-            used.add(match)
-        pairs.append((name, match))
+    used, matched = set(), {}
+
+    def direct(name):
+        return [MEMBER_RENAMES.get((ts_class, name)), name, snake(name), "__str__" if name == "toString" else None]
+
+    def fallback(name):
+        if ts_class not in STATIC_WRAPPERS:
+            return []
+        # A static wrapper's field reads core's field of that name; its
+        # builders are Python's from Arches' JSON.
+        return [field for field, wrapper in STATIC_FIELD_NAMES.items() if wrapper == name] + [
+            {"create": "from_dict", "from": "from_json"}.get(name)
+        ]
+
+    # Names that match outright first, so a fallback can't take one of theirs.
+    for candidates in (direct, fallback):
+        for name in ts_members:
+            if name in matched:
+                continue
+            match = next((c for c in candidates(name) if c and c in python and c not in used), None)
+            if match:
+                used.add(match)
+                matched[name] = match
+    pairs = [(name, matched.get(name)) for name in ts_members]
     pairs += [(None, name) for name in py_members if name not in used]
     return pairs
 

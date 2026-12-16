@@ -1102,6 +1102,11 @@ export declare class ResourceHandle {
   /** The resource's header, as a plain object. */
   get resourceinstance(): JsonOut
   /**
+   * Replace the header with core's JSON for one; anything else throws, as
+   * on WASM.
+   */
+  set resourceinstance(value: any)
+  /**
    * Copies of the tiles (null if none are held), as WASM's getter gives:
    * change them through the instance wrapper, or set `tiles` whole.
    */
@@ -1146,7 +1151,11 @@ export declare class GraphHandle {
   get deploymentfile(): string | null
   get jsonldcontext(): string | null
   get is_editable(): boolean | null
-  get ontology_id(): Array<string> | null
+  /**
+   * Core's JSON for the field, as WASM's getter gives it: one id as a
+   * string, several as a list.
+   */
+  get ontology_id(): string | string[] | null
   get relatable_resource_model_ids(): Array<string>
   get resource_2_resource_constraints(): any[] | null
   /** The node with this id, or null, as on WASM. */

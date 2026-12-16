@@ -31,6 +31,7 @@ import {
   ResourceSummary,
   TranslatableString,
 } from '../../js/static/wrappers';
+import { Graph, Resource, Tile } from '../../js/static/handles';
 
 const backend = getBackend();
 
@@ -45,7 +46,7 @@ const FIELDS: Record<string, string[]> = JSON.parse(
 );
 
 /** Each type core serialises, and its wrapper. */
-const WRAPPERS: Record<string, Function | 'handle'> = {
+const WRAPPERS: Record<string, Function> = {
   card: Card,
   cards_x_nodes_x_widgets: CardsXNodesXWidgets,
   constraint: Constraint,
@@ -59,11 +60,15 @@ const WRAPPERS: Record<string, Function | 'handle'> = {
   resource_metadata: ResourceMetadata,
   resource_reference: ResourceReference,
   resource_summary: ResourceSummary,
-  // Over a handle, not JSON: their wrappers come with the handles.
-  graph: 'handle',
-  resource: 'handle',
-  tile: 'handle',
+  // Over a handle (js/static/handles).
+  graph: Graph,
+  resource: Resource,
+  tile: Tile,
 };
+/** A graph is a snapshot: its wrapper has getters only. */
+const READ_ONLY = new Set(['graph']);
+/** Fields kept by another: setting a resource's `tiles` sets `tilesLoaded`. */
+const DERIVED = new Set(['resource.tiles_loaded']);
 
 describe('every field core writes has one wrapper name', () => {
   test('every static type has a wrapper', () => {
@@ -78,16 +83,18 @@ describe('every field core writes has one wrapper name', () => {
     expect(new Set(names).size, `${type}: two fields share a wrapper name`).toBe(names.length);
   });
 
-  test.each(Object.entries(WRAPPERS).filter(([, w]) => w !== 'handle'))(
-    '%s: its wrapper reads and writes each field',
+  test.each(Object.entries(WRAPPERS))(
+    '%s: its wrapper reads (and, unless read-only, writes) each field',
     (type, wrapper) => {
-      const proto = (wrapper as Function).prototype;
+      const proto = wrapper.prototype;
       for (const field of FIELDS[type]) {
         const name = WRAPPER_FIELD_NAMES[field];
         if (name === null) continue;
         const descriptor = Object.getOwnPropertyDescriptor(proto, name);
         expect(descriptor?.get, `${type}: no getter ${name} (for ${field})`).toBeTypeOf('function');
-        expect(descriptor?.set, `${type}: no setter ${name} (for ${field})`).toBeTypeOf('function');
+        const writable = !READ_ONLY.has(type) && !DERIVED.has(`${type}.${field}`);
+        expect(typeof descriptor?.set, `${type}: ${name} (for ${field}) should be ${writable ? 'settable' : 'read-only'}`)
+          .toBe(writable ? 'function' : 'undefined');
       }
     },
   );

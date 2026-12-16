@@ -606,6 +606,15 @@ class StaticGraph:
     slug: Optional[str] = None
     template_id: Optional[str] = None
     version: Optional[str] = None
+    # Core's fields it omits when absent (_OPTIONAL_GRAPH_FIELDS): None is absent.
+    source_identifier_id: Optional[str] = None
+    is_active: Optional[bool] = None
+    has_unpublished_changes: Optional[bool] = None
+    is_copy_immutable: Optional[bool] = None
+    resource_instance_lifecycle: Optional[Any] = None
+    spatial_views: Optional[Any] = None
+    group_permissions: Optional[Any] = None
+    user_permissions: Optional[Any] = None
     # Graph fields this class doesn't model, kept as they came so that a
     # graph round-trips whole (from_dict -> to_dict).
     extra: Dict[str, Any] = field(default_factory=dict)
@@ -684,6 +693,7 @@ class StaticGraph:
             version=self.version,
             extra={
                 **{k: v for k, v in self.extra.items() if k not in known},
+                **self._optional_fields(),
                 "config": self.config,
                 "deploymentdate": self.deploymentdate,
                 "deploymentfile": self.deploymentfile,
@@ -692,6 +702,11 @@ class StaticGraph:
             },
         )
 
+    def _optional_fields(self) -> Dict[str, Any]:
+        """The fields core omits when absent, those that are set."""
+        values = {name: getattr(self, name) for name in _OPTIONAL_GRAPH_FIELDS}
+        return {name: value for name, value in values.items() if value is not None}
+
     def to_dict(self) -> Dict[str, Any]:
         """Export graph as dict: every field, so it round-trips whole."""
         def translatable(value: Any) -> Any:
@@ -699,6 +714,7 @@ class StaticGraph:
 
         return {
             **self.extra,
+            **self._optional_fields(),
             "graphid": self.graphid,
             "name": translatable(self.name),
             "nodes": [n.to_dict() for n in self.nodes],
@@ -806,11 +822,19 @@ class StaticGraph:
             slug=data.get("slug"),
             template_id=data.get("template_id"),
             version=data.get("version"),
+            **{name: data.get(name) for name in _OPTIONAL_GRAPH_FIELDS},
             extra={k: v for k, v in data.items() if k not in _MODELLED_GRAPH_FIELDS},
         )
         graph.build_indices()
         return graph
 
+
+# Core's StaticGraph fields that it leaves out when absent (skip_serializing_if).
+_OPTIONAL_GRAPH_FIELDS = (
+    "source_identifier_id", "is_active", "has_unpublished_changes",
+    "is_copy_immutable", "resource_instance_lifecycle", "spatial_views",
+    "group_permissions", "user_permissions",
+)
 
 # The StaticGraph fields from_dict reads into attributes; any other key is kept
 # in `extra`.
@@ -821,6 +845,7 @@ _MODELLED_GRAPH_FIELDS = frozenset({
     "config", "deploymentdate", "deploymentfile", "is_editable",
     "jsonldcontext", "publication", "relatable_resource_model_ids",
     "resource_2_resource_constraints", "slug", "template_id", "version",
+    *_OPTIONAL_GRAPH_FIELDS,
 })
 
 

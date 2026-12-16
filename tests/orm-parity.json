@@ -709,6 +709,233 @@
         }
       ]
     },
+    "Graph": {
+      "ts": "Graph",
+      "python": "StaticGraph",
+      "members": [
+        {
+          "ts": "author",
+          "python": "author"
+        },
+        {
+          "ts": "cards",
+          "python": "cards"
+        },
+        {
+          "ts": "cardsXNodesXWidgets",
+          "python": "cards_x_nodes_x_widgets"
+        },
+        {
+          "ts": "color",
+          "python": "color"
+        },
+        {
+          "ts": "config",
+          "python": "config"
+        },
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "deploymentDate",
+          "python": "deploymentdate"
+        },
+        {
+          "ts": "deploymentFile",
+          "python": "deploymentfile"
+        },
+        {
+          "ts": "description",
+          "python": "description"
+        },
+        {
+          "ts": "edges",
+          "python": "edges"
+        },
+        {
+          "ts": "from",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's graph over a backend's handle, one per handle; Python's dataclass holds the graph's JSON itself"
+          }
+        },
+        {
+          "ts": "fromJson",
+          "python": "from_json"
+        },
+        {
+          "ts": "functionsXGraphs",
+          "python": "functions_x_graphs"
+        },
+        {
+          "ts": "getChildEdges",
+          "python": "get_child_edges"
+        },
+        {
+          "ts": "getNode",
+          "python": "get_node"
+        },
+        {
+          "ts": "getNodeByAlias",
+          "python": "get_node_by_alias"
+        },
+        {
+          "ts": "getNodegroup",
+          "python": "get_nodegroup"
+        },
+        {
+          "ts": "graphId",
+          "python": "graphid"
+        },
+        {
+          "ts": "groupPermissions",
+          "python": "group_permissions"
+        },
+        {
+          "ts": "hasUnpublishedChanges",
+          "python": "has_unpublished_changes"
+        },
+        {
+          "ts": "iconClass",
+          "python": "iconclass"
+        },
+        {
+          "ts": "isActive",
+          "python": "is_active"
+        },
+        {
+          "ts": "isCopyImmutable",
+          "python": "is_copy_immutable"
+        },
+        {
+          "ts": "isEditable",
+          "python": "is_editable"
+        },
+        {
+          "ts": "isResource",
+          "python": "isresource"
+        },
+        {
+          "ts": "jsonLdContext",
+          "python": "jsonldcontext"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        },
+        {
+          "ts": "name",
+          "python": "name"
+        },
+        {
+          "ts": "nodegroups",
+          "python": "nodegroups"
+        },
+        {
+          "ts": "nodes",
+          "python": "nodes"
+        },
+        {
+          "ts": "ontologyId",
+          "python": "ontology_id"
+        },
+        {
+          "ts": "overrideDescriptorTemplate",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's graph is a dataclass; registering one, its schema and overriding its descriptor template are the module's functions over a registered graph (register_graph, get_graph_schema, override_descriptor_template)"
+          }
+        },
+        {
+          "ts": "publication",
+          "python": "publication"
+        },
+        {
+          "ts": "register",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's graph is a dataclass; registering one, its schema and overriding its descriptor template are the module's functions over a registered graph (register_graph, get_graph_schema, override_descriptor_template)"
+          }
+        },
+        {
+          "ts": "relatableResourceModelIds",
+          "python": "relatable_resource_model_ids"
+        },
+        {
+          "ts": "resource2ResourceConstraints",
+          "python": "resource_2_resource_constraints"
+        },
+        {
+          "ts": "resourceInstanceLifecycle",
+          "python": "resource_instance_lifecycle"
+        },
+        {
+          "ts": "root",
+          "python": "root"
+        },
+        {
+          "ts": "schema",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's graph is a dataclass; registering one, its schema and overriding its descriptor template are the module's functions over a registered graph (register_graph, get_graph_schema, override_descriptor_template)"
+          }
+        },
+        {
+          "ts": "slug",
+          "python": "slug"
+        },
+        {
+          "ts": "sourceIdentifierId",
+          "python": "source_identifier_id"
+        },
+        {
+          "ts": "spatialViews",
+          "python": "spatial_views"
+        },
+        {
+          "ts": "subtitle",
+          "python": "subtitle"
+        },
+        {
+          "ts": "templateId",
+          "python": "template_id"
+        },
+        {
+          "ts": "toJSON",
+          "python": "to_dict"
+        },
+        {
+          "ts": "userPermissions",
+          "python": "user_permissions"
+        },
+        {
+          "ts": "version",
+          "python": "version"
+        },
+        {
+          "ts": null,
+          "python": "build_indices",
+          "why": {
+            "ts": "ecosystem: Python's dataclass builds its lookups when asked; TS's Graph builds each on first use"
+          }
+        },
+        {
+          "ts": null,
+          "python": "extra",
+          "why": {
+            "ts": "ecosystem: Python keeps the graph fields it doesn't model; TS's Graph reads every core field by name, and toJSON gives the whole"
+          }
+        }
+      ]
+    },
     "GraphLoadingValidator": {
       "ts": "GraphLoadingValidator",
       "python": null,
@@ -1643,6 +1870,61 @@
         }
       ]
     },
+    "Resource": {
+      "ts": "Resource",
+      "python": "StaticResource",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "getTiles",
+          "python": "get_tiles"
+        },
+        {
+          "ts": "metadata",
+          "python": "metadata"
+        },
+        {
+          "ts": "resourceInstance",
+          "python": "resourceinstance"
+        },
+        {
+          "ts": "tiles",
+          "python": "tiles"
+        },
+        {
+          "ts": "tilesLoaded",
+          "python": "tiles_loaded"
+        },
+        {
+          "ts": "toJSON",
+          "python": "to_dict"
+        },
+        {
+          "ts": null,
+          "python": "cache",
+          "why": {
+            "ts": "ecosystem: core's internals (`__cache`, `__scopes`), which TS's wrappers leave out (js/static/fields.json)"
+          }
+        },
+        {
+          "ts": null,
+          "python": "scopes",
+          "why": {
+            "ts": "ecosystem: core's internals (`__cache`, `__scopes`), which TS's wrappers leave out (js/static/fields.json)"
+          }
+        }
+      ]
+    },
     "ResourceDescriptors": {
       "ts": "ResourceDescriptors",
       "python": "StaticResourceDescriptors",
@@ -2405,6 +2687,13 @@
         }
       ]
     },
+    "ResourceRegistry": {
+      "ts": "ResourceRegistry",
+      "python": null,
+      "why": {
+        "python": "ecosystem: Python's is the binding's ResourceRegistry (A-3), already snake_case; TS's wraps the handle's results"
+      }
+    },
     "ResourceSummary": {
       "ts": "ResourceSummary",
       "python": "StaticResourceSummary",
@@ -2697,13 +2986,6 @@
         }
       ]
     },
-    "StaticGraph": {
-      "ts": null,
-      "python": "StaticGraph",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
     "StaticNodeConfigBoolean": {
       "ts": "StaticNodeConfigBoolean",
       "python": "StaticNodeConfigBoolean",
@@ -2775,25 +3057,11 @@
         }
       ]
     },
-    "StaticResource": {
-      "ts": null,
-      "python": "StaticResource",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
-      }
-    },
     "StaticStore": {
       "ts": "StaticStore",
       "python": null,
       "why": {
         "python": "ecosystem: Python's store is its GraphManager's core registry (`registry`) (A-3)"
-      }
-    },
-    "StaticTile": {
-      "ts": null,
-      "python": "StaticTile",
-      "why": {
-        "ts": "ecosystem: TS's static types are the backend's classes or plain objects (js/static-types.ts); Python's are dataclasses mirroring core's"
       }
     },
     "StaticValue": {
@@ -2915,6 +3183,55 @@
           "why": {
             "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
           }
+        }
+      ]
+    },
+    "Tile": {
+      "ts": "Tile",
+      "python": "StaticTile",
+      "members": [
+        {
+          "ts": "copy",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python copies a dataclass with copy.deepcopy"
+          }
+        },
+        {
+          "ts": "create",
+          "python": "from_dict"
+        },
+        {
+          "ts": "data",
+          "python": "data"
+        },
+        {
+          "ts": "nodegroupId",
+          "python": "nodegroup_id"
+        },
+        {
+          "ts": "parentTileId",
+          "python": "parenttile_id"
+        },
+        {
+          "ts": "provisionalEdits",
+          "python": "provisionaledits"
+        },
+        {
+          "ts": "resourceInstanceId",
+          "python": "resourceinstance_id"
+        },
+        {
+          "ts": "sortOrder",
+          "python": "sortorder"
+        },
+        {
+          "ts": "tileId",
+          "python": "tileid"
+        },
+        {
+          "ts": "toJSON",
+          "python": "to_dict"
         }
       ]
     },

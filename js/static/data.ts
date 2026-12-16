@@ -183,3 +183,65 @@ export interface StaticResourceReference {
   root?: unknown;
   meta?: { [key: string]: unknown };
 }
+
+// The types held in Rust behind a handle (./handles): their JSON is what the
+// handle's `toJSON` gives.
+
+export interface StaticGraph {
+  graphid: string;
+  name: StaticTranslatableString;
+  author: string | null;
+  subtitle: StaticTranslatableString | null;
+  description: StaticTranslatableString | null;
+  nodes: StaticNode[];
+  nodegroups: StaticNodegroup[];
+  edges: StaticEdge[];
+  root: StaticNode;
+  version: string | null;
+  iconclass: string | null;
+  color: string | null;
+  isresource: boolean | null;
+  slug: string | null;
+  is_editable: boolean | null;
+  /** One id is written as a string, several as a list. */
+  ontology_id: string | string[] | null;
+  template_id: string | null;
+  deploymentdate: string | null;
+  deploymentfile: string | null;
+  jsonldcontext: string | null;
+  config: unknown;
+  relatable_resource_model_ids: string[];
+  /** Kept as Arches wrote it. */
+  publication: { [key: string]: unknown } | null;
+  resource_2_resource_constraints: unknown[] | null;
+  source_identifier_id?: string;
+  is_active?: boolean;
+  has_unpublished_changes?: boolean;
+  is_copy_immutable?: boolean;
+  resource_instance_lifecycle?: unknown;
+  spatial_views?: unknown;
+  group_permissions?: unknown;
+  user_permissions?: unknown;
+  cards?: StaticCard[];
+  cards_x_nodes_x_widgets?: StaticCardsXNodesXWidgets[];
+  functions_x_graphs?: StaticFunctionsXGraphs[];
+}
+
+export interface StaticTile {
+  data: { [nodeId: string]: unknown };
+  nodegroup_id: string;
+  resourceinstance_id: string;
+  tileid: string | null;
+  parenttile_id: string | null;
+  provisionaledits?: unknown[];
+  sortorder: number | null;
+}
+
+export interface StaticResource {
+  resourceinstance: StaticResourceMetadata;
+  tiles?: StaticTile[];
+  metadata: { [key: string]: string };
+  __cache?: unknown;
+  __scopes?: unknown;
+  tiles_loaded?: boolean;
+}

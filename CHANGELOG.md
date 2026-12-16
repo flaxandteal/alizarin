@@ -8,6 +8,29 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- The handles' wrappers, from `js/static/handles` (phase 2 of
+  `notes/static-wrapper-design.md`): `Graph`, `Resource`, `Tile` and
+  `ResourceRegistry`, camelCase and the same on WASM and NAPI.
+  - `Graph` is read-only, one per handle (`Graph.from`, `fromJson`,
+    `create`): it reads each field from its handle once and keeps it, frozen,
+    so `graph.nodes` is the same array of `Node`s on every read and writing to
+    one throws. On NAPI a `nodes` read was 3.3 ms each; through `Graph` it
+    is paid once per handle (about 4 ms; 6 ms on WASM, whose handle read
+    was cheap), then 0.02 ms. `getNode`, `getNodeByAlias`, `getNodegroup`,
+    `getChildEdges` and `meta` are Python's `StaticGraph`'s;
+    `overrideDescriptorTemplate` changes it in place and reads it again.
+  - `Tile` and `Resource` read and write through to their handles. A
+    resource's `tiles` and `resourceInstance` are copies: set them to write
+    edits back.
+  - `ResourceRegistry` gives `getFull` / `getAllFull*` as `Resource`s and
+    `getSummary` as a `ResourceSummary`; its other calls are on `handle`.
+- A resource handle's `resourceinstance` is settable on WASM and NAPI (core's
+  JSON for one; anything else throws), as Python's field is.
+- Python's `StaticGraph` holds by name the core fields it kept in `extra`
+  (`source_identifier_id`, `is_active`, `has_unpublished_changes`,
+  `is_copy_immutable`, `resource_instance_lifecycle`, `spatial_views`,
+  `group_permissions`, `user_permissions`), written only when set, as core
+  does.
 - NAPI's tile handle sets `nodegroup_id`, `sortorder`, `resourceinstance_id`
   and `provisionaledits`, as WASM's does: every tile field is settable on
   both. The binding manifest now records which properties have a setter
@@ -75,6 +98,8 @@ entries is tracked in `PARITY-RESEARCH.md`.
   changes through its mutations, which give a new graph.
 
 ### Fixed
+- A graph handle's `ontology_id` is core's JSON on WASM and NAPI: one id as
+  a string, several as a list. Both gave a list for one.
 - The ORM frees WASM's `populate` result once read: it held a copy of the
   resource's values on the WASM heap, which garbage collection can't see, so
   loading many resources in one go could run WASM out of memory.

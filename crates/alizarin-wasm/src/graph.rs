@@ -1299,7 +1299,7 @@ wasm_wrapper! {
         get slug,
         get is_editable,
         get color,
-        get ontology_id,
+        // ontology_id has a manual getter below: core's form, a string for one.
         get deploymentdate,
         get deploymentfile,
         get jsonldcontext,
@@ -1354,6 +1354,13 @@ impl StaticGraph {
         CoreStaticGraph::from_json_string(json_str)
             .map(StaticGraph)
             .map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// Core's JSON for the field, as NAPI's getter gives it: one id as a
+    /// string, several as a list.
+    #[wasm_bindgen(getter = ontology_id, unchecked_return_type = "string | string[] | null")]
+    pub fn get_ontology_id(&self) -> JsValue {
+        crate::utils::classes_to_js_value(self.0.ontology_id.as_ref())
     }
 
     // Getters for key fields
@@ -2080,6 +2087,15 @@ impl StaticResource {
     #[wasm_bindgen(getter = resourceinstance)]
     pub fn resourceinstance(&self) -> StaticResourceMetadata {
         StaticResourceMetadata(self.0.resourceinstance.clone())
+    }
+
+    /// Replace the header with core's JSON for one; anything else throws, as
+    /// on NAPI.
+    #[wasm_bindgen(setter = resourceinstance)]
+    pub fn set_resourceinstance(&mut self, value: JsValue) -> Result<(), JsValue> {
+        self.0.resourceinstance = crate::js_json::from_value(value)
+            .map_err(|e| JsValue::from_str(&format!("Invalid resourceinstance: {e}")))?;
+        Ok(())
     }
 
     #[wasm_bindgen(getter)]
