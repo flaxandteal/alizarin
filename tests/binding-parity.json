@@ -1,5 +1,5 @@
 {
-  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, optional only with a default or a TS `?`), which the same tests check; `params_why` says why a function's differ by binding instead. A method's `params` and `params_why` are the same, per operation (none for a property). `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
+  "_doc": "Every public class, method and free function of each binding, by binding, under one canonical name (snake_case; spelt camelCase in TS). A null name must be explained in `why`: 'ecosystem: ...' for a deliberate difference, 'gap: ...' for one still to fix ('gap: unclassified' awaits a decision). A class a binding lacks is null, explained once in the class's `why`. tests/dual-backend/bindingParity.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_binding_parity.py check each binding exports exactly what is listed here, so anything added to one binding only fails until it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, optional only with a default or a TS `?`), which the same tests check; `params_why` says why a function's differ by binding instead. A method's `params` and `params_why` are the same, per operation (none for a property). A property's `settable` is true when it has a setter on WASM and NAPI; `settable_why` says why only one has it (Python's writability isn't read: pyo3's descriptors don't say). `deprecated` lists the old names a binding keeps for one release, each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py.",
   "classes": {
     "instanceWrapper": {
       "wasm": "WASMResourceInstanceWrapper",
@@ -669,7 +669,8 @@
         {
           "wasm": "graph",
           "napi": "graph",
-          "python": "graph"
+          "python": "graph",
+          "settable": true
         },
         {
           "wasm": "isNodegroupPermitted",
@@ -1353,7 +1354,8 @@
           "wasm": "tile",
           "napi": "tile",
           "python": "get_tile_json",
-          "params": []
+          "params": [],
+          "settable": true
         },
         {
           "wasm": "tileData",
@@ -2583,87 +2585,104 @@
         {
           "wasm": "active",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "cardid",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "component_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "config",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "constraints",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "cssclass",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "description",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "graph_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "helpenabled",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "helptext",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "helptitle",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "instructions",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "is_editable",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "name",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "nodegroup_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "sortorder",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "visible",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -2679,42 +2698,50 @@
         {
           "wasm": "card_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "config",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "label",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "node_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "sortorder",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "visible",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "widget_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -2730,22 +2757,26 @@
         {
           "wasm": "card_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "constraintid",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "nodes",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "uniquetoallinstances",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -2866,7 +2897,8 @@
         {
           "wasm": "config",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "copy",
@@ -2877,17 +2909,20 @@
         {
           "wasm": "function_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "graph_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -3119,7 +3154,8 @@
         {
           "wasm": "description",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "getAuthor",
@@ -3226,7 +3262,8 @@
         {
           "wasm": "graphid",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "isresource",
@@ -3236,7 +3273,8 @@
         {
           "wasm": "name",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "setAuthor",
@@ -3428,12 +3466,14 @@
         {
           "wasm": "slug",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "subtitle",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -3449,7 +3489,8 @@
         {
           "wasm": "alias",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "compare",
@@ -3469,7 +3510,8 @@
         {
           "wasm": "config",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "copy",
@@ -3480,22 +3522,26 @@
         {
           "wasm": "datatype",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "description",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "exportable",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "fieldname",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "getConfig",
@@ -3506,57 +3552,68 @@
         {
           "wasm": "graph_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "hascustomalias",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "is_collector",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "isrequired",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "issearchable",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "istopnode",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "name",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "nodegroup_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "nodeid",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "ontologyclass",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "parentproperty",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "setConfig",
@@ -3572,12 +3629,14 @@
         {
           "wasm": "sortorder",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "sourcebranchpublication_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -3593,7 +3652,8 @@
         {
           "wasm": "cardinality",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "copy",
@@ -3609,12 +3669,14 @@
         {
           "wasm": "nodegroupid",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "parentnodegroup_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -3636,22 +3698,26 @@
         {
           "wasm": "graph_id",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "notes",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "publicationid",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "published_time",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -3666,12 +3732,14 @@
         {
           "wasm": "__cache",
           "napi": "__cache",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "__scopes",
           "napi": "__scopes",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "copy",
@@ -3721,7 +3789,8 @@
         {
           "wasm": "metadata",
           "napi": "metadata",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "resourceinstance",
@@ -3731,7 +3800,8 @@
         {
           "wasm": "tiles",
           "napi": "tiles",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "tilesLoaded",
@@ -3758,7 +3828,8 @@
         {
           "wasm": "description",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "empty",
@@ -3775,17 +3846,20 @@
         {
           "wasm": "mapPopup",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "name",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "slug",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -3995,7 +4069,8 @@
         {
           "wasm": "data",
           "napi": "data",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "deleteDataEntry",
@@ -4017,22 +4092,26 @@
         {
           "wasm": "nodegroup_id",
           "napi": "nodegroup_id",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "parenttile_id",
           "napi": "parenttile_id",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "provisionaledits",
           "napi": "provisionaledits",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "resourceinstance_id",
           "napi": "resourceinstance_id",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "setDataEntry",
@@ -4052,12 +4131,14 @@
         {
           "wasm": "sortorder",
           "napi": "sortorder",
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "tileid",
           "napi": "tileid",
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },
@@ -4122,22 +4203,26 @@
         {
           "wasm": "graphId",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "meta",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "modelClassName",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         },
         {
           "wasm": "modelName",
           "napi": null,
-          "python": null
+          "python": null,
+          "settable": true
         }
       ]
     },

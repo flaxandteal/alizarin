@@ -753,14 +753,30 @@ impl TileHandle {
         self.nodegroup_id.clone()
     }
 
+    // Every field has a setter, as on WASM's tile handle.
+    #[napi(setter, js_name = "nodegroup_id")]
+    pub fn set_nodegroup_id(&mut self, value: String) {
+        self.nodegroup_id = value;
+    }
+
     #[napi(getter)]
     pub fn sortorder(&self) -> Option<i32> {
         self.sortorder
     }
 
+    #[napi(setter)]
+    pub fn set_sortorder(&mut self, value: Option<i32>) {
+        self.sortorder = value;
+    }
+
     #[napi(getter, js_name = "resourceinstance_id")]
     pub fn resourceinstance_id(&self) -> String {
         self.resourceinstance_id.clone()
+    }
+
+    #[napi(setter, js_name = "resourceinstance_id")]
+    pub fn set_resourceinstance_id(&mut self, value: String) {
+        self.resourceinstance_id = value;
     }
 
     #[napi(getter, js_name = "parenttile_id")]
@@ -781,6 +797,19 @@ impl TileHandle {
             }
             None => crate::js::Value(serde_json::Value::Null),
         }
+    }
+
+    /// A list of edits, or null (anything not a list) for none, as the
+    /// constructor takes it.
+    #[napi(setter)]
+    pub fn set_provisionaledits(
+        &mut self,
+        #[napi(ts_arg_type = "any[] | null")] value: Option<crate::JsonArg>,
+    ) {
+        self.provisionaledits = match value {
+            Some(crate::JsonArg(serde_json::Value::Array(edits))) => Some(edits),
+            _ => None,
+        };
     }
 
     /// Generate a tile ID if not already set.

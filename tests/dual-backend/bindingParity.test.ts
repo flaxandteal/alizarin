@@ -104,6 +104,21 @@ describe(`binding parity [${backend} backend]`, () => {
     expect(problems).toEqual([]);
   });
 
+  test("every property has a setter exactly when the manifest says, or its settable_why says why", () => {
+    const problems = Object.entries((manifest as any).classes).flatMap(([key, spec]: [string, any]) => {
+      if (spec[backend] === null) return [];
+      const proto = module[spec[backend]]?.prototype;
+      return spec.operations.flatMap((op: any) => {
+        if (!op[backend] || op.settable_why) return [];
+        const settable = Boolean(proto && Object.getOwnPropertyDescriptor(proto, op[backend])?.set);
+        return settable === Boolean(op.settable)
+          ? []
+          : [`${key}.${op[backend]}: ${settable ? 'settable' : 'read-only'}, not as listed`];
+      });
+    });
+    expect(problems).toEqual([]);
+  });
+
   test("every listed function's parameters are the manifest's", () => {
     const declared = signatures(dts, backend === 'napi' ? 'export declare function' : 'export function');
     const problems = functions.flatMap(([canonical, spec]) => {

@@ -33,19 +33,26 @@ function members(cls) {
     .sort();
 }
 
+/** A class's properties that have a setter. */
+function setters(cls) {
+  return members(cls).filter((m) => Object.getOwnPropertyDescriptor(cls.prototype, m)?.set);
+}
+
 function surface(module, classNames) {
   const classes = {};
+  const settable = {};
   const functions = [];
   for (const [name, value] of Object.entries(module)) {
     if (name === 'default' || name.startsWith('__')) continue;
     if (typeof value !== 'function') continue;
     if (classNames.has(name)) {
       classes[name] = members(value);
+      settable[name] = setters(value);
     } else {
       functions.push(name);
     }
   }
-  return { classes, functions: functions.sort() };
+  return { classes, settable, functions: functions.sort() };
 }
 
 const wasmDts = readFileSync(path.join(root, 'pkg/alizarin.d.ts'), 'utf8');

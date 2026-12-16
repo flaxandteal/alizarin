@@ -295,6 +295,23 @@ def python_surface():
     return {"classes": classes, "functions": sorted(functions)}
 
 
+def settable_entry(names, op, surfaces):
+    """A property's `{"settable": true}` when WASM and NAPI (each that has it)
+    both have its setter, `{}` when neither does, else `{"settable_why":
+    "gap: ..."}`. Python isn't read: pyo3's descriptors don't say."""
+    per = {
+        b: op[b] in surfaces[b]["settable"].get(names[b], [])
+        for b in ("wasm", "napi")
+        if op.get(b) and names.get(b)
+    }
+    if not any(per.values()):
+        return {}
+    if all(per.values()):
+        return {"settable": True}
+    only = ", ".join(b for b, s in per.items() if s)
+    return {"settable_why": f"gap: settable on {only} only"}
+
+
 def build_operations(key, names, surfaces):
     """Operations for a class group, matched by snake name, then renames."""
     methods = {b: (surfaces[b]["classes"].get(names[b], []) if names[b] else None) for b in BINDINGS}
@@ -383,7 +400,10 @@ def main():
         for op in spec.get("operations", []):
             op.pop("params", None)
             op.pop("params_why", None)
+            op.pop("settable", None)
+            op.pop("settable_why", None)
             op.update(method_signature_entry(key, names, op, surfaces))
+            op.update(settable_entry(names, op, surfaces))
 
     manifest["classes"] = dict(sorted(classes.items()))
     manifest["functions"] = dict(sorted(functions.items()))
@@ -398,7 +418,9 @@ def main():
         "it is listed. A function's `params` are its parameters on every binding, `[name, optional]` (snake_case, "
         "optional only with a default or a TS `?`), which the same tests check; `params_why` says why a "
         "function's differ by binding instead. A method's `params` and `params_why` are the same, per operation "
-        "(none for a property). `deprecated` lists the old names a binding keeps for one release, "
+        "(none for a property). A property's `settable` is true when it has a setter on WASM and NAPI; "
+        "`settable_why` says why only one has it (Python's writability isn't read: pyo3's descriptors don't "
+        "say). `deprecated` lists the old names a binding keeps for one release, "
         "each mapped to its canonical function. Rebuild with scripts/guards/binding_manifest.py."
     )
     print(json.dumps(manifest, indent=2, ensure_ascii=False))

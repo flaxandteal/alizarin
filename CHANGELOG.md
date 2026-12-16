@@ -8,6 +8,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- NAPI's tile handle sets `nodegroup_id`, `sortorder`, `resourceinstance_id`
+  and `provisionaledits`, as WASM's does: every tile field is settable on
+  both. The binding manifest now records which properties have a setter
+  (`settable`) on WASM and NAPI, and the parity test checks it, so a setter
+  on one binding only fails until it's matched or given a `settable_why`.
 - `summariesFromBusinessDataJson(json)` on NAPI and Python
   (`summaries_from_business_data_json`): a business data file's resource
   summaries without their tiles, as WASM's

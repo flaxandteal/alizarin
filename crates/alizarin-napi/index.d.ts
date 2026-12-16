@@ -705,11 +705,19 @@ export declare class TileHandle {
   get tileid(): string | null
   set tileid(value?: string | undefined | null)
   get nodegroup_id(): string
+  set nodegroup_id(value: string)
   get sortorder(): number | null
+  set sortorder(value?: number | undefined | null)
   get resourceinstance_id(): string
+  set resourceinstance_id(value: string)
   get parenttile_id(): string | null
   set parenttile_id(value?: string | undefined | null)
   get provisionaledits(): any
+  /**
+   * A list of edits, or null (anything not a list) for none, as the
+   * constructor takes it.
+   */
+  set provisionaledits(value?: any[] | null)
   /** Generate a tile ID if not already set. */
   ensureId(): string
   /**
