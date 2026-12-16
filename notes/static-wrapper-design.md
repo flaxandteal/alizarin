@@ -221,3 +221,14 @@ wrappers are `js/static/handles.ts`. Decided on the way:
   eight core fields it kept in `extra` by name, as `Graph` reads them.
 - Field-by-field checks found both handles giving `ontology_id` as a list
   where core writes one id as a string: now core's form on both.
+
+Phase 3 lands in parts. 3a (3df49e1): summaries, metadata and descriptors
+are wrappers in the ORM, client and static store. 3b: a model's nodes,
+nodegroups and edges are `Node`s, `Nodegroup`s and `Edge`s, read from the
+backend once per model, frozen, and shared by every lookup, pseudo value and
+view model; clm and filelist read them camelCase. The audit was tsc plus a
+temporary throw on every snake_case read of a wrapper, run over both suites
+and the extension tests: it found only tests. `js/static-types` exports the
+wrappers beside the `Static*` names. Next: 3c, `Graph`, `Resource`, `Tile`,
+`GraphMeta` and `TranslatableString` in the ORM, client and static store;
+3d, the proxies and `Static*` exports go.

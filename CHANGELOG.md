@@ -79,7 +79,27 @@ entries is tracked in `PARITY-RESEARCH.md`.
     a custom client builds them with `ResourceSummary.create(json)` or
     `ResourceSummary.fromBusinessData(text)`.
   - `buildResourceDescriptors` gives a `ResourceDescriptors`
-    (`descriptors.mapPopup` for `map_popup`).
+    (`descriptors.mapPopup` for `map_popup`), and takes the model's nodes.
+- **Breaking (the ORM's nodes, JS):** a model's nodes, nodegroups and edges
+  are `Node`s, `Nodegroup`s and `Edge`s, read camelCase (`node.nodeId`,
+  `node.nodegroupId`, `node.isTopNode`, `edge.domainNodeId`), the same on WASM
+  and NAPI. Before, they were WASM classes on WASM and plain JSON on NAPI.
+  - `getNodeObjects`, `getNodeObjectsByAlias`, `getNodeObjectFromAlias` /
+    `FromId`, `getRootNode`, `getChildNodes`, `getNodegroupObjects` and
+    `getEdgeObjects` read the backend once per model and give the same frozen
+    objects on every call. Writing to one throws: a graph changes through its
+    mutations.
+  - A pseudo value's `node`, a semantic view model's `__node`, a pseudo
+    list's `node` and a view model's `__create(tile, node, ...)` are `Node`s;
+    so is what `assign` and `NodeConfigManager.retrieve` take. A `$edge` read
+    gives an `Edge`. `addCard` takes a nodegroup id or a `Nodegroup`.
+  - `getDefaultWidgetForNode` takes anything with a `datatype`.
+  - `staticTypes` exports the wrappers (`staticTypes.Node`, `Graph`, ...)
+    beside the `Static*` names, which go once nothing uses them.
+- **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
+  gets a `Node`: read `node.nodeId`, not `node.nodeid`. `@alizarin/clm` and
+  `@alizarin/filelist` do; an extension built for an earlier alpha needs the
+  same change, and its `alizarin` peer pin the release that has it.
 - **Breaking (WASM handles):** `ResourceHandle.fromSummary` is gone; the free
   function `staticResourceFromSummary(json)` takes core's JSON for a summary,
   as NAPI's and Python's. `RegistryHandle.insert` takes core's JSON for a

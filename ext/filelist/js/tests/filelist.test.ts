@@ -246,7 +246,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -283,7 +283,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -313,7 +313,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -343,7 +343,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -381,7 +381,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -420,7 +420,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -460,7 +460,7 @@ describe("FileList Extension", () => {
       const { FileListViewModel } = await import("../src/main");
       const alizarin = await import("alizarin");
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",
@@ -505,7 +505,7 @@ describe("FileList Extension", () => {
       const alizarin = await import("alizarin");
       const { getViewModel } = alizarin.viewModels;
 
-      const node = new alizarin.staticTypes.StaticNode({
+      const node = alizarin.staticTypes.Node.create({
         nodeid: "file-node-1",
         name: "Attachments",
         datatype: "file-list",

@@ -623,3 +623,23 @@ export {
   type IStaticDescriptorConfig,
   type SkosNodeType
 };
+
+// The wrappers: the public API (notes/static-wrapper-design.md). The
+// `Static*` names above go once nothing uses them.
+export {
+  TranslatableString,
+  Node,
+  Nodegroup,
+  Edge,
+  Constraint,
+  Card,
+  CardsXNodesXWidgets,
+  FunctionsXGraphs,
+  Publication,
+  GraphMeta,
+  ResourceDescriptors,
+  ResourceSummary,
+  ResourceMetadata,
+  ResourceReference,
+} from './static/wrappers';
+export { Graph, Tile, Resource, ResourceRegistry } from './static/handles';

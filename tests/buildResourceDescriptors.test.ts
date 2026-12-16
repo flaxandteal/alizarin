@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { buildResourceDescriptors, DESCRIPTOR_FUNCTION_ID } from '../js/utils';
-import type { StaticGraph, StaticNode, StaticFunctionsXGraphs } from '../js/static-types';
-import { ResourceDescriptors } from '../js/static/wrappers';
+import type { StaticGraph, StaticFunctionsXGraphs } from '../js/static-types';
+import type { StaticNode } from '../js/static/data';
+import { Node, ResourceDescriptors } from '../js/static/wrappers';
+
+/** The nodes as a model gives them: `Node`s over their JSON. */
+function asNodes(nodes: Map<string, StaticNode>): Map<string, Node> {
+  return new Map([...nodes].map(([id, json]) => [id, new Node(json)]));
+}
 
 describe('buildResourceDescriptors', () => {
   let mockGraph: StaticGraph;
@@ -22,7 +28,7 @@ describe('buildResourceDescriptors', () => {
         functions_x_graphs: undefined
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result).toBeInstanceOf(ResourceDescriptors);
       expect(result.name).toBeNull();
@@ -39,7 +45,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result).toBeInstanceOf(ResourceDescriptors);
       expect(result.name).toBeNull();
@@ -57,7 +63,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result).toBeInstanceOf(ResourceDescriptors);
       expect(result.name).toBeNull();
@@ -112,7 +118,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBe('Test Resource');
     });
@@ -173,7 +179,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.description).toBe('The Rome from 100 AD');
     });
@@ -225,7 +231,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       // Placeholder should remain when value is missing
       expect(result.name).toBe('<Title> Resource');
@@ -287,7 +293,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBe('Rome from <Year>');
     });
@@ -311,7 +317,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBeNull();
     });
@@ -337,7 +343,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBeNull();
       expect(result.description).toBeNull();
@@ -399,7 +405,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBe('Ancient Rome');
       expect(result.description).toBe('Description of Ancient Rome');
@@ -463,7 +469,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       // Should handle PseudoList and extract value
       expect(result.name).toBe('From PseudoList');
@@ -512,7 +518,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(outerValue.getValue).toHaveBeenCalled();
       expect(outerValue.inner.getValue).toHaveBeenCalled();
@@ -554,7 +560,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBe('Individual Value');
       expect(mockWrapper.retrievePseudo).toHaveBeenCalledTimes(1);
@@ -579,7 +585,7 @@ describe('buildResourceDescriptors', () => {
         ]
       } as any;
 
-      const result = await buildResourceDescriptors(mockGraph, mockNodes, mockWrapper);
+      const result = await buildResourceDescriptors(mockGraph, asNodes(mockNodes), mockWrapper);
 
       expect(result.name).toBe('Static Name');
     });

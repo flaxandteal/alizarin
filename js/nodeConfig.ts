@@ -6,7 +6,8 @@
  */
 
 import { INodeConfig } from './interfaces';
-import { StaticNode, StaticDomainValue, StaticGraph } from './static-types';
+import { StaticDomainValue, StaticGraph } from './static-types';
+import type { Node } from './static/wrappers';
 import { getBackend, getNapiModule, safeStringify } from './backend';
 import {
   WasmNodeConfigManager,
@@ -169,8 +170,8 @@ class NodeConfigManager {
     this._graphsLoaded.add(graphId);
   }
 
-  retrieve(node: StaticNode): NodeConfigType | null {
-    const { nodeid, datatype } = node;
+  retrieve(node: Node): NodeConfigType | null {
+    const { nodeId: nodeid, datatype } = node;
 
     if (this._cache.has(nodeid)) {
       return this._cache.get(nodeid) ?? null;

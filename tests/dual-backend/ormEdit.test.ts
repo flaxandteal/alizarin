@@ -58,8 +58,8 @@ async function place(): Promise<any> {
   const title = nodes.get("title");
   const nicknames = nodes.get("nicknames");
   const tile = (node: any, id: string, value: string) => ({
-    data: { [node.nodeid]: english(value) },
-    nodegroup_id: node.nodegroup_id,
+    data: { [node.nodeId]: english(value) },
+    nodegroup_id: node.nodegroupId,
     parenttile_id: null,
     resourceinstance_id: RESOURCE_ID,
     sortorder: 0,
@@ -235,10 +235,10 @@ async function placeWithEvents(tileIds: boolean = true): Promise<any> {
           graph_id: graph.graphid, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
         },
         tiles: [
-          tile(events.nodegroup_id, EVENT_1, null, {}, 0),
-          tile(events.nodegroup_id, EVENT_2, null, {}, 1),
-          tile(notes.nodegroup_id, "cccccccc-0000-0000-0000-000000000001", EVENT_1,
-            { [notes.nodeid]: english("Founded") }, 0),
+          tile(events.nodegroupId, EVENT_1, null, {}, 0),
+          tile(events.nodegroupId, EVENT_2, null, {}, 1),
+          tile(notes.nodegroupId, "cccccccc-0000-0000-0000-000000000001", EVENT_1,
+            { [notes.nodeId]: english("Founded") }, 0),
         ],
         tiles_loaded: true,
       }],

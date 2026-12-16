@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { DomainValueViewModel } from "./DomainValueViewModel";
 
 export class DomainValueListViewModel extends Array implements IViewModel {
@@ -27,7 +28,7 @@ export class DomainValueListViewModel extends Array implements IViewModel {
 
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
   ): Promise<DomainValueListViewModel> {
     // Built from core's value for this node (the tile's data is a copy):
@@ -36,7 +37,7 @@ export class DomainValueListViewModel extends Array implements IViewModel {
     if (tile && value !== null && value !== undefined) {
       if (!Array.isArray(value)) {
         throw new Error(
-          `Cannot set an (entire) domain list value on node ${node.nodeid} except via an array: ${JSON.stringify(value)}`,
+          `Cannot set an (entire) domain list value on node ${node.nodeId} except via an array: ${JSON.stringify(value)}`,
         );
       }
       items = await Promise.all(value.map((c) => {

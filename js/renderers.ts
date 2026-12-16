@@ -226,7 +226,7 @@ class MarkdownRenderer extends Renderer {
 class FlatMarkdownRenderer extends MarkdownRenderer {
   override async renderSemantic(vm: SemanticViewModel, depth: number): Promise<any> {
     // Get child aliases and their node metadata
-    const childAliases = vm.__parentWkri.$.model.getChildNodeAliases(vm.__node.nodeid);
+    const childAliases = vm.__parentWkri.$.model.getChildNodeAliases(vm.__node.nodeId);
     const nodes = Object.fromEntries(
       childAliases.map(alias => [alias, vm.__parentWkri.$.model.getNodeObjectFromAlias(alias)])
     );

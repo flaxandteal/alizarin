@@ -163,8 +163,8 @@ test("ResourceModelWrapper > getRootNode > should return root node", () => {
 
   const rootNode = wrapper.getRootNode();
 
-  assert.equal(rootNode.nodeid, graph.root.nodeid);
-  assert.isFalse(!!rootNode.nodegroup_id);
+  assert.equal(rootNode.nodeId, graph.root.nodeid);
+  assert.isFalse(!!rootNode.nodegroupId);
 });
 
 test("ResourceModelWrapper > getCollections > should return unique collection IDs", () => {
@@ -265,8 +265,8 @@ test("ResourceModelWrapper > getCollections > should filter by accessible when s
   // Set permissions - only allow accessible node
   const permissions = new Map<string | null, boolean>();
   permissions.set("", true); // root
-  permissions.set(accessibleNode!.nodegroup_id || "", true);
-  permissions.set(restrictedNode!.nodegroup_id || "", false);
+  permissions.set(accessibleNode!.nodegroupId || "", true);
+  permissions.set(restrictedNode!.nodegroupId || "", false);
   wrapper.setPermittedNodegroups(permissions);
 
   const collectionsAll = wrapper.getCollections(false);
@@ -374,11 +374,11 @@ test("ResourceModelWrapper > setPermittedNodegroups > should set permissions by 
 
   const permissions = new Map<string | null, boolean>();
   permissions.set("", true);
-  permissions.set(fieldNode!.nodegroup_id || "", false);
+  permissions.set(fieldNode!.nodegroupId || "", false);
 
   wrapper.setPermittedNodegroups(permissions);
 
-  assert.isFalse(wrapper.isNodegroupPermitted(fieldNode!.nodegroup_id || "", null));
+  assert.isFalse(wrapper.isNodegroupPermitted(fieldNode!.nodegroupId || "", null));
 });
 
 test("ResourceModelWrapper > setPermittedNodegroups > should accept node alias for semantic nodes", () => {
@@ -424,7 +424,7 @@ test("ResourceModelWrapper > setPermittedNodegroups > should accept node alias f
   const semanticNode = [...nodes.values()].find(n => n.alias === "semantic");
 
   // The child's nodegroup_id is the semantic node's nodeid
-  assert.isFalse(wrapper.isNodegroupPermitted(semanticNode!.nodeid, null));
+  assert.isFalse(wrapper.isNodegroupPermitted(semanticNode!.nodeId, null));
 });
 
 // Phase 4h: Removed function-based permission test - now boolean-only
@@ -467,8 +467,8 @@ test("ResourceModelWrapper > pruneGraph > should remove unpermitted nodes", () =
 
   const permissions = new Map<string | null, boolean>();
   permissions.set("", true);
-  permissions.set(keepNode!.nodegroup_id || "", true);
-  permissions.set(removeNode!.nodegroup_id || "", false);
+  permissions.set(keepNode!.nodegroupId || "", true);
+  permissions.set(removeNode!.nodegroupId || "", false);
 
   wrapper.setPermittedNodegroups(permissions);
 
@@ -521,7 +521,7 @@ test("ResourceModelWrapper > pruneGraph > should preserve parent nodes of permit
   // Only permit the child, not the parent nodegroup
   const permissions = new Map<string | null, boolean>();
   permissions.set("", true);
-  permissions.set(childNode!.nodegroup_id || "", true);
+  permissions.set(childNode!.nodegroupId || "", true);
 
   wrapper.setPermittedNodegroups(permissions);
 
@@ -622,7 +622,7 @@ test("ResourceModelWrapper > NodeViewModel > should allow access to node propert
 
   const formationEdge = await root.formation$edge;
   assert.isDefined(formationEdge);
-  assert.equal(formationEdge.ontologyproperty, "http://www.cidoc-crm.org/cidoc-crm/P95i_was_formed_by");
+  assert.equal(formationEdge.ontologyProperty, "http://www.cidoc-crm.org/cidoc-crm/P95i_was_formed_by");
 });
 
 // --- L6 / C8 regression: instantiable managers + awaited initialize ---------

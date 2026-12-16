@@ -19,7 +19,8 @@ import wasmBytes from "../../wasm/pkg/alizarin_clm_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
 type StaticTile = staticTypes.StaticTile;
-type StaticNode = staticTypes.StaticNode;
+// The ORM's node: core's JSON, read camelCase.
+type StaticNode = staticTypes.Node;
 
 // =============================================================================
 // CLM Reference Helpers
@@ -506,10 +507,10 @@ class ReferenceValueViewModel extends String implements IViewModel {
     value: any,
     _cacheEntry: object
   ): Promise<ReferenceValueViewModel | null> {
-    const nodeid = node.nodeid;
+    const nodeid = node.nodeId;
     const collectionId = node.config?.controlledList || node.config?.rdmCollection;
     if (!collectionId) {
-      throw Error(`Node ${node.alias} (${node.nodeid}) missing controlledList or rdmCollection in config`);
+      throw Error(`Node ${node.alias} (${node.nodeId}) missing controlledList or rdmCollection in config`);
     }
     // Built from core's value for this node; the tile's data is a copy, so
     // it is neither read nor written here.
@@ -634,7 +635,7 @@ class ReferenceListViewModel extends Array<ReferenceValueViewModel> implements I
     value: any,
     _cacheEntry: object | null = null
   ): Promise<ReferenceListViewModel> {
-    const nodeid = node.nodeid;
+    const nodeid = node.nodeId;
     // Built from core's value for this node; the tile's data is a copy, so
     // it is neither read nor written here.
     if (value === null) {

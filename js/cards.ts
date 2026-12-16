@@ -1,9 +1,5 @@
 // The Widgets here are AGPLv3 from Arches DB setup.
 //
-import {
-  StaticNode
-} from "./static-types";
-
 class CardComponent {
   id: string;
   name: string;
@@ -79,7 +75,9 @@ const _WIDGET_VALUES: [string, string, string, string][] = [
 ];
 const WIDGETS: {[key: string]: Widget} = Object.fromEntries(_WIDGET_VALUES.map((constructor: [string, string, string, string]): [string, Widget] => [constructor[1], new Widget(...constructor)]));
 
-function getDefaultWidgetForNode(node: StaticNode, preferences: {[key: string]: string} = {}) {
+/** The default widget for a node (a `Node`, or core's JSON for one: only its
+ *  datatype is read). */
+function getDefaultWidgetForNode(node: { datatype: string }, preferences: {[key: string]: string} = {}) {
   const datatype = node.datatype;
 
   // For example, you can use this to prefer a rich-text field.

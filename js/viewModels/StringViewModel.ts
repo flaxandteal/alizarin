@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { DEFAULT_LANGUAGE, StringTranslatedLanguage } from "./types";
 import { getCurrentLanguage } from "../utils";
 
@@ -53,7 +54,7 @@ export class StringViewModel extends String implements IViewModel {
 
   static __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
   ): StringViewModel | Promise<StringViewModel | null> | null {
     if (value instanceof Promise) {

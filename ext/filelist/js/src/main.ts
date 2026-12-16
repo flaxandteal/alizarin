@@ -5,7 +5,8 @@ import wasmBytes from "../../wasm/pkg/alizarin_filelist_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
 type StaticTile = staticTypes.StaticTile;
-type StaticNode = staticTypes.StaticNode;
+// The ORM's node: core's JSON, read camelCase.
+type StaticNode = staticTypes.Node;
 
 // WASM initialization is deferred - registrations that need it use wasmReady.then()
 
@@ -314,7 +315,7 @@ class FileListViewModel extends Array<FileItemViewModel | Promise<FileItemViewMo
     value: unknown,
     _cacheEntry: object | null = null
   ): Promise<FileListViewModel> {
-    const nodeid = node.nodeid;
+    const nodeid = node.nodeId;
     let val: (FileItemViewModel | Promise<FileItemViewModel | null> | null)[] = [];
 
     // Built from core's value for this node; the tile's data is a copy, so

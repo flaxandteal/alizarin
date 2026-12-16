@@ -7,7 +7,8 @@ import {
   IRIVM,
   GetMeta,
 } from "../interfaces";
-import { StaticTile, StaticNode, StaticResource, StaticResourceReference } from "../static-types";
+import { StaticTile, StaticResource, StaticResourceReference } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { recordNativeTiming } from '../wasmTiming';
 import { getGlobalWasmRdmCache } from '../_wasm';
@@ -339,7 +340,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
 
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
     cacheEntry: ResourceInstanceCacheEntry | null
   ): Promise<ResourceInstanceViewModel<any> | null> {

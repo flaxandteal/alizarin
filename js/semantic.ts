@@ -9,8 +9,8 @@ import { wrapRustPseudo, PseudoList } from "./pseudos";
 import type { PseudoValue } from "./pseudos";
 import {
   StaticTile,
-  StaticNode,
 } from "./static-types";
+import type { Node } from "./static/wrappers";
 
 // Aggregated timing stats for profiling
 const timingStats = {
@@ -63,7 +63,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   __childValues: Map<string, any>;
   __parentWkri: IRIVM<any> | null;
   __tile: StaticTile | null;
-  __node: StaticNode;
+  __node: Node;
 
   __forJsonCache(): null {
     return null;
@@ -86,7 +86,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   constructor(
     parentWkri: IRIVM<any> | null,
     tile: StaticTile | null,
-    node: StaticNode,
+    node: Node,
   ) {
     this.__childValues = new Map<string, any>();
     this.__parentWkri = parentWkri;
@@ -130,7 +130,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   /** The group, by its node's alias, as Python's str: never its children,
    * which may not be loaded yet (lazy resources); `forJson` gives those. */
   toString(): string {
-    return `[${this.__node.alias ?? this.__node.nodeid}]`;
+    return `[${this.__node.alias ?? this.__node.nodeId}]`;
   }
 
   async toObject() {
@@ -143,7 +143,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
 
     // Step 1: Check which nodegroups need tiles loaded (sync call)
     const t0 = performance.now();
-    const missingNodegroups = wasmWrapper.getMissingNodegroupsForChildren(this.__node.nodeid);
+    const missingNodegroups = wasmWrapper.getMissingNodegroupsForChildren(this.__node.nodeId);
     timingStats.wasmCalls++;
     timingStats.wasmTotalMs += performance.now() - t0;
 
@@ -159,8 +159,8 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     // A Map from WASM, an object from NAPI.
     const childValues: Map<string, any> | Record<string, any> = wasmWrapper.getAllSemanticChildValues(
       this.__tile?.tileid || null,
-      this.__node.nodeid,
-      this.__node.nodegroup_id || null,
+      this.__node.nodeId,
+      this.__node.nodegroupId || null,
     );
     timingStats.wasmCalls++;
     timingStats.wasmTotalMs += performance.now() - t3;
@@ -176,7 +176,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       : Object.entries(childValues).map(([alias, snapshot]) => [
         alias,
         snapshot === null ? null : wasmWrapper.getSemanticChildValue(
-          this.__tile?.tileid || null, this.__node.nodeid, this.__node.nodegroup_id || null, alias,
+          this.__tile?.tileid || null, this.__node.nodeId, this.__node.nodegroupId || null, alias,
         ),
       ] as [string, any]);
     for (const [alias, rustValue] of childEntries) {
@@ -220,11 +220,11 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
    */
   __emptyChildList(key: string): PseudoList | null {
     const wrapper = this.__parentWkri?.$;
-    const child = wrapper?.model.getChildNodes(this.__node.nodeid).get(key);
-    if (!wrapper || !child?.nodegroup_id || child.nodegroup_id === this.__tile?.nodegroup_id) {
+    const child = wrapper?.model.getChildNodes(this.__node.nodeId).get(key);
+    if (!wrapper || !child?.nodegroupId || child.nodegroupId === this.__tile?.nodegroup_id) {
       return null;
     }
-    if (wrapper.model.getNodegroupObjects().get(child.nodegroup_id)?.cardinality !== 'n') {
+    if (wrapper.model.getNodegroupObjects().get(child.nodegroupId)?.cardinality !== 'n') {
       return null;
     }
     const list = new PseudoList();
@@ -249,7 +249,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   }
 
   __has(key: string) {
-    const childAliases = this.__parentWkri.$.model.getChildNodeAliases(this.__node.nodeid);
+    const childAliases = this.__parentWkri.$.model.getChildNodeAliases(this.__node.nodeId);
     return childAliases.includes(key);
   }
 
@@ -258,7 +258,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     const tile = this.__tile;
     const node = this.__node;
     const wasmWrapper = parent.$.wasmWrapper;
-    const childAliases = parent.$.model.getChildNodeAliases(node.nodeid);
+    const childAliases = parent.$.model.getChildNodeAliases(node.nodeId);
 
     if (!childAliases.includes(key)) {
       throw Error(
@@ -278,8 +278,8 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       // Sync call - returns immediately if tiles loaded, throws if not
       rustValue = wasmWrapper.getSemanticChildValue(
         tile?.tileid || null,
-        node.nodeid,
-        node.nodegroup_id || null,
+        node.nodeId,
+        node.nodegroupId || null,
         key
       );
       timingStats.wasmCalls++;
@@ -300,8 +300,8 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
         const t3 = performance.now();
         rustValue = wasmWrapper.getSemanticChildValue(
           tile?.tileid || null,
-          node.nodeid,
-          node.nodegroup_id || null,
+          node.nodeId,
+          node.nodegroupId || null,
           key
         );
         timingStats.wasmCalls++;
@@ -336,7 +336,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
 
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     _value: any,
     parent: IRIVM<any> | null,
   ): Promise<SemanticViewModel> {

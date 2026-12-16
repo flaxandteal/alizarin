@@ -79,12 +79,12 @@ test("Root-level cardinality-1 string node resolves via dot-access", async () =>
   const nodes = modelWrapper.getNodeObjectsByAlias();
   const simpleFieldNode = nodes.get("simple_field");
   expect(simpleFieldNode).toBeDefined();
-  const ngId = simpleFieldNode.nodegroup_id;
+  const ngId = simpleFieldNode.nodegroupId;
 
   // Create resource data with a tile for that nodegroup
   const resourceId = "aaaaaaaa-1111-2222-3333-444444444444";
   const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [{
-    data: { [simpleFieldNode.nodeid]: { en: { direction: "ltr", value: "hello world" } } },
+    data: { [simpleFieldNode.nodeId]: { en: { direction: "ltr", value: "hello world" } } },
     nodegroup_id: ngId,
     parenttile_id: null,
     resourceinstance_id: resourceId,
@@ -122,16 +122,16 @@ test("Multiple root-level cardinality-1 nodes all resolve", async () => {
   const resourceId = "cccccccc-1111-2222-3333-444444444444";
   const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [
     {
-      data: { [nodeA.nodeid]: { en: { direction: "ltr", value: "alpha" } } },
-      nodegroup_id: nodeA.nodegroup_id,
+      data: { [nodeA.nodeId]: { en: { direction: "ltr", value: "alpha" } } },
+      nodegroup_id: nodeA.nodegroupId,
       parenttile_id: null,
       resourceinstance_id: resourceId,
       sortorder: 0,
       tileid: "dddddddd-1111-2222-3333-444444444444",
     },
     {
-      data: { [nodeB.nodeid]: { en: { direction: "ltr", value: "beta" } } },
-      nodegroup_id: nodeB.nodegroup_id,
+      data: { [nodeB.nodeId]: { en: { direction: "ltr", value: "beta" } } },
+      nodegroup_id: nodeB.nodegroupId,
       parenttile_id: null,
       resourceinstance_id: resourceId,
       sortorder: 0,
@@ -165,16 +165,16 @@ test("Root-level cardinality-N collector node resolves multiple tiles", async ()
   const resourceId = "ffffffff-1111-2222-3333-444444444444";
   const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [
     {
-      data: { [multiNode.nodeid]: { en: { direction: "ltr", value: "first" } } },
-      nodegroup_id: multiNode.nodegroup_id,
+      data: { [multiNode.nodeId]: { en: { direction: "ltr", value: "first" } } },
+      nodegroup_id: multiNode.nodegroupId,
       parenttile_id: null,
       resourceinstance_id: resourceId,
       sortorder: 0,
       tileid: "11111111-aaaa-bbbb-cccc-dddddddddddd",
     },
     {
-      data: { [multiNode.nodeid]: { en: { direction: "ltr", value: "second" } } },
-      nodegroup_id: multiNode.nodegroup_id,
+      data: { [multiNode.nodeId]: { en: { direction: "ltr", value: "second" } } },
+      nodegroup_id: multiNode.nodegroupId,
       parenttile_id: null,
       resourceinstance_id: resourceId,
       sortorder: 1,
@@ -212,13 +212,13 @@ test("Nested node under semantic parent also resolves (not a root-level regressi
 
   // Nested field shares the nodegroup with group_node (cardinality 1, parent not root)
   const resourceId = "99999999-1111-2222-3333-444444444444";
-  const groupNgId = groupNode.nodegroup_id;
+  const groupNgId = groupNode.nodegroupId;
 
   const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [
     {
       data: {
-        [groupNode.nodeid]: null,
-        [nestedNode.nodeid]: { en: { direction: "ltr", value: "nested value" } },
+        [groupNode.nodeId]: null,
+        [nestedNode.nodeId]: { en: { direction: "ltr", value: "nested value" } },
       },
       nodegroup_id: groupNgId,
       parenttile_id: null,

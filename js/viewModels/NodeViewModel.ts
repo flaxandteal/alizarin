@@ -1,5 +1,5 @@
 import { IStringKeyedObject, IViewModel } from "../interfaces";
-import { StaticEdge } from "../static-types";
+import type { Edge } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { PseudoNode } from "../pseudos";
 
@@ -74,10 +74,11 @@ export class NodeViewModel implements IStringKeyedObject, IViewModel {
       throw new Error(`Child node key ${key} missing`);
     }
 
+    // The pseudo node and its children are the backend's own, snake_case.
     const domainId = this.__parentPseudo.nodeid;
     const rangeId = childNode.nodeid;
     const edges = this.__parentWkrm.getEdgeObjects().filter(
-      (edge: StaticEdge) => edge.domainnode_id === domainId && edge.rangenode_id === rangeId
+      (edge: Edge) => edge.domainNodeId === domainId && edge.rangeNodeId === rangeId
     );
     if (edges.length !== 1) {
       throw new Error(`Number of edges from ${domainId}->${rangeId} != 1`);

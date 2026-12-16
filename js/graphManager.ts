@@ -6,12 +6,27 @@ import {
   StaticCollection,
   StaticTile,
   StaticGraph,
-  StaticNode,
-  StaticNodegroup,
   StaticResource,
   StaticGraphMeta
 } from "./static-types";
+import { Edge, Node, Nodegroup } from "./static/wrappers";
 import type { ResourceSummary } from "./static/wrappers";
+import type {
+  StaticEdge as StaticEdgeJson,
+  StaticNode as StaticNodeJson,
+  StaticNodegroup as StaticNodegroupJson,
+} from "./static/data";
+import { deepFreeze, plain } from "./static/handles";
+
+/** A backend's map (a `Map`, or an object on NAPI) of native values, as
+ *  wrappers over core's JSON, frozen. */
+function wrapEntries<J, W>(
+  raw: Map<string, unknown> | Record<string, unknown>,
+  wrap: (json: J) => W,
+): Map<string, W> {
+  const entries = raw instanceof Map ? [...raw.entries()] : Object.entries(raw);
+  return new Map(entries.map(([key, value]): [string, W] => [key, wrap(deepFreeze(plain(value)) as J)]));
+}
 import { PseudoValue, wrapRustPseudo } from "./pseudos.ts";
 import {
   createInstanceWrapperForResource,
@@ -237,13 +252,13 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
    * unloaded nodegroup) throw now; coercion happens at commit. As Python's
    * `ResourceInstanceWrapper.assign`.
    */
-  assign(tile: StaticTile | null, node: StaticNode | null, key: string, value: any): void {
+  assign(tile: StaticTile | null, node: Node | null, key: string, value: any): void {
     node = node ?? this.model.getRootNode();
-    const child = this.model.getChildNodes(node.nodeid).get(key);
+    const child = this.model.getChildNodes(node.nodeId).get(key);
     if (!child) {
       throw Error(`${node.alias} has no child ${key}`);
     }
-    const nodegroupId = child.nodegroup_id;
+    const nodegroupId = child.nodegroupId;
     if (tile && tile.nodegroup_id === nodegroupId) {
       this.recordEdit({ op: 'set', tile: tile.tileid, alias: key, value });
     } else {
@@ -489,7 +504,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
 
     const alias = node.alias;
     if (!(typeof alias == 'string')) {
-      throw Error(`Alias missing for node ${node.nodeid}`);
+      throw Error(`Alias missing for node ${node.nodeId}`);
     }
 
     // Try to get root pseudo directly from cache (returns WasmPseudoValue, not list)
@@ -613,7 +628,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
             const cacheJson = await value.__forJsonCache(getMeta); // caching JSON
             if (cacheJson) {
               const tileId = pseudo.tile.ensureId();
-              const nodeId = pseudo.node.nodeid;
+              const nodeId = pseudo.node.nodeId;
               if (!(tileId in cacheByTile)) {
                 cacheByTile[tileId] = {};
               }
@@ -712,7 +727,7 @@ class GraphMutator {
     return this._addGenericNode(parentAlias, alias, name, cardinality, "string", ontologyClass, parentProperty, description, options, config);
   }
 
-  addCard(nodegroup: string | StaticNodegroup, name: string | StaticTranslatableString, component?: CardComponent, options: {
+  addCard(nodegroup: string | Nodegroup, name: string | StaticTranslatableString, component?: CardComponent, options: {
     active?: boolean,
     cssclass?: string | null,
     helpenabled?: boolean,
@@ -726,7 +741,7 @@ class GraphMutator {
   } = {}, config?: {[key: string]: any}) {
     const optional = (value?: string | null | StaticTranslatableString) => value ? translatable(value) : null;
     this.mutations.push(mutation('AddCard', {
-      nodegroup_id: typeof nodegroup === 'string' ? nodegroup : nodegroup.nodegroupid,
+      nodegroup_id: typeof nodegroup === 'string' ? nodegroup : nodegroup.nodegroupId,
       name: translatable(name),
       component_id: component?.id ?? null,
       options: {
@@ -811,14 +826,18 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
    *  stacks each get their own store; defaults to the shared `staticStore`. */
   staticStore: StaticStore = staticStore;
 
-  // Cached copies of backend data (to avoid repeated cross-boundary calls)
-  private _nodes: Map<string, StaticNode> | null = null;
-  private _nodesByAlias: Map<string, StaticNode> | null = null;
+  // The model's nodes and nodegroups, read from the backend once (each read
+  // is a copy) and wrapped, frozen: a model's graph changes only through
+  // `graph =` and `pruneGraph`, which drop them. Every lookup hands out these
+  // same objects.
+  private _nodes: Map<string, Node> | null = null;
+  private _nodesByAlias: Map<string, Node> | null = null;
+  private _rootNodeId: string | null = null;
   private _edges: Map<string, string[]> | null = null;
-  private _nodegroups: Map<string, StaticNodegroup> | null = null;
+  private _nodegroups: Map<string, Nodegroup> | null = null;
   // The backend builds a graph (and its edge list) afresh on every read
   private _graph: StaticGraph | null = null;
-  private _edgeObjects: any[] | null = null;
+  private _edgeObjects: Edge[] | null = null;
 
   /** `defaultAllow` is required, as `initialize`'s `defaultAllowAllNodegroups`:
    *  whether nodegroups without a permission rule are readable. */
@@ -852,18 +871,24 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     this._clearCaches();
   }
 
-  get nodes(): Map<string, StaticNode> | null {
+  get nodes(): Map<string, Node> | null {
     if (!this._nodes) {
       const raw = this._backend.nodes;
-      if (raw) this._nodes = raw instanceof Map ? raw : new Map(Object.entries(raw));
+      if (raw) this._nodes = wrapEntries(raw, (json: StaticNodeJson) => new Node(json));
     }
     return this._nodes;
   }
 
-  get nodesByAlias(): Map<string, StaticNode> | null {
+  /** The nodes by alias: the same `Node`s as `nodes`. */
+  get nodesByAlias(): Map<string, Node> | null {
     if (!this._nodesByAlias) {
-      const raw = this._backend.nodesByAlias;
-      if (raw) this._nodesByAlias = raw instanceof Map ? raw : new Map(Object.entries(raw));
+      const nodes = this.nodes;
+      if (nodes) {
+        this._nodesByAlias = new Map();
+        for (const node of nodes.values()) {
+          if (node.alias) this._nodesByAlias.set(node.alias, node);
+        }
+      }
     }
     return this._nodesByAlias;
   }
@@ -876,10 +901,10 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this._edges;
   }
 
-  get nodegroups(): Map<string, StaticNodegroup> | null {
+  get nodegroups(): Map<string, Nodegroup> | null {
     if (!this._nodegroups) {
       const raw = this._backend.nodegroups;
-      if (raw) this._nodegroups = raw instanceof Map ? raw : new Map(Object.entries(raw));
+      if (raw) this._nodegroups = wrapEntries(raw, (json: StaticNodegroupJson) => new Nodegroup(json));
     }
     return this._nodegroups;
   }
@@ -887,6 +912,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   private _clearCaches() {
     this._nodes = null;
     this._nodesByAlias = null;
+    this._rootNodeId = null;
     this._edges = null;
     this._nodegroups = null;
     this._graph = null;
@@ -897,13 +923,20 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   // Delegated methods
   // =========================================================================
 
-  getRootNode(): StaticNode {
-    return this._backend.getRootNode();
+  getRootNode(): Node {
+    if (this._rootNodeId === null) {
+      const root = plain(this._backend.getRootNode()) as StaticNodeJson;
+      this._rootNodeId = root.nodeid;
+    }
+    return this.getNodeObjectFromId(this._rootNodeId);
   }
 
-  getChildNodes(nodeId: string): Map<string, StaticNode> {
-    const raw = this._backend.getChildNodes(nodeId);
-    return raw instanceof Map ? raw : new Map(Object.entries(raw));
+  /** A node's children, by alias: the model's own `Node`s. */
+  getChildNodes(nodeId: string): Map<string, Node> {
+    const byAlias = this.getNodeObjectsByAlias();
+    return new Map(
+      this.getChildNodeAliases(nodeId).map((alias): [string, Node] => [alias, byAlias.get(alias)!]),
+    );
   }
 
   getChildNodeAliases(nodeId: string): string[] {
@@ -916,12 +949,16 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this._backend.modelId ?? this.wkrm.graphId;
   }
 
-  getNodeObjectFromAlias(alias: string): StaticNode {
-    return this._backend.getNodeObjectFromAlias(alias);
+  getNodeObjectFromAlias(alias: string): Node {
+    const node = this.getNodeObjectsByAlias().get(alias);
+    if (!node) throw Error(`Node not found in model: ${alias}`);
+    return node;
   }
 
-  getNodeObjectFromId(id: string): StaticNode {
-    return this._backend.getNodeObjectFromId(id);
+  getNodeObjectFromId(id: string): Node {
+    const node = this.getNodeObjects().get(id);
+    if (!node) throw Error(`Node not found in model: ${id}`);
+    return node;
   }
 
   getNodeIdFromAlias(alias: string): string {
@@ -961,7 +998,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     this._clearCaches();
   }
 
-  getNodeObjects(): Map<string, StaticNode> {
+  getNodeObjects(): Map<string, Node> {
     if (!this.nodes) {
       this.buildNodes();
     }
@@ -971,7 +1008,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this.nodes;
   }
 
-  getNodeObjectsByAlias(): Map<string, StaticNode> {
+  getNodeObjectsByAlias(): Map<string, Node> {
     if (!this.nodesByAlias) {
       this.buildNodes();
     }
@@ -991,7 +1028,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this.edges;
   }
 
-  getNodegroupObjects(): Map<string, StaticNodegroup> {
+  getNodegroupObjects(): Map<string, Nodegroup> {
     if (!this.nodegroups) {
       this.buildNodes();
     }
@@ -1006,14 +1043,14 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     const accessibleOnly = accessible || false;
     const nodes = [...this.getNodeObjects().values()];
     return [...nodes.reduce(
-      (acc: Set<string>, node: StaticNode): Set<string> => {
-        if (node.sourcebranchpublication_id) {
+      (acc: Set<string>, node: Node): Set<string> => {
+        if (node.sourceBranchPublicationId) {
           if (accessibleOnly) {
-            if (this.isNodegroupPermitted(node.nodegroup_id || '', null)) {
-              acc.add(node.sourcebranchpublication_id);
+            if (this.isNodegroupPermitted(node.nodegroupId || '', null)) {
+              acc.add(node.sourceBranchPublicationId);
             }
           } else {
-            acc.add(node.sourcebranchpublication_id);
+            acc.add(node.sourceBranchPublicationId);
           }
         }
         return acc;
@@ -1021,10 +1058,10 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     )];
   }
 
-  /** The graph's edges, cached (unlike `graph.edges`, built on every read). */
-  getEdgeObjects(): any[] {
+  /** The graph's edges, read once, wrapped and frozen (unlike `graph.edges`, built on every read). */
+  getEdgeObjects(): Edge[] {
     if (!this._edgeObjects) {
-      this._edgeObjects = [...this.graph.edges];
+      this._edgeObjects = [...this.graph.edges].map((edge) => new Edge(deepFreeze(plain(edge)) as StaticEdgeJson));
     }
     return this._edgeObjects;
   }
@@ -1033,14 +1070,15 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     const accessibleOnly = accessible || false;
     const nodes = [...this.getNodeObjects().values()];
     return [...nodes.reduce(
-      (acc: Set<string>, node: StaticNode): Set<string> => {
-        if (['concept', 'concept-list'].includes(node.datatype) && node.config?.rdmCollection) {
+      (acc: Set<string>, node: Node): Set<string> => {
+        const collection = node.config?.rdmCollection as string | undefined;
+        if (['concept', 'concept-list'].includes(node.datatype) && collection) {
           if (accessibleOnly) {
-            if (this.isNodegroupPermitted(node.nodegroup_id || '', null)) {
-              acc.add(node.config.rdmCollection);
+            if (this.isNodegroupPermitted(node.nodegroupId || '', null)) {
+              acc.add(collection);
             }
           } else {
-            acc.add(node.config.rdmCollection);
+            acc.add(collection);
           }
         }
         return acc;

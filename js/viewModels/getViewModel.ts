@@ -1,7 +1,8 @@
 import { IStringKeyedObject, IViewModel, IRIVM } from "../interfaces";
 import { PseudoValue } from "../pseudos";
 import { SemanticViewModel } from "../semantic";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { CUSTOM_DATATYPES } from "./types";
 import {
   ConceptListCacheEntry,
@@ -27,7 +28,7 @@ import { ConceptListViewModel } from "./ConceptListViewModel";
 export async function getViewModel<RIVM extends IRIVM<RIVM>>(
   parentPseudo: PseudoValue<any>,
   tile: StaticTile,
-  node: StaticNode,
+  node: Node,
   data: any,
   parent: IRIVM<RIVM> | null,
   isInner: boolean = false
@@ -36,7 +37,7 @@ export async function getViewModel<RIVM extends IRIVM<RIVM>>(
   const cacheEntries: {[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined = parentPseudo.parent && parentPseudo.parent.$ ? await parentPseudo.parent.$.getValueCache(false, undefined) : undefined;
   let cacheEntry: IStringKeyedObject | null = null;
   if (cacheEntries) {
-    cacheEntry = (tile.tileid ? (cacheEntries[tile.tileid] ?? {}) : {})[node.nodeid]
+    cacheEntry = (tile.tileid ? (cacheEntries[tile.tileid] ?? {}) : {})[node.nodeId]
   };
   const datatype = isInner ? "semantic" : CUSTOM_DATATYPES.get(node.datatype) ?? node.datatype;
 

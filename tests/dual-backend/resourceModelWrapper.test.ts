@@ -138,7 +138,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     const rootNode = wrapper.getRootNode();
 
-    assert.equal(rootNode.nodeid, graph.root.nodeid);
+    assert.equal(rootNode.nodeId, graph.root.nodeid);
   });
 
   test("getRootNode > should have istopnode true", () => {
@@ -147,7 +147,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     const rootNode = wrapper.getRootNode();
 
-    assert.isTrue(rootNode.istopnode);
+    assert.isTrue(rootNode.isTopNode);
   });
 
   // =========================================================================
@@ -169,7 +169,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const wrapper = wrapGraph(mutatedGraph);
 
     const leafNode = wrapper.getNodeObjectFromAlias("leaf");
-    const children = wrapper.getChildNodes(leafNode.nodeid);
+    const children = wrapper.getChildNodes(leafNode.nodeId);
 
     assert.equal(children.size, 0);
   });
@@ -215,9 +215,9 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const wrapper = wrapGraph(mutatedGraph);
 
     const rootNode = wrapper.getRootNode();
-    const node = wrapper.getNodeObjectFromId(rootNode.nodeid);
+    const node = wrapper.getNodeObjectFromId(rootNode.nodeId);
 
-    assert.equal(node.nodeid, rootNode.nodeid);
+    assert.equal(node.nodeId, rootNode.nodeId);
   });
 
   test("getNodeIdFromAlias > should return correct ID", () => {
@@ -260,7 +260,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const wrapper = wrapGraph(mutatedGraph);
 
     const node = wrapper.getNodeObjectFromAlias("named_ng");
-    const name = wrapper.getNodegroupName(node.nodegroup_id!);
+    const name = wrapper.getNodegroupName(node.nodegroupId!);
 
     assert.isString(name);
   });
@@ -291,11 +291,11 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     const permissions = new Map<string | null, boolean>();
     permissions.set("", true);
-    permissions.set(fieldNode.nodegroup_id || "", false);
+    permissions.set(fieldNode.nodegroupId || "", false);
 
     wrapper.setPermittedNodegroups(permissions);
 
-    assert.isFalse(wrapper.isNodegroupPermitted(fieldNode.nodegroup_id || "", null));
+    assert.isFalse(wrapper.isNodegroupPermitted(fieldNode.nodegroupId || "", null));
   });
 
   test("isNodegroupPermitted > should deny after explicit setPermittedNodegroups with false", () => {
@@ -308,10 +308,10 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     // Explicitly set the nodegroup as not permitted
     const permissions = new Map<string | null, boolean>();
     permissions.set("", true); // root
-    permissions.set(childNode.nodegroup_id!, false);
+    permissions.set(childNode.nodegroupId!, false);
     wrapper.setPermittedNodegroups(permissions);
 
-    assert.isFalse(wrapper.isNodegroupPermitted(childNode.nodegroup_id!, null));
+    assert.isFalse(wrapper.isNodegroupPermitted(childNode.nodegroupId!, null));
   });
 
   test("isNodegroupPermitted > a nodegroup without a rule takes the default, rules set or not", () => {
@@ -319,12 +319,12 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const wrapper = wrapGraph(mutatedGraph, true);
     const field = wrapper.getNodeObjectFromAlias("field");
 
-    wrapper.setPermittedNodegroups(new Map([[field.nodegroup_id!, false]]));
+    wrapper.setPermittedNodegroups(new Map([[field.nodegroupId!, false]]));
 
     // The root has no rule here, so is permitted, as core says.
     assert.isTrue(wrapper.isNodegroupPermitted("", null));
-    assert.isFalse(wrapper.isNodegroupPermitted(field.nodegroup_id!, null));
-    assert.deepEqual(wrapper.getPermittedNodegroups(), new Map([["", true], [field.nodegroup_id!, false]]));
+    assert.isFalse(wrapper.isNodegroupPermitted(field.nodegroupId!, null));
+    assert.deepEqual(wrapper.getPermittedNodegroups(), new Map([["", true], [field.nodegroupId!, false]]));
   });
 
   test("setPermittedNodegroups > rejects keys other than a nodegroup, the root and a grouping node's alias", () => {
@@ -339,7 +339,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
       /'nope': not a nodegroup id[\s\S]*'part_label': not a grouping node/,
     );
     // Nothing changed.
-    assert.isTrue(wrapper.isNodegroupPermitted(wrapper.getNodeObjectFromAlias("part").nodegroup_id!, null));
+    assert.isTrue(wrapper.isNodegroupPermitted(wrapper.getNodeObjectFromAlias("part").nodegroupId!, null));
   });
 
   // =========================================================================
@@ -366,8 +366,8 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     const permissions = new Map<string | null, boolean>();
     permissions.set("", true); // root always permitted
-    permissions.set(keepNode.nodegroup_id!, true);
-    permissions.set(removeNode.nodegroup_id!, false);
+    permissions.set(keepNode.nodegroupId!, true);
+    permissions.set(removeNode.nodegroupId!, false);
     wrapper.setPermittedNodegroups(permissions);
 
     wrapper.pruneGraph();
@@ -404,7 +404,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const wrapper = wrapGraph(graph);
 
     const root = wrapper.getRootNode();
-    const children = wrapper.getChildNodes(root.nodeid);
+    const children = wrapper.getChildNodes(root.nodeId);
 
     // Group root has several children
     assert.isTrue(children.size > 0);
@@ -481,7 +481,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const wrapper = wrapGraph(result);
 
     const parentNode = wrapper.getNodeObjectFromAlias("parent");
-    const children = wrapper.getChildNodes(parentNode.nodeid);
+    const children = wrapper.getChildNodes(parentNode.nodeId);
 
     assert.isTrue(children.has("nested_child"));
   });

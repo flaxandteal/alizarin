@@ -53,7 +53,7 @@ describe("testing api", () => {
       assert(groups[0].constructor.name.toString() === "Group");
       const root = await groups[0].$.getRootViewModel();
       console.log("root node alias:", root.__node?.alias);
-      const childAliases = groups[0].$.model.getChildNodeAliases(root.__node.nodeid);
+      const childAliases = groups[0].$.model.getChildNodeAliases(root.__node.nodeId);
       console.log("root child aliases:", childAliases);
       const wasmWrapper = groups[0].$.wasmWrapper;
       // Debug: check tiles
@@ -72,8 +72,8 @@ describe("testing api", () => {
 
       const rustValue = wasmWrapper.getSemanticChildValue(
         null,
-        root.__node.nodeid,
-        root.__node.nodegroup_id || null,
+        root.__node.nodeId,
+        root.__node.nodegroupId || null,
         'basic_info'
       );
       console.log("rustValue from getSemanticChildValue:", rustValue);

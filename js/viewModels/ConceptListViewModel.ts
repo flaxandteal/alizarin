@@ -1,5 +1,6 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { ConceptListCacheEntry } from "./cacheEntries";
 import { ConceptValueViewModel } from "./ConceptValueViewModel";
 
@@ -34,7 +35,7 @@ export class ConceptListViewModel extends Array implements IViewModel {
   }
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
     cacheEntry: ConceptListCacheEntry | null = null
   ): Promise<ConceptListViewModel> {
@@ -44,7 +45,7 @@ export class ConceptListViewModel extends Array implements IViewModel {
     if (value !== null && value !== undefined) {
       if (!Array.isArray(value)) {
         throw new Error(
-          `Cannot set an (entire) concept list value on node ${node.nodeid} except via an array: ${JSON.stringify(value)}`,
+          `Cannot set an (entire) concept list value on node ${node.nodeId} except via an array: ${JSON.stringify(value)}`,
         );
       }
       items = await Promise.all(value.map((c, i) => {

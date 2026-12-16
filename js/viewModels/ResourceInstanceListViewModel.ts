@@ -1,5 +1,6 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { ResourceInstanceListCacheEntry } from "./cacheEntries";
 import { ResourceInstanceViewModel } from "./ResourceInstanceViewModel";
 
@@ -33,7 +34,7 @@ export class ResourceInstanceListViewModel extends Array implements IViewModel {
 
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
     cacheEntry: ResourceInstanceListCacheEntry | null = null
   ): Promise<ResourceInstanceListViewModel | null> {
@@ -44,7 +45,7 @@ export class ResourceInstanceListViewModel extends Array implements IViewModel {
     }
     if (!Array.isArray(value)) {
       throw new Error(
-        `Cannot set an (entire) resource list value on node ${node.nodeid} except via an array: ${JSON.stringify(value)}`,
+        `Cannot set an (entire) resource list value on node ${node.nodeId} except via an array: ${JSON.stringify(value)}`,
       );
     }
     const items = await Promise.all(value.map((v, i) => {

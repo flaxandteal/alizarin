@@ -222,9 +222,9 @@ describe(`Backend consistency [${getBackend()}]`, () => {
       expect(lazy.isLazy()).toBe(false);
       lazy.setLazy(true);
       expect(lazy.isLazy()).toBe(true);
-      const rootId = modelWrapper.getRootNode().nodeid;
+      const rootId = modelWrapper.getRootNode().nodeId;
       const nodegroupOf = (alias: string) =>
-        modelWrapper.getNodeObjectsByAlias().get(alias)!.nodegroup_id;
+        modelWrapper.getNodeObjectsByAlias().get(alias)!.nodegroupId;
       const child = (alias: string) => {
         try {
           return lazy.getSemanticChildValue(null, rootId, null, alias);
@@ -251,7 +251,7 @@ describe(`Backend consistency [${getBackend()}]`, () => {
       // The registry's own copy, as staticStore hands it on (a WASM class on WASM).
       const instance = createInstanceWrapperForResource(registry.getFull(empty.resourceinstance.resourceinstanceid), registry);
       instance.setLazy(true);
-      const basicInfo = modelWrapper.getNodeObjectsByAlias().get("basic_info")!.nodegroup_id!;
+      const basicInfo = modelWrapper.getNodeObjectsByAlias().get("basic_info")!.nodegroupId!;
       expect(instance.isNodegroupLoaded(basicInfo)).toBe(false);
     });
 
@@ -265,7 +265,7 @@ describe(`Backend consistency [${getBackend()}]`, () => {
     });
 
     test("serializes cards through core, in tile-data and display modes", () => {
-      const basicInfo = modelWrapper.getNodeObjectsByAlias().get("basic_info")!.nodegroup_id;
+      const basicInfo = modelWrapper.getNodeObjectsByAlias().get("basic_info")!.nodegroupId;
       const card = (GroupJSON as any).graph[0].cards.find(
         (c: any) => c.nodegroup_id === basicInfo,
       );

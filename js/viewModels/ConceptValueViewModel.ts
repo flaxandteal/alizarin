@@ -1,5 +1,6 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile, StaticNode, StaticValue, StaticConcept } from "../static-types";
+import { StaticTile, StaticValue, StaticConcept } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { RDM } from "../rdm";
 import { ConceptValueCacheEntry } from "./cacheEntries";
 
@@ -89,13 +90,13 @@ export class ConceptValueViewModel extends String implements IViewModel {
 
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
     cacheEntry: ConceptValueCacheEntry | null
   ): Promise<ConceptValueViewModel | null> {
-    const collectionId = node.config?.rdmCollection;
+    const collectionId = node.config?.rdmCollection as string | undefined;
     if (!collectionId) {
-      throw new Error(`Node ${node.alias} (${node.nodeid}) missing rdmCollection in config`);
+      throw new Error(`Node ${node.alias} (${node.nodeId}) missing rdmCollection in config`);
     }
     // Built from core's value for this node; the tile's data is a copy, so
     // it is neither read nor written here.

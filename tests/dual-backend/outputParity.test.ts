@@ -640,7 +640,7 @@ function routes(): [string, string, () => any][] {
         nodeIdFromAlias: Object.fromEntries(nodes.map((n) => [n.alias, model.getNodeIdFromAlias(n.alias)])),
         nodegroupIds: ids,
         nodegroupNames: Object.fromEntries(ids.map((id) => [id, model.getNodegroupName(id)])),
-        rootNode: model.getRootNode().nodeid,
+        rootNode: model.getRootNode().nodeId,
       });
     },
   ]);

@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { StaticNodeConfigBoolean, nodeConfigManager } from '../nodeConfig';
 import { DEFAULT_LANGUAGE } from "./types";
 
@@ -36,7 +37,7 @@ export class BooleanViewModel extends Boolean implements IViewModel {
 
   static __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
   ): BooleanViewModel | Promise<BooleanViewModel | null> | null {
     if (value instanceof Promise) {
@@ -50,7 +51,7 @@ export class BooleanViewModel extends Boolean implements IViewModel {
     }
     const config = nodeConfigManager.retrieve(node);
     if (!config || !(config instanceof StaticNodeConfigBoolean)) {
-      throw new Error(`Cannot form boolean value for ${node.nodeid} without config`);
+      throw new Error(`Cannot form boolean value for ${node.nodeId} without config`);
     }
     if (typeof val !== 'boolean' && val !== 0 && val !== 1) {
       throw new Error(`Refusing to use truthiness for value ${val} in boolean`);

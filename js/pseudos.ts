@@ -1,4 +1,7 @@
-import { StaticTile, StaticNode } from "./static-types";
+import { StaticTile } from "./static-types";
+import { Node } from "./static/wrappers";
+import type { StaticNode as StaticNodeJson } from "./static/data";
+import { deepFreeze, plain } from "./static/handles";
 import { IViewModel, IPseudo, IRIVM } from "./interfaces";
 import { getViewModel } from "./viewModels";
 import { AttrPromise } from "./utils";
@@ -8,10 +11,10 @@ import { PseudoNode, WasmPseudoValue, WasmPseudoList } from '../pkg/alizarin';
 class PseudoUnavailable implements IPseudo {
   parentValue: PseudoValue<any> | null = null;
   tile: null = null;
-  node: StaticNode;
+  node: Node;
   isOuter: boolean = false;
 
-  constructor(node: StaticNode) {
+  constructor(node: Node) {
     this.node = node;
   }
 
@@ -62,7 +65,7 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
   private _cachedValue: AttrPromise<VM> | null = null;
 
   // JS-cached node (see `node`)
-  private _node: StaticNode | null = null;
+  private _node: Node | null = null;
 
   // JS-cached snapshot of commonly-used properties (avoids repeated WASM boundary crossings)
   private _snapshot: {
@@ -84,11 +87,10 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
   } | null = null;
 
   // Get snapshot (cached after first access)
-  private getSnapshot() {
-    if (!this._snapshot) {
-      this._snapshot = this._wasm.toSnapshot();
-    }
-    return this._snapshot;
+  private getSnapshot(): NonNullable<PseudoValue<VM>['_snapshot']> {
+    const snapshot = this._snapshot ?? this._wasm.toSnapshot();
+    this._snapshot = snapshot;
+    return snapshot;
   }
 
   // Proxy getters - use cached snapshot where possible
@@ -118,13 +120,15 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     return this.getSnapshot().independent;
   }
 
-  // The node itself (StaticNode fields: nodeid, alias, config...), on every
-  // backend. Fetched once: a node never changes, and each fetch is a copy.
-  get node(): StaticNode {
+  // The node itself, as a `Node`, on every backend: the model's own (a node
+  // never changes, and the model has read them all), else a copy from core.
+  get node(): Node {
     if (this._node === null) {
-      this._node = this._wasm.node;
+      const model = this.parent?.__ ?? this.parent?.$?.model;
+      this._node = model?.getNodeObjects().get(this.getSnapshot().nodeId)
+        ?? new Node(deepFreeze(plain(this._wasm.node)) as StaticNodeJson);
     }
-    return this._node!;
+    return this._node;
   }
 
   // Inner/outer pattern
@@ -334,7 +338,7 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
 class PseudoList extends Array implements IPseudo {
   // Set by initialize and read by the ORM's own classes; not API.
   /** @internal */
-  node: StaticNode | undefined = undefined;
+  node: Node | undefined = undefined;
   /** @internal */
   parent: IRIVM<any> | null | undefined = undefined;
   /** @internal */
@@ -452,14 +456,14 @@ class PseudoList extends Array implements IPseudo {
       return "[(uninitialized node)]";
     }
 
-    const nodegroupId = this.node.nodegroup_id;
+    const nodegroupId = this.node.nodegroupId;
     const nodegroupName = nodegroupId && this.parent?.$ ? this.parent.$.model.getNodegroupName(nodegroupId) : null;
     return describeFieldGroup(this.parent?.__?.wkrm.modelName ?? null, this.node.name, nodegroupName || null, true);
   }
 
   // Otherwise interferes with Array methods;
   /** @internal */
-  initialize(node: StaticNode, parent: IRIVM<any> | null) {
+  initialize(node: Node, parent: IRIVM<any> | null) {
     this.node = node;
     if (Array.isArray(this.node)) {
       throw Error("Cannot make a list of lists");

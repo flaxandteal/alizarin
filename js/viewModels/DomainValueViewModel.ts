@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode, StaticDomainValue } from "../static-types";
+import { StaticTile, StaticDomainValue } from "../static-types";
+import type { Node } from "../static/wrappers";
 import { StaticNodeConfigDomain, nodeConfigManager } from '../nodeConfig';
 
 export class DomainValueViewModel extends String implements IViewModel {
@@ -35,7 +36,7 @@ export class DomainValueViewModel extends String implements IViewModel {
 
   static async __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
   ): Promise<DomainValueViewModel | null> {
     // Built from core's value for this node; the tile's data is a copy, so
@@ -57,11 +58,11 @@ export class DomainValueViewModel extends String implements IViewModel {
           ) {
             const config = nodeConfigManager.retrieve(node);
             if (!config || !(config instanceof StaticNodeConfigDomain)) {
-              const graphLoaded = nodeConfigManager.hasGraph(node.graph_id);
+              const graphLoaded = nodeConfigManager.hasGraph(node.graphId);
               const configType = config ? 'non-domain config' : 'no config';
               throw new Error(
-                `Cannot form domain value for ${node.nodeid} (${node.alias || 'no alias'}): ` +
-                `${configType}. Graph ${node.graph_id} loaded: ${graphLoaded}. ` +
+                `Cannot form domain value for ${node.nodeId} (${node.alias || 'no alias'}): ` +
+                `${configType}. Graph ${node.graphId} loaded: ${graphLoaded}. ` +
                 `Ensure nodeConfigManager.loadFromGraph(graph) is called before creating ViewModels.`
               );
             }

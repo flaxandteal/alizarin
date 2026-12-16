@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import { StaticTile } from "../static-types";
+import type { Node } from "../static/wrappers";
 
 export class NumberViewModel extends Number implements IViewModel {
   _: IViewModel | Promise<IViewModel> | undefined = undefined;
@@ -23,7 +24,7 @@ export class NumberViewModel extends Number implements IViewModel {
 
   static __create(
     tile: StaticTile,
-    node: StaticNode,
+    node: Node,
     value: any,
   ): NumberViewModel | Promise<NumberViewModel | null> | null {
     if (value instanceof Promise) {

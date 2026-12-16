@@ -1,8 +1,8 @@
 import { v5 as uuidv5 } from 'uuid';
 import { setCoreLanguage } from './backend';
 import { IStringKeyedObject, IViewModel, IInstanceWrapper } from "./interfaces";
-import type { StaticGraph, StaticNode, IStaticDescriptorConfig } from "./static-types";
-import type { ResourceDescriptors } from "./static/wrappers";
+import type { StaticGraph, IStaticDescriptorConfig } from "./static-types";
+import type { Node, ResourceDescriptors } from "./static/wrappers";
 
 // TODO: make this customizable.
 const DEFAULT_LANGUAGE = "en";
@@ -166,7 +166,7 @@ const DESCRIPTOR_FUNCTION_ID = "60000000-0000-0000-0000-000000000001";
  */
 async function buildResourceDescriptors(
   graph: StaticGraph,
-  nodes: Map<string, StaticNode>,
+  nodes: Map<string, Node>,
   wrapper: IInstanceWrapper<any>
 ): Promise<ResourceDescriptors> {
   // Imported here: the wrappers import this module.
@@ -206,7 +206,7 @@ async function buildResourceDescriptors(
     // Find nodes matching the placeholders
     const relevantNodes = [...nodes.values()]
       .filter(node =>
-        node.nodegroup_id === config.nodegroup_id &&
+        node.nodegroupId === config.nodegroup_id &&
         [...requestedNodes].includes(`<${node.name}>`)
       )
       .map(node => [node.name, node.alias || '']);

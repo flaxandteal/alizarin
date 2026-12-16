@@ -41,7 +41,7 @@ import {
 
 /** A handle getter's value as core's JSON: WASM hands back its own objects
  *  for a graph's lists and nested types, which are copied out and freed. */
-function plain(value: unknown): unknown {
+export function plain(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(plain);
   const native = value as { toJSON?: () => unknown; free?: () => void } | null;
   if (native && typeof native.free === 'function' && typeof native.toJSON === 'function') {
@@ -52,7 +52,7 @@ function plain(value: unknown): unknown {
   return value === undefined ? null : value;
 }
 
-function deepFreeze<V>(value: V): V {
+export function deepFreeze<V>(value: V): V {
   if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
     Object.freeze(value);
     for (const inner of Object.values(value)) deepFreeze(inner);

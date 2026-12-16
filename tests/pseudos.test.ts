@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { PseudoUnavailable, PseudoValue, PseudoList } from '../js/pseudos';
-import { StaticNode, StaticTile, createStaticGraph, StaticGraph } from '../js/static-types';
+import { StaticTile, createStaticGraph, StaticGraph } from '../js/static-types';
+import { Node as NodeWrapper } from '../js/static/wrappers';
+type Node = NodeWrapper;
 import { initWasmForTests } from './wasm-init';
 import { ResourceModelWrapper, GraphMutator, createWKRM } from '../js/graphManager';
 import { createInstanceWrapperForModel, createStaticGraphMeta, loadTiles } from '../js/backend';
@@ -48,7 +50,7 @@ function createTestWrapper(graph: StaticGraph): ResourceModelWrapper<any> {
 // core builds it (makePseudoValue) from the tile, loaded into an instance of
 // the model (`parent.__`). A tile from a nodegroup the model lacks isn't
 // loaded, so the value is independent.
-function makePseudo(node: StaticNode, tile: StaticTile | null, _value: any, parent: any): PseudoValue<any> {
+function makePseudo(node: { alias: string | null }, tile: StaticTile | null, _value: any, parent: any): PseudoValue<any> {
   const model: ResourceModelWrapper<any> = parent.__;
   const instance = createInstanceWrapperForModel(model.wkrm.graphId);
   const loadable = tile && model.getNodegroupObjects().has(tile.nodegroup_id);
@@ -64,10 +66,10 @@ describe('Pseudos', () => {
   });
 
   describe('PseudoUnavailable', () => {
-    let node: StaticNode;
+    let node: Node;
 
     beforeEach(() => {
-      node = new StaticNode({
+      node = NodeWrapper.create({
         nodeid: 'test-node-1',
         name: 'Test Node',
         datatype: 'string',
@@ -128,10 +130,10 @@ describe('Pseudos', () => {
   });
 
   describe('PseudoValue', () => {
-    let node: StaticNode;
+    let node: Node;
     let tile: StaticTile;
     let parent: any;
-    let childNodes: Map<string, StaticNode>;
+    let childNodes: Map<string, Node>;
     let wrapper: ResourceModelWrapper<any>;
     let graph: StaticGraph;
 
@@ -172,7 +174,7 @@ describe('Pseudos', () => {
 
       tile = new StaticTile({
         tileid: 'tile-1',
-        nodegroup_id: node.nodegroup_id!,
+        nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
         data: {},
         parenttile_id: null,
@@ -264,7 +266,7 @@ describe('Pseudos', () => {
     it('should return parent tile id', () => {
       const tileWithParent = new StaticTile({
         tileid: 'tile-1',
-        nodegroup_id: node.nodegroup_id!,
+        nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
         data: {},
         parenttile_id: 'parent-tile-1',
@@ -283,7 +285,7 @@ describe('Pseudos', () => {
 
       const tileWithData = new StaticTile({
         tileid: 'tile-1',
-        nodegroup_id: node.nodegroup_id!,
+        nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
         data: tileData,
         parenttile_id: null,
@@ -337,9 +339,9 @@ describe('Pseudos', () => {
       };
 
       // Create child nodes map
-      const childNodesMap = new Map<string, StaticNode>();
+      const childNodesMap = new Map<string, Node>();
       const childNode = testWrapper.nodesByAlias!.get("child_node")!;
-      childNodesMap.set(childNode.nodeid, childNode);
+      childNodesMap.set(childNode.nodeId, childNode);
 
       // Create PseudoValue with children - should create inner/outer automatically
       const pseudo = makePseudo(parentNode, tile, null, testParent);
@@ -456,10 +458,10 @@ describe('Pseudos', () => {
   });
 
   describe('PseudoNode (via PseudoValue)', () => {
-    let node: StaticNode;
+    let node: Node;
     let tile: StaticTile;
     let parent: any;
-    let childNodes: Map<string, StaticNode>;
+    let childNodes: Map<string, Node>;
     let wrapper: ResourceModelWrapper<any>;
     let graph: StaticGraph;
 
@@ -506,7 +508,7 @@ describe('Pseudos', () => {
 
       tile = new StaticTile({
         tileid: 'tile-1',
-        nodegroup_id: node.nodegroup_id!,
+        nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
         data: {},
         parenttile_id: null,
@@ -697,11 +699,11 @@ describe('Pseudos', () => {
   });
 
   describe('PseudoList', () => {
-    let node: StaticNode;
+    let node: Node;
     let parent: any;
 
     beforeEach(() => {
-      node = new StaticNode({
+      node = NodeWrapper.create({
         nodeid: 'node-1',
         name: 'List Node',
         datatype: 'string',
@@ -951,7 +953,7 @@ describe('Pseudos', () => {
 
   describe('createPseudoNode (Rust implementation)', () => {
     let wrapper: ResourceModelWrapper<any>;
-    let node: StaticNode;
+    let node: Node;
     let graph: StaticGraph;
 
     beforeEach(() => {
@@ -1134,7 +1136,7 @@ describe('Pseudos', () => {
 
       const tile = new StaticTile({
         tileid: 'tile-1',
-        nodegroup_id: collectorNode.nodegroup_id!,
+        nodegroup_id: collectorNode.nodegroupId!,
         resourceinstance_id: 'res-1',
         data: new Map(),
         parenttile_id: null,

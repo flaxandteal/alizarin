@@ -1,4 +1,5 @@
-import { StaticResource, StaticTile, StaticGraphMeta, StaticCollection, StaticNode, StaticNodegroup } from "./static-types";
+import { StaticResource, StaticTile, StaticGraphMeta, StaticCollection } from "./static-types";
+import type { Node, Nodegroup } from "./static/wrappers";
 import { AttrPromise } from "./utils";
 
 type ResourceInstanceViewModelConstructor<T extends IRIVM<T>> =
@@ -45,7 +46,7 @@ interface IViewModel {
   __forJsonCache(getMeta: GetMeta): IStringKeyedObject | null;
   // static __create(
   //   tile: StaticTile,
-  //   node: StaticNode,
+  //   node: Node,
   //   value: any,
   //   cacheEntry: IViewModel | null
   // ): Promise<IViewModel | null>;
@@ -58,7 +59,7 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
   fetchNodegroupTiles(nodegroupId: string | null): Promise<void>;
   ensureTilesLoaded(): Promise<void>;
   fetchNodegroups(nodegroupIds: string[]): Promise<void>;
-  assign(tile: StaticTile | null, node: StaticNode | null, key: string, value: any): void;
+  assign(tile: StaticTile | null, node: Node | null, key: string, value: any): void;
   pendingValue(tileId: string | null | undefined, key: string): { value: any } | undefined;
   setPendingValue(tileId: string | null | undefined, key: string, value: any): void;
   recordEdit(op: any): number;
@@ -99,12 +100,14 @@ interface IWKRM {
  * The TS layer normalizes to Maps via the ResourceModelWrapper property getters.
  */
 interface IModelWrapperBackend {
-  // Node/edge/nodegroup cache getters (may return Map or plain object)
+  // Node/edge/nodegroup cache getters (may return Map or plain object). The
+  // nodes and nodegroups are the backend's own (WASM's classes, NAPI's core
+  // JSON): ResourceModelWrapper wraps them as `Node`s and `Nodegroup`s.
   graph: any;
-  readonly nodes: Map<string, StaticNode> | Record<string, StaticNode> | null;
-  readonly nodesByAlias: Map<string, StaticNode> | Record<string, StaticNode> | null;
+  readonly nodes: Map<string, unknown> | Record<string, unknown> | null;
+  readonly nodesByAlias: Map<string, unknown> | Record<string, unknown> | null;
   readonly edges: Map<string, string[]> | Record<string, string[]> | null;
-  readonly nodegroups: Map<string, StaticNodegroup> | Record<string, StaticNodegroup> | null;
+  readonly nodegroups: Map<string, unknown> | Record<string, unknown> | null;
 
   // Build / lifecycle
   buildNodes(): void;
@@ -113,12 +116,12 @@ interface IModelWrapperBackend {
   readonly modelId: string;
 
   // Node accessors
-  getRootNode(): StaticNode;
-  getNodeObjects(): Map<string, StaticNode> | Record<string, StaticNode>;
-  getNodeObjectsByAlias(): Map<string, StaticNode> | Record<string, StaticNode>;
-  getNodeObjectFromAlias(alias: string): StaticNode;
-  getNodeObjectFromId(id: string): StaticNode;
-  getChildNodes(nodeId: string): Map<string, StaticNode> | Record<string, StaticNode>;
+  getRootNode(): unknown;
+  getNodeObjects(): Map<string, unknown> | Record<string, unknown>;
+  getNodeObjectsByAlias(): Map<string, unknown> | Record<string, unknown>;
+  getNodeObjectFromAlias(alias: string): unknown;
+  getNodeObjectFromId(id: string): unknown;
+  getChildNodes(nodeId: string): Map<string, unknown> | Record<string, unknown>;
   getChildNodeAliases(nodeId: string): string[];
   getNodeIdFromAlias(alias: string): string;
   /** The model's tree of aliases: core's. */
@@ -126,7 +129,7 @@ interface IModelWrapperBackend {
 
   // Edge/nodegroup accessors
   getEdges(): Map<string, string[]> | Record<string, string[]>;
-  getNodegroupObjects(): Map<string, StaticNodegroup> | Record<string, StaticNodegroup>;
+  getNodegroupObjects(): Map<string, unknown> | Record<string, unknown>;
   getNodegroupIds(): string[];
   getNodegroupName(nodegroupId: string): string;
 
@@ -149,10 +152,12 @@ interface IModelWrapper<T extends IRIVM<T>> {
   // Supports both boolean and conditional permission rules
   getPermittedNodegroups(): Map<string | null, PermissionValue>;
   isNodegroupPermitted(nodegroupId: string, tile: StaticTile | null): boolean;
-  getChildNodes(nodeId: string): Map<string, StaticNode>;
-  getNodeObjectsByAlias(): Map<string, StaticNode>;
-  getNodeObjects(): Map<string, StaticNode>;
-  getNodegroupObjects(): Map<string, StaticNodegroup>;
+  getChildNodes(nodeId: string): Map<string, Node>;
+  getChildNodeAliases(nodeId: string): string[];
+  getNodeObjectsByAlias(): Map<string, Node>;
+  getNodeObjectFromAlias(alias: string): Node;
+  getNodeObjects(): Map<string, Node>;
+  getNodegroupObjects(): Map<string, Nodegroup>;
   getEdges(): Map<string, string[]>;
   wkrm: IWKRM;
   getNodegroupName(nodegroupId: string): string;

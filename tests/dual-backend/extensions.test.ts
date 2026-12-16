@@ -179,7 +179,7 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     const tiles = treeToTiles(JSON.stringify(tree), graph.graphid).business_data.resources[0].tiles;
     const kind = asset.__.getNodeObjectsByAlias().get("kind");
     const files = asset.__.getNodeObjectsByAlias().get("attachments");
-    const valuesOf = (node: any) => tiles.filter((t: any) => node.nodeid in t.data).map((t: any) => t.data[node.nodeid]);
+    const valuesOf = (node: any) => tiles.filter((t: any) => node.nodeId in t.data).map((t: any) => t.data[node.nodeId]);
     expect(valuesOf(kind).map((v: any) => v.length)).toEqual([2]);
     expect(valuesOf(files).map((v: any) => v.length)).toEqual([2]);
   });

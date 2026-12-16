@@ -11,10 +11,12 @@ import { test, describe, expect, beforeAll } from "vitest";
 import { createRequire } from "module";
 import { getBackend, getNapiModule, parseStaticGraph, registerExtensionHandler } from '../../js/backend';
 import { NodeConfigManager, registerNodeConfigAdapter } from '../../js/nodeConfig';
+import { Node } from '../../js/static/wrappers';
 import * as HeritageItem from "../data/models/Heritage Item.json";
 
-const MULTI = { nodeid: '46cd4b7e-049d-11eb-ba3a-f875a44e0e11', datatype: 'reference' } as any;
-const SINGLE = { nodeid: '46f25cdc-b6c7-11ea-a6f4-f875a44e0e11', datatype: 'reference' } as any;
+// Only what the manager reads.
+const MULTI = new Node({ nodeid: '46cd4b7e-049d-11eb-ba3a-f875a44e0e11', datatype: 'reference' } as any);
+const SINGLE = new Node({ nodeid: '46f25cdc-b6c7-11ea-a6f4-f875a44e0e11', datatype: 'reference' } as any);
 
 beforeAll(async () => {
   if (getBackend() === 'napi') {
@@ -52,6 +54,6 @@ describe(`Extension node configs [${getBackend()} backend]`, () => {
   });
 
   test("a datatype with no adapter gives null", () => {
-    expect(loadedManager().retrieve({ ...MULTI, datatype: 'some-other-extension' })).toBeNull();
+    expect(loadedManager().retrieve(new Node({ ...MULTI.toJSON(), datatype: 'some-other-extension' }))).toBeNull();
   });
 });
