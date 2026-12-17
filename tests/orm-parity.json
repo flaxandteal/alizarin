@@ -3133,63 +3133,6 @@
         "python": "ecosystem: TS's tracing (js/tracing), for the WASM crate's timings"
       }
     },
-    "TSWkrm": {
-      "ts": "TSWkrm",
-      "python": "WKRM",
-      "members": [
-        {
-          "ts": "graphId",
-          "python": "graph_id"
-        },
-        {
-          "ts": "meta",
-          "python": "meta"
-        },
-        {
-          "ts": "modelClassName",
-          "python": "model_class_name"
-        },
-        {
-          "ts": "modelName",
-          "python": "model_name"
-        },
-        {
-          "ts": null,
-          "python": "from_meta",
-          "why": {
-            "ts": "ecosystem: Python's constructor from a StaticGraphMeta; TS's constructor takes one"
-          }
-        },
-        {
-          "ts": null,
-          "python": "graphid",
-          "why": {
-            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
-          }
-        },
-        {
-          "ts": null,
-          "python": "name",
-          "why": {
-            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
-          }
-        },
-        {
-          "ts": null,
-          "python": "relatable_resource_model_ids",
-          "why": {
-            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
-          }
-        },
-        {
-          "ts": null,
-          "python": "slug",
-          "why": {
-            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
-          }
-        }
-      ]
-    },
     "Tile": {
       "ts": "Tile",
       "python": "StaticTile",
@@ -3340,6 +3283,63 @@
         {
           "ts": "graphManager",
           "python": "graphManager"
+        }
+      ]
+    },
+    "WKRM": {
+      "ts": "WKRM",
+      "python": "WKRM",
+      "members": [
+        {
+          "ts": "graphId",
+          "python": "graph_id"
+        },
+        {
+          "ts": "meta",
+          "python": "meta"
+        },
+        {
+          "ts": "modelClassName",
+          "python": "model_class_name"
+        },
+        {
+          "ts": "modelName",
+          "python": "model_name"
+        },
+        {
+          "ts": null,
+          "python": "from_meta",
+          "why": {
+            "ts": "ecosystem: Python's constructor from a StaticGraphMeta; TS's constructor takes one"
+          }
+        },
+        {
+          "ts": null,
+          "python": "graphid",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        },
+        {
+          "ts": null,
+          "python": "name",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        },
+        {
+          "ts": null,
+          "python": "relatable_resource_model_ids",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
+        },
+        {
+          "ts": null,
+          "python": "slug",
+          "why": {
+            "ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"
+          }
         }
       ]
     },

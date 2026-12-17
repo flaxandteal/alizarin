@@ -229,6 +229,15 @@ backend once per model, frozen, and shared by every lookup, pseudo value and
 view model; clm and filelist read them camelCase. The audit was tsc plus a
 temporary throw on every snake_case read of a wrapper, run over both suites
 and the extension tests: it found only tests. `js/static-types` exports the
-wrappers beside the `Static*` names. Next: 3c, `Graph`, `Resource`, `Tile`,
-`GraphMeta` and `TranslatableString` in the ORM, client and static store;
-3d, the proxies and `Static*` exports go.
+wrappers beside the `Static*` names. 3c lands in three: graphs, then
+resources and the registry, then tiles. 3c-i: the client, `GraphMutator`, a
+model and the node config manager take and give a `Graph`, refusing a bare
+handle by name; the WKRM is one TS class on both backends with a `GraphMeta`
+(WASM's model wrapper gets its own WKRM, built from the same metadata).
+Binding-level tests (output parity, a graph handle's own members, WASM's
+model wrapper) keep the handle and hand the ORM `Graph.from(handle)`.
+`staticTypes.createStaticGraph` gives a `Graph`; core has no new-graph
+builder, so 3d decides whether it becomes `Graph.new` or goes. Next: 3c-ii,
+`Resource` and `ResourceRegistry` in the client, store and ORM; 3c-iii,
+`Tile` (pseudo values, view models, `assign`, permissions); 3d, the proxies
+and `Static*` exports go.

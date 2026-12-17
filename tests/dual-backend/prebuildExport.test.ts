@@ -15,28 +15,27 @@ import * as os from "os";
 import * as path from "path";
 import {
   buildPrebuildExport,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
   getNapiModule,
-  parseStaticGraph,
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
+import { GraphMeta } from "../../js/static/wrappers";
+import { Graph } from "../../js/static/handles";
 
 const BASE_URI = "http://localhost/";
 const graphText = fs.readFileSync(path.join(__dirname, "../data/output-parity/graph.json"), "utf8");
-let graph: any;
+let graph: Graph;
 
 beforeAll(() => {
-  graph = parseStaticGraph(graphText);
+  graph = Graph.fromJson(graphText);
   const wkrm = createWKRM(
-    createStaticGraphMeta({
-      graphid: graph.graphid,
+    GraphMeta.create({
+      graphid: graph.graphId,
       name: "Parity",
       slug: "parity",
       relatable_resource_model_ids: [],
       resource_2_resource_constraints: [],
-      extra_fields: {},
     }),
   );
   // Registers the graph, as the output parity test does.
@@ -63,7 +62,7 @@ function writeExport(graphIds: string[], dir: string) {
 
 describe(`prebuild export [${getBackend()} backend]`, () => {
   test("graphs written to a directory are the in-memory export's files", () => {
-    const export_ = buildPrebuildExport(BASE_URI, [graph.graphid]);
+    const export_ = buildPrebuildExport(BASE_URI, [graph.graphId]);
     const expected = Object.fromEntries(export_.graphFiles.map((f: any) => [f.relativePath, f.content]));
     expect(Object.keys(expected)).toEqual(["graphs/resource_models/Parity.json"]);
 
@@ -71,12 +70,12 @@ describe(`prebuild export [${getBackend()} backend]`, () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "alizarin-prebuild-"));
     try {
       const byId = path.join(tmp, "by_id");
-      (napi ? napi.exportGraphsToDir : writeExport)([graph.graphid], byId);
+      (napi ? napi.exportGraphsToDir : writeExport)([graph.graphId], byId);
       expect(written(byId)).toEqual(expected);
 
       const pkg = path.join(tmp, "package");
-      if (napi) napi.exportPrebuild(pkg, BASE_URI, [graph.graphid]);
-      else writeExport([graph.graphid], pkg);
+      if (napi) napi.exportPrebuild(pkg, BASE_URI, [graph.graphId]);
+      else writeExport([graph.graphId], pkg);
       const graphs = Object.entries(written(pkg)).filter(([k]) => k.startsWith("graphs/"));
       expect(Object.fromEntries(graphs)).toEqual(expected);
     } finally {

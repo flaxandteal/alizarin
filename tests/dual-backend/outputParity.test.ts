@@ -22,11 +22,11 @@ import * as fs from "fs";
 import * as path from "path";
 import * as wasm from "../../pkg/alizarin";
 import { GraphMeta, ResourceMetadata, ResourceSummary } from "../../js/static/wrappers";
+import { Graph } from "../../js/static/handles";
 import {
   getBackend,
   getNapiModule,
   parseStaticGraph,
-  createStaticGraphMeta,
   createWKRM,
   createStaticTile,
   createStaticNode,
@@ -129,47 +129,45 @@ function loadRegistry(resource: any) {
 }
 
 beforeAll(() => {
+  // The handles' output is under test; the ORM takes each as a `Graph`.
   graph = parseStaticGraph(graphText);
   const wkrm = createWKRM(
-    createStaticGraphMeta({
+    GraphMeta.create({
       graphid: graph.graphid,
       name: "Parity",
       slug: "parity",
       relatable_resource_model_ids: [],
       resource_2_resource_constraints: [],
-      extra_fields: {},
     }),
   );
-  model = new ResourceModelWrapper(wkrm, graph, undefined, true);
+  model = new ResourceModelWrapper(wkrm, Graph.from(graph), undefined, true);
   nestedGraph = parseStaticGraph(nestedGraphText);
   new ResourceModelWrapper(
     createWKRM(
-      createStaticGraphMeta({
+      GraphMeta.create({
         graphid: nestedGraph.graphid,
         name: "Nested",
         slug: "nested",
         relatable_resource_model_ids: [],
         resource_2_resource_constraints: [],
-        extra_fields: {},
       }),
     ),
-    nestedGraph,
+    Graph.from(nestedGraph),
     undefined,
     true,
   );
   monumentGraph = parseStaticGraph(monumentGraphText);
   new ResourceModelWrapper(
     createWKRM(
-      createStaticGraphMeta({
+      GraphMeta.create({
         graphid: monumentGraph.graphid,
         name: "Monument",
         slug: "monument",
         relatable_resource_model_ids: [],
         resource_2_resource_constraints: [],
-        extra_fields: {},
       }),
     ),
-    monumentGraph,
+    Graph.from(monumentGraph),
     undefined,
     true,
   );

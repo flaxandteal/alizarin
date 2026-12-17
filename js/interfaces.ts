@@ -1,5 +1,5 @@
-import { StaticResource, StaticTile, StaticGraphMeta, StaticCollection } from "./static-types";
-import type { Node, Nodegroup } from "./static/wrappers";
+import { StaticResource, StaticTile, StaticCollection } from "./static-types";
+import type { GraphMeta, Node, Nodegroup } from "./static/wrappers";
 import { AttrPromise } from "./utils";
 
 type ResourceInstanceViewModelConstructor<T extends IRIVM<T>> =
@@ -85,10 +85,10 @@ class INodeConfig {
 };
 
 interface IWKRM {
-  modelName: string;
-  modelClassName: string;
-  graphId: string;
-  meta: StaticGraphMeta;
+  readonly modelName: string;
+  readonly modelClassName: string;
+  readonly graphId: string;
+  readonly meta: GraphMeta;
 };
 
 /**

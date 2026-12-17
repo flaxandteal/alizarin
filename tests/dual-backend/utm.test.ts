@@ -13,9 +13,7 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { createRequire } from "module";
 import {
-  parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
   getNapiModule,
@@ -25,7 +23,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph } from '../../js/static-types';
+import { createStaticGraph, Graph, GraphMeta } from '../../js/static-types';
 import { getCurrentLanguage, setCurrentLanguage } from '../../js/utils';
 import { wasmReady } from '../../js/_wasm';
 
@@ -77,10 +75,10 @@ async function place(
       nodes: { geometry: "location", [role]: role },
     },
   }];
-  const graph = parseStaticGraph(JSON.stringify({ graph: [raw] }));
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid, name: "Place", slug: "place",
-    relatable_resource_model_ids: [], resource_2_resource_constraints: [], extra_fields: {},
+  const graph = Graph.fromJson(JSON.stringify({ graph: [raw] }));
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId, name: "Place", slug: "place",
+    relatable_resource_model_ids: [], resource_2_resource_constraints: [],
   }));
   class Place extends ResourceInstanceViewModel<any> {
     static _: ResourceInstanceWrapper<any> | null;
@@ -93,7 +91,7 @@ async function place(
       resources: [{
         resourceinstance: {
           descriptors: { name: "Town", description: "", map_popup: "", slug: "town" },
-          graph_id: graph.graphid, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
+          graph_id: graph.graphId, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
         },
         tiles: [],
         tiles_loaded: true,

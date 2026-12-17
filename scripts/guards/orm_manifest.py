@@ -33,7 +33,6 @@ SIDES = ("ts", "python")
 
 # The same class, named differently: TS name -> Python name.
 CLASS_RENAMES = {
-    "TSWkrm": "WKRM",
     # TS's static wrappers (js/static) and Python's dataclasses, which are its
     # wrappers (notes/static-wrapper-design.md).
     "Card": "StaticCard",
@@ -211,9 +210,9 @@ REASONS = [
     ("op:BooleanViewModel.__str__", {"ts": "ecosystem: TS's BooleanViewModel is a Boolean, whose own toString it "
                                            "keeps"}),
     # The model's metadata.
-    ("op:TSWkrm.from_meta", {"ts": "ecosystem: Python's constructor from a StaticGraphMeta; TS's constructor "
-                                   "takes one"}),
-    ("op:TSWkrm.*", {"ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"}),
+    ("op:WKRM.from_meta", {"ts": "ecosystem: Python's constructor from a StaticGraphMeta; TS's constructor "
+                                 "takes one"}),
+    ("op:WKRM.*", {"ts": "ecosystem: Python's shortcut into the model's graph meta; TS reads wkrm.meta"}),
     # Static types.
     ("op:Static*.from_dict", {"ts": ECO_FROM_DICT}),
     # TS's static wrappers (js/static) and Python's dataclasses.

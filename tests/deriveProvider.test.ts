@@ -7,9 +7,7 @@
  */
 import { describe, expect, test } from "vitest";
 import {
-  parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
   registerDeriveProvider,
   hasDeriveProvider,
@@ -17,7 +15,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../js/graphManager';
 import type { ResourceInstanceWrapper } from '../js/graphManager';
 import { ResourceInstanceViewModel } from '../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph } from '../js/static-types';
+import { createStaticGraph, Graph, GraphMeta } from '../js/static-types';
 
 const LITERAL = "http://www.w3.org/2000/01/rdf-schema#Literal";
 const NOTE = "http://www.cidoc-crm.org/cidoc-crm/P3_has_note";
@@ -69,10 +67,10 @@ async function place() {
       nodes: { source: "name" },
     },
   }];
-  const graph = parseStaticGraph(JSON.stringify({ graph: [raw] }));
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid, name: "Place", slug: "place",
-    relatable_resource_model_ids: [], resource_2_resource_constraints: [], extra_fields: {},
+  const graph = Graph.fromJson(JSON.stringify({ graph: [raw] }));
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId, name: "Place", slug: "place",
+    relatable_resource_model_ids: [], resource_2_resource_constraints: [],
   }));
   class Place extends ResourceInstanceViewModel<any> {
     static _: ResourceInstanceWrapper<any> | null;
@@ -85,7 +83,7 @@ async function place() {
       resources: [{
         resourceinstance: {
           descriptors: { name: "Town", description: "", map_popup: "", slug: "town" },
-          graph_id: graph.graphid, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
+          graph_id: graph.graphId, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
         },
         tiles: [{
           data: { [node("name").nodeid]: { en: { direction: "ltr", value: "Baile" } } },

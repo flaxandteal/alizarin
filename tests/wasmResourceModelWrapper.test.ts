@@ -1,6 +1,6 @@
 import { test, beforeAll } from "vitest";
 import { assert } from 'chai';
-import { createStaticGraph, StaticNode, StaticNodegroup, StaticGraph, StaticGraphMeta } from '../js/static-types';
+import { createStaticGraph as createGraph, Graph, StaticNode, StaticNodegroup, StaticGraph, StaticGraphMeta } from '../js/static-types';
 import { WASMResourceModelWrapper, WKRM } from '../pkg/alizarin';
 import { GraphMutator } from '../js/graphManager';
 import { initWasmForTests } from './wasm-init';
@@ -9,6 +9,11 @@ import * as GroupJSON from "./data/models/Group.json";
 beforeAll(async () => {
   await initWasmForTests();
 });
+
+// The binding's own model wrapper takes the WASM graph handle, not a `Graph`.
+function createStaticGraph(props: Parameters<typeof createGraph>[0]): StaticGraph {
+  return createGraph(props).handle;
+}
 
 // Helper function to create a WKRM instance for testing
 function createTestWKRM(graph: StaticGraph): WKRM {
@@ -49,7 +54,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should populate a
     author: "Test Author",
   });
 
-  const mutator = new GraphMutator(graph);
+  const mutator = new GraphMutator(Graph.from(graph));
   mutator.addStringNode(
     null,
     "test_field",
@@ -59,7 +64,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should populate a
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note",
     "A test field"
   );
-  const mutatedGraph = mutator.apply();
+  const mutatedGraph = mutator.apply().handle;
 
   const wrapper = new WASMResourceModelWrapper(
     createTestWKRM(graph),
@@ -91,7 +96,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should build edge
     author: "Test Author",
   });
 
-  const mutator = new GraphMutator(graph);
+  const mutator = new GraphMutator(Graph.from(graph));
   mutator.addStringNode(
     null,
     "child1",
@@ -108,7 +113,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should build edge
     "http://www.w3.org/2000/01/rdf-schema#Literal",
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note"
   );
-  const mutatedGraph = mutator.apply();
+  const mutatedGraph = mutator.apply().handle;
 
   const wrapper = new WASMResourceModelWrapper(
     createTestWKRM(graph),
@@ -129,7 +134,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should create nod
     author: "Test Author",
   });
 
-  const mutator = new GraphMutator(graph);
+  const mutator = new GraphMutator(Graph.from(graph));
   mutator.addStringNode(
     null,
     "my_alias",
@@ -138,7 +143,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should create nod
     "http://www.w3.org/2000/01/rdf-schema#Literal",
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note"
   );
-  const mutatedGraph = mutator.apply();
+  const mutatedGraph = mutator.apply().handle;
 
   const wrapper = new WASMResourceModelWrapper(
     createTestWKRM(graph),
@@ -185,7 +190,7 @@ test("WASMResourceModelWrapper > getNodeObjects > should return all nodes", () =
     author: "Test Author",
   });
 
-  const mutator = new GraphMutator(graph);
+  const mutator = new GraphMutator(Graph.from(graph));
   mutator.addStringNode(
     null,
     "field1",
@@ -194,7 +199,7 @@ test("WASMResourceModelWrapper > getNodeObjects > should return all nodes", () =
     "http://www.w3.org/2000/01/rdf-schema#Literal",
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note"
   );
-  const mutatedGraph = mutator.apply();
+  const mutatedGraph = mutator.apply().handle;
 
   const wrapper = new WASMResourceModelWrapper(
     createTestWKRM(graph),
@@ -288,7 +293,7 @@ test("WASMResourceModelWrapper > createPseudoNode > should create pseudo node", 
     author: "Test Author",
   });
 
-  const mutator = new GraphMutator(graph);
+  const mutator = new GraphMutator(Graph.from(graph));
   mutator.addStringNode(
     null,
     "test_field",
@@ -297,7 +302,7 @@ test("WASMResourceModelWrapper > createPseudoNode > should create pseudo node", 
     "http://www.w3.org/2000/01/rdf-schema#Literal",
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note"
   );
-  const mutatedGraph = mutator.apply();
+  const mutatedGraph = mutator.apply().handle;
 
   const wrapper = new WASMResourceModelWrapper(
     createTestWKRM(graph),

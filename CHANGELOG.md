@@ -96,6 +96,27 @@ entries is tracked in `PARITY-RESEARCH.md`.
   - `getDefaultWidgetForNode` takes anything with a `datatype`.
   - `staticTypes` exports the wrappers (`staticTypes.Node`, `Graph`, ...)
     beside the `Static*` names, which go once nothing uses them.
+- **Breaking (the ORM's graphs, JS):** the ORM takes and gives a `Graph`, not
+  a backend's graph handle or JSON.
+  - `new ResourceModelWrapper(wkrm, graph, ...)`, `new GraphMutator(graph)`
+    and `nodeConfigManager.loadFromGraph(graph)` take a `Graph`
+    (`Graph.fromJson(text)`, `Graph.create(json)`); anything else is refused
+    with a TypeError naming it. `GraphMutator.apply()` and a model's `graph`
+    give a `Graph`, read camelCase (`graph.graphId`, `graph.root.nodeId`); a
+    model's `graph =` takes one.
+  - A client's `getGraph(meta)` / `getGraphByIdOnly(id)` give a `Graph`;
+    `getGraph` and `graphToGraphFile` take a `GraphMeta`. `getGraphs()` gives
+    a `GraphResult` of `GraphMeta`s on every client (the remote ones gave
+    Arches' JSON).
+  - The WKRM is one class on every backend (`WKRM`, as `getWKRMClass()`),
+    read-only, whose `meta` is a `GraphMeta`; `createWKRM` takes a `GraphMeta`
+    or core's JSON for one. Its model name is the name's text in the current
+    language, as `TranslatableString.toString()`.
+  - `getEdgeObjects()` is `graph.edges`, a frozen list; `addCard` and the
+    mutator's other translatable options take a string or a
+    `TranslatableString`.
+  - `buildResourceDescriptors` takes a graph's `functionsXGraphs` (a `Graph`).
+  - `staticTypes.createStaticGraph(...)` gives a `Graph`.
 - **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
   gets a `Node`: read `node.nodeId`, not `node.nodeid`. `@alizarin/clm` and
   `@alizarin/filelist` do; an extension built for an earlier alpha needs the

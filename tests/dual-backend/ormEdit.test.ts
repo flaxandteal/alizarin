@@ -10,16 +10,14 @@
  */
 import { afterEach, describe, expect, test } from "vitest";
 import {
-  parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
 } from '../../js/backend';
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph } from '../../js/static-types';
+import { createStaticGraph, GraphMeta } from '../../js/static-types';
 import { setCurrentLanguage } from '../../js/utils';
 
 const LITERAL = "http://www.w3.org/2000/01/rdf-schema#Literal";
@@ -31,14 +29,13 @@ function model() {
   const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
   mutator.addStringNode(null, "title", "Title", "1", LITERAL, NOTE);
   mutator.addStringNode(null, "nicknames", "Nicknames", "n", LITERAL, NOTE);
-  const graph = parseStaticGraph(JSON.stringify({ graph: [mutator.apply()] }));
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid,
+  const graph = mutator.apply();
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId,
     name: "Place",
     slug: "place",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   }));
   class Place extends ResourceInstanceViewModel<any> {
     static _: ResourceInstanceWrapper<any> | null;
@@ -70,7 +67,7 @@ async function place(): Promise<any> {
       resources: [{
         resourceinstance: {
           descriptors: { name: "Town", description: "", map_popup: "", slug: "town" },
-          graph_id: graph.graphid,
+          graph_id: graph.graphId,
           legacyid: null,
           name: "Town",
           resourceinstanceid: RESOURCE_ID,
@@ -159,10 +156,10 @@ async function placeWithKind(): Promise<any> {
   const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
   mutator.addStringNode(null, "kind", "Kind", "1", LITERAL, NOTE);
   mutator.addStringNode("kind", "kind_note", "Kind note", "1", LITERAL, NOTE);
-  const graph = parseStaticGraph(JSON.stringify({ graph: [mutator.apply()] }));
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid, name: "Place", slug: "place",
-    relatable_resource_model_ids: [], resource_2_resource_constraints: [], extra_fields: {},
+  const graph = mutator.apply();
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId, name: "Place", slug: "place",
+    relatable_resource_model_ids: [], resource_2_resource_constraints: [],
   }));
   class Place extends ResourceInstanceViewModel<any> {
     static _: ResourceInstanceWrapper<any> | null;
@@ -175,7 +172,7 @@ async function placeWithKind(): Promise<any> {
       resources: [{
         resourceinstance: {
           descriptors: { name: "Town", description: "", map_popup: "", slug: "town" },
-          graph_id: graph.graphid, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
+          graph_id: graph.graphId, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
         },
         tiles: [],
         tiles_loaded: true,
@@ -209,10 +206,10 @@ async function placeWithEvents(tileIds: boolean = true): Promise<any> {
   const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
   mutator.addSemanticNode(null, "events", "Events", "n", "http://www.cidoc-crm.org/cidoc-crm/E5_Event", NOTE);
   mutator.addStringNode("events", "notes", "Notes", "n", LITERAL, NOTE);
-  const graph = parseStaticGraph(JSON.stringify({ graph: [mutator.apply()] }));
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid, name: "Place", slug: "place",
-    relatable_resource_model_ids: [], resource_2_resource_constraints: [], extra_fields: {},
+  const graph = mutator.apply();
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId, name: "Place", slug: "place",
+    relatable_resource_model_ids: [], resource_2_resource_constraints: [],
   }));
   class Place extends ResourceInstanceViewModel<any> {
     static _: ResourceInstanceWrapper<any> | null;
@@ -232,7 +229,7 @@ async function placeWithEvents(tileIds: boolean = true): Promise<any> {
       resources: [{
         resourceinstance: {
           descriptors: { name: "Town", description: "", map_popup: "", slug: "town" },
-          graph_id: graph.graphid, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
+          graph_id: graph.graphId, legacyid: null, name: "Town", resourceinstanceid: RESOURCE_ID,
         },
         tiles: [
           tile(events.nodegroupId, EVENT_1, null, {}, 0),

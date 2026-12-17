@@ -9,15 +9,13 @@
  */
 import { beforeAll, describe, expect, test } from "vitest";
 import {
-  parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
 } from '../../js/backend';
 import { ResourceModelWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { StaticCollection } from '../../js/static-types';
+import { Graph, GraphMeta, StaticCollection } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
 import * as GraphJSON from "../data/view-models/graph.json";
@@ -37,15 +35,14 @@ beforeAll(async () => {
   RDM.clear();
   RDM.addCollection(new StaticCollection(plain(CollectionJSON)));
 
-  const graph = parseStaticGraph(JSON.stringify({ graph: [plain(GraphJSON)] }));
+  const graph = Graph.fromJson(JSON.stringify({ graph: [plain(GraphJSON)] }));
   nodeConfigManager.loadFromGraph(graph);
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid,
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId,
     name: "Probe",
     slug: "probe",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   }));
   class Probe extends ResourceInstanceViewModel<any> {
     static _: any;

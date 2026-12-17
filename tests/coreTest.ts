@@ -1,5 +1,5 @@
 import { test } from "vitest";
-import { createStaticGraph, StaticCollection, StaticConcept } from '../js/static-types';
+import { createStaticGraph, Graph, StaticCollection, StaticConcept } from '../js/static-types';
 
 async function basicGraph({}, use: any) {
   const graph = createStaticGraph({
@@ -22,7 +22,7 @@ async function basicCollection({}, use: any) {
 }
 
 const coreTest = test.extend<{
-  basicGraph: StaticGraph,
+  basicGraph: Graph,
   basicCollection: StaticCollection
 }>({
   basicGraph: basicGraph as any,

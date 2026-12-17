@@ -12,13 +12,11 @@
  */
 import { test, describe, expect } from "vitest";
 import { ResourceModelWrapper, createWKRM } from '../../js/graphManager';
-import { ResourceMetadata, ResourceSummary } from '../../js/static/wrappers';
-import { ResourceRegistry } from '../../js/static/handles';
+import { GraphMeta, ResourceMetadata, ResourceSummary } from '../../js/static/wrappers';
+import { Graph, ResourceRegistry } from '../../js/static/handles';
 import {
   getBackend,
   createResourceRegistry,
-  createStaticGraphMeta,
-  parseStaticGraph,
 } from '../../js/backend';
 import { StaticStore } from '../../js/staticStore';
 import { ResourceInstanceViewModel } from '../../js/viewModels';
@@ -59,14 +57,13 @@ function remoteClient(): any {
 }
 
 function modelFor(store: StaticStore): ResourceModelWrapper<any> {
-  const graph = parseStaticGraph(JSON.stringify(GroupJSON));
-  const wkrm = createWKRM(createStaticGraphMeta({
+  const graph = Graph.fromJson(JSON.stringify(GroupJSON));
+  const wkrm = createWKRM(GraphMeta.create({
     graphid: GRAPH_ID,
     name: "Group",
     slug: "group",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   }));
   return new ResourceModelWrapper(wkrm, graph, Group, true, store);
 }

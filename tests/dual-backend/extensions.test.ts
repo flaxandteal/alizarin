@@ -16,7 +16,6 @@ import { createRequire } from "module";
 import {
   parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
   getNapiModule,
@@ -30,7 +29,7 @@ import REGISTRATIONS from '../data/extension-registrations.json';
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, StaticCollection, StaticConcept } from '../../js/static-types';
+import { createStaticGraph, Graph, GraphMeta, StaticCollection, StaticConcept } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
 
@@ -95,13 +94,13 @@ async function record(kind: unknown = REFERENCE): Promise<any> {
   node("attachments").datatype = "file-list";
   node("kind").datatype = "reference";
   node("kind").config = { controlledList: LIST_ID, multiValue: true };
-  const graph = parseStaticGraph(JSON.stringify({ graph: [raw] }));
+  const graph = Graph.fromJson(JSON.stringify({ graph: [raw] }));
   // As loadGraph does: view models read node configs (a reference's
   // multiValue) from here.
   nodeConfigManager.loadFromGraph(graph);
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid, name: "Record", slug: "record",
-    relatable_resource_model_ids: [], resource_2_resource_constraints: [], extra_fields: {},
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId, name: "Record", slug: "record",
+    relatable_resource_model_ids: [], resource_2_resource_constraints: [],
   }));
   class Record extends ResourceInstanceViewModel<any> {
     static _: ResourceInstanceWrapper<any> | null;
@@ -118,7 +117,7 @@ async function record(kind: unknown = REFERENCE): Promise<any> {
       resources: [{
         resourceinstance: {
           descriptors: { name: "Record", description: "", map_popup: "", slug: "record" },
-          graph_id: graph.graphid, legacyid: null, name: "Record", resourceinstanceid: RESOURCE_ID,
+          graph_id: graph.graphId, legacyid: null, name: "Record", resourceinstanceid: RESOURCE_ID,
         },
         tiles: [tile("attachments", FILES), tile("kind", kind)],
         tiles_loaded: true,
@@ -169,14 +168,14 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     const asset = await record([REFERENCE[0], second]);
     const graph = asset.__.graph;
     const resource = {
-      resourceinstance: { graph_id: graph.graphid, resourceinstanceid: RESOURCE_ID, name: "Record" },
+      resourceinstance: { graph_id: graph.graphId, resourceinstanceid: RESOURCE_ID, name: "Record" },
       tiles: asset.$.resource.tiles.map((t: any) => (t.toJSON ? t.toJSON() : t)),
     };
     const tree = tilesToTree(JSON.stringify(resource));
     // References go in as clm takes them (list item ids; the native handlers
     // refuse pre-formed reference objects as input).
     tree.kind = [REFERENCE[0].labels[0].list_item_id, second.labels[0].list_item_id];
-    const tiles = treeToTiles(JSON.stringify(tree), graph.graphid).business_data.resources[0].tiles;
+    const tiles = treeToTiles(JSON.stringify(tree), graph.graphId).business_data.resources[0].tiles;
     const kind = asset.__.getNodeObjectsByAlias().get("kind");
     const files = asset.__.getNodeObjectsByAlias().get("attachments");
     const valuesOf = (node: any) => tiles.filter((t: any) => node.nodeId in t.data).map((t: any) => t.data[node.nodeId]);
@@ -228,7 +227,7 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     const asset = await record();
     const graph = asset.__.graph;
     const tree = { kind: [REFERENCE[0]] };
-    expect(() => treeToTiles(JSON.stringify(tree), graph.graphid)).toThrow(
+    expect(() => treeToTiles(JSON.stringify(tree), graph.graphId)).toThrow(
       /Pre-formed reference objects are not valid input/,
     );
   });

@@ -1,8 +1,9 @@
 import { v5 as uuidv5 } from 'uuid';
 import { setCoreLanguage } from './backend';
 import { IStringKeyedObject, IViewModel, IInstanceWrapper } from "./interfaces";
-import type { StaticGraph, IStaticDescriptorConfig } from "./static-types";
+import type { IStaticDescriptorConfig } from "./static-types";
 import type { Node, ResourceDescriptors } from "./static/wrappers";
+import type { Graph } from "./static/handles";
 
 // TODO: make this customizable.
 const DEFAULT_LANGUAGE = "en";
@@ -165,7 +166,7 @@ const DESCRIPTOR_FUNCTION_ID = "60000000-0000-0000-0000-000000000001";
  * // Returns descriptors with populated field: "The Rome from 100 AD"
  */
 async function buildResourceDescriptors(
-  graph: StaticGraph,
+  graph: Pick<Graph, 'functionsXGraphs'>,
   nodes: Map<string, Node>,
   wrapper: IInstanceWrapper<any>
 ): Promise<ResourceDescriptors> {
@@ -178,12 +179,12 @@ async function buildResourceDescriptors(
   let descriptorConfig: IStaticDescriptorConfig | undefined = undefined;
 
   // Find descriptor configuration in graph functions
-  if (graph.functions_x_graphs) {
-    const descriptorNode = graph.functions_x_graphs.find(
-      node => node.function_id === DESCRIPTOR_FUNCTION_ID
+  if (graph.functionsXGraphs) {
+    const descriptorNode = graph.functionsXGraphs.find(
+      node => node.functionId === DESCRIPTOR_FUNCTION_ID
     );
     if (descriptorNode) {
-      descriptorConfig = descriptorNode.config;
+      descriptorConfig = descriptorNode.config as IStaticDescriptorConfig;
     }
   }
 

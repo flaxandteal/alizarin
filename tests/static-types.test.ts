@@ -549,7 +549,7 @@ describe('Static Types', () => {
       });
       
       expect(graph).toBeDefined();
-      expect(graph.graphid).toBeDefined();
+      expect(graph.graphId).toBeDefined();
       expect(graph.name?.toString()).toBe('Test Graph');
       expect(graph.author).toBe('Test Author');
     });
@@ -563,8 +563,8 @@ describe('Static Types', () => {
       });
       
       expect(graph.root).toBeDefined();
-      expect(graph.root?.nodeid).toBe('test-graph-123');
-      expect(graph.root?.istopnode).toBe(true);
+      expect(graph.root?.nodeId).toBe('test-graph-123');
+      expect(graph.root?.isTopNode).toBe(true);
       expect(graph.root?.name).toBe('Test Graph with Nodes');
     });
 
@@ -576,9 +576,9 @@ describe('Static Types', () => {
       });
       
       expect(graph.root).toBeDefined();
-      expect(graph.root?.istopnode).toBe(true);
+      expect(graph.root?.isTopNode).toBe(true);
       expect(graph.nodes).toHaveLength(1);
-      expect(graph.nodes[0].nodeid).toBe(graph.graphid);
+      expect(graph.nodes[0].nodeId).toBe(graph.graphId);
     });
   });
 
@@ -654,7 +654,7 @@ describe('Static Types', () => {
       expect(graph.nodes).toHaveLength(1);
       expect(graph.edges).toHaveLength(0);
       expect(graph.nodegroups).toHaveLength(0);
-      expect(graph.root?.nodeid).toBe('integration-graph');
+      expect(graph.root?.nodeId).toBe('integration-graph');
       expect(graph.root?.name).toBe('Integration Test Graph');
       expect(graph.author).toBe('Test Author');
       

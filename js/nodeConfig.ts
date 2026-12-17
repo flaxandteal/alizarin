@@ -6,9 +6,10 @@
  */
 
 import { INodeConfig } from './interfaces';
-import { StaticDomainValue, StaticGraph } from './static-types';
+import { StaticDomainValue } from './static-types';
 import type { Node } from './static/wrappers';
-import { getBackend, getNapiModule, safeStringify } from './backend';
+import type { Graph } from './static/handles';
+import { getBackend, safeStringify } from './backend';
 import {
   WasmNodeConfigManager,
   WasmNodeConfigBoolean,
@@ -150,22 +151,19 @@ class NodeConfigManager {
     return this.getBackendManager();
   }
 
-  loadFromGraph(graph: StaticGraph): void {
-    const graphId = graph.graphid ?? (graph as any).graphId;
+  loadFromGraph(graph: Graph): void {
+    const graphId = graph.graphId;
     if (this._graphsLoaded.has(graphId)) return;
 
     const mgr = this.getBackendManager();
-    const napi = getNapiModule();
-    const isNapiGraph = napi?.GraphHandle && graph instanceof napi.GraphHandle;
     if (typeof mgr.fromGraph === 'function') {
       // WASM path: direct graph loading
-      mgr.fromGraph(graph);
-    } else if (isNapiGraph && typeof mgr.buildFromGraph === 'function') {
+      mgr.fromGraph(graph.handle);
+    } else if (typeof mgr.buildFromGraph === 'function') {
       // NAPI path: pass the GraphHandle directly
-      mgr.buildFromGraph(graph);
+      mgr.buildFromGraph(graph.handle);
     } else if (typeof mgr.buildFromGraphJson === 'function') {
-      // NAPI fallback: JSON string (plain object, not NAPI class)
-      mgr.buildFromGraphJson(safeStringify(graph));
+      mgr.buildFromGraphJson(safeStringify(graph.toJSON()));
     }
     this._graphsLoaded.add(graphId);
   }

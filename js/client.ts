@@ -1,18 +1,21 @@
-import { StaticGraphMeta, StaticGraph, StaticResource, StaticResourceRegistry, StaticTile } from "./static-types";
-import { ResourceSummary } from "./static/wrappers";
-import { ResourceRegistry } from "./static/handles";
+import { StaticResource, StaticResourceRegistry, StaticTile } from "./static-types";
+import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
+import { GraphMeta, ResourceSummary } from "./static/wrappers";
+import { Graph, ResourceRegistry } from "./static/handles";
 import { StaticCollection } from "./rdm";
-import { createStaticGraphMeta, parseStaticGraph, parseStaticResources, createStaticResource, getBackend, getNapiModule } from "./backend";
+import { parseStaticResources, createStaticResource, getBackend, getNapiModule } from "./backend";
 
+/** A graph list: each graph's metadata, by graph id. A remote client gives
+ *  Arches' JSON for each, which `GraphManager` reads as a `GraphMeta`. */
 class GraphResult {
-  models: {[graphId: string]: StaticGraphMeta};
+  models: {[graphId: string]: GraphMeta};
 
-  constructor(jsonData: GraphResult) {
+  constructor(jsonData: { models: {[graphId: string]: Partial<StaticGraphMetaJson>} }) {
     this.models = Object.fromEntries(
       Object.entries(jsonData.models).map(([k, v]) => {
         // Inject graphid from the key if not present in the value
         const data = { graphid: k, ...v };
-        return [k, createStaticGraphMeta(data)];
+        return [k, GraphMeta.create(data)];
       })
     );
   }
@@ -23,9 +26,9 @@ abstract class ArchesClient {
 
   abstract getGraphs(): Promise<GraphResult>;
 
-  abstract getGraph(graph: StaticGraphMeta): Promise<StaticGraph | null>;
+  abstract getGraph(graph: GraphMeta): Promise<Graph | null>;
 
-  abstract getGraphByIdOnly(graphId: string): Promise<StaticGraph | null>;
+  abstract getGraphByIdOnly(graphId: string): Promise<Graph | null>;
 
   abstract getResources(
     graphId: string,
@@ -58,19 +61,19 @@ class ArchesClientRemote extends ArchesClient {
     const response = await fetch(
       `${this.archesUrl}/api/arches/graphs?format=arches-json&hide_empty_nodes=false&compact=false`,
     );
-    return await response.json();
+    return new GraphResult(await response.json());
   }
 
-  async getGraph(graph: StaticGraphMeta): Promise<StaticGraph> {
-    return this.getGraphByIdOnly(graph.graphid);
+  async getGraph(graph: GraphMeta): Promise<Graph> {
+    return this.getGraphByIdOnly(graph.graphId);
   }
 
-  async getGraphByIdOnly(graphId: string): Promise<StaticGraph> {
+  async getGraphByIdOnly(graphId: string): Promise<Graph> {
     const response = await fetch(
       `${this.archesUrl}/graphs/${graphId}?format=arches-json&gen=`,
     );
     const jsonText = await response.text();
-    return parseStaticGraph(jsonText);
+    return Graph.fromJson(jsonText);
   }
 
   async getResource(resourceId: string): Promise<StaticResource> {
@@ -121,7 +124,7 @@ class ArchesClientRemote extends ArchesClient {
 class ArchesClientRemoteStatic extends ArchesClient {
   archesUrl: string;
   allGraphFile: () => string;
-  graphToGraphFile?: (graph: StaticGraphMeta) => string;
+  graphToGraphFile?: (graph: GraphMeta) => string;
   graphIdToGraphFile: (graphId: string) => string;
   graphIdToResourcesFiles: ((graphId: string) => string[]) | ((graphId: string) => Promise<string[]>) | ((graphId: string) => AsyncGenerator<string>);
   resourceIdToFile: (resourceId: string) => string;
@@ -138,7 +141,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
       graphIdToGraphFile,
     }: {
       allGraphFile?: () => string,
-      graphToGraphFile?: (graph: StaticGraphMeta) => string,
+      graphToGraphFile?: (graph: GraphMeta) => string,
       graphIdToGraphFile?: (graphId: string) => string;
       graphIdToResourcesFiles?: ((graphId: string) => string[]) | ((graphId: string) => Promise<string[]>) | ((graphId: string) => AsyncGenerator<string>);
       resourceIdToFile?: (resourceId: string) => string;
@@ -165,26 +168,26 @@ class ArchesClientRemoteStatic extends ArchesClient {
 
   async getGraphs(): Promise<GraphResult> {
     const response = await fetch(`${this.archesUrl}/${this.allGraphFile()}`);
-    return await response.json();
+    return new GraphResult(await response.json());
   }
 
-  async getGraph(graph: StaticGraphMeta): Promise<StaticGraph | null> {
+  async getGraph(graph: GraphMeta): Promise<Graph | null> {
     if (!this.graphToGraphFile) {
-      return this.getGraphByIdOnly(graph.graphid);
+      return this.getGraphByIdOnly(graph.graphId);
     }
     const response = await fetch(
       `${this.archesUrl}/${this.graphToGraphFile(graph)}`,
     );
     const jsonText = await response.text();
-    return parseStaticGraph(jsonText);
+    return Graph.fromJson(jsonText);
   }
 
-  async getGraphByIdOnly(graphId: string): Promise<StaticGraph | null> {
+  async getGraphByIdOnly(graphId: string): Promise<Graph | null> {
     const response = await fetch(
       `${this.archesUrl}/${this.graphIdToGraphFile(graphId)}`,
     );
     const jsonText = await response.text();
-    return parseStaticGraph(jsonText);
+    return Graph.fromJson(jsonText);
   }
 
   async getResource(resourceId: string): Promise<StaticResource> {
@@ -274,7 +277,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
 
 class ArchesClientLocal extends ArchesClient {
   allGraphFile: () => string;
-  graphToGraphFile?: (graph: StaticGraphMeta) => string;
+  graphToGraphFile?: (graph: GraphMeta) => string;
   graphIdToGraphFile: (graphId: string) => string;
   graphIdToResourcesFiles: ((graphId: string) => string[]) | ((graphId: string) => Promise<string[]>) | ((graphId: string) => AsyncGenerator<string>);
   resourceIdToFile: (resourceId: string) => string;
@@ -300,7 +303,7 @@ class ArchesClientLocal extends ArchesClient {
       graphIdToGraphFile,
     }: {
       allGraphFile?: () => string,
-      graphToGraphFile?: (graph: StaticGraphMeta) => string,
+      graphToGraphFile?: (graph: GraphMeta) => string,
       graphIdToGraphFile?: (graphId: string) => string;
       graphIdToResourcesFiles?: ((graphId: string) => string[]) | ((graphId: string) => Promise<string[]>) | ((graphId: string) => AsyncGenerator<string>);
       resourceIdToFile?: (resourceId: string) => string;
@@ -335,9 +338,9 @@ class ArchesClientLocal extends ArchesClient {
     return new GraphResult(await JSON.parse(response));
   }
 
-  async getGraph(graph: StaticGraphMeta): Promise<StaticGraph | null> {
+  async getGraph(graph: GraphMeta): Promise<Graph | null> {
     const fs = await this.ensureFs();
-    const graphFile = this.graphToGraphFile ? this.graphToGraphFile(graph) : this.graphIdToGraphFile(graph.graphid);
+    const graphFile = this.graphToGraphFile ? this.graphToGraphFile(graph) : this.graphIdToGraphFile(graph.graphId);
     if (!graphFile) {
       return null;
     }
@@ -345,10 +348,10 @@ class ArchesClientLocal extends ArchesClient {
       graphFile,
       "utf8",
     );
-    return parseStaticGraph(jsonText);
+    return Graph.fromJson(jsonText);
   }
 
-  async getGraphByIdOnly(graphId: string): Promise<StaticGraph | null> {
+  async getGraphByIdOnly(graphId: string): Promise<Graph | null> {
     const fs = await this.ensureFs();
     const graphFile = this.graphIdToGraphFile(graphId);
     if (!graphFile) {
@@ -358,7 +361,7 @@ class ArchesClientLocal extends ArchesClient {
       graphFile,
       "utf8",
     );
-    return parseStaticGraph(jsonText);
+    return Graph.fromJson(jsonText);
   }
 
   async getResource(resourceId: string): Promise<StaticResource> {

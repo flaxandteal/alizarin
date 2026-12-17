@@ -11,6 +11,7 @@ import {
   getRdmCache,
   parseStaticGraph as _parseStaticGraph,
 } from './backend';
+import { Graph } from './static/handles';
 import {
   StaticGraphMeta as _WasmStaticGraphMeta,
   StaticNode as _WasmStaticNode,
@@ -83,7 +84,7 @@ interface IStaticDescriptorConfig {
   }[],
 };
 
-// Factory function for creating StaticGraph instances (kept in TypeScript)
+// A new graph, with only its root node (kept in TypeScript): a `Graph`.
 function createStaticGraph(props: {
     author?: string,
     color?: string | null,
@@ -104,7 +105,7 @@ function createStaticGraph(props: {
     subtitle?: string | StaticTranslatableString,
     template_id?: string,
     version?: string
-  }, published: boolean=true): StaticGraph {
+  }, published: boolean=true): Graph {
     const graphid = props.graphid || uuidv4();
     const publication = published ? createStaticPublication({
       graph_id: graphid,
@@ -164,7 +165,7 @@ function createStaticGraph(props: {
     // Use copy() if available (WASM), otherwise spread (NAPI plain object)
     const rootCopy = typeof root.copy === 'function' ? root.copy() : { ...root };
 
-    return _createStaticGraph({
+    return Graph.from(_createStaticGraph({
       author: props.author || '',
       cards: null,
       cards_x_nodes_x_widgets: null,
@@ -192,7 +193,7 @@ function createStaticGraph(props: {
       subtitle: subtitleForRust,
       template_id: props.template_id || '',
       version: props.version || ''
-    });
+    }));
 }
 
 /// Resources

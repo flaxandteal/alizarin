@@ -12,7 +12,6 @@ import * as path from "path";
 import * as wasm from "../../pkg/alizarin";
 import {
   createInstanceWrapperForModel,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
   getNapiModule,
@@ -20,6 +19,8 @@ import {
   parseStaticResources,
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
+import { GraphMeta } from "../../js/static/wrappers";
+import { Graph } from "../../js/static/handles";
 
 const DIR = path.join(__dirname, "../data/output-parity");
 const read = (name: string) => fs.readFileSync(path.join(DIR, name), "utf8");
@@ -35,16 +36,16 @@ let graph: any;
 beforeAll(() => {
   graph = parseStaticGraph(graphText);
   const wkrm = createWKRM(
-    createStaticGraphMeta({
+    GraphMeta.create({
       graphid: graph.graphid,
       name: "Parity",
       slug: "parity",
       relatable_resource_model_ids: [],
       resource_2_resource_constraints: [],
-      extra_fields: {},
     }),
   );
-  new ResourceModelWrapper(wkrm, graph, undefined, true);
+  // The handle's own members are under test; the ORM takes it as a `Graph`.
+  new ResourceModelWrapper(wkrm, Graph.from(graph), undefined, true);
 });
 
 describe(`graph, list and model members [${backend} backend]`, () => {

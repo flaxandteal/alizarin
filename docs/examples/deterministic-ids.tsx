@@ -22,9 +22,7 @@ async function run() {
       m.addStringNode('site', 'note', 'Note', '1',
         'http://www.cidoc-crm.org/cidoc-crm/E62_String',
         'http://www.cidoc-crm.org/cidoc-crm/P3_has_note');
-      const g: any = m.apply();
-      const nodes = g.nodes instanceof Map ? [...g.nodes.values()] : Object.values(g.nodes ?? {});
-      return nodes.find((n: any) => n?.alias === 'note')?.nodeid;
+      return m.apply().getNodeByAlias('note')?.nodeId;
     };
     const first = idOf();
     const second = idOf();

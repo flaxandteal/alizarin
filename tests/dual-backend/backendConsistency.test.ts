@@ -13,17 +13,13 @@
  *   npx vitest run -c vitest.napi.config.js (NAPI)
  */
 import { test, describe, beforeAll, expect } from "vitest";
-import {
-  StaticGraph,
-  StaticGraphMeta,
-} from '../../js/static-types';
+import { Graph, GraphMeta } from '../../js/static-types';
 import { ResourceModelWrapper, createWKRM } from '../../js/graphManager';
 import {
   getBackend,
   createInstanceWrapperForModel,
   createInstanceWrapperForResource,
   createResourceRegistry,
-  createStaticGraphMeta,
   parseStaticGraph,
   getRdmCache,
   getNodeConfigManager,
@@ -37,14 +33,13 @@ import * as GroupResourceJSON from "../definitions/resources/_07883c9e-b25c-11e9
 // Helpers
 // ---------------------------------------------------------------------------
 
-function createTestWKRM(graphData: any): IWKRM {
-  const meta = createStaticGraphMeta({
-    graphid: graphData.graphid,
-    name: graphData.name || "Test Graph",
+function createTestWKRM(graph: Graph): IWKRM {
+  const meta = GraphMeta.create({
+    graphid: graph.graphId,
+    name: graph.name.toJSON(),
     slug: "test_graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   });
   return createWKRM(meta);
 }
@@ -68,8 +63,9 @@ describe(`Backend consistency [${getBackend()}]`, () => {
     graph = parseStaticGraph(graphJson);
 
     // Create model wrapper (this also registers the graph for NAPI)
-    const wkrm = createTestWKRM(graph);
-    modelWrapper = new ResourceModelWrapper(wkrm, graph, undefined, true);
+    // The backend's handle is used directly below; the ORM takes a `Graph`.
+    const wkrm = createTestWKRM(Graph.from(graph));
+    modelWrapper = new ResourceModelWrapper(wkrm, Graph.from(graph), undefined, true);
 
     // Load resource via the registry (handles both WASM and NAPI resource loading)
     const registry = createResourceRegistry();

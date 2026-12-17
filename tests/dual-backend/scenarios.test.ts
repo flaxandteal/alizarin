@@ -12,15 +12,13 @@ import { describe, expect, test } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import {
-  parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
   getBackend,
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
 import { ResourceInstanceViewModel } from "../../js/viewModels/ResourceInstanceViewModel";
-import { StaticCollection } from "../../js/static-types";
+import { Graph, GraphMeta, StaticCollection } from "../../js/static-types";
 import { RDM } from "../../js/rdm";
 import { nodeConfigManager } from "../../js/nodeConfig";
 
@@ -39,16 +37,15 @@ async function open(fixture: string): Promise<{ resource: any; nodeIds: Record<s
   // One graph, or a `{"graph": [graph]}` file.
   const graphFile = load(fixture, "graph.json");
   const graphJson = graphFile.graph ? graphFile.graph[0] : graphFile;
-  const graph = parseStaticGraph(JSON.stringify({ graph: [graphJson] }));
+  const graph = Graph.fromJson(JSON.stringify({ graph: [graphJson] }));
   nodeConfigManager.loadFromGraph(graph);
   // The model named as the graph, as Python's GraphManager names it.
-  const wkrm = createWKRM(createStaticGraphMeta({
-    graphid: graph.graphid,
+  const wkrm = createWKRM(GraphMeta.create({
+    graphid: graph.graphId,
     name: graphJson.name,
     slug: "scenario",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   }));
   class Scenario extends ResourceInstanceViewModel<any> {
     static _: any;

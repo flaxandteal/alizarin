@@ -16,11 +16,11 @@ import {
   getBackend,
   getNapiModule,
   createResourceRegistry,
-  createStaticGraphMeta,
-  parseStaticGraph,
   registerExtensionHandler,
   foldMayMatch,
 } from '../../js/backend';
+import { GraphMeta } from '../../js/static/wrappers';
+import { Graph } from '../../js/static/handles';
 import BuildingGraph from "../data/aggregate/building.json";
 import LayerGraph from "../data/aggregate/layer.json";
 import LayerGeoGraph from "../data/aggregate/layer_geo.json";
@@ -51,15 +51,14 @@ beforeAll(async () => {
 
 /** Register a graph with core, the way loading a model does. */
 function register(graphJson: any): void {
-  const graph = parseStaticGraph(JSON.stringify({ graph: [graphJson] }));
+  const graph = Graph.fromJson(JSON.stringify({ graph: [graphJson] }));
   const wkrm = createWKRM(
-    createStaticGraphMeta({
-      graphid: graph.graphid,
-      name: graphJson.name?.en ?? graph.graphid,
-      slug: graph.graphid,
+    GraphMeta.create({
+      graphid: graph.graphId,
+      name: graphJson.name?.en ?? graph.graphId,
+      slug: graph.graphId,
       relatable_resource_model_ids: [],
       resource_2_resource_constraints: [],
-      extra_fields: {},
     }),
   );
   new ResourceModelWrapper(wkrm, graph, undefined, true);

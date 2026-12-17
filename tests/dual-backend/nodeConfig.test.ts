@@ -7,9 +7,10 @@
  *   npx vitest run -c vitest.napi.config.js tests/dual-backend/nodeConfig.test.ts (NAPI)
  */
 import { test, describe, expect } from "vitest";
-import { getBackend, parseStaticGraph } from '../../js/backend';
+import { getBackend } from '../../js/backend';
 import { NodeConfigManager } from '../../js/nodeConfig';
 import { Node } from '../../js/static/wrappers';
+import { Graph } from '../../js/static/handles';
 import * as GroupModel from "../definitions/models/07883c9e-b25c-11e9-975a-a4d18cec433a.json";
 
 // Only what the manager reads.
@@ -20,7 +21,7 @@ const RETURNED = '7c10f127-3358-4cc9-b4df-75cd6c5f7cd7';
 
 function loadedManager(): NodeConfigManager {
   const manager = new NodeConfigManager();
-  manager.loadFromGraph(parseStaticGraph(JSON.stringify(GroupModel)));
+  manager.loadFromGraph(Graph.fromJson(JSON.stringify(GroupModel)));
   return manager;
 }
 

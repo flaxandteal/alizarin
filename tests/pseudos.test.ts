@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { PseudoUnavailable, PseudoValue, PseudoList } from '../js/pseudos';
-import { StaticTile, createStaticGraph, StaticGraph } from '../js/static-types';
-import { Node as NodeWrapper } from '../js/static/wrappers';
+import { StaticTile, createStaticGraph } from '../js/static-types';
+import { GraphMeta, Node as NodeWrapper } from '../js/static/wrappers';
+import type { Graph } from '../js/static/handles';
 type Node = NodeWrapper;
 import { initWasmForTests } from './wasm-init';
 import { ResourceModelWrapper, GraphMutator, createWKRM } from '../js/graphManager';
-import { createInstanceWrapperForModel, createStaticGraphMeta, loadTiles } from '../js/backend';
+import { createInstanceWrapperForModel, loadTiles } from '../js/backend';
 import { IWKRM } from '../js/interfaces';
 
 // Mock dependencies
@@ -22,21 +23,20 @@ vi.mock('../js/viewModels', () => ({
 }));
 
 // Helper function to create a WKRM instance for testing
-function createTestWKRM(graph: StaticGraph): IWKRM {
-  const meta = createStaticGraphMeta({
-    graphid: graph.graphid,
+function createTestWKRM(graph: Graph): IWKRM {
+  const meta = GraphMeta.create({
+    graphid: graph.graphId,
     name: "Test Model",  // Use "Test Model" for test expectations
     slug: "test_graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
   return createWKRM(meta);
 }
 
 // The model wrapper a pseudo's `parent.__` is in production, on either backend,
 // with every nodegroup permitted.
-function createTestWrapper(graph: StaticGraph): ResourceModelWrapper<any> {
+function createTestWrapper(graph: Graph): ResourceModelWrapper<any> {
   const wrapper = new ResourceModelWrapper(createTestWKRM(graph), graph, undefined, true);
   const permissions = new Map();
   wrapper.getNodegroupObjects().forEach((_nodegroup, nodegroupId) => {
@@ -135,7 +135,7 @@ describe('Pseudos', () => {
     let parent: any;
     let childNodes: Map<string, Node>;
     let wrapper: ResourceModelWrapper<any>;
-    let graph: StaticGraph;
+    let graph: Graph;
 
     beforeEach(() => {
       // Create a graph with nodes of different datatypes for testing
@@ -463,7 +463,7 @@ describe('Pseudos', () => {
     let parent: any;
     let childNodes: Map<string, Node>;
     let wrapper: ResourceModelWrapper<any>;
-    let graph: StaticGraph;
+    let graph: Graph;
 
     beforeEach(() => {
       // Create a graph with test nodes
@@ -954,7 +954,7 @@ describe('Pseudos', () => {
   describe('createPseudoNode (Rust implementation)', () => {
     let wrapper: ResourceModelWrapper<any>;
     let node: Node;
-    let graph: StaticGraph;
+    let graph: Graph;
 
     beforeEach(() => {
       // Create a graph with test nodes

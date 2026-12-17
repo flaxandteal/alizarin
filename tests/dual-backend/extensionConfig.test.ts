@@ -9,7 +9,8 @@
  */
 import { test, describe, expect, beforeAll } from "vitest";
 import { createRequire } from "module";
-import { getBackend, getNapiModule, parseStaticGraph, registerExtensionHandler } from '../../js/backend';
+import { getBackend, getNapiModule, registerExtensionHandler } from '../../js/backend';
+import { Graph } from '../../js/static/handles';
 import { NodeConfigManager, registerNodeConfigAdapter } from '../../js/nodeConfig';
 import { Node } from '../../js/static/wrappers';
 import * as HeritageItem from "../data/models/Heritage Item.json";
@@ -38,7 +39,7 @@ beforeAll(async () => {
 
 function loadedManager(): NodeConfigManager {
   const manager = new NodeConfigManager();
-  manager.loadFromGraph(parseStaticGraph(JSON.stringify(HeritageItem)));
+  manager.loadFromGraph(Graph.fromJson(JSON.stringify(HeritageItem)));
   return manager;
 }
 

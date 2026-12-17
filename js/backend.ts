@@ -11,6 +11,8 @@
  */
 
 import type { StaticResource } from "./static-types";
+import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
+import { GraphMeta } from "./static/wrappers";
 
 export type BackendType = 'wasm' | 'napi';
 
@@ -517,7 +519,7 @@ export function foldMayMatch(
  * In NAPI mode, only the graph and defaultAllow are needed — wkrm is
  * stored in the TS ResourceModelWrapper directly.
  */
-export function createResourceModelWrapper(wkrm: any, graph: any, defaultAllow: boolean): any {
+export function createResourceModelWrapper(wkrm: WKRM, graph: any, defaultAllow: boolean): any {
   if (_backend === 'napi') {
     const napi = getNapiModule();
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
@@ -528,8 +530,9 @@ export function createResourceModelWrapper(wkrm: any, graph: any, defaultAllow: 
     const graphJson = typeof graph === 'string' ? graph : safeStringify(graph);
     return new napi.NapiResourceModelWrapper(graphJson, defaultAllow);
   }
-  const { WASMResourceModelWrapper } = getWasmModule();
-  return new WASMResourceModelWrapper(wkrm, graph, defaultAllow);
+  // WASM's model wrapper registers its own WKRM, read from the same metadata.
+  const { WASMResourceModelWrapper, WKRM: WasmWKRM } = getWasmModule();
+  return new WASMResourceModelWrapper(new WasmWKRM(wkrm.meta.toJSON()), graph, defaultAllow);
 }
 
 // ============================================================================
@@ -550,61 +553,31 @@ function toPascalCase(s: string): string {
 }
 
 /**
- * Extract a display string from a StaticTranslatableString (or plain string/object).
+ * A WKRM (Well-Known Resource Model): a graph's metadata, and the names the
+ * ORM gives its model. The same class on every backend.
  */
-function extractTranslatableName(name: any): string {
-  if (!name) return 'Unnamed';
-  if (typeof name === 'string') return name;
-  // WASM StaticTranslatableString — has toString or toStringDefault
-  if (typeof name.toStringDefault === 'function') return name.toStringDefault();
-  if (typeof name.toString === 'function' && name.toString !== Object.prototype.toString) {
-    return name.toString();
-  }
-  // Plain object with language keys, e.g. { "en": "Name" }
-  if (typeof name === 'object') {
-    const values = Object.values(name);
-    if (values.length > 0 && typeof values[0] === 'string') return values[0] as string;
-  }
-  return 'Unnamed';
-}
+export class WKRM {
+  readonly graphId: string;
+  readonly modelName: string;
+  readonly modelClassName: string;
+  readonly meta: GraphMeta;
 
-/**
- * Pure TS WKRM (Well-Known Resource Model) — metadata container.
- * Provides the same interface as the WASM WKRM class.
- */
-class TSWkrm {
-  graphId: string;
-  modelName: string;
-  modelClassName: string;
-  meta: any;
-
-  constructor(meta: any) {
-    this.meta = meta;
-    this.graphId = meta.graphid;
-    this.modelName = extractTranslatableName(meta.name);
-    const baseName = meta.slug || this.modelName;
-    this.modelClassName = toPascalCase(baseName);
+  /** From a graph's metadata: a `GraphMeta`, or core's JSON for one. */
+  constructor(meta: GraphMeta | StaticGraphMetaJson) {
+    this.meta = meta instanceof GraphMeta ? meta : GraphMeta.create(meta);
+    this.graphId = this.meta.graphId;
+    this.modelName = this.meta.name?.toString() || 'Unnamed';
+    this.modelClassName = toPascalCase(this.meta.slug || this.modelName);
   }
 }
 
-/**
- * Create a WKRM (Well-Known Resource Model) from graph metadata.
- * In WASM mode uses the Rust WKRM class; in NAPI mode uses a pure TS equivalent.
- */
-export function createWKRM(meta: any): any {
-  if (_backend === 'napi') {
-    return new TSWkrm(meta);
-  }
-  const { WKRM } = getWasmModule();
+/** A WKRM from a graph's metadata: a `GraphMeta`, or core's JSON for one. */
+export function createWKRM(meta: GraphMeta | StaticGraphMetaJson): WKRM {
   return new WKRM(meta);
 }
 
-/**
- * Get the WKRM class itself (for instanceof checks or direct construction).
- */
-export function getWKRMClass(): any {
-  if (_backend === 'napi') return TSWkrm;
-  const { WKRM } = getWasmModule();
+/** The WKRM class (for instanceof checks or direct construction). */
+export function getWKRMClass(): typeof WKRM {
   return WKRM;
 }
 

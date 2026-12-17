@@ -14,24 +14,21 @@
  */
 import { test, expect } from "vitest";
 import {
-  parseStaticGraph,
   parseStaticResources,
-  createStaticGraphMeta,
   createWKRM,
 } from '../js/backend';
 import { ResourceModelWrapper, GraphMutator } from '../js/graphManager';
 import { ResourceInstanceViewModel } from '../js/viewModels/ResourceInstanceViewModel';
 import type { ResourceInstanceWrapper } from '../js/graphManager';
-import { createStaticGraph } from '../js/static-types';
+import { createStaticGraph, Graph, GraphMeta } from '../js/static-types';
 
-function makeModelWrapper(graph: any) {
-  const meta = createStaticGraphMeta({
-    graphid: graph.graphid,
-    name: graph.name || "Test",
+function makeModelWrapper(graph: Graph) {
+  const meta = GraphMeta.create({
+    graphid: graph.graphId,
+    name: graph.name.toJSON(),
     slug: "test",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   });
   const wkrm = createWKRM(meta);
 
@@ -72,7 +69,7 @@ test("Root-level cardinality-1 string node resolves via dot-access", async () =>
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note");
   const mutatedGraph = mutator.apply();
 
-  const parsedGraph = parseStaticGraph(JSON.stringify({ graph: [mutatedGraph] }));
+  const parsedGraph = Graph.fromJson(JSON.stringify({ graph: [mutatedGraph] }));
   const modelWrapper = makeModelWrapper(parsedGraph);
 
   // Find the generated nodegroup ID for simple_field
@@ -83,7 +80,7 @@ test("Root-level cardinality-1 string node resolves via dot-access", async () =>
 
   // Create resource data with a tile for that nodegroup
   const resourceId = "aaaaaaaa-1111-2222-3333-444444444444";
-  const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [{
+  const businessData = makeBusinessData(parsedGraph.graphId, resourceId, [{
     data: { [simpleFieldNode.nodeId]: { en: { direction: "ltr", value: "hello world" } } },
     nodegroup_id: ngId,
     parenttile_id: null,
@@ -112,7 +109,7 @@ test("Multiple root-level cardinality-1 nodes all resolve", async () => {
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note");
   const mutatedGraph = mutator.apply();
 
-  const parsedGraph = parseStaticGraph(JSON.stringify({ graph: [mutatedGraph] }));
+  const parsedGraph = Graph.fromJson(JSON.stringify({ graph: [mutatedGraph] }));
   const modelWrapper = makeModelWrapper(parsedGraph);
 
   const nodes = modelWrapper.getNodeObjectsByAlias();
@@ -120,7 +117,7 @@ test("Multiple root-level cardinality-1 nodes all resolve", async () => {
   const nodeB = nodes.get("field_b");
 
   const resourceId = "cccccccc-1111-2222-3333-444444444444";
-  const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [
+  const businessData = makeBusinessData(parsedGraph.graphId, resourceId, [
     {
       data: { [nodeA.nodeId]: { en: { direction: "ltr", value: "alpha" } } },
       nodegroup_id: nodeA.nodegroupId,
@@ -156,14 +153,14 @@ test("Root-level cardinality-N collector node resolves multiple tiles", async ()
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note");
   const mutatedGraph = mutator.apply();
 
-  const parsedGraph = parseStaticGraph(JSON.stringify({ graph: [mutatedGraph] }));
+  const parsedGraph = Graph.fromJson(JSON.stringify({ graph: [mutatedGraph] }));
   const modelWrapper = makeModelWrapper(parsedGraph);
 
   const nodes = modelWrapper.getNodeObjectsByAlias();
   const multiNode = nodes.get("multi_field");
 
   const resourceId = "ffffffff-1111-2222-3333-444444444444";
-  const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [
+  const businessData = makeBusinessData(parsedGraph.graphId, resourceId, [
     {
       data: { [multiNode.nodeId]: { en: { direction: "ltr", value: "first" } } },
       nodegroup_id: multiNode.nodegroupId,
@@ -203,7 +200,7 @@ test("Nested node under semantic parent also resolves (not a root-level regressi
     "http://www.cidoc-crm.org/cidoc-crm/P3_has_note");
   const mutatedGraph = mutator.apply();
 
-  const parsedGraph = parseStaticGraph(JSON.stringify({ graph: [mutatedGraph] }));
+  const parsedGraph = Graph.fromJson(JSON.stringify({ graph: [mutatedGraph] }));
   const modelWrapper = makeModelWrapper(parsedGraph);
 
   const nodes = modelWrapper.getNodeObjectsByAlias();
@@ -214,7 +211,7 @@ test("Nested node under semantic parent also resolves (not a root-level regressi
   const resourceId = "99999999-1111-2222-3333-444444444444";
   const groupNgId = groupNode.nodegroupId;
 
-  const businessData = makeBusinessData(parsedGraph.graphid, resourceId, [
+  const businessData = makeBusinessData(parsedGraph.graphId, resourceId, [
     {
       data: {
         [groupNode.nodeId]: null,

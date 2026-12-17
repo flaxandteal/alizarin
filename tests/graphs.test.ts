@@ -45,7 +45,7 @@ describe("testing graph", () => {
           sortorder: 0
         }
       );
-      const outputGraph = mutator.apply();
+      const outputGraph = mutator.apply().toJSON();
       assert(outputGraph.nodes.length === 2);
       assert(StaticNode.compare(
         outputGraph.nodes[0],
@@ -109,7 +109,7 @@ describe("testing graph", () => {
           sortorder: 0
         }
       );
-      const outputGraph = mutator.apply();
+      const outputGraph = mutator.apply().toJSON();
       assert(mutator.autocreateCard);
       assert(outputGraph.nodes.length === 2);
       assert(outputGraph.cards?.length === 1);

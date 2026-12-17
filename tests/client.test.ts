@@ -35,7 +35,7 @@ describe('Client Layer', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         `https://test.arches.org/graphs/${GroupJSON.graph[0].graphid}?format=arches-json&gen=`
       );
-      expect(graph.graphid).toBe(GroupJSON.graph[0].graphid);
+      expect(graph.graphId).toBe(GroupJSON.graph[0].graphid);
       expect(graph.nodes!.length).toBe(GroupJSON.graph[0].nodes.length);
     });
 
@@ -138,7 +138,7 @@ describe('Client Layer', () => {
 
       // The implementation uses a different path structure
       expect(global.fetch).toHaveBeenCalledWith('/data/resource_models/static-graph.json');
-      expect(graph!.graphid).toBe('static-graph');
+      expect(graph!.graphId).toBe('static-graph');
     });
 
     it('should load resource from static JSON file', async () => {
@@ -206,7 +206,7 @@ describe('Client Layer', () => {
       };
       // The file read throws ENOENT; we only care that the id-based resolver was
       // the one consulted (before the fix, a defaulted graphToGraphFile won instead).
-      await client.getGraph({ graphid: 'abc' } as never).catch(() => undefined);
+      await client.getGraph({ graphId: 'abc' } as never).catch(() => undefined);
       expect(resolved).toBe('abc');
     });
   });

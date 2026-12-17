@@ -1,7 +1,7 @@
 import { test, beforeAll } from "vitest";
 import { assert } from 'chai';
 import { createWKRM } from '../js/graphManager';
-import { StaticGraphMeta } from '../js/static-types';
+import { GraphMeta } from '../js/static-types';
 import { initWasmForTests } from './wasm-init';
 
 beforeAll(async () => {
@@ -13,12 +13,11 @@ beforeAll(async () => {
 // ============================================================================
 
 test("WKRM > constructor > should create instance with basic meta", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -26,18 +25,17 @@ test("WKRM > constructor > should create instance with basic meta", () => {
   assert.isDefined(wkrm);
   assert.equal(wkrm.graphId, "test-graph-123");
   assert.equal(wkrm.modelName, "Test Graph");
-  // Compare the graphid to verify meta was properly stored (instances may differ due to serialization)
-  assert.equal(wkrm.meta.graphid, meta.graphid);
+  // The WKRM keeps the metadata it was given
+  assert.strictEqual(wkrm.meta, meta);
 });
 
 test("WKRM > constructor > should convert slug with underscores to PascalCase", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "test_graph_model",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -46,13 +44,12 @@ test("WKRM > constructor > should convert slug with underscores to PascalCase", 
 });
 
 test("WKRM > constructor > should convert slug with hyphens to PascalCase", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "test-graph-model",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -61,13 +58,12 @@ test("WKRM > constructor > should convert slug with hyphens to PascalCase", () =
 });
 
 test("WKRM > constructor > should convert slug with spaces to PascalCase", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "test graph model",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -76,13 +72,12 @@ test("WKRM > constructor > should convert slug with spaces to PascalCase", () =>
 });
 
 test("WKRM > constructor > should handle mixed separators in slug", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "test_graph-model name",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -91,13 +86,12 @@ test("WKRM > constructor > should handle mixed separators in slug", () => {
 });
 
 test("WKRM > constructor > should ensure first character is uppercase", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "myModel",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -106,13 +100,12 @@ test("WKRM > constructor > should ensure first character is uppercase", () => {
 });
 
 test("WKRM > constructor > should handle single word slug", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "group",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -121,12 +114,11 @@ test("WKRM > constructor > should handle single word slug", () => {
 });
 
 test("WKRM > constructor > should use modelName as fallback when slug is missing", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "my test graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -135,11 +127,10 @@ test("WKRM > constructor > should use modelName as fallback when slug is missing
 });
 
 test("WKRM > constructor > should use 'Unnamed' when name is missing", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -149,13 +140,12 @@ test("WKRM > constructor > should use 'Unnamed' when name is missing", () => {
 });
 
 test("WKRM > constructor > should handle slug with leading underscore", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "_private_model",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -164,13 +154,12 @@ test("WKRM > constructor > should handle slug with leading underscore", () => {
 });
 
 test("WKRM > constructor > should handle slug with trailing underscore", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "test_model_",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -179,13 +168,12 @@ test("WKRM > constructor > should handle slug with trailing underscore", () => {
 });
 
 test("WKRM > constructor > should handle slug with consecutive separators", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "test__graph--model",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -196,13 +184,12 @@ test("WKRM > constructor > should handle slug with consecutive separators", () =
 });
 
 test("WKRM > constructor > should preserve existing PascalCase in slug", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-graph-123",
     name: "Test Graph",
     slug: "MyCustomModel",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -211,13 +198,12 @@ test("WKRM > constructor > should preserve existing PascalCase in slug", () => {
 });
 
 test("WKRM > constructor > should handle real-world example: Group", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "07883c9e-b25c-11e9-975a-a4d18cec433a",
     name: "Group",
     slug: "group",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -228,13 +214,12 @@ test("WKRM > constructor > should handle real-world example: Group", () => {
 });
 
 test("WKRM > constructor > should handle real-world example: Historical Event", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "abc123",
     name: "Historical Event",
     slug: "historical_event",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -244,13 +229,12 @@ test("WKRM > constructor > should handle real-world example: Historical Event", 
 });
 
 test("WKRM > constructor > should handle numbers in slug", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-123",
     name: "Test Model",
     slug: "test_model_v2",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);
@@ -259,13 +243,12 @@ test("WKRM > constructor > should handle numbers in slug", () => {
 });
 
 test("WKRM > constructor > should handle special characters that aren't underscores or hyphens", () => {
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: "test-123",
     name: "Test Model",
     slug: "test@model#name",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
 
   const wkrm = createWKRM(meta);

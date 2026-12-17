@@ -50,8 +50,8 @@ denies each nodegroup until granted (see [Permissions](/docs/permissions);
 a public build wants `false` and a permitted set).
 
 Prefer `graphIdToGraphFile` to `graphToGraphFile`. The latter receives the
-graph's `StaticGraphMeta`, whose `name` is a translatable string (on WASM a
-`StaticTranslatableString`), not a plain file-name-ready string.
+graph's `GraphMeta`, whose `name` is a `TranslatableString`, not a plain
+file-name-ready string.
 
 ## 2. Business data, in bulk
 

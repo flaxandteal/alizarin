@@ -13,24 +13,24 @@ import { test, describe, beforeAll } from "vitest";
 import { assert } from 'chai';
 import {
   createStaticGraph,
-  StaticGraph,
+  Graph,
+  GraphMeta,
 } from '../../js/static-types';
 import { ResourceModelWrapper, GraphMutator, createWKRM } from '../../js/graphManager';
 import { IWKRM } from '../../js/interfaces';
-import { getBackend, createStaticGraphMeta, createStaticGraph as createStaticGraphRaw, parseStaticGraph } from '../../js/backend';
+import { getBackend } from '../../js/backend';
 import * as fs from "fs";
 import * as path from "path";
 import * as GroupJSON from "../data/models/Group.json";
 
 // Helper: create a WKRM for a graph (backend-agnostic)
-function createTestWKRM(graph: StaticGraph): IWKRM {
-  const meta = createStaticGraphMeta({
-    graphid: graph.graphid,
-    name: graph.name || "Test Graph",
+function createTestWKRM(graph: Graph): IWKRM {
+  const meta = GraphMeta.create({
+    graphid: graph.graphId,
+    name: graph.name.toJSON(),
     slug: "test_graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
   return createWKRM(meta);
 }
@@ -54,7 +54,7 @@ function createGraphWithChild(alias: string = "child", name: string = "Child Nod
 }
 
 // Helper: wrap a graph in a ResourceModelWrapper
-function wrapGraph(graph: StaticGraph, defaultAllow: boolean = true): ResourceModelWrapper<any> {
+function wrapGraph(graph: Graph, defaultAllow: boolean = true): ResourceModelWrapper<any> {
   return new ResourceModelWrapper(createTestWKRM(graph), graph, undefined, defaultAllow);
 }
 
@@ -89,7 +89,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     assert.isDefined(nodes);
     assert.isTrue(nodes.size > 0);
-    assert.isTrue(nodes.has(graph.root.nodeid));
+    assert.isTrue(nodes.has(graph.root.nodeId));
   });
 
   test("getNodeObjects > should contain all graph nodes", () => {
@@ -112,8 +112,8 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     const edges = wrapper.getEdges();
 
-    assert.isTrue(edges.has(mutatedGraph.root.nodeid));
-    const childEdges = edges.get(mutatedGraph.root.nodeid);
+    assert.isTrue(edges.has(mutatedGraph.root.nodeId));
+    const childEdges = edges.get(mutatedGraph.root.nodeId);
     assert.isDefined(childEdges);
     assert.equal(childEdges!.length, 1);
   });
@@ -138,7 +138,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
     const rootNode = wrapper.getRootNode();
 
-    assert.equal(rootNode.nodeId, graph.root.nodeid);
+    assert.equal(rootNode.nodeId, graph.root.nodeId);
   });
 
   test("getRootNode > should have istopnode true", () => {
@@ -158,7 +158,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const { mutatedGraph } = createGraphWithChild("my_child");
     const wrapper = wrapGraph(mutatedGraph);
 
-    const childNodes = wrapper.getChildNodes(mutatedGraph.root.nodeid);
+    const childNodes = wrapper.getChildNodes(mutatedGraph.root.nodeId);
 
     assert.equal(childNodes.size, 1);
     assert.isTrue(childNodes.has("my_child"));
@@ -191,7 +191,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
     const mutatedGraph = mutator.apply();
     const wrapper = wrapGraph(mutatedGraph);
 
-    const aliases = wrapper.getChildNodeAliases(mutatedGraph.root.nodeid);
+    const aliases = wrapper.getChildNodeAliases(mutatedGraph.root.nodeId);
 
     assert.deepEqual(aliases, ["alpha", "mu", "zeta"]);
   });
@@ -330,7 +330,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   test("setPermittedNodegroups > rejects keys other than a nodegroup, the root and a grouping node's alias", () => {
     // part_label is in part's nodegroup without grouping it: a rule on it,
     // lifted to the nodegroup, would grant or deny part too.
-    const graph = parseStaticGraph(fs.readFileSync(path.join(__dirname, "../data/output-parity/graph.json"), "utf8"));
+    const graph = Graph.fromJson(fs.readFileSync(path.join(__dirname, "../data/output-parity/graph.json"), "utf8"));
     const wrapper = wrapGraph(graph, false);
     wrapper.setPermittedNodegroups(new Map([["part", true]]));
 
@@ -385,7 +385,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
   test("Group model > should build and query nodes correctly", () => {
     const groupModel = (GroupJSON as any)["graph"][0];
-    const graph = createStaticGraphRaw(groupModel);
+    const graph = Graph.create(groupModel);
     const wrapper = wrapGraph(graph);
 
     // Verify key aliases exist
@@ -400,7 +400,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
 
   test("Group model > should return correct child nodes for root", () => {
     const groupModel = (GroupJSON as any)["graph"][0];
-    const graph = createStaticGraphRaw(groupModel);
+    const graph = Graph.create(groupModel);
     const wrapper = wrapGraph(graph);
 
     const root = wrapper.getRootNode();
@@ -491,13 +491,12 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   // =========================================================================
 
   test("createWKRM > should create WKRM with correct properties", () => {
-    const meta = createStaticGraphMeta({
+    const meta = GraphMeta.create({
       graphid: "test-graph-123",
       name: "Test Graph",
       slug: "test_graph",
       relatable_resource_model_ids: [],
       resource_2_resource_constraints: [],
-      extra_fields: {}
     });
 
     const wkrm = createWKRM(meta);
@@ -508,13 +507,12 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   });
 
   test("createWKRM > should convert slug with underscores to PascalCase", () => {
-    const meta = createStaticGraphMeta({
+    const meta = GraphMeta.create({
       graphid: "test-graph-123",
       name: "Test Graph",
       slug: "historical_event",
       relatable_resource_model_ids: [],
       resource_2_resource_constraints: [],
-      extra_fields: {}
     });
 
     const wkrm = createWKRM(meta);

@@ -10,7 +10,7 @@ async function run() {
   await Sites.all();                            // warm-up
   try {
 // @alizarin-code-begin
-    const baseGraph = Sites.graph;              // the model's StaticGraph
+    const baseGraph = Sites.graph;              // the model's Graph
     const before = [...(Sites.nodes ?? new Map()).values()].length;
 
     const mutator = new GraphMutator(baseGraph);
@@ -20,12 +20,9 @@ async function run() {
       'http://www.cidoc-crm.org/cidoc-crm/E41_Appellation',
       'http://www.cidoc-crm.org/cidoc-crm/P1_is_identified_by',
     );
-    const newGraph: any = mutator.apply();      // a new StaticGraph, base untouched
+    const newGraph = mutator.apply();           // a new Graph, base untouched
 
-    const raw = newGraph.nodes;
-    const nodes = raw instanceof Map ? [...raw.values()]
-      : Array.isArray(raw) ? raw : Object.values(raw ?? {});
-    const aliases = nodes.map((n: any) => n?.alias).filter(Boolean);
+    const aliases = newGraph.nodes.map((n) => n.alias).filter((a): a is string => !!a);
 
     return (
       <div>

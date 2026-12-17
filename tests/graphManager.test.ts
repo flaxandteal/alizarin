@@ -1,10 +1,9 @@
 import { test, beforeAll, expect } from "vitest";
 import { assert } from 'chai';
-import { createStaticGraph, StaticCollection, StaticConcept, StaticNode, StaticNodegroup, StaticGraph, StaticGraphMeta } from '../js/static-types';
+import { createStaticGraph, StaticCollection, StaticConcept, StaticNode, StaticNodegroup, Graph, GraphMeta } from '../js/static-types';
 import { ResourceModelWrapper, GraphMutator, createWKRM, GraphManager, StaticStore } from '../js/graphManager';
 import { IWKRM } from '../js/interfaces';
 import { initWasmForTests } from './wasm-init';
-import { parseStaticGraph } from '../js/backend';
 import * as GroupJSON from "./data/models/Group.json";
 
 beforeAll(async () => {
@@ -12,14 +11,13 @@ beforeAll(async () => {
 });
 
 // Helper function to create a WKRM instance for testing
-function createTestWKRM(graph: StaticGraph): IWKRM {
-  const meta = new StaticGraphMeta({
-    graphid: graph.graphid,
-    name: graph.name || "Test Graph",
+function createTestWKRM(graph: Graph): IWKRM {
+  const meta = GraphMeta.create({
+    graphid: graph.graphId,
+    name: graph.name.toJSON(),
     slug: "test_graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {}
   });
   return createWKRM(meta);
 }
@@ -82,7 +80,7 @@ test("ResourceModelWrapper > getNodeObjects > should build nodes if not cached",
 
   assert.isDefined(wrapper.nodes);
   assert.isTrue(nodes.size > 0);
-  assert.isTrue(nodes.has(graph.root.nodeid));
+  assert.isTrue(nodes.has(graph.root.nodeId));
 });
 
 test("ResourceModelWrapper > getEdges > should return edge map", () => {
@@ -112,8 +110,8 @@ test("ResourceModelWrapper > getEdges > should return edge map", () => {
   const edges = wrapper.getEdges();
 
   // Should have edge from root to child
-  assert.isTrue(edges.has(mutatedGraph.root.nodeid));
-  const childEdges = edges.get(mutatedGraph.root.nodeid);
+  assert.isTrue(edges.has(mutatedGraph.root.nodeId));
+  const childEdges = edges.get(mutatedGraph.root.nodeId);
   assert.isDefined(childEdges);
   assert.equal(childEdges!.length, 1);
 });
@@ -142,7 +140,7 @@ test("ResourceModelWrapper > getChildNodes > should return child nodes", () => {
     true
   );
 
-  const childNodes = wrapper.getChildNodes(mutatedGraph.root.nodeid);
+  const childNodes = wrapper.getChildNodes(mutatedGraph.root.nodeId);
 
   assert.equal(childNodes.size, 1);
   assert.isTrue(childNodes.has("child"));
@@ -163,7 +161,7 @@ test("ResourceModelWrapper > getRootNode > should return root node", () => {
 
   const rootNode = wrapper.getRootNode();
 
-  assert.equal(rootNode.nodeId, graph.root.nodeid);
+  assert.equal(rootNode.nodeId, graph.root.nodeId);
   assert.isFalse(!!rootNode.nodegroupId);
 });
 
@@ -299,7 +297,7 @@ test("ResourceModelWrapper > getBranchPublicationIds > should return unique bran
   data.nodes = data.nodes.map((n: any) =>
     n.alias === "field1" ? { ...n, sourcebranchpublication_id: "branch-pub-123" } : n
   );
-  mutatedGraph = parseStaticGraph(JSON.stringify(data));
+  mutatedGraph = Graph.fromJson(JSON.stringify(data));
 
   const wrapper = new ResourceModelWrapper(
     createTestWKRM(graph),
@@ -557,7 +555,7 @@ test("ResourceModelWrapper > pruneGraph > should preserve parent nodes of permit
 test("ResourceModelWrapper > getRoot > should allow navigation through NodeViewModel", async () => {
   // Load Group model from test data
   const groupModel = GroupJSON["graph"][0];
-  const graph = new StaticGraph(groupModel);
+  const graph = Graph.create(groupModel);
 
   const wrapper = new ResourceModelWrapper(
     createTestWKRM(graph),
@@ -593,7 +591,7 @@ test("ResourceModelWrapper > getRoot > should allow navigation through NodeViewM
 test("ResourceModelWrapper > NodeViewModel > should allow access to node properties via ._", async () => {
   // Load Group model from test data
   const groupModel = GroupJSON["graph"][0];
-  const graph = new StaticGraph(groupModel);
+  const graph = Graph.create(groupModel);
 
   const wrapper = new ResourceModelWrapper(
     createTestWKRM(graph),
@@ -627,11 +625,11 @@ test("ResourceModelWrapper > NodeViewModel > should allow access to node propert
 
 // --- L6 / C8 regression: instantiable managers + awaited initialize ---------
 
-function mockLayerClient(graph: any, meta: StaticGraphMeta): any {
+function mockLayerClient(graph: any, meta: GraphMeta): any {
   return {
     getGraphs: async () => ({ models: { [graph.graphid]: meta } }),
     // A client returns graphs parsed, as every ArchesClient does.
-    getGraph: async () => parseStaticGraph(JSON.stringify({ graph: [graph] })),
+    getGraph: async () => Graph.fromJson(JSON.stringify({ graph: [graph] })),
   };
 }
 
@@ -647,13 +645,12 @@ test("GraphManager accepts an injected store so two managers stay independent (L
 
 test("get() waits for an initialize() in flight, so it does not race the registry (C8)", async () => {
   const graph: any = (GroupJSON as any).graph[0];
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: graph.graphid,
     name: graph.name || "Group",
     slug: "group",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   });
   const gm = new GraphManager(mockLayerClient(graph, meta));
   // initialize() started but not awaited: get() must wait for it. Before the
@@ -674,7 +671,7 @@ test("get() waits for an initialize() in flight, so it does not race the registr
 
 test("initialize() requires defaultAllowAllNodegroups, and get() requires initialize()", async () => {
   const graph: any = (GroupJSON as any).graph[0];
-  const meta = new StaticGraphMeta({ graphid: graph.graphid, name: graph.name || "Group", slug: "group" });
+  const meta = GraphMeta.create({ graphid: graph.graphid, name: graph.name || "Group", slug: "group" });
   const gm = new GraphManager(mockLayerClient(graph, meta));
   await expect(gm.get("Group")).rejects.toThrow(/before initialize\(\{ defaultAllowAllNodegroups \}\)/);
   await expect(gm.initialize({} as any)).rejects.toThrow(/needs defaultAllowAllNodegroups/);
@@ -686,8 +683,8 @@ test("initialize() requires defaultAllowAllNodegroups, and get() requires initia
 });
 
 test("a model built directly requires defaultAllow too", () => {
-  const graph: any = parseStaticGraph(JSON.stringify(GroupJSON));
-  const wkrm = createWKRM(new StaticGraphMeta({ graphid: graph.graphid, name: "Group", slug: "group" }));
+  const graph = Graph.fromJson(JSON.stringify(GroupJSON));
+  const wkrm = createWKRM(GraphMeta.create({ graphid: graph.graphId, name: "Group", slug: "group" }));
   // As Quartz's public reindex.ts wrote it, relying on a deny default.
   expect(() => new ResourceModelWrapper(wkrm, graph, null, undefined as any)).toThrow(/needs defaultAllow/);
   const denied = new ResourceModelWrapper(wkrm, graph, null, false);
@@ -697,13 +694,12 @@ test("a model built directly requires defaultAllow too", () => {
 
 test("get() loads a graph by a non-exact name on a cold cache (N1)", async () => {
   const graph: any = (GroupJSON as any).graph[0];
-  const meta = new StaticGraphMeta({
+  const meta = GraphMeta.create({
     graphid: graph.graphid,
     name: graph.name || "Group",
     slug: "group",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   });
   const gm = new GraphManager(mockLayerClient(graph, meta));
   await gm.initialize({ defaultAllowAllNodegroups: true });

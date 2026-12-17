@@ -2,21 +2,18 @@ import { GraphResult, archesClient, ArchesClient, ArchesClientRemote } from './c
 import { staticStore, StaticStore } from './staticStore';
 import { CardComponent, Widget } from './cards';
 import {
-  StaticTranslatableString,
   StaticCollection,
   StaticTile,
-  StaticGraph,
   StaticResource,
-  StaticGraphMeta
 } from "./static-types";
-import { Edge, Node, Nodegroup } from "./static/wrappers";
-import type { ResourceSummary } from "./static/wrappers";
+import { GraphMeta, Node, Nodegroup, TranslatableString } from "./static/wrappers";
+import type { Edge, ResourceSummary } from "./static/wrappers";
 import type {
-  StaticEdge as StaticEdgeJson,
+  StaticGraphMeta as StaticGraphMetaJson,
   StaticNode as StaticNodeJson,
   StaticNodegroup as StaticNodegroupJson,
 } from "./static/data";
-import { deepFreeze, plain } from "./static/handles";
+import { Graph, deepFreeze, plain } from "./static/handles";
 
 /** A backend's map (a `Map`, or an object on NAPI) of native values, as
  *  wrappers over core's JSON, frozen. */
@@ -33,7 +30,6 @@ import {
   createInstanceWrapperForModel,
   createResourceModelWrapper,
   createWKRM,
-  createStaticGraphMeta,
   createStaticResourceFromSummary,
   applyGraphMutations,
   getBackend,
@@ -683,9 +679,18 @@ function mutation(kind: string, params: object): GraphMutation {
   return { [kind]: params };
 }
 
+/** A `Graph`'s handle, for a backend call; anything else (a bare handle, as
+ *  before the wrappers) is refused by name. */
+function graphHandle(graph: Graph, where: string): unknown {
+  if (!(graph instanceof Graph)) {
+    throw TypeError(`${where} takes a Graph (Graph.fromJson, or a client's getGraph), not a graph handle or JSON`);
+  }
+  return graph.handle;
+}
+
 /** A plain or translatable string, as core reads a translatable string. */
-function translatable(value: string | StaticTranslatableString): unknown {
-  return typeof value === 'string' ? value : (value as any).toJSON();
+function translatable(value: string | TranslatableString): unknown {
+  return typeof value === 'string' ? value : value.toJSON();
 }
 
 /**
@@ -695,12 +700,12 @@ function translatable(value: string | StaticTranslatableString): unknown {
  * Cards and widgets for new nodes are created by core when `autocreateCard`.
  */
 class GraphMutator {
-  baseGraph: StaticGraph;
+  baseGraph: Graph;
   mutations: GraphMutation[];
 
   autocreateCard: boolean;
 
-  constructor(baseGraph: StaticGraph, options: {
+  constructor(baseGraph: Graph, options: {
     autocreateCard?: boolean
   } = {}) {
     this.baseGraph = baseGraph;
@@ -727,19 +732,19 @@ class GraphMutator {
     return this._addGenericNode(parentAlias, alias, name, cardinality, "string", ontologyClass, parentProperty, description, options, config);
   }
 
-  addCard(nodegroup: string | Nodegroup, name: string | StaticTranslatableString, component?: CardComponent, options: {
+  addCard(nodegroup: string | Nodegroup, name: string | TranslatableString, component?: CardComponent, options: {
     active?: boolean,
     cssclass?: string | null,
     helpenabled?: boolean,
-    helptext?: string | null | StaticTranslatableString,
-    helptitle?: string | null | StaticTranslatableString,
-    instructions?: string | null | StaticTranslatableString,
+    helptext?: string | null | TranslatableString,
+    helptitle?: string | null | TranslatableString,
+    instructions?: string | null | TranslatableString,
     is_editable?: boolean,
-    description?: string | null | StaticTranslatableString,
+    description?: string | null | TranslatableString,
     sortorder?: number | null,
     visible?: boolean
   } = {}, config?: {[key: string]: any}) {
-    const optional = (value?: string | null | StaticTranslatableString) => value ? translatable(value) : null;
+    const optional = (value?: string | null | TranslatableString) => value ? translatable(value) : null;
     this.mutations.push(mutation('AddCard', {
       nodegroup_id: typeof nodegroup === 'string' ? nodegroup : nodegroup.nodegroupId,
       name: translatable(name),
@@ -799,14 +804,14 @@ class GraphMutator {
   }
 
   /** A new graph with the mutations applied, by core; the base graph is untouched. */
-  apply(): StaticGraph {
-    return applyGraphMutations(this.baseGraph, JSON.stringify({
+  apply(): Graph {
+    return Graph.from(applyGraphMutations(graphHandle(this.baseGraph, 'GraphMutator'), JSON.stringify({
       mutations: this.mutations,
       options: {
         autocreate_card: this.autocreateCard,
         autocreate_widget: this.autocreateCard,
       },
-    }));
+    })));
   }
 }
 
@@ -835,13 +840,12 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   private _rootNodeId: string | null = null;
   private _edges: Map<string, string[]> | null = null;
   private _nodegroups: Map<string, Nodegroup> | null = null;
-  // The backend builds a graph (and its edge list) afresh on every read
-  private _graph: StaticGraph | null = null;
-  private _edgeObjects: Edge[] | null = null;
+  // The backend builds a graph afresh on every read: read once, a snapshot
+  private _graph: Graph | null = null;
 
   /** `defaultAllow` is required, as `initialize`'s `defaultAllowAllNodegroups`:
    *  whether nodegroups without a permission rule are readable. */
-  constructor(wkrm: IWKRM, graph: StaticGraph, viewModelClass: ResourceInstanceViewModelConstructor<RIVM> | undefined | null, defaultAllow: boolean, store: StaticStore = staticStore) {
+  constructor(wkrm: IWKRM, graph: Graph, viewModelClass: ResourceInstanceViewModelConstructor<RIVM> | undefined | null, defaultAllow: boolean, store: StaticStore = staticStore) {
     if (typeof defaultAllow !== 'boolean') {
       throw Error(
         'new ResourceModelWrapper(wkrm, graph, viewModelClass, defaultAllow) needs defaultAllow: ' +
@@ -849,7 +853,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
       );
     }
     this.wkrm = wkrm;
-    this._backend = createResourceModelWrapper(wkrm, graph, defaultAllow);
+    this._backend = createResourceModelWrapper(wkrm, graphHandle(graph, 'new ResourceModelWrapper'), defaultAllow);
     this.pruneTiles = !defaultAllow;
     this.viewModelClass = viewModelClass ?? undefined;
     this.staticStore = store;
@@ -859,15 +863,17 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   // Backend-delegated properties
   // =========================================================================
 
-  get graph(): StaticGraph {
+  /** The model's graph, as its backend holds it (pruned, if pruned). */
+  get graph(): Graph {
     if (!this._graph) {
-      this._graph = this._backend.graph;
+      this._graph = Graph.from(this._backend.graph);
     }
-    return this._graph!;
+    return this._graph;
   }
 
-  set graph(g: StaticGraph) {
-    this._backend.graph = typeof g === 'string' ? g : safeStringify(g);
+  set graph(g: Graph) {
+    graphHandle(g, 'ResourceModelWrapper.graph =');
+    this._backend.graph = safeStringify(g.toJSON());
     this._clearCaches();
   }
 
@@ -916,7 +922,6 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     this._edges = null;
     this._nodegroups = null;
     this._graph = null;
-    this._edgeObjects = null;
   }
 
   // =========================================================================
@@ -1058,12 +1063,9 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     )];
   }
 
-  /** The graph's edges, read once, wrapped and frozen (unlike `graph.edges`, built on every read). */
-  getEdgeObjects(): Edge[] {
-    if (!this._edgeObjects) {
-      this._edgeObjects = [...this.graph.edges].map((edge) => new Edge(deepFreeze(plain(edge)) as StaticEdgeJson));
-    }
-    return this._edgeObjects;
+  /** The graph's edges: `graph.edges`, read once and frozen. */
+  getEdgeObjects(): readonly Edge[] {
+    return this.graph.edges;
   }
 
   getCollections(accessible?: boolean): string[] {
@@ -1233,7 +1235,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
 function makeResourceModelWrapper<T extends IRIVM<T>>(
   viewModelClass: ResourceInstanceViewModelConstructor<T> | undefined,
   wkrm: IWKRM,
-  graph: StaticGraph,
+  graph: Graph,
   defaultAllow: boolean,
   store: StaticStore = staticStore
 ): ResourceInstanceViewModelConstructor<T> {
@@ -1306,22 +1308,21 @@ class GraphManager {
     const graphJsons: GraphResult = await this.archesClient.getGraphs();
     this.defaultAllow = configurationOptions.defaultAllowAllNodegroups;
 
-    let graphs: Array<[string, StaticGraphMeta]> = Object.entries(graphJsons["models"]);
+    // A remote client's list is Arches' JSON; a GraphResult's, GraphMetas.
+    let graphs: Array<[string, GraphMeta | StaticGraphMetaJson]> = Object.entries(graphJsons["models"]);
     const allowedGraphs = configurationOptions.graphs;
     if (allowedGraphs !== null) {
       if (allowedGraphs === false) {
         throw Error("No current meaning of allowedGraphs === false");
       } else if (allowedGraphs !== true) {
         graphs = graphs.filter(
-          ([graphId, _]: [string, StaticGraphMeta]) => allowedGraphs.includes(graphId),
+          ([graphId, _]) => allowedGraphs.includes(graphId),
         );
       }
     }
-    graphs.forEach(([graphId, meta]: [string, StaticGraphMeta]) => {
-      if (!(meta instanceof StaticGraphMeta)) {
-        meta = createStaticGraphMeta(meta);
-      }
-      meta.graphid = meta.graphid || graphId;
+    graphs.forEach(([graphId, json]) => {
+      const meta = json instanceof GraphMeta ? json : GraphMeta.create({ ...json, graphid: json.graphid || graphId });
+      if (!meta.graphId) meta.graphId = graphId;
       const wkrm = createWKRM(meta);
       this.wkrms.set(wkrm.modelClassName, wkrm);
     });
@@ -1395,7 +1396,7 @@ class GraphManager {
         ? makeResourceModelWrapper<RIVM>(undefined, wkrm, graph, defaultAllow, this.staticStore)
         : makeResourceModelWrapper<RIVM>(modelClass, wkrm, graph, defaultAllow, this.staticStore);
 
-    this.graphs.set(graph.graphid, model.prototype.__);
+    this.graphs.set(graph.graphId, model.prototype.__);
     return model.prototype.__;
   }
 
