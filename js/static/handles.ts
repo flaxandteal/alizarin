@@ -385,17 +385,83 @@ export class ResourceRegistry {
   }
 
   /** Add resources, keeping each whole (`storeFull`) or as its summary, with
-   *  or without its caches; core's defaults when not given. */
+   *  or without its caches; core's defaults when not given. The registry
+   *  keeps its own copies: the resources given are left as they were. */
   mergeFromResources(
     resources: readonly (Resource | StaticResource)[],
     storeFull?: boolean,
     includeCaches?: boolean,
   ): void {
-    this.mergeFromResourcesJson(
-      JSON.stringify(resources.map((r) => (r instanceof Resource ? r.toJSON() : r))),
+    this.handle.mergeFromResources(
+      resources.map((r) => (r instanceof Resource ? r : Resource.create(r)).handle),
       storeFull,
       includeCaches,
     );
+  }
+
+  /** Parse a business_data file's bytes in core and add its resources (whole,
+   *  with their caches, unless told otherwise): each one's id, graph id and
+   *  whether it is public, as core gives them. */
+  loadFromBusinessDataBytes(
+    bytes: Uint8Array,
+    storeFull?: boolean,
+    includeCaches?: boolean,
+  ): { resourceinstanceid: string; graph_id: string; isPublic: boolean }[] {
+    return this.handle.loadFromBusinessDataBytes(bytes, storeFull, includeCaches);
+  }
+
+  /** For each resource of `graphId` whose `filterNode` value is one of
+   *  `filterValues`, its `extractNode` value: core's result. */
+  getFilteredTileValues(
+    graphId: string,
+    filterNode: string,
+    filterValues: string[],
+    extractNode: string,
+    flattenLocalized?: boolean,
+    requiredScope?: string,
+  ): unknown {
+    return this.handle.getFilteredTileValues(
+      graphId, filterNode, filterValues, extractNode, flattenLocalized, requiredScope,
+    );
+  }
+
+  /** Each resource of `graphId` by id, to its `nodeIdentifier` values. */
+  getNodeValuesIndex(graphId: string, nodeIdentifier: string): unknown {
+    return this.handle.getNodeValuesIndex(graphId, nodeIdentifier);
+  }
+
+  /** Each `nodeIdentifier` value among `graphId`'s resources, to the ids of
+   *  the resources holding it. */
+  getValueToResourcesIndex(
+    graphId: string,
+    nodeIdentifier: string,
+    flattenLocalized?: boolean,
+  ): { [value: string]: string[] } {
+    return plain(this.handle.getValueToResourcesIndex(graphId, nodeIdentifier, flattenLocalized)) as {
+      [value: string]: string[];
+    };
+  }
+
+  memoryStats(): unknown {
+    return this.handle.memoryStats();
+  }
+
+  memoryStatsDetailed(): unknown {
+    return this.handle.memoryStatsDetailed();
+  }
+
+  /** Run `targetId`'s Aggregate functions over the registry: core's result. */
+  applyAggregateFunctions(targetId: string): unknown {
+    return this.handle.applyAggregateFunctions(targetId);
+  }
+
+  /** Fold `addedIds` into `targetId`'s Aggregates: core's result. */
+  applyAggregateAdditions(targetId: string, addedIds: string[]): unknown {
+    return this.handle.applyAggregateAdditions(targetId, addedIds);
+  }
+
+  markAggregatePending(targetId: string, count: number): unknown {
+    return this.handle.markAggregatePending(targetId, count);
   }
 
   /** As `mergeFromResources`, from the resources' JSON text. */

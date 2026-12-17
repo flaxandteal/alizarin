@@ -1,9 +1,18 @@
-import { StaticResource, StaticResourceRegistry, StaticTile } from "./static-types";
-import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
+import { StaticTile } from "./static-types";
+import type { StaticGraphMeta as StaticGraphMetaJson, StaticResource as StaticResourceJson } from "./static/data";
 import { GraphMeta, ResourceSummary } from "./static/wrappers";
-import { Graph, ResourceRegistry } from "./static/handles";
+import { Graph, Resource, ResourceRegistry } from "./static/handles";
 import { StaticCollection } from "./rdm";
-import { parseStaticResources, createStaticResource, getBackend, getNapiModule } from "./backend";
+import { parseStaticResources, getBackend, getNapiModule } from "./backend";
+
+/** The resources in a business_data file (or a bare resource), read by core. */
+function resourcesFromJson(jsonText: string, source: string): Resource[] {
+  return parseStaticResources(jsonText).map((handle) => {
+    // Where the client read it, for debugging; the registry's copy drops it.
+    handle.__source = source;
+    return new Resource(handle);
+  });
+}
 
 /** A graph list: each graph's metadata, by graph id. A remote client gives
  *  Arches' JSON for each, which `GraphManager` reads as a `GraphMeta`. */
@@ -22,7 +31,7 @@ class GraphResult {
 }
 
 abstract class ArchesClient {
-  registry: StaticResourceRegistry | null = null;
+  registry: ResourceRegistry | null = null;
 
   abstract getGraphs(): Promise<GraphResult>;
 
@@ -34,9 +43,9 @@ abstract class ArchesClient {
     graphId: string,
     limit: number,
     reloadIfSeen: boolean
-  ): Promise<StaticResource[]>;
+  ): Promise<Resource[]>;
 
-  abstract getResource(resourceId: string): Promise<StaticResource>;
+  abstract getResource(resourceId: string): Promise<Resource>;
 
   abstract getCollection(collectionId: string): Promise<StaticCollection>;
 
@@ -76,7 +85,7 @@ class ArchesClientRemote extends ArchesClient {
     return Graph.fromJson(jsonText);
   }
 
-  async getResource(resourceId: string): Promise<StaticResource> {
+  async getResource(resourceId: string): Promise<Resource> {
     throw Error(`Not implemented yet: getResource(${resourceId}`);
   }
 
@@ -88,11 +97,12 @@ class ArchesClientRemote extends ArchesClient {
     graphId: string,
     limit: number,
     _reloadIfSeen: boolean
-  ): Promise<StaticResource[]> {
+  ): Promise<Resource[]> {
     const response = await fetch(
       `${this.archesUrl}/resources?graph_uuid=${graphId}&format=arches-json&hide_empty_nodes=false&compact=false&limit=${limit}`,
     );
-    return await response.json();
+    const resources: StaticResourceJson[] = await response.json();
+    return resources.map((resource) => Resource.create(resource));
   }
 
   async getResourceSummaries(
@@ -102,22 +112,25 @@ class ArchesClientRemote extends ArchesClient {
     // For remote client, this would ideally be a separate endpoint
     // For now, fall back to getting full resources and extracting summaries
     const resources = await this.getResources(graphId, limit, false);
-    return resources.map(resource => ResourceSummary.create({
-      resourceinstanceid: resource.resourceinstance.resourceinstanceid,
-      graph_id: resource.resourceinstance.graph_id,
-      name: resource.resourceinstance.name,
-      descriptors: resource.resourceinstance.descriptors || {},
-      metadata: resource.metadata || {},
-      publication_id: resource.resourceinstance.publication_id,
-      principaluser_id: resource.resourceinstance.principaluser_id,
-      legacyid: resource.resourceinstance.legacyid,
-      graph_publication_id: resource.resourceinstance.graph_publication_id
-    }));
+    return resources.map(resource => {
+      const instance = resource.resourceInstance.toJSON();
+      return ResourceSummary.create({
+        resourceinstanceid: instance.resourceinstanceid,
+        graph_id: instance.graph_id,
+        name: instance.name,
+        descriptors: instance.descriptors || {},
+        metadata: resource.metadata || {},
+        publication_id: instance.publication_id,
+        principaluser_id: instance.principaluser_id,
+        legacyid: instance.legacyid,
+        graph_publication_id: instance.graph_publication_id
+      });
+    });
   }
 
   async getResourceTiles(resourceId: string): Promise<StaticTile[]> {
     const resource = await this.getResource(resourceId);
-    return resource.tiles || [];
+    return resource.handle.tiles || [];
   }
 }
 
@@ -190,12 +203,12 @@ class ArchesClientRemoteStatic extends ArchesClient {
     return Graph.fromJson(jsonText);
   }
 
-  async getResource(resourceId: string): Promise<StaticResource> {
+  async getResource(resourceId: string): Promise<Resource> {
     const source = `${this.archesUrl}/${this.resourceIdToFile(resourceId)}`;
     const response = await fetch(source);
     const jsonText = await response.text();
-    const resource = createStaticResource(JSON.parse(jsonText));
-    resource.__source = source;
+    const resource = Resource.create(JSON.parse(jsonText));
+    resource.handle.__source = source;
     return resource;
   }
 
@@ -221,8 +234,8 @@ class ArchesClientRemoteStatic extends ArchesClient {
     graphId: string,
     limit: number,
     _reloadIfSeen: boolean
-  ): Promise<StaticResource[]> {
-    const resources: StaticResource[] = [];
+  ): Promise<Resource[]> {
+    const resources: Resource[] = [];
     const result = this.graphIdToResourcesFiles(graphId);
     const files = (typeof result[Symbol.asyncIterator] === 'function' || typeof result[Symbol.iterator] === 'function')
       ? result
@@ -232,10 +245,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
       const response = await fetch(source);
       // Use bulk parsing in Rust - single JSON string copy, parses all resources at once
       const jsonText = await response.text();
-      const resourceSet: StaticResource[] = parseStaticResources(jsonText);
-      for (const resource of resourceSet) {
-        resource.__source = source;
-      }
+      const resourceSet = resourcesFromJson(jsonText, source);
       resources.push(...(limit ? resourceSet.slice(0, limit) : resourceSet));
       if (limit && resources.length > limit) {
         break;
@@ -271,7 +281,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
   async getResourceTiles(resourceId: string): Promise<StaticTile[]> {
     // For static client, we need to load the full resource to get tiles
     const resource = await this.getResource(resourceId);
-    return resource.tiles || [];
+    return resource.handle.tiles || [];
   }
 }
 
@@ -364,7 +374,7 @@ class ArchesClientLocal extends ArchesClient {
     return Graph.fromJson(jsonText);
   }
 
-  async getResource(resourceId: string): Promise<StaticResource> {
+  async getResource(resourceId: string): Promise<Resource> {
     const fs = await this.ensureFs();
     const source = this.resourceIdToFile(resourceId);
     let response: string;
@@ -381,15 +391,14 @@ class ArchesClientLocal extends ArchesClient {
       );
     }
     // A business data file or a bare resource, read by core.
-    const resource: StaticResource | undefined = parseStaticResources(response)
-      .find(resource => resource.resourceinstance.resourceinstanceid === resourceId);
+    const resource = resourcesFromJson(response, source)
+      .find(resource => resource.resourceInstance.resourceInstanceId === resourceId);
     if (!resource) {
       throw new Error(
         `Resource ${resourceId} is not in ${source} (from resourceIdToFile). ` +
         `Point resourceIdToFile at the file holding it, or load that file into the registry first.`,
       );
     }
-    resource.__source = source;
     return resource;
   }
 
@@ -423,12 +432,12 @@ class ArchesClientLocal extends ArchesClient {
     graphId: string,
     limit: number | null,
     reloadIfSeen: boolean
-  ): Promise<StaticResource[]> {
+  ): Promise<Resource[]> {
     if (!this.registry) {
-      throw new Error('ArchesClientLocal requires a StaticResourceRegistry — set via staticStore');
+      throw new Error('ArchesClientLocal requires a ResourceRegistry — set via staticStore');
     }
     const fs = await this.ensureFs();
-    const resources: StaticResource[] = [];
+    const resources: Resource[] = [];
     const result = this.graphIdToResourcesFiles(graphId);
     const files = (typeof result[Symbol.asyncIterator] === 'function' || typeof result[Symbol.iterator] === 'function')
       ? result
@@ -448,8 +457,7 @@ class ArchesClientLocal extends ArchesClient {
       // Parsing happens entirely in Rust via loadFromBusinessDataBytes.
       const buffer = await fs.promises.readFile(file);
       const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-      const refs: Array<{ resourceinstanceid: string; graph_id: string; isPublic: boolean }> =
-        this.registry.loadFromBusinessDataBytes(bytes, true, true);
+      const refs = this.registry.loadFromBusinessDataBytes(bytes, true, true);
 
       for (const ref of refs) {
         if (ref.graph_id !== graphId) continue;
@@ -473,10 +481,10 @@ class ArchesClientLocal extends ArchesClient {
     limit: number,
   ): Promise<ResourceSummary[]> {
     if (!this.registry) {
-      throw new Error('ArchesClientLocal requires a StaticResourceRegistry — set via staticStore');
+      throw new Error('ArchesClientLocal requires a ResourceRegistry — set via staticStore');
     }
     const fs = await this.ensureFs();
-    const registry = new ResourceRegistry(this.registry);
+    const registry = this.registry;
     const summaries: ResourceSummary[] = [];
     const result = this.graphIdToResourcesFiles(graphId);
     const files = (typeof result[Symbol.asyncIterator] === 'function' || typeof result[Symbol.iterator] === 'function')
@@ -485,8 +493,7 @@ class ArchesClientLocal extends ArchesClient {
     for await (const file of files) {
       const buffer = await fs.promises.readFile(file);
       const bytes = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-      const refs: Array<{ resourceinstanceid: string; graph_id: string; isPublic: boolean }> =
-        this.registry.loadFromBusinessDataBytes(bytes, false, true);
+      const refs = registry.loadFromBusinessDataBytes(bytes, false, true);
 
       for (const ref of refs) {
         if (ref.graph_id !== graphId) continue;
@@ -504,7 +511,7 @@ class ArchesClientLocal extends ArchesClient {
 
   async getResourceTiles(resourceId: string): Promise<StaticTile[]> {
     const resource = await this.getResource(resourceId);
-    return resource.tiles || [];
+    return resource.handle.tiles || [];
   }
 }
 

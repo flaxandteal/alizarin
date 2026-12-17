@@ -66,10 +66,10 @@ describe('Client Layer', () => {
     });
 
     it('should fetch resources for a graph', async () => {
-      const mockResources = [
-        { resourceinstanceid: 'res1', graph_id: 'graph1', tiles: [] },
-        { resourceinstanceid: 'res2', graph_id: 'graph1', tiles: [] }
-      ];
+      const mockResources = ['res1', 'res2'].map((id) => ({
+        resourceinstance: { resourceinstanceid: id, graph_id: 'graph1', name: id, descriptors: {} },
+        tiles: [],
+      }));
 
       vi.mocked(global.fetch).mockResolvedValueOnce({
         ok: true,
@@ -83,7 +83,9 @@ describe('Client Layer', () => {
       expect(global.fetch).toHaveBeenCalledWith(
         'https://test.arches.org/resources?graph_uuid=graph1&format=arches-json&hide_empty_nodes=false&compact=false&limit=10'
       );
-      expect(resources).toEqual(mockResources);
+      // Each a Resource, built by core.
+      expect(resources.map((r) => r.resourceInstance.resourceInstanceId)).toEqual(['res1', 'res2']);
+      expect(resources.every((r) => r.resourceInstance.graphId === 'graph1')).toBe(true);
     });
   });
 
@@ -162,8 +164,8 @@ describe('Client Layer', () => {
 
       // The actual implementation uses business_data, not resources
       expect(global.fetch).toHaveBeenCalledWith('/data/business_data/static-resource.json');
-      // Now returns a StaticResource WASM object
-      expect(resource.resourceinstance.resourceinstanceid).toBe('static-resource');
+      // A Resource, over core's handle
+      expect(resource.resourceInstance.resourceInstanceId).toBe('static-resource');
     });
 
     it('should handle missing static files', async () => {

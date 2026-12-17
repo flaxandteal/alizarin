@@ -29,7 +29,7 @@ import REGISTRATIONS from '../data/extension-registrations.json';
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, Graph, GraphMeta, StaticCollection, StaticConcept } from '../../js/static-types';
+import { createStaticGraph, Graph, GraphMeta, Resource, StaticCollection, StaticConcept } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
 
@@ -124,7 +124,7 @@ async function record(kind: unknown = REFERENCE): Promise<any> {
       }],
     },
   }));
-  return wrapper.fromStaticResource(resources[0], false, false);
+  return wrapper.fromStaticResource(new Resource(resources[0]), false, false);
 }
 
 describe(`extensions through the ORM [${getBackend()} backend]`, () => {

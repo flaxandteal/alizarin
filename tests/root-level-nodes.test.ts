@@ -20,7 +20,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../js/graphManager';
 import { ResourceInstanceViewModel } from '../js/viewModels/ResourceInstanceViewModel';
 import type { ResourceInstanceWrapper } from '../js/graphManager';
-import { createStaticGraph, Graph, GraphMeta } from '../js/static-types';
+import { createStaticGraph, Graph, GraphMeta, Resource } from '../js/static-types';
 
 function makeModelWrapper(graph: Graph) {
   const meta = GraphMeta.create({
@@ -90,7 +90,7 @@ test("Root-level cardinality-1 string node resolves via dot-access", async () =>
   }]);
 
   const staticResources = parseStaticResources(JSON.stringify(businessData));
-  const asset = await modelWrapper.fromStaticResource(staticResources[0], false, false);
+  const asset = await modelWrapper.fromStaticResource(new Resource(staticResources[0]), false, false);
 
   const value = await (asset as any).simple_field;
   expect(value).not.toBeNull();
@@ -137,7 +137,7 @@ test("Multiple root-level cardinality-1 nodes all resolve", async () => {
   ]);
 
   const staticResources = parseStaticResources(JSON.stringify(businessData));
-  const asset = await modelWrapper.fromStaticResource(staticResources[0], false, false);
+  const asset = await modelWrapper.fromStaticResource(new Resource(staticResources[0]), false, false);
 
   const valueA = await (asset as any).field_a;
   const valueB = await (asset as any).field_b;
@@ -180,7 +180,7 @@ test("Root-level cardinality-N collector node resolves multiple tiles", async ()
   ]);
 
   const staticResources = parseStaticResources(JSON.stringify(businessData));
-  const asset = await modelWrapper.fromStaticResource(staticResources[0], false, false);
+  const asset = await modelWrapper.fromStaticResource(new Resource(staticResources[0]), false, false);
 
   const value = await (asset as any).multi_field;
   // Cardinality-N returns PseudoList (array-like)
@@ -226,7 +226,7 @@ test("Nested node under semantic parent also resolves (not a root-level regressi
   ]);
 
   const staticResources = parseStaticResources(JSON.stringify(businessData));
-  const asset = await modelWrapper.fromStaticResource(staticResources[0], false, false);
+  const asset = await modelWrapper.fromStaticResource(new Resource(staticResources[0]), false, false);
 
   // Access: asset.group_node.nested_field
   const group = await (asset as any).group_node;

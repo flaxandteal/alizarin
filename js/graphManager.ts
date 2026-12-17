@@ -4,7 +4,6 @@ import { CardComponent, Widget } from './cards';
 import {
   StaticCollection,
   StaticTile,
-  StaticResource,
 } from "./static-types";
 import { GraphMeta, Node, Nodegroup, TranslatableString } from "./static/wrappers";
 import type { Edge, ResourceSummary } from "./static/wrappers";
@@ -13,7 +12,7 @@ import type {
   StaticNode as StaticNodeJson,
   StaticNodegroup as StaticNodegroupJson,
 } from "./static/data";
-import { Graph, deepFreeze, plain } from "./static/handles";
+import { Graph, Resource, deepFreeze, plain } from "./static/handles";
 
 /** A backend's map (a `Map`, or an object on NAPI) of native values, as
  *  wrappers over core's JSON, frozen. */
@@ -34,7 +33,6 @@ import {
   applyGraphMutations,
   getBackend,
   loadTilesFromResource,
-  resourceTilesLoaded,
   safeStringify,
 } from "./backend";
 import { ResourceInstanceViewModel, viewContext, SemanticViewModel, NodeViewModel } from "./viewModels.ts";
@@ -74,7 +72,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   wkri: RIVM;
   model: ResourceModelWrapper<RIVM>;
   wasmWrapper: any; // WASMResourceInstanceWrapper or NapiResourceInstanceWrapper
-  resource?: StaticResource;
+  resource?: Resource;
 
   // Local cache for wrapped pseudo values (replaces ValueList)
   private _pseudoCache: Map<string, any> = new Map();
@@ -86,7 +84,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   constructor(
     wkri: RIVM,
     model: ResourceModelWrapper<RIVM>,
-    resource: StaticResource | null | false, // False to disable dynamic resource-loading
+    resource: Resource | null | false, // False to disable dynamic resource-loading
     pruneTiles: boolean = true,
     lazy: boolean = false,
     assumeTilesComprehensiveForNodegroup: boolean = true
@@ -95,12 +93,15 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     this.wkri = wkri;
     this.model = model;
     this.pruneTiles = pruneTiles;
+    if (resource && !(resource instanceof Resource)) {
+      throw TypeError('A resource instance wrapper takes a Resource (a registry\'s getFull, or Resource.create), not a resource handle or JSON');
+    }
 
     // Initialize wrapper for tile management (WASM or NAPI depending on backend),
     // reading through this model's own core model (its permissions and prunes).
     let t0 = performance.now();
     if (resource) {
-      this.wasmWrapper = createInstanceWrapperForResource(resource, this.model.staticStore.registry, model.modelId);
+      this.wasmWrapper = createInstanceWrapperForResource(resource.handle, this.model.staticStore.registry.handle, model.modelId);
       this.resource = resource;
       recordNativeTiming("createInstanceWrapperForResource", performance.now() - t0);
     } else {
@@ -109,8 +110,9 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     }
 
     this._pseudoCache = new Map();
-    this.cache = resource ? resource.__cache : undefined;
-    this.scopes = resource ? resource.__scopes : undefined;
+    // Core's caches on the resource (related resources' summaries, scopes).
+    this.cache = resource ? resource.handle.__cache : undefined;
+    this.scopes = resource ? resource.handle.__scopes : undefined;
 
     // Set lazy mode (NAPI instance wrapper manages tiles internally)
     if (typeof this.wasmWrapper.setLazy === 'function') {
@@ -122,7 +124,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     // Set up tile loader callback
     if (resource && typeof this.wasmWrapper.setTileLoader === 'function') {
       // Create a tile loader that loads from staticStore API
-      const resourceId = resource.resourceinstance.resourceinstanceid;
+      const resourceId = resource.resourceInstance.resourceInstanceId;
       t0 = performance.now();
       this.wasmWrapper.setTileLoader((nodegroupId: string) => {
         // If nodegroupId is null/undefined, load all tiles
@@ -143,9 +145,9 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     }
 
     // Use loadTilesFromResource to avoid expensive tiles getter (which creates N WASM wrappers)
-    if (!tilesLoaded && resource && resourceTilesLoaded(resource) && typeof this.wasmWrapper.loadTilesFromResource === 'function') {
+    if (!tilesLoaded && resource && resource.tilesLoaded && typeof this.wasmWrapper.loadTilesFromResource === 'function') {
       t0 = performance.now();
-      loadTilesFromResource(this.wasmWrapper, resource, assumeTilesComprehensiveForNodegroup);
+      loadTilesFromResource(this.wasmWrapper, resource.handle, assumeTilesComprehensiveForNodegroup);
       recordNativeTiming("loadTilesFromResource", performance.now() - t0);
     }
 
@@ -160,8 +162,8 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   async ensureTilesLoaded(): Promise<void> {
     if (!this.wasmWrapper.tilesLoaded()) {
       // Use in-memory resource if available (avoids registry/disk lookup)
-      if (this.resource && this.resource.tiles && this.resource.tiles.length > 0) {
-        loadTilesFromResource(this.wasmWrapper, this.resource, true);
+      if (this.resource && this.resource.handle.tiles?.length > 0) {
+        loadTilesFromResource(this.wasmWrapper, this.resource.handle, true);
         return;
       }
 
@@ -181,8 +183,8 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
       // No tile loader — fetch from staticStore registry via archesClient
       const resourceId = this.wasmWrapper.getResourceId();
       const fullResource = await this.model.staticStore.ensureFullResource(resourceId);
-      if (fullResource && resourceTilesLoaded(fullResource)) {
-        loadTilesFromResource(this.wasmWrapper, fullResource, true);
+      if (fullResource && fullResource.tilesLoaded) {
+        loadTilesFromResource(this.wasmWrapper, fullResource.handle, true);
       }
     }
   }
@@ -1110,7 +1112,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return Promise.all(promises);
   }
 
-  async* resourceGenerator(staticResources: AsyncIterable<StaticResource, RIVM, unknown>, lazy: boolean=false, pruneTiles?: boolean) {
+  async* resourceGenerator(staticResources: AsyncIterable<Resource, RIVM, unknown>, lazy: boolean=false, pruneTiles?: boolean) {
     for await (const staticResource of staticResources) {
       yield this.fromStaticResource(staticResource, lazy, pruneTiles);
     }
@@ -1124,7 +1126,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   async* summaryGenerator(staticSummaries: AsyncIterable<ResourceSummary>, lazy: boolean = true): AsyncGenerator<RIVM> {
     for await (const summary of staticSummaries) {
       // Create lightweight resource from summary
-      const summaryResource = createStaticResourceFromSummary(summary);
+      const summaryResource = new Resource(createStaticResourceFromSummary(summary));
       yield this.fromStaticResource(summaryResource, lazy, false); // lazy=true, pruneTiles=false
     }
   }
@@ -1148,7 +1150,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this.fromStaticResource(fullResource, false, true); // non-lazy, prune tiles
   }
 
-  async findStatic(id: string): Promise<StaticResource> {
+  async findStatic(id: string): Promise<Resource> {
     return await this.staticStore.loadOne(id);
   }
 
@@ -1185,7 +1187,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     return this._backend.isNodegroupPermitted(nodegroupId ?? '');
   }
 
-  makeInstance(id: string, resource: StaticResource | null, pruneTiles?: boolean, lazy: boolean = false): RIVM {
+  makeInstance(id: string, resource: Resource | null, pruneTiles?: boolean, lazy: boolean = false): RIVM {
     pruneTiles = this.getPruneTiles(pruneTiles);
     if (!this.viewModelClass) {
       throw Error(`Cannot instantiate without a viewModelClass in ${this.wkrm.modelClassName}`);
@@ -1202,13 +1204,16 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   }
 
   fromStaticResource(
-    resource: StaticResource,
+    resource: Resource,
     lazy: boolean = false,
     pruneTiles?: boolean
   ): Promise<RIVM> {
     const start = performance.now();
+    if (!(resource instanceof Resource)) {
+      throw TypeError('fromStaticResource takes a Resource (a registry\'s getFull, or Resource.create), not a resource handle or JSON');
+    }
     const wkri: RIVM = this.makeInstance(
-      resource.resourceinstance.resourceinstanceid,
+      resource.resourceInstance.resourceInstanceId,
       resource,
       pruneTiles,
       lazy
@@ -1431,9 +1436,10 @@ class GraphManager {
   async getResource<T extends IRIVM<T>>(resourceId: string, lazy: boolean = true, pruneTiles?: boolean): Promise<T> {
     pruneTiles = this.getPruneTiles(pruneTiles);
     const rivm = await this.staticStore.loadOne(resourceId);
-    let graph = this.graphs.get(rivm.resourceinstance.graph_id);
+    const graphId = rivm.resourceInstance.graphId;
+    let graph = this.graphs.get(graphId);
     if (!graph) {
-      graph = await this.loadGraph(rivm.resourceinstance.graph_id, !pruneTiles);
+      graph = await this.loadGraph(graphId, !pruneTiles);
       if (!graph) {
         throw Error(`Graph not found for resource ${resourceId}`);
       }

@@ -15,7 +15,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../js/graphManager';
 import type { ResourceInstanceWrapper } from '../js/graphManager';
 import { ResourceInstanceViewModel } from '../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, Graph, GraphMeta } from '../js/static-types';
+import { createStaticGraph, Graph, GraphMeta, Resource } from '../js/static-types';
 
 const LITERAL = "http://www.w3.org/2000/01/rdf-schema#Literal";
 const NOTE = "http://www.cidoc-crm.org/cidoc-crm/P3_has_note";
@@ -95,7 +95,7 @@ async function place() {
       }],
     },
   }));
-  return { asset: await wrapper.fromStaticResource(resources[0], false, false) as any, node };
+  return { asset: await wrapper.fromStaticResource(new Resource(resources[0]), false, false) as any, node };
 }
 
 describe("a derive provider registered from JS", () => {

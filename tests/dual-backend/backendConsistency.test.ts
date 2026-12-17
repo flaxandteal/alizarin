@@ -273,11 +273,11 @@ describe(`Backend consistency [${getBackend()}]`, () => {
       expect(wrapper.serializeRootCards(0)).toContainEqual(serialized);
 
       const display = wrapper.serializeCardDisplay(
-        card.cardid, getRdmCache(), getNodeConfigManager(), null, null, 0, "ga", staticStore.registry,
+        card.cardid, getRdmCache(), getNodeConfigManager(), null, null, 0, "ga", staticStore.registry.handle,
       );
       expect(JSON.stringify(display)).toContain("Grúpa Domhanda");
       const rootsDisplay = wrapper.serializeRootCardsDisplay(
-        getRdmCache(), getNodeConfigManager(), 0, "ga", staticStore.registry,
+        getRdmCache(), getNodeConfigManager(), 0, "ga", staticStore.registry.handle,
       );
       expect(rootsDisplay).toContainEqual(display);
 

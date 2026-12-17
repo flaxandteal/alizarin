@@ -54,9 +54,9 @@ describe("docs: batch and ETL", () => {
     expect(registry.length).toBe(64);
     expect(registry.contains(PERSON_ID)).toBe(true);
     expect(registry.hasFull(PERSON_ID)).toBe(true);
-    const full = registry.getFull(PERSON_ID);
-    expect(full.resourceinstance.graph_id).toBe(PERSON_GRAPH);
-    expect(full.tiles.length).toBeGreaterThan(0);
+    const full = registry.getFull(PERSON_ID)!;
+    expect(full.resourceInstance.graphId).toBe(PERSON_GRAPH);
+    expect(full.getTiles().length).toBeGreaterThan(0);
     expect(registry.getSummary(PERSON_ID)).not.toBeNull();
     expect(registry.getAllFullForGraph(PERSON_GRAPH)).toHaveLength(15);
     expect(registry.getFull("00000000-0000-4000-8000-000000000000")).toBeNull();

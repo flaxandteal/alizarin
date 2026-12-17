@@ -17,7 +17,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, GraphMeta } from '../../js/static-types';
+import { createStaticGraph, GraphMeta, Resource } from '../../js/static-types';
 import { setCurrentLanguage } from '../../js/utils';
 
 const LITERAL = "http://www.w3.org/2000/01/rdf-schema#Literal";
@@ -80,7 +80,7 @@ async function place(): Promise<any> {
       }],
     },
   }));
-  return wrapper.fromStaticResource(resources[0], false, false);
+  return wrapper.fromStaticResource(new Resource(resources[0]), false, false);
 }
 
 describe(`ORM editing [${getBackend()} backend]`, () => {
@@ -179,7 +179,7 @@ async function placeWithKind(): Promise<any> {
       }],
     },
   }));
-  return wrapper.fromStaticResource(resources[0], false, false);
+  return wrapper.fromStaticResource(new Resource(resources[0]), false, false);
 }
 
 describe(`ORM editing an outer node [${getBackend()} backend]`, () => {
@@ -241,7 +241,7 @@ async function placeWithEvents(tileIds: boolean = true): Promise<any> {
       }],
     },
   }));
-  return wrapper.fromStaticResource(resources[0], false, false);
+  return wrapper.fromStaticResource(new Resource(resources[0]), false, false);
 }
 
 describe(`ORM editing nested lists [${getBackend()} backend]`, () => {

@@ -15,7 +15,7 @@ import {
 } from '../../js/backend';
 import { ResourceModelWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { Graph, GraphMeta, StaticCollection } from '../../js/static-types';
+import { Graph, GraphMeta, Resource, StaticCollection } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
 import { MarkdownRenderer, FlatMarkdownRenderer } from '../../js/renderers';
@@ -66,7 +66,7 @@ beforeAll(async () => {
   const [statics] = parseStaticResources(JSON.stringify({
     business_data: { resources: [{ ...plain(ResourceJSON), tiles_loaded: true }] },
   }));
-  resource = await wrapper.fromStaticResource(statics, false, false);
+  resource = await wrapper.fromStaticResource(new Resource(statics), false, false);
 });
 
 describe(`Renderers [${getBackend()} backend]`, () => {

@@ -18,7 +18,7 @@ import {
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
 import { ResourceInstanceViewModel } from "../../js/viewModels/ResourceInstanceViewModel";
-import { Graph, GraphMeta, StaticCollection } from "../../js/static-types";
+import { Graph, GraphMeta, Resource, StaticCollection } from "../../js/static-types";
 import { RDM } from "../../js/rdm";
 import { nodeConfigManager } from "../../js/nodeConfig";
 
@@ -56,7 +56,7 @@ async function open(fixture: string): Promise<{ resource: any; nodeIds: Record<s
   const [statics] = parseStaticResources(JSON.stringify({
     business_data: { resources: [{ ...load(fixture, "resource.json"), tiles_loaded: true }] },
   }));
-  const resource = await wrapper.fromStaticResource(statics, false, false);
+  const resource = await wrapper.fromStaticResource(new Resource(statics), false, false);
   const nodeIds = Object.fromEntries(graphJson.nodes.map((n: any) => [n.alias, n.nodeid]));
   return { resource, nodeIds };
 }

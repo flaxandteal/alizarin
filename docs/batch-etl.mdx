@@ -94,20 +94,21 @@ to feed a public build should always write `__scopes`.
 | Values of one node where another matches | `registry.getFilteredTileValues(graphId, filterNode, values, extractNode, flatten?, scope?)` | `registry.get_filtered_tile_values(graphId, ...)` |
 | Entry and tile counts | `registry.memoryStats()` | `registry.memory_stats()` |
 
-The JS methods take the graph object (`Model.graph`); Python's take a
-registered graph's id. The last four render values the way display does,
+Every binding's methods take a registered graph's id. The last four render values the way display does,
 extension datatypes included; `getFilteredTileValues` with a scope keeps only
 resources whose `__scopes` include it. These outputs are held identical on
 all three bindings (golden route `registry:reads`).
 
 ```ts
 const person = staticStore.registry.getFull('193750d0-e4b8-527d-8dc2-cbfb4cd31e72');
-person.resourceinstance.graph_id;   // '91e13029-…'
-person.tiles.length;
+person.resourceInstance.graphId;    // '91e13029-…'
+person.getTiles().length;
 ```
 
-On WASM `getFull` gives a `StaticResource` object, on NAPI plain JSON of the
-same shape, in Python a dict.
+`staticStore.registry` is a `ResourceRegistry`, and `getFull` gives a
+`Resource`, the same on WASM and NAPI (in Python, a dict): a copy of the
+registry's, which `mergeFromResources` writes back; `toJSON()` gives core's
+JSON.
 
 ## 4. Reading through the ORM
 

@@ -14,10 +14,7 @@ import { test, describe, expect } from "vitest";
 import { ResourceModelWrapper, createWKRM } from '../../js/graphManager';
 import { GraphMeta, ResourceMetadata, ResourceSummary } from '../../js/static/wrappers';
 import { Graph, ResourceRegistry } from '../../js/static/handles';
-import {
-  getBackend,
-  createResourceRegistry,
-} from '../../js/backend';
+import { getBackend } from '../../js/backend';
 import { StaticStore } from '../../js/staticStore';
 import { ResourceInstanceViewModel } from '../../js/viewModels';
 import * as GroupJSON from "../data/models/Group.json";
@@ -34,8 +31,8 @@ function businessDataBytes(): Uint8Array {
   return new TextEncoder().encode(JSON.stringify({ business_data }));
 }
 
-function loadedRegistry(storeFull: boolean = true): any {
-  const registry = createResourceRegistry();
+function loadedRegistry(storeFull: boolean = true): ResourceRegistry {
+  const registry = new ResourceRegistry();
   registry.loadFromBusinessDataBytes(businessDataBytes(), storeFull, true);
   return registry;
 }
@@ -51,8 +48,8 @@ function remoteClient(): any {
     registry: null,
     getResources: async () => [source.getFull(RESOURCE_ID)],
     getResource: async () => source.getFull(RESOURCE_ID),
-    getResourceSummaries: async () => [new ResourceRegistry(source).getSummary(RESOURCE_ID)],
-    getResourceTiles: async () => source.getFull(RESOURCE_ID).tiles,
+    getResourceSummaries: async () => [source.getSummary(RESOURCE_ID)],
+    getResourceTiles: async () => source.getFull(RESOURCE_ID)!.handle.tiles,
   };
 }
 
@@ -79,7 +76,7 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
     test("getAllFullForGraph returns full resources for the graph only", () => {
       const resources = loadedRegistry().getAllFullForGraph(GRAPH_ID);
       expect(resources).toHaveLength(1);
-      expect(resources[0].resourceinstance.resourceinstanceid).toBe(RESOURCE_ID);
+      expect(resources[0].resourceInstance.resourceInstanceId).toBe(RESOURCE_ID);
       expect(resources[0].tiles).toHaveLength(TILE_COUNT);
     });
 
@@ -87,8 +84,8 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
       const registry = loadedRegistry();
       expect(registry.getAllFullForGraph('no-such-graph')).toEqual([]);
       // Ids are required on every binding, as on Python.
-      expect(() => (registry as any).getAllFullForGraph()).toThrow();
-      expect(() => (registry as any).getAllFullForGraph(null)).toThrow();
+      expect(() => (registry.handle as any).getAllFullForGraph()).toThrow();
+      expect(() => (registry.handle as any).getAllFullForGraph(null)).toThrow();
     });
 
     test("getAllFullForGraph skips summary-only entries", () => {
@@ -97,19 +94,19 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
 
     test("mergeFromResources stores full by flag and summaries otherwise", () => {
       const source = loadedRegistry();
-      const full = createResourceRegistry();
-      full.mergeFromResources([source.getFull(RESOURCE_ID)], true, true);
+      const full = new ResourceRegistry();
+      full.mergeFromResources([source.getFull(RESOURCE_ID)!], true, true);
       expect(full.hasFull(RESOURCE_ID)).toBe(true);
 
-      const summaries = createResourceRegistry();
-      summaries.mergeFromResources([source.getFull(RESOURCE_ID)]);
+      const summaries = new ResourceRegistry();
+      summaries.mergeFromResources([source.getFull(RESOURCE_ID)!]);
       expect(summaries.contains(RESOURCE_ID)).toBe(true);
       expect(summaries.hasFull(RESOURCE_ID)).toBe(false);
     });
 
     test("insert adds a summary without tiles", () => {
-      const registry = createResourceRegistry();
-      registry.insert(loadedRegistry().getSummary(RESOURCE_ID));
+      const registry = new ResourceRegistry();
+      registry.insert(loadedRegistry().getSummary(RESOURCE_ID)!);
       expect(registry.contains(RESOURCE_ID)).toBe(true);
       expect(registry.hasFull(RESOURCE_ID)).toBe(false);
     });
@@ -136,7 +133,7 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
 
     test("loadOne returns the resource", async () => {
       const resource = await loadedStore().loadOne(RESOURCE_ID);
-      expect(resource.resourceinstance.name).toBe('Global Group');
+      expect(resource.resourceInstance.name).toBe('Global Group');
     });
 
     test("loadTiles returns tiles, filtered by nodegroup", async () => {
@@ -164,7 +161,7 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
 
   describe("StaticStore falling back to archesClient", () => {
     function remoteStore(): StaticStore {
-      const store = new StaticStore(createResourceRegistry());
+      const store = new StaticStore(new ResourceRegistry());
       store.archesClient = remoteClient();
       return store;
     }
@@ -218,7 +215,7 @@ describe(`StaticStore registry [${getBackend()} backend]`, () => {
     });
 
     test("all() on an empty registry is empty", async () => {
-      const empty = modelFor(new StaticStore(createResourceRegistry()));
+      const empty = modelFor(new StaticStore(new ResourceRegistry()));
       expect(await empty.all()).toHaveLength(0);
     });
 

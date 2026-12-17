@@ -23,7 +23,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, Graph, GraphMeta } from '../../js/static-types';
+import { createStaticGraph, Graph, GraphMeta, Resource } from '../../js/static-types';
 import { getCurrentLanguage, setCurrentLanguage } from '../../js/utils';
 import { wasmReady } from '../../js/_wasm';
 
@@ -98,7 +98,7 @@ async function place(
       }],
     },
   }));
-  return { asset: await wrapper.fromStaticResource(resources[0], false, false), node };
+  return { asset: await wrapper.fromStaticResource(new Resource(resources[0]), false, false), node };
 }
 
 describe(`UTM through the derive bridge [${getBackend()} backend]`, () => {

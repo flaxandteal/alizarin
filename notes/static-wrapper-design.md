@@ -237,7 +237,12 @@ handle by name; the WKRM is one TS class on both backends with a `GraphMeta`
 Binding-level tests (output parity, a graph handle's own members, WASM's
 model wrapper) keep the handle and hand the ORM `Graph.from(handle)`.
 `staticTypes.createStaticGraph` gives a `Graph`; core has no new-graph
-builder, so 3d decides whether it becomes `Graph.new` or goes. Next: 3c-ii,
-`Resource` and `ResourceRegistry` in the client, store and ORM; 3c-iii,
-`Tile` (pseudo values, view models, `assign`, permissions); 3d, the proxies
-and `Static*` exports go.
+builder, so 3d decides whether it becomes `Graph.new` or goes. 3c-ii: the
+store, the clients and the ORM hold a `ResourceRegistry` and pass
+`Resource`s, refusing handles by name; the registry wrapper gained the
+handle's remaining calls (business-data loading, the indexes, memory stats,
+Aggregates). Native calls still get `.handle`, and tiles still cross as
+handles (`loadTiles`, `getResourceTiles`, the tile loader) until 3c-iii.
+Next: 3c-iii, `Tile` (pseudo values, view models, `assign`, permissions,
+the store's and clients' tile calls); 3d, the proxies and `Static*` exports
+go.

@@ -1,5 +1,6 @@
-import { StaticResource, StaticTile, StaticCollection } from "./static-types";
+import { StaticTile, StaticCollection } from "./static-types";
 import type { GraphMeta, Node, Nodegroup } from "./static/wrappers";
+import type { Resource } from "./static/handles";
 import { AttrPromise } from "./utils";
 
 type ResourceInstanceViewModelConstructor<T extends IRIVM<T>> =
@@ -53,7 +54,7 @@ interface IViewModel {
 }
 
 interface IInstanceWrapper<T extends IRIVM<T>> {
-  resource: StaticResource | null | false;
+  resource?: Resource | null | false;
   model: IModelWrapper<T>;
   loadNodes(aliases: Array<string>): Promise<void>;
   fetchNodegroupTiles(nodegroupId: string | null): Promise<void>;

@@ -117,6 +117,26 @@ entries is tracked in `PARITY-RESEARCH.md`.
     `TranslatableString`.
   - `buildResourceDescriptors` takes a graph's `functionsXGraphs` (a `Graph`).
   - `staticTypes.createStaticGraph(...)` gives a `Graph`.
+- **Breaking (the ORM's resources, JS):** the ORM takes and gives a
+  `Resource` and a `ResourceRegistry`, not a backend's handles.
+  - `staticStore.registry` (and a client's `registry`) is a
+    `ResourceRegistry`; setting it, or `new StaticStore(registry)`, takes one
+    (`new ResourceRegistry()`) and refuses a handle. Its calls are the
+    handle's, camelCase: `loadFromBusinessDataBytes`, `getFull`,
+    `getAllFullForGraph`, the indexes, `memoryStats`, the Aggregate calls.
+    A native call that takes a registry (`toDisplayJson`, the card
+    serialisers) takes `registry.handle`.
+  - `getFull`, `getAllFull`, `getAllFullForGraph`, a client's `getResource` /
+    `getResources` (the remote client's too, which gave Arches' JSON), and the
+    store's `loadAll`, `loadOne` and `ensureFullResource` give `Resource`s:
+    read `resource.resourceInstance.resourceInstanceId`, not
+    `resource.resourceinstance.resourceinstanceid`.
+  - `fromStaticResource`, `makeInstance` and the instance wrapper take a
+    `Resource`: wrap a parsed handle with `new Resource(handle)`.
+    `findStatic` gives one, and an instance's `$.resource` is one.
+  - `mergeFromResources` takes `Resource`s or core's JSON for them, and
+    leaves them as they were (it never consumed them; the old comments said
+    otherwise).
 - **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
   gets a `Node`: read `node.nodeId`, not `node.nodeid`. `@alizarin/clm` and
   `@alizarin/filelist` do; an extension built for an earlier alpha needs the

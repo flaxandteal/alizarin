@@ -220,7 +220,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
       if (!this.$.wasmWrapper.tilesLoaded()) {
         await this.$.ensureTilesLoaded();
       }
-      rootJson = this.$.wasmWrapper.toDisplayJson(rdmCache, ncm, lang, staticStore.registry);
+      rootJson = this.$.wasmWrapper.toDisplayJson(rdmCache, ncm, lang, staticStore.registry.handle);
       recordNativeTiming("forDisplayJson: toDisplayJson", performance.now() - t0);
     }
     recordNativeTiming("forDisplayJson total (viewModels)", performance.now() - forJsonStart);

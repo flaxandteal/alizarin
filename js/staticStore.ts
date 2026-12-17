@@ -1,15 +1,19 @@
 import { ArchesClient } from "./client.ts";
-import {
-  StaticResource,
-  StaticResourceRegistry,
-  StaticTile,
-} from "./static-types";
-import { createResourceRegistry, createStaticResource, getBackend, resourceTilesLoaded } from "./backend";
+import { StaticTile } from "./static-types";
 import { Resource, ResourceRegistry } from "./static/handles";
 import type { ResourceMetadata, ResourceSummary } from "./static/wrappers";
 
+/** The registry given, refused if it is a backend's handle rather than a
+ *  `ResourceRegistry`. */
+function registryWrapper(registry: ResourceRegistry, where: string): ResourceRegistry {
+  if (!(registry instanceof ResourceRegistry)) {
+    throw TypeError(`${where} takes a ResourceRegistry (new ResourceRegistry()), not a registry handle`);
+  }
+  return registry;
+}
+
 /**
- * StaticStore - Thin wrapper around StaticResourceRegistry with optional archesClient fallback
+ * StaticStore - Thin wrapper around a ResourceRegistry with optional archesClient fallback
  *
  * Primary mode: Resources are pre-loaded into the registry before use.
  * Fallback mode: If archesClient is set and resource not in registry, loads on-demand.
@@ -17,12 +21,12 @@ import type { ResourceMetadata, ResourceSummary } from "./static/wrappers";
  * Methods return sync results wrapped in Promises for API compatibility.
  */
 class StaticStore {
-  private _registry: StaticResourceRegistry | null = null;
+  private _registry: ResourceRegistry | null = null;
   private _archesClient: ArchesClient | null = null;
 
-  constructor(registry?: StaticResourceRegistry) {
+  constructor(registry?: ResourceRegistry) {
     if (registry) {
-      this._registry = registry;
+      this._registry = registryWrapper(registry, 'new StaticStore');
     }
   }
 
@@ -40,9 +44,9 @@ class StaticStore {
   /**
    * Get or create the registry (lazy initialization for WASM timing)
    */
-  get registry(): StaticResourceRegistry {
+  get registry(): ResourceRegistry {
     if (!this._registry) {
-      this._registry = createResourceRegistry();
+      this._registry = new ResourceRegistry();
     }
     return this._registry;
   }
@@ -50,8 +54,8 @@ class StaticStore {
   /**
    * Set the registry (allows replacing with a pre-populated registry)
    */
-  set registry(registry: StaticResourceRegistry) {
-    this._registry = registry;
+  set registry(registry: ResourceRegistry) {
+    this._registry = registryWrapper(registry, 'staticStore.registry =');
     // Keep client's registry reference in sync
     if (this._archesClient) {
       this._archesClient.registry = registry;
@@ -62,15 +66,14 @@ class StaticStore {
    * Get metadata for a resource from the registry (or load via archesClient if available).
    */
   async getMeta(id: string, onlyIfCached: boolean = true): Promise<ResourceMetadata | null> {
-    const summary = new ResourceRegistry(this.registry).getSummary(id);
+    const summary = this.registry.getSummary(id);
     if (summary) {
       return summary.toMetadata();
     }
 
     // Fallback: load via archesClient if not in registry
     if (!onlyIfCached && this.archesClient) {
-      const resource = await this.loadOne(id);
-      return new Resource(resource).resourceInstance;
+      return (await this.loadOne(id)).resourceInstance;
     }
     return null;
   }
@@ -83,7 +86,7 @@ class StaticStore {
     graphId: string,
     limit: number | undefined = undefined,
     useCache: boolean = true
-  ): AsyncIterable<StaticResource> {
+  ): AsyncIterable<Resource> {
     let count = 0;
     const yielded = new Set<string>();
 
@@ -92,7 +95,7 @@ class StaticStore {
       const resources = this.registry.getAllFullForGraph(graphId);
       for (const resource of resources) {
         if (limit && count >= limit) return;
-        yielded.add(resource.resourceinstance.resourceinstanceid);
+        yielded.add(resource.resourceInstance.resourceInstanceId);
         yield resource;
         count++;
       }
@@ -106,18 +109,13 @@ class StaticStore {
       for (const resource of resources) {
         if (limit && count >= limit) return;
 
-        const id = resource.resourceinstance?.resourceinstanceid;
+        const { resourceInstanceId: id, graphId: resourceGraphId } = resource.resourceInstance;
         if (id && yielded.has(id)) continue;
-        if (resource.resourceinstance.graph_id !== graphId) continue;
+        if (resourceGraphId !== graphId) continue;
 
         // If not already in registry (remote clients), merge first
         if (!this.registry.hasFull(id)) {
-          // NAPI's registry reads it through core as it merges, so only
-          // WASM's needs it built as a class first.
-          const wrapped = resource instanceof StaticResource || getBackend() === 'napi'
-            ? resource
-            : createStaticResource(resource);
-          this.registry.mergeFromResources([wrapped], true, true);
+          this.registry.mergeFromResources([resource], true, true);
         }
 
         const fresh = this.registry.getFull(id);
@@ -132,7 +130,7 @@ class StaticStore {
   /**
    * Get a full resource from the registry (or load via archesClient if available).
    */
-  async loadOne(id: string): Promise<StaticResource> {
+  async loadOne(id: string): Promise<Resource> {
     // Check registry first
     const cached = this.registry.getFull(id);
     if (cached) {
@@ -141,22 +139,24 @@ class StaticStore {
 
     // Fallback: load via archesClient
     if (this.archesClient) {
-      const resource = await this.archesClient.getResource(id);
-      // Get the actual resourceinstanceid before merging (merge consumes the resource)
-      // The registry stores by resourceinstanceid, not the lookup ID (which may be a slug)
-      const resourceId = resource.resourceinstance.resourceinstanceid;
-      // mergeFromResources CONSUMES the resource (transfers ownership to Rust),
-      // so we must get a fresh copy from the registry after merging
-      this.registry.mergeFromResources([resource], true, true);
-      // Get fresh copy from registry using the actual resourceinstanceid
-      const fresh = this.registry.getFull(resourceId);
-      if (!fresh) {
-        throw new Error(`Resource ${id} (${resourceId}) was merged but not found in registry`);
-      }
-      return fresh;
+      return this.fetchIntoRegistry(this.archesClient, id);
     }
 
     throw new Error(`Resource ${id} not in registry and no archesClient available.`);
+  }
+
+  /** Fetch a resource through the client, add it to the registry, and give
+   *  the registry's copy. */
+  private async fetchIntoRegistry(client: ArchesClient, id: string): Promise<Resource> {
+    const resource = await client.getResource(id);
+    // The registry keys by resource instance id, not the lookup id (which may be a slug).
+    const resourceId = resource.resourceInstance.resourceInstanceId;
+    this.registry.mergeFromResources([resource], true, true);
+    const fresh = this.registry.getFull(resourceId);
+    if (!fresh) {
+      throw new Error(`Resource ${id} (${resourceId}) was merged but not found in registry`);
+    }
+    return fresh;
   }
 
   /**
@@ -168,14 +168,13 @@ class StaticStore {
   ): AsyncIterable<ResourceSummary> {
     let count = 0;
     const yielded = new Set<string>();
-    const registry = new ResourceRegistry(this.registry);
+    const registry = this.registry;
 
     // First: yield from registry (convert full resources to summaries)
-    const resources = this.registry.getAllFullForGraph(graphId);
-    for (const resource of resources) {
+    for (const resourceId of registry.getFullIdsForGraph(graphId)) {
       if (limit && count >= limit) return;
-      yielded.add(resource.resourceinstance.resourceinstanceid);
-      yield registry.getSummary(resource.resourceinstance.resourceinstanceid)!;
+      yielded.add(resourceId);
+      yield registry.getSummary(resourceId)!;
       count++;
     }
 
@@ -206,8 +205,9 @@ class StaticStore {
   async loadTiles(id: string, nodegroupId?: string | null): Promise<StaticTile[]> {
     // Try registry first
     const cached = this.registry.getFull(id);
-    if (cached && resourceTilesLoaded(cached)) {
-      const tiles = cached.tiles ?? [];
+    if (cached && cached.tilesLoaded) {
+      // The tiles' handles, as the instance wrapper's tile loader takes them.
+      const tiles: StaticTile[] = cached.handle.tiles ?? [];
       return nodegroupId ? tiles.filter(tile => tile.nodegroup_id === nodegroupId) : tiles;
     }
 
@@ -223,28 +223,16 @@ class StaticStore {
   /**
    * Get a full resource with tiles loaded.
    */
-  async ensureFullResource(id: string): Promise<StaticResource> {
+  async ensureFullResource(id: string): Promise<Resource> {
     // Check registry for full resource with tiles
     const cached = this.registry.getFull(id);
-    if (cached && resourceTilesLoaded(cached)) {
+    if (cached && cached.tilesLoaded) {
       return cached;
     }
 
     // Fallback: load via archesClient
     if (this.archesClient) {
-      const resource = await this.archesClient.getResource(id);
-      // Get the actual resourceinstanceid before merging (merge consumes the resource)
-      // The registry stores by resourceinstanceid, not the lookup ID (which may be a slug)
-      const resourceId = resource.resourceinstance.resourceinstanceid;
-      // mergeFromResources CONSUMES the resource (transfers ownership to Rust),
-      // so we must get a fresh copy from the registry after merging
-      this.registry.mergeFromResources([resource], true, true);
-      // Get fresh copy from registry using the actual resourceinstanceid
-      const fresh = this.registry.getFull(resourceId);
-      if (!fresh) {
-        throw new Error(`Resource ${id} (${resourceId}) was merged but not found in registry`);
-      }
-      return fresh;
+      return this.fetchIntoRegistry(this.archesClient, id);
     }
 
     if (cached) {
