@@ -101,3 +101,12 @@ def test_nothing_is_exported_that_the_manifest_does_not_list():
         and not (inspect.isclass(getattr(rust, name)) and issubclass(getattr(rust, name), BaseException))
     }
     assert sorted(exported - listed) == []
+
+
+def test_the_registry_handle_is_named_as_on_wasm_and_napi_and_public_as_resource_registry():
+    # The handle takes JS's handle name; Python's public name for it is
+    # JS's wrapper's (notes/static-wrapper-design.md, phase 4).
+    import alizarin
+
+    assert rust.RegistryHandle.__name__ == "RegistryHandle"
+    assert alizarin.ResourceRegistry is alizarin.RegistryHandle is rust.RegistryHandle

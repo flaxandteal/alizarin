@@ -1837,7 +1837,7 @@
     "resourceRegistry": {
       "wasm": "RegistryHandle",
       "napi": "RegistryHandle",
-      "python": "ResourceRegistry",
+      "python": "RegistryHandle",
       "why": null,
       "operations": [
         {

@@ -41,8 +41,8 @@ CLASS_GROUPS = {
     "rdmCache": ("WasmRdmCache", "NapiRdmCache", "RustRdmCache"),
     "staticDomainValue": ("WasmStaticDomainValue", "NapiStaticDomainValue", "RustStaticDomainValue"),
     "populateResult": ("WasmPopulateResult", "NapiPopulateResult", "RustPopulateResult"),
-    # The handles (notes/static-wrapper-design.md): one JS name on both backends.
-    "resourceRegistry": ("RegistryHandle", "RegistryHandle", "ResourceRegistry"),
+    # The handles (notes/static-wrapper-design.md): one name on every binding.
+    "resourceRegistry": ("RegistryHandle", "RegistryHandle", "RegistryHandle"),
     "pseudoNode": ("PseudoNode", "NapiPseudoNode", "PseudoNode"),
     "staticGraph": ("GraphHandle", "GraphHandle", None),
     "staticResource": ("ResourceHandle", "ResourceHandle", None),

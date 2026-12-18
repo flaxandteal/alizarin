@@ -125,7 +125,7 @@ REASONS = [
     ("class:EditableList", {"ts": "ecosystem: Python's editable list of a child's values (append, del, ...); "
                                   "TS's PseudoList edits with push and splice"}),
     ("class:Static*", {"ts": ECO_STATIC}),
-    ("class:ResourceRegistry", {"python": "ecosystem: Python's is the binding's ResourceRegistry (A-3), "
+    ("class:ResourceRegistry", {"python": "ecosystem: Python's is the binding's RegistryHandle (A-3), "
                                           "already snake_case; TS's wraps the handle's results"}),
     # The handle wrappers (js/static/handles) and Python's dataclasses.
     ("op:Graph.from", {"python": "ecosystem: TS's graph over a backend's handle, one per handle; Python's "

@@ -261,3 +261,8 @@ because they built WASM's classes. Ported onto the wrappers, they run on NAPI
 too, and only binding-level tests stay WASM-only. WASM's model-wrapper test
 takes its classes from `pkg/`. `ensureId` stays the handle's (`tile.handle`).
 The value cache's id-less-tile fix (fc1efe05) came out of this audit.
+
+Phase 4: Python's one handle, the registry, is the native `RegistryHandle`,
+as on WASM and NAPI, and the package exports it as `ResourceRegistry` too,
+JS's wrapper's name, so Python code is unchanged. Its graphs, resources and
+tiles are dataclasses, not handles, so they have no handle names to take.

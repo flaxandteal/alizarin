@@ -2695,7 +2695,7 @@
       "ts": "ResourceRegistry",
       "python": null,
       "why": {
-        "python": "ecosystem: Python's is the binding's ResourceRegistry (A-3), already snake_case; TS's wraps the handle's results"
+        "python": "ecosystem: Python's is the binding's RegistryHandle (A-3), already snake_case; TS's wraps the handle's results"
       }
     },
     "ResourceSummary": {

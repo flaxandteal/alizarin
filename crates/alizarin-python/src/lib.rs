@@ -810,11 +810,15 @@ fn transition_resource_lifecycle(
 /// - Enrich resource-instance tile data with ontologyProperty from node config
 /// - Validate that referenced resources exist (in strict mode)
 ///
+/// The registry handle, as WASM's and NAPI's `RegistryHandle`
+/// (notes/static-wrapper-design.md); the package exports it as
+/// `alizarin.ResourceRegistry`, the counterpart of JS's wrapper.
+///
 /// Usage:
 ///     registry = ResourceRegistry()
 ///     registry.merge_from_resources(resources_json)  # Load known resources
 ///     result = batch_trees_to_tiles(..., registry=registry)
-#[pyclass]
+#[pyclass(name = "RegistryHandle")]
 pub struct ResourceRegistry {
     inner: CoreStaticResourceRegistry,
 }

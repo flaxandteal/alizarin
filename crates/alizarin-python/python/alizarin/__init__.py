@@ -45,7 +45,10 @@ merge_resources = _alizarin_rust.merge_resources
 batch_merge_resources = _alizarin_rust.batch_merge_resources
 streamed_merge_from_files = _alizarin_rust.streamed_merge_from_files
 TreeToTilesIterator = _alizarin_rust.TreeToTilesIterator
-ResourceRegistry = _alizarin_rust.ResourceRegistry
+# The registry handle, named as on WASM and NAPI; Python's public name for it
+# is ResourceRegistry, as JS's wrapper over it (notes/static-wrapper-design.md).
+RegistryHandle = _alizarin_rust.RegistryHandle
+ResourceRegistry = RegistryHandle
 validate_concept_values = _alizarin_rust.validate_concept_values
 override_descriptor_template = _alizarin_rust.override_descriptor_template
 PyResourceModelWrapper = _alizarin_rust.PyResourceModelWrapper
@@ -476,6 +479,7 @@ __all__ = [
     "streamed_merge_from_files",
     "chunked_merge_resources",
     "TreeToTilesIterator",
+    "RegistryHandle",
     "ResourceRegistry",
     "validate_concept_values",
     "override_descriptor_template",

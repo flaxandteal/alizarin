@@ -177,6 +177,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   were proxies that built WASM's class or NAPI's by backend; the wrappers are
   the same on both. `StaticValue`, `StaticConcept`, `StaticCollection` and
   `StaticDomainValue` are unchanged.
+- Python: the native registry class is `RegistryHandle`, as on WASM and
+  NAPI (`alizarin.alizarin.ResourceRegistry` is now
+  `alizarin.alizarin.RegistryHandle`). `alizarin.ResourceRegistry` is
+  unchanged: it is the same class, and still Python's public name for it.
 - **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
   gets a `Node`: read `node.nodeId`, not `node.nodeid`. Its `tile` is a
   `Tile`: read `tile.tileId`, not `tile.tileid`. `@alizarin/clm` and

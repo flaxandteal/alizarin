@@ -35,11 +35,14 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 
 Full resources are classes held in Rust on both (`ResourceHandle`, the same
 name on each, as are `GraphHandle`, `TileHandle` and `RegistryHandle`), with
-the same members. A registry's summaries are classes on WASM and plain JSON
-objects on NAPI; the ORM hands out `ResourceSummary` wrappers over core's JSON
-on both. The free functions `summaryToMetadata` and
-`staticResourceFromSummary` take core's JSON for a summary on every binding
-(WASM's `toMetadata()` method aside; its `fromSummary()` static is gone).
+the same members. Python's one handle is the registry, `RegistryHandle` too,
+which the package exports as `alizarin.ResourceRegistry` (JS's wrapper's
+name); its graphs, resources and tiles are dataclasses over core's JSON. A
+registry's summaries are classes on WASM and plain JSON objects on NAPI; the
+ORM hands out `ResourceSummary` wrappers over core's JSON on both. The free
+functions `summaryToMetadata` and `staticResourceFromSummary` take core's
+JSON for a summary on every binding (WASM's `toMetadata()` method aside; its
+`fromSummary()` static is gone).
 
 ## Why the surfaces differ (by design)
 
