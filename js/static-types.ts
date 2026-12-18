@@ -1,77 +1,6 @@
 import { generateUuidv5 } from './utils';
 import { getCurrentLanguage } from './utils';
-import {
-  createStaticGraph as _createStaticGraph,
-  createStaticNode,
-  createStaticTile,
-  createWasmType,
-  getRdmCache,
-  parseStaticGraph as _parseStaticGraph,
-} from './backend';
-import {
-  StaticGraphMeta as _WasmStaticGraphMeta,
-  StaticNode as _WasmStaticNode,
-  StaticTranslatableString,
-  StaticNodegroup as _WasmStaticNodegroup,
-  StaticConstraint,
-  StaticCard as _WasmStaticCard,
-  StaticCardsXNodesXWidgets as _WasmStaticCardsXNodesXWidgets,
-  StaticFunctionsXGraphs,
-  StaticPublication,
-  TileHandle as _WasmStaticTile,
-  GraphHandle as _WasmStaticGraph,
-  StaticEdge as _WasmStaticEdge,
-  StaticResourceDescriptors,
-  StaticResourceMetadata,
-  StaticResourceSummary,
-  StaticResourceReference,
-  ResourceHandle as _WasmStaticResource,
-  // The handles' old names, until the ORM moves onto the wrappers (phase 3,
-  // notes/static-wrapper-design.md).
-  RegistryHandle as StaticResourceRegistry,
-} from '../pkg/alizarin';
-
-// Backend-aware proxies: intercept `new` calls to route through the factory
-// in NAPI mode while preserving static methods (fromJsonString, fromSummary, etc.)
-// in WASM mode.
-function _proxyClass(WasmClass: any, factoryFn: (data: any) => any): any {
-  return new Proxy(WasmClass, {
-    construct(_target, args) {
-      return factoryFn(args[0]);
-    },
-    get(target, prop) {
-      // Static methods: in NAPI mode, some don't exist — let them pass through
-      return target[prop];
-    }
-  });
-}
-
-const StaticGraph: typeof _WasmStaticGraph = _proxyClass(_WasmStaticGraph, _createStaticGraph);
-type StaticGraph = _WasmStaticGraph;
-
-const StaticGraphMeta: typeof _WasmStaticGraphMeta = _proxyClass(_WasmStaticGraphMeta, (d: any) => createWasmType('StaticGraphMeta', d));
-type StaticGraphMeta = _WasmStaticGraphMeta;
-
-const StaticNode: typeof _WasmStaticNode = _proxyClass(_WasmStaticNode, createStaticNode);
-type StaticNode = _WasmStaticNode;
-
-const StaticEdge: typeof _WasmStaticEdge = _proxyClass(_WasmStaticEdge, (d: any) => createWasmType('StaticEdge', d));
-type StaticEdge = _WasmStaticEdge;
-
-const StaticTile: typeof _WasmStaticTile = _proxyClass(_WasmStaticTile, (d: any) => createStaticTile(d));
-type StaticTile = _WasmStaticTile;
-
-const StaticResource: typeof _WasmStaticResource = _proxyClass(_WasmStaticResource, (d: any) => createWasmType('StaticResource', d));
-type StaticResource = _WasmStaticResource;
-
-const StaticNodegroup: typeof _WasmStaticNodegroup = _proxyClass(_WasmStaticNodegroup, (d: any) => createWasmType('StaticNodegroup', d));
-type StaticNodegroup = _WasmStaticNodegroup;
-
-const StaticCard: typeof _WasmStaticCard = _proxyClass(_WasmStaticCard, (d: any) => createWasmType('StaticCard', d));
-type StaticCard = _WasmStaticCard;
-
-const StaticCardsXNodesXWidgets: typeof _WasmStaticCardsXNodesXWidgets = _proxyClass(_WasmStaticCardsXNodesXWidgets, (d: any) => createWasmType('StaticCardsXNodesXWidgets', d));
-type StaticCardsXNodesXWidgets = _WasmStaticCardsXNodesXWidgets;
+import { getRdmCache } from './backend';
 
 interface IStaticDescriptorConfig {
   descriptor_types: {
@@ -483,33 +412,36 @@ class StaticDomainValue {
 
 export {
   StaticValue,
-  StaticTile,
-  StaticGraph,
-  StaticResource,
-  StaticResourceSummary,
-  StaticResourceMetadata,
-  StaticResourceRegistry,
-  StaticNode,
-  StaticNodegroup,
-  StaticEdge,
-  StaticCard,
-  StaticCardsXNodesXWidgets,
   StaticCollection,
   StaticConcept,
   StaticDomainValue,
-  StaticResourceReference,
-  StaticGraphMeta,
-  StaticFunctionsXGraphs,
-  StaticResourceDescriptors,
-  StaticTranslatableString,
-  StaticConstraint,
-  StaticPublication,
   type IStaticDescriptorConfig,
   type SkosNodeType
 };
 
-// The wrappers: the public API (notes/static-wrapper-design.md). The
-// `Static*` names above go once nothing uses them.
+// Core's JSON for each static type, as types only: the backend's classes
+// are behind the wrappers below.
+export type {
+  StaticTranslatableString,
+  StaticNode,
+  StaticNodegroup,
+  StaticEdge,
+  StaticConstraint,
+  StaticCard,
+  StaticCardsXNodesXWidgets,
+  StaticFunctionsXGraphs,
+  StaticPublication,
+  StaticGraphMeta,
+  StaticResourceDescriptors,
+  StaticResourceSummary,
+  StaticResourceMetadata,
+  StaticResourceReference,
+  StaticGraph,
+  StaticTile,
+  StaticResource,
+} from './static/data';
+
+// The wrappers: the public API (notes/static-wrapper-design.md).
 export {
   TranslatableString,
   Node,

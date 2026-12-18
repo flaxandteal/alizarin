@@ -10,7 +10,7 @@
  *   setBackend('napi');  // before any wrapper creation
  */
 
-import type { StaticResource } from "./static-types";
+import type { ResourceHandle } from "../pkg/alizarin";
 import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
 import { GraphMeta } from "./static/wrappers";
 
@@ -263,7 +263,7 @@ export function safeStringify(value: any): string {
  * `modelId` is the model wrapper's `modelId`: the instance then reads through
  * that model (its permissions and prunes); without it, the graph's latest.
  */
-export function createInstanceWrapperForResource(resource: StaticResource, registry?: any, modelId?: string): any {
+export function createInstanceWrapperForResource(resource: ResourceHandle, registry?: any, modelId?: string): any {
   if (_backend === 'napi') {
     const napi = getNapiModule();
     if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');

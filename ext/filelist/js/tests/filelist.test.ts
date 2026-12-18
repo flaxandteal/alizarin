@@ -259,11 +259,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const fileData = [
@@ -296,11 +296,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const vm = await FileListViewModel.__create(tile, node, []);
@@ -326,11 +326,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const vm = await FileListViewModel.__create(tile, node, null);
@@ -356,11 +356,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const fileData = [
@@ -394,11 +394,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const fileData = [
@@ -433,11 +433,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const fileData = [
@@ -473,11 +473,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const fileData = [
@@ -518,11 +518,11 @@ describe("FileList Extension", () => {
         config: {},
       });
 
-      const tile = new alizarin.staticTypes.StaticTile({
+      const tile = alizarin.staticTypes.Tile.create({
         tileid: "tile-1",
         nodegroup_id: "ng-1",
         resourceinstance_id: "resource-1",
-        data: new Map(),
+        data: {},
       });
 
       const fileData = [

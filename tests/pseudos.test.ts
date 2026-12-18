@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { PseudoUnavailable, PseudoValue, PseudoList } from '../js/pseudos';
-import { StaticTile, Tile, Graph } from '../js/static-types';
+import { Tile, Graph } from '../js/static-types';
 import { GraphMeta, Node as NodeWrapper } from '../js/static/wrappers';
 type Node = NodeWrapper;
 import { initWasmForTests } from './wasm-init';
@@ -49,12 +49,12 @@ function createTestWrapper(graph: Graph): ResourceModelWrapper<any> {
 // core builds it (makePseudoValue) from the tile, loaded into an instance of
 // the model (`parent.__`). A tile from a nodegroup the model lacks isn't
 // loaded, so the value is independent.
-function makePseudo(node: { alias: string | null }, tile: StaticTile | null, _value: any, parent: any): PseudoValue<any> {
+function makePseudo(node: { alias: string | null }, tile: Tile | null, _value: any, parent: any): PseudoValue<any> {
   const model: ResourceModelWrapper<any> = parent.__;
   const instance = createInstanceWrapperForModel(model.wkrm.graphId);
-  const loadable = tile && model.getNodegroupObjects().has(tile.nodegroup_id);
+  const loadable = tile && model.getNodegroupObjects().has(tile.nodegroupId);
   loadTiles(instance, loadable ? [JSON.parse(JSON.stringify(tile))] : []);
-  const value = instance.makePseudoValue(node.alias, tile?.tileid ?? null, true, true);
+  const value = instance.makePseudoValue(node.alias, tile?.tileId ?? null, true, true);
   return PseudoValue.fromWasm(value, parent);
 }
 
@@ -130,7 +130,7 @@ describe('Pseudos', () => {
 
   describe('PseudoValue', () => {
     let node: Node;
-    let tile: StaticTile;
+    let tile: Tile;
     let parent: any;
     let childNodes: Map<string, Node>;
     let wrapper: ResourceModelWrapper<any>;
@@ -173,7 +173,7 @@ describe('Pseudos', () => {
       // Get the test node
       node = wrapper.nodesByAlias!.get("test_node")!;
 
-      tile = new StaticTile({
+      tile = Tile.create({
         tileid: 'tile-1',
         nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
@@ -210,7 +210,7 @@ describe('Pseudos', () => {
       expect(pseudo.tile).toBeInstanceOf(Tile);
       expect(pseudo.tile!.tileId).toBe('tile-1');
       expect(pseudo.tile!.nodegroupId).toBe(node.nodegroupId);
-      expect(() => { pseudo.tile = tile as any; }).toThrow(TypeError);
+      expect(() => { pseudo.tile = tile.handle; }).toThrow(TypeError);
 
       pseudo.tile = Tile.create({ ...tile.toJSON(), tileid: 'tile-2' });
       expect(pseudo.tile!.tileId).toBe('tile-2');
@@ -279,7 +279,7 @@ describe('Pseudos', () => {
     });
 
     it('should return parent tile id', () => {
-      const tileWithParent = new StaticTile({
+      const tileWithParent = Tile.create({
         tileid: 'tile-1',
         nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
@@ -298,7 +298,7 @@ describe('Pseudos', () => {
       const tileData = new Map();
       tileData.set('node-1', 'some value');
 
-      const tileWithData = new StaticTile({
+      const tileWithData = Tile.create({
         tileid: 'tile-1',
         nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
@@ -480,7 +480,7 @@ describe('Pseudos', () => {
 
   describe('PseudoNode (via PseudoValue)', () => {
     let node: Node;
-    let tile: StaticTile;
+    let tile: Tile;
     let parent: any;
     let childNodes: Map<string, Node>;
     let wrapper: ResourceModelWrapper<any>;
@@ -529,7 +529,7 @@ describe('Pseudos', () => {
 
       node = wrapper.nodesByAlias!.get("test_alias")!;
 
-      tile = new StaticTile({
+      tile = Tile.create({
         tileid: 'tile-1',
         nodegroup_id: node.nodegroupId!,
         resourceinstance_id: 'res-1',
@@ -1169,7 +1169,7 @@ describe('Pseudos', () => {
 
       const collectorNode = testWrapper.nodesByAlias!.get("collector_node")!;
 
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-1',
         nodegroup_id: collectorNode.nodegroupId!,
         resourceinstance_id: 'res-1',

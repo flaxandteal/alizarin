@@ -1,35 +1,36 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import {
-  StaticTranslatableString,
-  StaticGraph,
   Graph,
-  StaticNode,
-  StaticEdge,
-  StaticNodegroup,
-  StaticResource,
-  StaticTile,
+  Node,
+  Edge,
+  Nodegroup,
+  Resource,
+  Tile,
   StaticValue,
-  StaticGraphMeta,
-  StaticConstraint,
-  StaticCard,
-  StaticCardsXNodesXWidgets,
-  StaticFunctionsXGraphs,
-  StaticPublication,
+  GraphMeta,
+  Constraint,
+  Card,
+  CardsXNodesXWidgets,
+  FunctionsXGraphs,
+  Publication,
+  TranslatableString,
 } from '../js/static-types';
 import { initWasmForTests } from './wasm-init';
 
+// The static types through their wrappers, on either backend (this file ran
+// on WASM only while it built the backend's classes, G-2).
 describe('Static Types', () => {
   beforeAll(async () => {
     // Initialize WASM module for tests
     await initWasmForTests();
   });
-  describe('StaticTranslatableString', () => {
+  describe('TranslatableString', () => {
     it('should create translatable string with single language', () => {
-      const str = new StaticTranslatableString('Hello World', 'en');
+      const str = TranslatableString.from('Hello World', 'en');
 
       expect(str.toString()).toBe('Hello World');
-      expect(str.lang).toBe('en');
-      expect(str.translations.en).toBe('Hello World');
+      expect(str.languages).toEqual(['en']);
+      expect(str.get('en')).toBe('Hello World');
     });
 
     it('should handle multiple languages', () => {
@@ -39,28 +40,29 @@ describe('Static Types', () => {
         'es': 'Hola'
       };
 
-      const str = new StaticTranslatableString(translations as any);
+      const str = TranslatableString.from(translations);
 
       expect(str.toString()).toBe('Hello');
-      expect(str.lang).toBe('en');
-      expect(str.translations.en).toBe('Hello');
-      expect(str.translations.fr).toBe('Bonjour');
+      expect(str.get('en')).toBe('Hello');
+      expect(str.get('fr')).toBe('Bonjour');
     });
 
     it('should copy translatable string', () => {
-      const original = new StaticTranslatableString('Test', 'en');
-      const copy = original.copy?.();
+      const original = TranslatableString.from('Test', 'en');
+      const copy = TranslatableString.from(original.toJSON());
 
-      expect(copy?.toString()).toBe('Test');
-      expect(copy?.lang).toBe('en');
+      expect(copy.toString()).toBe('Test');
+      expect(copy.languages).toEqual(['en']);
       expect(copy).not.toBe(original);
+      copy.set('Changed', 'en');
+      expect(original.toString()).toBe('Test');
     });
 
     it('should convert to JSON', () => {
-      const str = new StaticTranslatableString({
+      const str = TranslatableString.from({
         en: 'English',
         fr: 'Français'
-      } as any);
+      });
 
       const json = str.toJSON();
       expect(json).toEqual({
@@ -70,11 +72,11 @@ describe('Static Types', () => {
     });
   });
 
-  describe('StaticGraphMeta', () => {
+  describe('GraphMeta', () => {
     it('should create graph metadata', () => {
       const metaData = {
         graphid: 'test-graph-123',
-        name: { en: 'Test Graph' },  // Plain object, not StaticTranslatableString
+        name: { en: 'Test Graph' },  // Core's language map
         author: 'Test Author',
         description: { en: 'Test Description' },  // Plain object
         isresource: true,
@@ -100,18 +102,19 @@ describe('Static Types', () => {
         publication: null,
         resource_2_resource_constraints: []
       } as any;
-      const meta = new StaticGraphMeta(metaData);
+      const meta = GraphMeta.create(metaData);
 
-      expect(meta.graphid).toBe('test-graph-123');
-      expect(meta.getAuthor()).toBe('Test Author');
-      expect(meta.getIsResource()).toBe(true);
+      expect(meta.graphId).toBe('test-graph-123');
+      expect(meta.author).toBe('Test Author');
+      expect(meta.isResource).toBe(true);
+      expect(meta.name?.toString()).toBe('Test Graph');
     });
 
     it('should handle minimal metadata', () => {
-      const meta = new StaticGraphMeta({ graphid: 'minimal-graph' } as any);
+      const meta = GraphMeta.create({ graphid: 'minimal-graph' });
 
-      expect(meta.graphid).toBe('minimal-graph');
-      expect(meta.getAuthor()).toBeNull();
+      expect(meta.graphId).toBe('minimal-graph');
+      expect(meta.author).toBeNull();
     });
   });
 
@@ -144,9 +147,9 @@ describe('Static Types', () => {
     });
   });
 
-  describe('StaticTile', () => {
+  describe('Tile', () => {
     it('should create tile with basic properties', () => {
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-123',
         nodegroup_id: 'nodegroup-456',
         resourceinstance_id: 'resource-789',
@@ -156,13 +159,13 @@ describe('Static Types', () => {
         sortorder: null
       } as any);
 
-      expect(tile.tileid).toBe('tile-123');
-      expect(tile.nodegroup_id).toBe('nodegroup-456');
-      expect(tile.resourceinstance_id).toBe('resource-789');
+      expect(tile.tileId).toBe('tile-123');
+      expect(tile.nodegroupId).toBe('nodegroup-456');
+      expect(tile.resourceInstanceId).toBe('resource-789');
       expect(tile.data).toBeInstanceOf(Map);
-      expect(tile.parenttile_id).toBe(null);
-      expect(tile.provisionaledits).toBe(null);
-      expect(tile.sortorder).toBe(null);
+      expect(tile.parentTileId).toBe(null);
+      expect(tile.provisionalEdits).toBe(null);
+      expect(tile.sortOrder).toBe(null);
     });
 
     it('should convert object data to Map', () => {
@@ -172,7 +175,7 @@ describe('Static Types', () => {
         'node-3': 42
       };
 
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-map',
         nodegroup_id: 'ng-1',
         resourceinstance_id: 'res-1',
@@ -194,7 +197,7 @@ describe('Static Types', () => {
         ['node-b', 'valueB']
       ]);
 
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-direct-map',
         nodegroup_id: 'ng-2',
         resourceinstance_id: 'res-2',
@@ -210,7 +213,7 @@ describe('Static Types', () => {
     });
 
     it('should handle various data types in Map values', () => {
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-types',
         nodegroup_id: 'ng-3',
         resourceinstance_id: 'res-3',
@@ -236,7 +239,7 @@ describe('Static Types', () => {
     });
 
     it('should create tile without tileid and generate one with ensureId', () => {
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: null,
         nodegroup_id: 'ng-4',
         resourceinstance_id: 'res-4',
@@ -246,19 +249,20 @@ describe('Static Types', () => {
         sortorder: null
       } as any);
 
-      expect(tile.tileid).toBe(null);
+      expect(tile.tileId).toBe(null);
 
-      const generatedId = tile.ensureId();
+      // The handle's own (core's tile has no id until one is made).
+      const generatedId = tile.handle.ensureId();
 
       expect(generatedId).toBeDefined();
       expect(typeof generatedId).toBe('string');
       expect(generatedId.length).toBeGreaterThan(0);
-      expect(tile.tileid).toBe(generatedId);
+      expect(tile.tileId).toBe(generatedId);
     });
 
     it('should not change existing tileid when calling ensureId', () => {
       const originalId = 'existing-tile-id';
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: originalId,
         nodegroup_id: 'ng-5',
         resourceinstance_id: 'res-5',
@@ -268,14 +272,14 @@ describe('Static Types', () => {
         sortorder: null
       } as any);
 
-      const returnedId = tile.ensureId();
+      const returnedId = tile.handle.ensureId();
 
       expect(returnedId).toBe(originalId);
-      expect(tile.tileid).toBe(originalId);
+      expect(tile.tileId).toBe(originalId);
     });
 
     it('should create child tile with parenttile_id', () => {
-      const parentTile = new StaticTile({
+      const parentTile = Tile.create({
         tileid: 'parent-tile-123',
         nodegroup_id: 'ng-parent',
         resourceinstance_id: 'res-1',
@@ -285,18 +289,18 @@ describe('Static Types', () => {
         sortorder: null
       } as any);
 
-      const childTile = new StaticTile({
+      const childTile = Tile.create({
         tileid: 'child-tile-456',
         nodegroup_id: 'ng-child',
         resourceinstance_id: 'res-1',
         data: {},
-        parenttile_id: parentTile.tileid,
+        parenttile_id: parentTile.tileId,
         provisionaledits: null,
         sortorder: 1
       } as any);
 
-      expect(childTile.parenttile_id).toBe('parent-tile-123');
-      expect(childTile.sortorder).toBe(1);
+      expect(childTile.parentTileId).toBe('parent-tile-123');
+      expect(childTile.sortOrder).toBe(1);
     });
 
     it('should handle provisionaledits', () => {
@@ -305,7 +309,7 @@ describe('Static Types', () => {
         { action: 'update', data: { other: 'data' } }
       ];
 
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-provisional',
         nodegroup_id: 'ng-6',
         resourceinstance_id: 'res-6',
@@ -315,12 +319,12 @@ describe('Static Types', () => {
         sortorder: null
       } as any);
 
-      expect(tile.provisionaledits).toEqual(provisionalEdits);
-      expect(tile.provisionaledits).toHaveLength(2);
+      expect(tile.provisionalEdits).toEqual(provisionalEdits);
+      expect(tile.provisionalEdits).toHaveLength(2);
     });
 
     it('should handle empty data map', () => {
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-empty',
         nodegroup_id: 'ng-7',
         resourceinstance_id: 'res-7',
@@ -335,7 +339,7 @@ describe('Static Types', () => {
     });
 
     it('should handle sortorder values', () => {
-      const tile1 = new StaticTile({
+      const tile1 = Tile.create({
         tileid: 'tile-sort-1',
         nodegroup_id: 'ng-8',
         resourceinstance_id: 'res-8',
@@ -345,7 +349,7 @@ describe('Static Types', () => {
         sortorder: 0
       } as any);
 
-      const tile2 = new StaticTile({
+      const tile2 = Tile.create({
         tileid: 'tile-sort-2',
         nodegroup_id: 'ng-8',
         resourceinstance_id: 'res-8',
@@ -355,8 +359,8 @@ describe('Static Types', () => {
         sortorder: 5
       } as any);
 
-      expect(tile1.sortorder).toBe(0);
-      expect(tile2.sortorder).toBe(5);
+      expect(tile1.sortOrder).toBe(0);
+      expect(tile2.sortOrder).toBe(5);
     });
 
     it('should handle complex nested data structures', () => {
@@ -377,7 +381,7 @@ describe('Static Types', () => {
         }
       };
 
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'tile-complex',
         nodegroup_id: 'ng-9',
         resourceinstance_id: 'res-9',
@@ -401,7 +405,7 @@ describe('Static Types', () => {
     });
   });
 
-  describe('StaticNodegroup', () => {
+  describe('Nodegroup', () => {
     it('should create nodegroup', () => {
       const nodegroupData = {
         nodegroupid: 'ng-123',
@@ -409,16 +413,16 @@ describe('Static Types', () => {
         legacygroupid: null,
         parentnodegroup_id: null
       };
-      
-      const nodegroup = new StaticNodegroup(nodegroupData);
-      
-      expect(nodegroup.nodegroupid).toBe('ng-123');
+
+      const nodegroup = Nodegroup.create(nodegroupData);
+
+      expect(nodegroup.nodegroupId).toBe('ng-123');
       expect(nodegroup.cardinality).toBe('n');
-      expect(nodegroup.legacygroupid).toBe(null);
+      expect(nodegroup.legacyGroupId).toBe(null);
     });
   });
 
-  describe('StaticEdge', () => {
+  describe('Edge', () => {
     it('should create edge', () => {
       const edgeData = {
         edgeid: 'edge-123',
@@ -430,16 +434,16 @@ describe('Static Types', () => {
         ontologyproperty: 'http://example.org/hasChild'
       };
       
-      const edge = new StaticEdge(edgeData);
-      
-      expect(edge.edgeid).toBe('edge-123');
-      expect(edge.domainnode_id).toBe('parent-node');
-      expect(edge.rangenode_id).toBe('child-node');
+      const edge = Edge.create(edgeData);
+
+      expect(edge.edgeId).toBe('edge-123');
+      expect(edge.domainNodeId).toBe('parent-node');
+      expect(edge.rangeNodeId).toBe('child-node');
       expect(edge.description).toBe('Test edge description');
     });
   });
 
-  describe('StaticNode', () => {
+  describe('Node', () => {
     it('should create node with properties', () => {
       const nodeData = {
         nodeid: 'node-123',
@@ -463,13 +467,14 @@ describe('Static Types', () => {
         sourcebranchpublication_id: null
       };
       
-      const node = new StaticNode(nodeData);
-      
-      expect(node.nodeid).toBe('node-123');
+      const node = Node.create(nodeData);
+
+      expect(node.nodeId).toBe('node-123');
       expect(node.name).toBe('Test Node');
       expect(node.alias).toBe('test_node');
       expect(node.datatype).toBe('string');
-      expect(node.istopnode).toBe(true);
+      expect(node.isTopNode).toBe(true);
+      expect(node.description?.toString()).toBe('Test node description');
     });
 
     it('should handle node configuration', () => {
@@ -498,10 +503,10 @@ describe('Static Types', () => {
         sourcebranchpublication_id: null
       };
       
-      const node = new StaticNode(nodeData);
-      
-      expect(node.config?.placeholder).toBe('Enter text');
-      expect(node.config?.maxlength).toBe(255);
+      const node = Node.create(nodeData);
+
+      expect((node.config as any)?.placeholder).toBe('Enter text');
+      expect((node.config as any)?.maxlength).toBe(255);
     });
 
     it('should compare nodes', () => {
@@ -532,11 +537,11 @@ describe('Static Types', () => {
         nodeid: 'node-2'
       };
       
-      const node1 = new StaticNode(nodeData1);
-      const node2 = new StaticNode(nodeData2);
-      
+      const node1 = Node.create(nodeData1);
+      const node2 = Node.create(nodeData2);
+
       // The same node but for its id.
-      expect(StaticNode.compare(node1, node2)).toBe('nodeid_conflict');
+      expect(Node.compare(node1, node2)).toBe('nodeid_conflict');
     });
   });
 
@@ -598,25 +603,18 @@ describe('Static Types', () => {
     });
   });
 
-  describe('StaticResource', () => {
+  describe('Resource', () => {
     it('should require proper constructor data structure', () => {
-      // StaticResource constructor expects a complex JSON structure
-      // This test documents that the constructor requires specific data format
+      // Core needs the resource's `resourceinstance`.
       expect(() => {
-        // This would fail because constructor expects jsonData.resourceinstance
-        new StaticResource({} as any);
+        Resource.create({} as any);
       }).toThrow();
     });
 
-    it('should be importable and defined', () => {
-      expect(StaticResource).toBeDefined();
-      expect(typeof StaticResource).toBe('function');
-    });
-
     it('should return tiles with Map data (regression test for tiles getter)', () => {
-      // This tests that StaticResource.tiles getter returns proper StaticTile WASM objects
-      // where tile.data is a Map, not a plain object (bug fix: was calling to_json() instead)
-      const resource = new StaticResource({
+      // A resource's tiles are Tiles whose data is a Map, not a plain object
+      // (bug fix: the getter was calling to_json() instead)
+      const resource = Resource.create({
         resourceinstance: {
           resourceinstanceid: 'res-123',
           graph_id: 'graph-456',
@@ -643,12 +641,12 @@ describe('Static Types', () => {
         ]
       } as any);
 
-      const tiles = resource.tiles;
-      expect(tiles).toBeDefined();
+      const tiles = resource.getTiles();
       expect(Array.isArray(tiles)).toBe(true);
       expect(tiles.length).toBe(1);
 
       const tile = tiles[0];
+      expect(tile).toBeInstanceOf(Tile);
       // The key assertion: tile.data should be a Map, not a plain object
       expect(tile.data).toBeInstanceOf(Map);
       expect(tile.data.get('node-a')).toBe('value-a');
@@ -676,8 +674,8 @@ describe('Static Types', () => {
       expect(graph.root?.name).toBe('Integration Test Graph');
       expect(graph.author).toBe('Test Author');
       
-      // To create a more complex graph, use the constructor directly
-      const rootNode = new StaticNode({
+      // To create a more complex graph, build it from core's JSON
+      const rootNode = {
         nodeid: 'root-node',
         name: 'Root',
         alias: 'root',
@@ -697,9 +695,9 @@ describe('Static Types', () => {
         ontologyclass: null,
         parentproperty: null,
         sourcebranchpublication_id: null
-      });
-      
-      const complexGraph = new StaticGraph({
+      };
+
+      const complexGraph = Graph.create({
         author: 'Test Author',
         cards: null,
         cards_x_nodes_x_widgets: null,
@@ -707,7 +705,7 @@ describe('Static Types', () => {
         config: {},
         deploymentdate: null,
         deploymentfile: null,
-        description: new StaticTranslatableString('Complex graph'),
+        description: { en: 'Complex graph' },
         edges: [],
         functions_x_graphs: null,
         graphid: 'complex-graph',
@@ -715,7 +713,7 @@ describe('Static Types', () => {
         is_editable: null,
         isresource: false,
         jsonldcontext: null,
-        name: new StaticTranslatableString('Complex Graph'),
+        name: { en: 'Complex Graph' },
         nodegroups: [],
         nodes: [rootNode],
         ontology_id: null,
@@ -724,13 +722,13 @@ describe('Static Types', () => {
         resource_2_resource_constraints: null,
         root: rootNode,
         slug: null,
-        subtitle: new StaticTranslatableString(''),
+        subtitle: { en: '' },
         template_id: '',
         version: ''
-      });
-      
+      } as any);
+
       expect(complexGraph.nodes).toHaveLength(1);
-      expect(complexGraph.root?.nodeid).toBe('root-node');
+      expect(complexGraph.root?.nodeId).toBe('root-node');
     });
 
     it('should create tile with complex structure', () => {
@@ -740,7 +738,7 @@ describe('Static Types', () => {
         'date-node': [new StaticValue({ id: 'val-3', value: '2023-12-25' })]
       };
 
-      const tile = new StaticTile({
+      const tile = Tile.create({
         tileid: 'complex-tile',
         nodegroup_id: 'main-nodegroup',
         resourceinstance_id: 'resource-123',
@@ -751,29 +749,29 @@ describe('Static Types', () => {
       } as any);
 
       expect(tile).toBeDefined();
-      expect(tile.tileid).toBe('complex-tile');
-      expect(tile.nodegroup_id).toBe('main-nodegroup');
-      expect(tile.resourceinstance_id).toBe('resource-123');
+      expect(tile.tileId).toBe('complex-tile');
+      expect(tile.nodegroupId).toBe('main-nodegroup');
+      expect(tile.resourceInstanceId).toBe('resource-123');
     });
   });
 
-  describe('StaticNodegroup', () => {
+  describe('Nodegroup fields', () => {
     it('should create a nodegroup with basic properties', () => {
-      const nodegroup = new StaticNodegroup({
+      const nodegroup = Nodegroup.create({
         nodegroupid: 'ng-123',
         cardinality: 'n',
         legacygroupid: null,
         parentnodegroup_id: null
       });
 
-      expect(nodegroup.nodegroupid).toBe('ng-123');
+      expect(nodegroup.nodegroupId).toBe('ng-123');
       expect(nodegroup.cardinality).toBe('n');
-      expect(nodegroup.legacygroupid).toBe(null);
-      expect(nodegroup.parentnodegroup_id).toBe(null);
+      expect(nodegroup.legacyGroupId).toBe(null);
+      expect(nodegroup.parentNodegroupId).toBe(null);
     });
 
     it('should create a nodegroup with single cardinality', () => {
-      const nodegroup = new StaticNodegroup({
+      const nodegroup = Nodegroup.create({
         nodegroupid: 'ng-single',
         cardinality: '1',
         legacygroupid: null,
@@ -786,20 +784,20 @@ describe('Static Types', () => {
     it('should create a nodegroup with parent reference', () => {
       
 
-      const nodegroup = new StaticNodegroup({
+      const nodegroup = Nodegroup.create({
         nodegroupid: 'ng-child',
         cardinality: 'n',
         legacygroupid: null,
         parentnodegroup_id: 'ng-parent'
       });
 
-      expect(nodegroup.parentnodegroup_id).toBe('ng-parent');
+      expect(nodegroup.parentNodegroupId).toBe('ng-parent');
     });
 
     it('should copy a nodegroup', () => {
       
 
-      const original = new StaticNodegroup({
+      const original = Nodegroup.create({
         nodegroupid: 'ng-copy-test',
         cardinality: 'n',
         legacygroupid: null,
@@ -809,34 +807,34 @@ describe('Static Types', () => {
       const copy = original.copy?.();
 
       expect(copy).toBeDefined();
-      expect(copy?.nodegroupid).toBe('ng-copy-test');
+      expect(copy?.nodegroupId).toBe('ng-copy-test');
       expect(copy?.cardinality).toBe('n');
-      expect(copy?.parentnodegroup_id).toBe('parent-ng');
+      expect(copy?.parentNodegroupId).toBe('parent-ng');
       expect(copy).not.toBe(original);
     });
   });
 
-  describe('StaticConstraint', () => {
+  describe('Constraint', () => {
     it('should create a constraint with basic properties', () => {
       
 
-      const constraint = new StaticConstraint({
+      const constraint = Constraint.create({
         card_id: 'card-123',
         constraintid: 'constraint-456',
         nodes: ['node-1', 'node-2', 'node-3'],
         uniquetoallinstances: true
       });
 
-      expect(constraint.card_id).toBe('card-123');
-      expect(constraint.constraintid).toBe('constraint-456');
+      expect(constraint.cardId).toBe('card-123');
+      expect(constraint.constraintId).toBe('constraint-456');
       expect(constraint.nodes).toEqual(['node-1', 'node-2', 'node-3']);
-      expect(constraint.uniquetoallinstances).toBe(true);
+      expect(constraint.uniqueToAllInstances).toBe(true);
     });
 
     it('should create a constraint with empty nodes array', () => {
       
 
-      const constraint = new StaticConstraint({
+      const constraint = Constraint.create({
         card_id: 'card-empty',
         constraintid: 'constraint-empty',
         nodes: [],
@@ -844,28 +842,28 @@ describe('Static Types', () => {
       });
 
       expect(constraint.nodes).toEqual([]);
-      expect(constraint.uniquetoallinstances).toBe(false);
+      expect(constraint.uniqueToAllInstances).toBe(false);
     });
 
     it('should create a constraint not unique to all instances', () => {
       
 
-      const constraint = new StaticConstraint({
+      const constraint = Constraint.create({
         card_id: 'card-789',
         constraintid: 'constraint-789',
         nodes: ['node-a'],
         uniquetoallinstances: false
       });
 
-      expect(constraint.uniquetoallinstances).toBe(false);
+      expect(constraint.uniqueToAllInstances).toBe(false);
     });
   });
 
-  describe('StaticCard', () => {
+  describe('Card', () => {
     it('should create a card with all properties', () => {
       
 
-      const card = new StaticCard({
+      const card = Card.create({
         active: true,
         cardid: 'card-123',
         component_id: 'component-456',
@@ -886,39 +884,39 @@ describe('Static Types', () => {
       });
 
       expect(card.active).toBe(true);
-      expect(card.cardid).toBe('card-123');
-      expect(card.component_id).toBe('component-456');
+      expect(card.cardId).toBe('card-123');
+      expect(card.componentId).toBe('component-456');
       expect(card.config).toEqual({ option1: true, option2: 'value' });
       expect(card.constraints).toEqual([]);
-      expect(card.cssclass).toBe('custom-card-class');
+      expect(card.cssClass).toBe('custom-card-class');
       expect(card.description?.toString()).toBe('Test card description');
-      expect(card.graph_id).toBe('graph-789');
-      expect(card.helpenabled).toBe(true);
-      expect(card.helptext.toString()).toBe('Help text');
-      expect(card.helptitle.toString()).toBe('Help title');
+      expect(card.graphId).toBe('graph-789');
+      expect(card.helpEnabled).toBe(true);
+      expect(card.helpText.toString()).toBe('Help text');
+      expect(card.helpTitle.toString()).toBe('Help title');
       expect(card.instructions.toString()).toBe('Instructions');
-      expect(card.is_editable).toBe(true);
+      expect(card.isEditable).toBe(true);
       expect(card.name.toString()).toBe('Test Card');
-      expect(card.nodegroup_id).toBe('ng-123');
-      expect(card.sortorder).toBe(1);
+      expect(card.nodegroupId).toBe('ng-123');
+      expect(card.sortOrder).toBe(1);
       expect(card.visible).toBe(true);
     });
 
     it('should create a card with constraints', () => {
       
 
-      const constraint = new StaticConstraint({
+      const constraint = Constraint.create({
         card_id: 'card-with-constraints',
         constraintid: 'constraint-1',
         nodes: ['node-1', 'node-2'],
         uniquetoallinstances: true
       });
 
-      const card = new StaticCard({
+      const card = Card.create({
         active: true,
         cardid: 'card-with-constraints',
         component_id: 'comp-1',
-        constraints: [constraint],
+        constraints: [constraint.toJSON()],
         cssclass: null,
         description: null,
         graph_id: 'graph-1',
@@ -934,14 +932,14 @@ describe('Static Types', () => {
       });
 
       expect(card.constraints).toHaveLength(1);
-      expect(card.constraints[0].constraintid).toBe('constraint-1');
+      expect(card.constraints[0].constraintId).toBe('constraint-1');
       expect(card.constraints[0].nodes).toEqual(['node-1', 'node-2']);
     });
 
     it('should create an inactive card', () => {
       
 
-      const card = new StaticCard({
+      const card = Card.create({
         active: false,
         cardid: 'inactive-card',
         component_id: 'comp-inactive',
@@ -961,16 +959,16 @@ describe('Static Types', () => {
       });
 
       expect(card.active).toBe(false);
-      expect(card.is_editable).toBe(false);
+      expect(card.isEditable).toBe(false);
       expect(card.visible).toBe(false);
     });
   });
 
-  describe('StaticCardsXNodesXWidgets', () => {
+  describe('CardsXNodesXWidgets', () => {
     it('should create a card-node-widget relationship', () => {
       
 
-      const cnw = new StaticCardsXNodesXWidgets({
+      const cnw = CardsXNodesXWidgets.create({
         card_id: 'card-123',
         config: { widget_option: 'value' },
         id: 'cnw-456',
@@ -981,20 +979,20 @@ describe('Static Types', () => {
         widget_id: 'widget-abc'
       });
 
-      expect(cnw.card_id).toBe('card-123');
+      expect(cnw.cardId).toBe('card-123');
       expect(cnw.config).toEqual({ widget_option: 'value' });
       expect(cnw.id).toBe('cnw-456');
       expect(cnw.label.toString()).toBe('Widget Label');
-      expect(cnw.node_id).toBe('node-789');
-      expect(cnw.sortorder).toBe(1);
+      expect(cnw.nodeId).toBe('node-789');
+      expect(cnw.sortOrder).toBe(1);
       expect(cnw.visible).toBe(true);
-      expect(cnw.widget_id).toBe('widget-abc');
+      expect(cnw.widgetId).toBe('widget-abc');
     });
 
     it('should create a hidden widget', () => {
       
 
-      const cnw = new StaticCardsXNodesXWidgets({
+      const cnw = CardsXNodesXWidgets.create({
         card_id: 'card-1',
         config: {},
         id: 'cnw-hidden',
@@ -1011,7 +1009,7 @@ describe('Static Types', () => {
     it('should create a widget with empty config', () => {
       
 
-      const cnw = new StaticCardsXNodesXWidgets({
+      const cnw = CardsXNodesXWidgets.create({
         card_id: 'card-minimal',
         config: {},
         id: 'cnw-minimal',
@@ -1028,7 +1026,7 @@ describe('Static Types', () => {
     it('should handle multilingual labels', () => {
       
 
-      const cnw = new StaticCardsXNodesXWidgets({
+      const cnw = CardsXNodesXWidgets.create({
         card_id: 'card-multi',
         config: {},
         id: 'cnw-multi',
@@ -1039,17 +1037,17 @@ describe('Static Types', () => {
         widget_id: 'widget-multi'
       });
 
-      expect(cnw.label.translations.en).toBe('English Label');
-      expect(cnw.label.translations.fr).toBe('Étiquette française');
-      expect(cnw.label.translations.es).toBe('Etiqueta española');
+      expect(cnw.label.get('en')).toBe('English Label');
+      expect(cnw.label.get('fr')).toBe('Étiquette française');
+      expect(cnw.label.get('es')).toBe('Etiqueta española');
     });
   });
 
-  describe('StaticFunctionsXGraphs', () => {
+  describe('FunctionsXGraphs', () => {
     it('should create a function-graph relationship with descriptor config', () => {
       
 
-      const fxg = new StaticFunctionsXGraphs({
+      const fxg = FunctionsXGraphs.create({
         config: {
           descriptor_types: [
             {
@@ -1067,20 +1065,20 @@ describe('Static Types', () => {
         id: 'fxg-789'
       });
 
-      expect(fxg.function_id).toBe('func-123');
-      expect(fxg.graph_id).toBe('graph-456');
+      expect(fxg.functionId).toBe('func-123');
+      expect(fxg.graphId).toBe('graph-456');
       expect(fxg.id).toBe('fxg-789');
-      expect(fxg.config.descriptor_types).toHaveLength(2);
-      expect(fxg.config.descriptor_types[0].nodegroup_id).toBe('ng-1');
-      expect(fxg.config.descriptor_types[0].string_template).toBe('Template {{value}}');
-      expect(fxg.config.descriptor_types[1].nodegroup_id).toBe('ng-2');
-      expect(fxg.config.descriptor_types[1].string_template).toBe('Another {{field}}');
+      expect((fxg.config as any).descriptor_types).toHaveLength(2);
+      expect((fxg.config as any).descriptor_types[0].nodegroup_id).toBe('ng-1');
+      expect((fxg.config as any).descriptor_types[0].string_template).toBe('Template {{value}}');
+      expect((fxg.config as any).descriptor_types[1].nodegroup_id).toBe('ng-2');
+      expect((fxg.config as any).descriptor_types[1].string_template).toBe('Another {{field}}');
     });
 
     it('should create a function with empty descriptor types', () => {
       
 
-      const fxg = new StaticFunctionsXGraphs({
+      const fxg = FunctionsXGraphs.create({
         config: {
           descriptor_types: []
         },
@@ -1089,13 +1087,13 @@ describe('Static Types', () => {
         id: 'fxg-empty'
       });
 
-      expect(fxg.config.descriptor_types).toEqual([]);
+      expect((fxg.config as any).descriptor_types).toEqual([]);
     });
 
     it('should copy a function-graph relationship', () => {
       
 
-      const original = new StaticFunctionsXGraphs({
+      const original = FunctionsXGraphs.create({
         config: {
           descriptor_types: [
             {
@@ -1112,17 +1110,17 @@ describe('Static Types', () => {
       const copy = original.copy();
 
       expect(copy).toBeDefined();
-      expect(copy.function_id).toBe('func-copy');
-      expect(copy.graph_id).toBe('graph-copy');
+      expect(copy.functionId).toBe('func-copy');
+      expect(copy.graphId).toBe('graph-copy');
       expect(copy.id).toBe('fxg-copy');
-      expect(copy.config.descriptor_types).toHaveLength(1);
+      expect((copy.config as any).descriptor_types).toHaveLength(1);
       expect(copy).not.toBe(original);
     });
 
     it('should handle complex descriptor templates', () => {
       
 
-      const fxg = new StaticFunctionsXGraphs({
+      const fxg = FunctionsXGraphs.create({
         config: {
           descriptor_types: [
             {
@@ -1136,33 +1134,33 @@ describe('Static Types', () => {
         id: 'fxg-complex'
       });
 
-      expect(fxg.config.descriptor_types[0].string_template).toContain('{{class}}');
-      expect(fxg.config.descriptor_types[0].string_template).toContain('{{name}}');
-      expect(fxg.config.descriptor_types[0].string_template).toContain('{{value}}');
+      expect((fxg.config as any).descriptor_types[0].string_template).toContain('{{class}}');
+      expect((fxg.config as any).descriptor_types[0].string_template).toContain('{{name}}');
+      expect((fxg.config as any).descriptor_types[0].string_template).toContain('{{value}}');
     });
   });
 
-  describe('StaticPublication', () => {
+  describe('Publication', () => {
     it('should create a publication with all fields', () => {
       
 
-      const pub = new StaticPublication({
+      const pub = Publication.create({
         graph_id: 'graph-123',
         notes: 'Publication notes here',
         publicationid: 'pub-456',
         published_time: '2024-01-15T10:30:00Z'
       });
 
-      expect(pub.graph_id).toBe('graph-123');
+      expect(pub.graphId).toBe('graph-123');
       expect(pub.notes).toBe('Publication notes here');
-      expect(pub.publicationid).toBe('pub-456');
-      expect(pub.published_time).toBe('2024-01-15T10:30:00Z');
+      expect(pub.publicationId).toBe('pub-456');
+      expect(pub.publishedTime).toBe('2024-01-15T10:30:00Z');
     });
 
     it('should create a publication with null notes', () => {
       
 
-      const pub = new StaticPublication({
+      const pub = Publication.create({
         graph_id: 'graph-no-notes',
         notes: null,
         publicationid: 'pub-no-notes',
@@ -1175,7 +1173,7 @@ describe('Static Types', () => {
     it('should copy a publication', () => {
       
 
-      const original = new StaticPublication({
+      const original = Publication.create({
         graph_id: 'graph-copy',
         notes: 'Copy test',
         publicationid: 'pub-copy',
@@ -1185,10 +1183,10 @@ describe('Static Types', () => {
       const copy = original.copy?.();
 
       expect(copy).toBeDefined();
-      expect(copy?.graph_id).toBe('graph-copy');
+      expect(copy?.graphId).toBe('graph-copy');
       expect(copy?.notes).toBe('Copy test');
-      expect(copy?.publicationid).toBe('pub-copy');
-      expect(copy?.published_time).toBe('2024-03-01T09:00:00Z');
+      expect(copy?.publicationId).toBe('pub-copy');
+      expect(copy?.publishedTime).toBe('2024-03-01T09:00:00Z');
       expect(copy).not.toBe(original);
     });
 
@@ -1202,14 +1200,14 @@ describe('Static Types', () => {
       ];
 
       timestamps.forEach((timestamp, index) => {
-        const pub = new StaticPublication({
+        const pub = Publication.create({
           graph_id: `graph-${index}`,
           notes: null,
           publicationid: `pub-${index}`,
           published_time: timestamp
         });
 
-        expect(pub.published_time).toBe(timestamp);
+        expect(pub.publishedTime).toBe(timestamp);
       });
     });
   });

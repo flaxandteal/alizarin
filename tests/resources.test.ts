@@ -6,7 +6,12 @@ import { graphManager, staticStore, printWasmTimings, clearWasmTimings } from ".
 import { RDM } from "../js/rdm";
 import { apiTest } from "./apiTest";
 import { initWasmForTests } from './wasm-init';
-import { printRscvTimings, clearRscvTimings } from '../pkg/alizarin';
+import * as wasmPkg from '../pkg/alizarin';
+import { getBackend } from '../js/backend';
+
+// WASM's own profiling counters; NAPI has none.
+const printRscvTimings = () => { if (getBackend() === 'wasm') wasmPkg.printRscvTimings(); };
+const clearRscvTimings = () => { if (getBackend() === 'wasm') wasmPkg.clearRscvTimings(); };
 
 
 fetchMock.mockGlobal();

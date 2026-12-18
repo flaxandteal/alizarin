@@ -12,10 +12,6 @@ const NAPI_EXCLUDED = [
   // A JS-registered derive provider: NAPI's come from an extension's native
   // module, tested with the geo extension.
   "tests/deriveProvider.test.ts",
-  // To port: they build WASM objects (pkg/ types) directly, not via backend.ts.
-  "tests/graphs.test.ts",
-  "tests/resources.test.ts",
-  "tests/static-types.test.ts",
 ];
 
 export default defineConfig({

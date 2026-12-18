@@ -253,5 +253,11 @@ Python's tile lacks, so `Tile` doesn't gain it. `$commit()`'s tiles were
 always core's JSON; only their type changed. 3d: `createStaticGraph` (a
 graph built in TypeScript) became `Graph.new`, core's `CreateGraph` on every
 binding (Python's `StaticGraph.new`); `Graph.create` was taken, as the
-JSON constructor the other wrappers have. Next: the proxies and `Static*`
-exports go, and G-2.
+JSON constructor the other wrappers have. Then the proxies went:
+`js/static-types` exports core's JSON under the `Static*` names as types only,
+beside the wrappers, and `StaticResourceRegistry` went with no alias. That
+closed G-2. `graphs`, `resources` and `static-types` had run on WASM only
+because they built WASM's classes. Ported onto the wrappers, they run on NAPI
+too, and only binding-level tests stay WASM-only. WASM's model-wrapper test
+takes its classes from `pkg/`. `ensureId` stays the handle's (`tile.handle`).
+The value cache's id-less-tile fix (fc1efe05) came out of this audit.

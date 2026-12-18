@@ -1,6 +1,6 @@
 import { test, beforeAll, expect } from "vitest";
 import { assert } from 'chai';
-import { StaticCollection, StaticConcept, StaticNode, StaticNodegroup, Graph, GraphMeta } from '../js/static-types';
+import { StaticCollection, StaticConcept, Graph, GraphMeta } from '../js/static-types';
 import { ResourceModelWrapper, GraphMutator, createWKRM, GraphManager, StaticStore } from '../js/graphManager';
 import { IWKRM } from '../js/interfaces';
 import { initWasmForTests } from './wasm-init';

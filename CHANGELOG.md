@@ -157,6 +157,26 @@ entries is tracked in `PARITY-RESEARCH.md`.
   the graph's (it was the graph id); a branch's root is a collector, as Arches
   requires; colour, slug, subtitle, version and the like are set by mutations
   or on the JSON, not here.
+- **Breaking (static types, JS):** `staticTypes` no longer exports the
+  backend's classes under `Static*` names. `StaticGraph`, `StaticGraphMeta`,
+  `StaticNode`, `StaticNodegroup`, `StaticEdge`, `StaticCard`,
+  `StaticCardsXNodesXWidgets`, `StaticConstraint`, `StaticFunctionsXGraphs`,
+  `StaticPublication`, `StaticTranslatableString`, `StaticResource`,
+  `StaticResourceSummary`, `StaticResourceMetadata`, `StaticResourceReference`,
+  `StaticResourceDescriptors` and `StaticTile` are now types only: core's JSON
+  for each. Construct and read through the wrappers instead: `new
+  StaticNode(json)` is `Node.create(json)` (likewise `Nodegroup`, `Edge`,
+  `Card`, `CardsXNodesXWidgets`, `Constraint`, `FunctionsXGraphs`,
+  `Publication`, `GraphMeta`), `new StaticTile(json)` is `Tile.create(json)`,
+  `new StaticResource(json)` is `Resource.create(json)`, `new
+  StaticGraph(json)` is `Graph.create(json)`, `new
+  StaticTranslatableString(text, lang)` is `TranslatableString.from(text,
+  lang)`, and `StaticNode.compare(a, b)` is `Node.compare(a, b)`. The
+  wrappers read camelCase (`node.nodeId`, `tile.tileId`, `card.helpText`).
+  `StaticResourceRegistry` is gone: use `ResourceRegistry`. The old names
+  were proxies that built WASM's class or NAPI's by backend; the wrappers are
+  the same on both. `StaticValue`, `StaticConcept`, `StaticCollection` and
+  `StaticDomainValue` are unchanged.
 - **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
   gets a `Node`: read `node.nodeId`, not `node.nodeid`. Its `tile` is a
   `Tile`: read `tile.tileId`, not `tile.tileid`. `@alizarin/clm` and
@@ -184,9 +204,8 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `ResourceHandle`, `TileHandle`, `RegistryHandle`. They were WASM's
   `StaticGraph` / `StaticResource` / `StaticTile` / `StaticResourceRegistry`
   (from `pkg`) and NAPI's `NapiStaticGraph` / `NapiStaticResource` /
-  `NapiStaticTile` / `NapiStaticResourceRegistry`. `js/static-types` still
-  exports the old `Static*` names for them until the ORM moves onto the
-  wrappers.
+  `NapiStaticTile` / `NapiStaticResourceRegistry`. `js/static-types` gives
+  the wrappers over them (`Graph`, `Resource`, `Tile`, `ResourceRegistry`).
 - **Breaking (in-place graph changes):** a graph handle is a snapshot that
   changes in place in one way only, `overrideDescriptorTemplate` (was
   `setDescriptorTemplate`), on the graph handle and as the registry

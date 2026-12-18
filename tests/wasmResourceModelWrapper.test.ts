@@ -1,7 +1,9 @@
 import { test, beforeAll } from "vitest";
 import { assert } from 'chai';
-import { Graph, StaticNode, StaticNodegroup, StaticGraph, StaticGraphMeta } from '../js/static-types';
-import { WASMResourceModelWrapper, WKRM } from '../pkg/alizarin';
+import { Graph } from '../js/static-types';
+// The WASM binding's own classes: this file tests them, so it takes them
+// from pkg/ rather than through the wrappers.
+import { WASMResourceModelWrapper, WKRM, GraphHandle as StaticGraph, StaticGraphMeta } from '../pkg/alizarin';
 import { GraphMutator } from '../js/graphManager';
 import { initWasmForTests } from './wasm-init';
 import * as GroupJSON from "./data/models/Group.json";

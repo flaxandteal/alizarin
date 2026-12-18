@@ -1,7 +1,7 @@
 import { assert, describe, beforeAll, beforeEach } from 'vitest';
 import fetchMock from '@fetch-mock/vitest';
 import { GraphMutator } from "../js/graphManager";
-import { StaticNode } from "../js/static-types";
+import { Node } from "../js/static-types";
 import { coreTest } from "./coreTest";
 import { initWasmForTests } from './wasm-init';
 
@@ -47,11 +47,11 @@ describe("testing graph", () => {
       );
       const outputGraph = mutator.apply().toJSON();
       assert(outputGraph.nodes.length === 2);
-      assert(StaticNode.compare(
+      assert(Node.compare(
         outputGraph.nodes[0],
         outputGraph.root
       ) === 'same');
-      assert(StaticNode.compare(
+      assert(Node.compare(
         outputGraph.nodes[1],
         {
           alias: 'test',
@@ -114,11 +114,11 @@ describe("testing graph", () => {
       assert(outputGraph.nodes.length === 2);
       assert(outputGraph.cards?.length === 1);
       assert(outputGraph.cards_x_nodes_x_widgets?.length === 1);
-      assert(StaticNode.compare(
+      assert(Node.compare(
         outputGraph.nodes[0],
         outputGraph.root
       ) === 'same');
-      assert(StaticNode.compare(
+      assert(Node.compare(
         outputGraph.nodes[1],
         {
           alias: 'test',
