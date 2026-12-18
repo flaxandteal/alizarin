@@ -1,6 +1,6 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 
 export class NonLocalizedStringViewModel extends String implements IViewModel {
@@ -19,7 +19,7 @@ export class NonLocalizedStringViewModel extends String implements IViewModel {
   }
 
   static __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
   ): NonLocalizedStringViewModel | Promise<NonLocalizedStringViewModel | null> | null {

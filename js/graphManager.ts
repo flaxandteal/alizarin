@@ -3,7 +3,6 @@ import { staticStore, StaticStore } from './staticStore';
 import { CardComponent, Widget } from './cards';
 import {
   StaticCollection,
-  StaticTile,
 } from "./static-types";
 import { GraphMeta, Node, Nodegroup, TranslatableString } from "./static/wrappers";
 import type { Edge, ResourceSummary } from "./static/wrappers";
@@ -11,8 +10,10 @@ import type {
   StaticGraphMeta as StaticGraphMetaJson,
   StaticNode as StaticNodeJson,
   StaticNodegroup as StaticNodegroupJson,
+  StaticTile as StaticTileJson,
 } from "./static/data";
 import { Graph, Resource, deepFreeze, plain } from "./static/handles";
+import type { Tile } from "./static/handles";
 
 /** A backend's map (a `Map`, or an object on NAPI) of native values, as
  *  wrappers over core's JSON, frozen. */
@@ -126,11 +127,12 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
       // Create a tile loader that loads from staticStore API
       const resourceId = resource.resourceInstance.resourceInstanceId;
       t0 = performance.now();
-      this.wasmWrapper.setTileLoader((nodegroupId: string) => {
+      this.wasmWrapper.setTileLoader(async (nodegroupId: string) => {
         // If nodegroupId is null/undefined, load all tiles
-        // Otherwise load tiles for specific nodegroup
-        const tiles = this.model.staticStore.loadTiles(resourceId, nodegroupId);
-        return tiles;
+        // Otherwise load tiles for specific nodegroup. The backend takes
+        // the tiles' handles.
+        const tiles = await this.model.staticStore.loadTiles(resourceId, nodegroupId);
+        return tiles.map((tile) => tile.handle);
       });
       recordNativeTiming("setTileLoader", performance.now() - t0);
     }
@@ -208,7 +210,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
       if (!resourceId) {
         return;
       }
-      tiles = await this.model.staticStore.loadTiles(resourceId, nodegroupId);
+      tiles = (await this.model.staticStore.loadTiles(resourceId, nodegroupId)).map((tile) => tile.handle);
     }
     this.wasmWrapper.appendFetchedTiles(tiles ?? [], nodegroupId);
   }
@@ -250,23 +252,23 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
    * unloaded nodegroup) throw now; coercion happens at commit. As Python's
    * `ResourceInstanceWrapper.assign`.
    */
-  assign(tile: StaticTile | null, node: Node | null, key: string, value: any): void {
+  assign(tile: Tile | null, node: Node | null, key: string, value: any): void {
     node = node ?? this.model.getRootNode();
     const child = this.model.getChildNodes(node.nodeId).get(key);
     if (!child) {
       throw Error(`${node.alias} has no child ${key}`);
     }
     const nodegroupId = child.nodegroupId;
-    if (tile && tile.nodegroup_id === nodegroupId) {
-      this.recordEdit({ op: 'set', tile: tile.tileid, alias: key, value });
+    if (tile && tile.nodegroupId === nodegroupId) {
+      this.recordEdit({ op: 'set', tile: tile.tileId, alias: key, value });
     } else {
       const nodegroup = nodegroupId ? this.model.getNodegroupObjects().get(nodegroupId) : undefined;
       if (nodegroup?.cardinality === 'n') {
         throw Error(`${key} is multi-valued: push to its list, or set values on one of its items`);
       }
-      this.recordEdit({ op: 'set', parent: tile?.tileid ?? null, alias: key, value });
+      this.recordEdit({ op: 'set', parent: tile?.tileId ?? null, alias: key, value });
     }
-    this._pendingValues.set(ResourceInstanceWrapper._pendingKey(tile?.tileid, key), value);
+    this._pendingValues.set(ResourceInstanceWrapper._pendingKey(tile?.tileId, key), value);
   }
 
   /** The value `key` was given under `tileId` since the last commit, if any. */
@@ -307,7 +309,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
    * and the ids to delete; persisting them is the caller's. Pending edits are
    * dropped either way, so a failure leaves the resource as it was.
    */
-  commitEdits(): { upserted: StaticTile[]; removed: string[] } {
+  commitEdits(): { upserted: StaticTileJson[]; removed: string[] } {
     const ops = this._pendingEdits;
     this.discardEdits();
     if (ops.length === 0) {
@@ -625,7 +627,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
             // @ts-expect-error this can be IViewModel[] while using a pseudolist
             const cacheJson = await value.__forJsonCache(getMeta); // caching JSON
             if (cacheJson) {
-              const tileId = pseudo.tile.ensureId();
+              const tileId = pseudo.tile.handle.ensureId();
               const nodeId = pseudo.node.nodeId;
               if (!(tileId in cacheByTile)) {
                 cacheByTile[tileId] = {};
@@ -1183,7 +1185,7 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   }
 
   // A conditional rule permits the nodegroup; core filters its tiles as they load.
-  isNodegroupPermitted(nodegroupId: string, _tile: StaticTile | null): boolean {
+  isNodegroupPermitted(nodegroupId: string, _tile: Tile | null): boolean {
     return this._backend.isNodegroupPermitted(nodegroupId ?? '');
   }
 

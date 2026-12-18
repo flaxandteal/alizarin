@@ -1,6 +1,6 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 
 export class DateViewModel extends Date implements IViewModel {
@@ -22,7 +22,7 @@ export class DateViewModel extends Date implements IViewModel {
   }
 
   static __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
   ): DateViewModel | Promise<DateViewModel | null> | null {

@@ -1,7 +1,7 @@
 import { IStringKeyedObject, IViewModel, IRIVM } from "../interfaces";
 import { PseudoValue } from "../pseudos";
 import { SemanticViewModel } from "../semantic";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { CUSTOM_DATATYPES } from "./types";
 import {
@@ -27,7 +27,7 @@ import { ConceptListViewModel } from "./ConceptListViewModel";
 
 export async function getViewModel<RIVM extends IRIVM<RIVM>>(
   parentPseudo: PseudoValue<any>,
-  tile: StaticTile,
+  tile: Tile,
   node: Node,
   data: any,
   parent: IRIVM<RIVM> | null,
@@ -37,7 +37,7 @@ export async function getViewModel<RIVM extends IRIVM<RIVM>>(
   const cacheEntries: {[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined = parentPseudo.parent && parentPseudo.parent.$ ? await parentPseudo.parent.$.getValueCache(false, undefined) : undefined;
   let cacheEntry: IStringKeyedObject | null = null;
   if (cacheEntries) {
-    cacheEntry = (tile.tileid ? (cacheEntries[tile.tileid] ?? {}) : {})[node.nodeId]
+    cacheEntry = (tile.tileId ? (cacheEntries[tile.tileId] ?? {}) : {})[node.nodeId]
   };
   const datatype = isInner ? "semantic" : CUSTOM_DATATYPES.get(node.datatype) ?? node.datatype;
 
@@ -126,7 +126,7 @@ export async function getViewModel<RIVM extends IRIVM<RIVM>>(
         vm = await NonLocalizedStringViewModel.__create(tile, node, data);
         break;
       default:
-        console.warn("Missing type for tile", tile.tileid, "on node", node.alias, "with type", node.datatype);
+        console.warn("Missing type for tile", tile.tileId, "on node", node.alias, "with type", node.datatype);
         vm = await NonLocalizedStringViewModel.__create(tile, node, data);
     }
   }

@@ -1,6 +1,6 @@
 import { ArchesClient } from "./client.ts";
-import { StaticTile } from "./static-types";
 import { Resource, ResourceRegistry } from "./static/handles";
+import type { Tile } from "./static/handles";
 import type { ResourceMetadata, ResourceSummary } from "./static/wrappers";
 
 /** The registry given, refused if it is a backend's handle rather than a
@@ -202,19 +202,18 @@ class StaticStore {
   /**
    * Get tiles for a resource.
    */
-  async loadTiles(id: string, nodegroupId?: string | null): Promise<StaticTile[]> {
+  async loadTiles(id: string, nodegroupId?: string | null): Promise<Tile[]> {
     // Try registry first
     const cached = this.registry.getFull(id);
     if (cached && cached.tilesLoaded) {
-      // The tiles' handles, as the instance wrapper's tile loader takes them.
-      const tiles: StaticTile[] = cached.handle.tiles ?? [];
-      return nodegroupId ? tiles.filter(tile => tile.nodegroup_id === nodegroupId) : tiles;
+      const tiles = cached.getTiles();
+      return nodegroupId ? tiles.filter(tile => tile.nodegroupId === nodegroupId) : tiles;
     }
 
     // Fallback: load tiles via archesClient
     if (this.archesClient) {
       const tiles = await this.archesClient.getResourceTiles(id);
-      return nodegroupId ? tiles.filter(tile => tile.nodegroup_id === nodegroupId) : tiles;
+      return nodegroupId ? tiles.filter(tile => tile.nodegroupId === nodegroupId) : tiles;
     }
 
     throw new Error(`Resource ${id} tiles not in registry and no archesClient available.`);

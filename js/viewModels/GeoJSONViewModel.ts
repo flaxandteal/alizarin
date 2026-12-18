@@ -1,6 +1,6 @@
 import { IStringKeyedObject, IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 
 export class GeoJSONViewModel implements IViewModel, IStringKeyedObject {
@@ -46,7 +46,7 @@ export class GeoJSONViewModel implements IViewModel, IStringKeyedObject {
   }
 
   static __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
   ): GeoJSONViewModel | Promise<GeoJSONViewModel | null> | null {

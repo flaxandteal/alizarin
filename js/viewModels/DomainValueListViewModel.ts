@@ -1,6 +1,6 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { DomainValueViewModel } from "./DomainValueViewModel";
 
@@ -27,7 +27,7 @@ export class DomainValueListViewModel extends Array implements IViewModel {
   }
 
   static async __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
   ): Promise<DomainValueListViewModel> {

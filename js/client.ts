@@ -1,7 +1,7 @@
-import { StaticTile } from "./static-types";
 import type { StaticGraphMeta as StaticGraphMetaJson, StaticResource as StaticResourceJson } from "./static/data";
 import { GraphMeta, ResourceSummary } from "./static/wrappers";
 import { Graph, Resource, ResourceRegistry } from "./static/handles";
+import type { Tile } from "./static/handles";
 import { StaticCollection } from "./rdm";
 import { parseStaticResources, getBackend, getNapiModule } from "./backend";
 
@@ -55,7 +55,7 @@ abstract class ArchesClient {
     limit: number,
   ): Promise<ResourceSummary[]>;
 
-  abstract getResourceTiles(resourceId: string): Promise<StaticTile[]>;
+  abstract getResourceTiles(resourceId: string): Promise<Tile[]>;
 }
 
 class ArchesClientRemote extends ArchesClient {
@@ -128,9 +128,9 @@ class ArchesClientRemote extends ArchesClient {
     });
   }
 
-  async getResourceTiles(resourceId: string): Promise<StaticTile[]> {
+  async getResourceTiles(resourceId: string): Promise<Tile[]> {
     const resource = await this.getResource(resourceId);
-    return resource.handle.tiles || [];
+    return resource.getTiles();
   }
 }
 
@@ -278,10 +278,10 @@ class ArchesClientRemoteStatic extends ArchesClient {
     return limit ? summaries.slice(0, limit) : summaries;
   }
 
-  async getResourceTiles(resourceId: string): Promise<StaticTile[]> {
+  async getResourceTiles(resourceId: string): Promise<Tile[]> {
     // For static client, we need to load the full resource to get tiles
     const resource = await this.getResource(resourceId);
-    return resource.handle.tiles || [];
+    return resource.getTiles();
   }
 }
 
@@ -509,9 +509,9 @@ class ArchesClientLocal extends ArchesClient {
     return limit ? summaries.slice(0, limit) : summaries;
   }
 
-  async getResourceTiles(resourceId: string): Promise<StaticTile[]> {
+  async getResourceTiles(resourceId: string): Promise<Tile[]> {
     const resource = await this.getResource(resourceId);
-    return resource.handle.tiles || [];
+    return resource.getTiles();
   }
 }
 

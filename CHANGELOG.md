@@ -137,8 +137,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
   - `mergeFromResources` takes `Resource`s or core's JSON for them, and
     leaves them as they were (it never consumed them; the old comments said
     otherwise).
+- **Breaking (the ORM's tiles, JS):** the ORM takes and gives a `Tile`, not a
+  backend's tile handle.
+  - A value's `tile` (`pseudo.tile`, `getTile()`) is a `Tile`, read
+    camelCase (`tile.tileId`, `tile.nodegroupId`, `tile.sortOrder`); setting
+    it, or `updateValue(tile)`, takes one (`Tile.create(json)`, or a
+    resource's `getTiles()`) and refuses a handle.
+  - The store's `loadTiles` and a client's `getResourceTiles` give `Tile`s.
+  - `assign` and `isNodegroupPermitted` take a `Tile` (or null).
+  - `$commit()` is unchanged: its `upserted` is core's JSON for each tile, now
+    typed as such (it was typed as a handle).
 - **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
-  gets a `Node`: read `node.nodeId`, not `node.nodeid`. `@alizarin/clm` and
+  gets a `Node`: read `node.nodeId`, not `node.nodeid`. Its `tile` is a
+  `Tile`: read `tile.tileId`, not `tile.tileid`. `@alizarin/clm` and
   `@alizarin/filelist` do; an extension built for an earlier alpha needs the
   same change, and its `alizarin` peer pin the release that has it.
 - **Breaking (WASM handles):** `ResourceHandle.fromSummary` is gone; the free

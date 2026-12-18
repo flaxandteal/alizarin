@@ -18,7 +18,8 @@ import {
 import wasmBytes from "../../wasm/pkg/alizarin_clm_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
-type StaticTile = staticTypes.StaticTile;
+// The ORM's tile: a Tile over core's handle.
+type StaticTile = staticTypes.Tile;
 // The ORM's node: core's JSON, read camelCase.
 type StaticNode = staticTypes.Node;
 

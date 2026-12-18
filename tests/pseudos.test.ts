@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { PseudoUnavailable, PseudoValue, PseudoList } from '../js/pseudos';
-import { StaticTile, createStaticGraph } from '../js/static-types';
+import { StaticTile, Tile, createStaticGraph } from '../js/static-types';
 import { GraphMeta, Node as NodeWrapper } from '../js/static/wrappers';
 import type { Graph } from '../js/static/handles';
 type Node = NodeWrapper;
@@ -201,6 +201,18 @@ describe('Pseudos', () => {
       expect(pseudo.parent).toBe(parent);
       expect(pseudo.datatype).toBe('string');
       expect(pseudo.independent).toBe(false);
+    });
+
+    it('gives its tile as a Tile and takes only a Tile', () => {
+      const pseudo = makePseudo(node, tile, null, parent);
+
+      expect(pseudo.tile).toBeInstanceOf(Tile);
+      expect(pseudo.tile!.tileId).toBe('tile-1');
+      expect(pseudo.tile!.nodegroupId).toBe(node.nodegroupId);
+      expect(() => { pseudo.tile = tile as any; }).toThrow(TypeError);
+
+      pseudo.tile = Tile.create({ ...tile.toJSON(), tileid: 'tile-2' });
+      expect(pseudo.tile!.tileId).toBe('tile-2');
     });
 
     it('should mark as independent when tile is null', () => {
@@ -856,21 +868,21 @@ describe('Pseudos', () => {
       const item1 = {
         forJson: () => 'item1',
         __parentPseudo: {
-          tile: { sortorder: 3 },
+          tile: { sortOrder: 3 },
         },
       };
 
       const item2 = {
         forJson: () => 'item2',
         __parentPseudo: {
-          tile: { sortorder: 1 },
+          tile: { sortOrder: 1 },
         },
       };
 
       const item3 = {
         forJson: () => 'item3',
         __parentPseudo: {
-          tile: { sortorder: 2 },
+          tile: { sortOrder: 2 },
         },
       };
 
@@ -892,7 +904,7 @@ describe('Pseudos', () => {
       const item1 = {
         forJson: () => 'item1',
         __parentPseudo: {
-          tile: { sortorder: 5 },
+          tile: { sortOrder: 5 },
         },
       };
 
@@ -904,14 +916,14 @@ describe('Pseudos', () => {
       const item3 = {
         forJson: () => 'item3',
         __parentPseudo: {
-          tile: { sortorder: null },
+          tile: { sortOrder: null },
         },
       };
 
       const item4 = {
         forJson: () => 'item4',
         __parentPseudo: {
-          tile: { sortorder: 1 },
+          tile: { sortOrder: 1 },
         },
       };
 
@@ -931,12 +943,12 @@ describe('Pseudos', () => {
 
       const item1 = {
         forJson: () => ({ id: 1, value: 'first' }),
-        __parentPseudo: { tile: { sortorder: 1 } },
+        __parentPseudo: { tile: { sortOrder: 1 } },
       };
 
       const item2 = {
         forJson: () => ({ id: 2, value: 'second' }),
-        __parentPseudo: { tile: { sortorder: 2 } },
+        __parentPseudo: { tile: { sortOrder: 2 } },
       };
 
       list.push(Promise.resolve(item1));

@@ -243,6 +243,12 @@ store, the clients and the ORM hold a `ResourceRegistry` and pass
 handle's remaining calls (business-data loading, the indexes, memory stats,
 Aggregates). Native calls still get `.handle`, and tiles still cross as
 handles (`loadTiles`, `getResourceTiles`, the tile loader) until 3c-iii.
-Next: 3c-iii, `Tile` (pseudo values, view models, `assign`, permissions,
-the store's and clients' tile calls); 3d, the proxies and `Static*` exports
-go.
+3c-iii: a value's `tile` is a `Tile` over the pseudo's handle (a new wrapper
+per read; WASM's getter copies the tile anyway, so writing to it never
+reached the value, then or now), and its setter refuses
+a handle; the view models, `assign`, permissions, the store's `loadTiles` and
+the clients' `getResourceTiles` take and give `Tile`s. The tile loader the
+backend calls still gets handles (`.handle`), as does `ensureId`, which
+Python's tile lacks, so `Tile` doesn't gain it. `$commit()`'s tiles were
+always core's JSON; only their type changed. Next: 3d, the proxies and
+`Static*` exports go.

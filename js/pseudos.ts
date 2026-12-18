@@ -1,11 +1,10 @@
-import { StaticTile } from "./static-types";
 import { Node } from "./static/wrappers";
 import type { StaticNode as StaticNodeJson } from "./static/data";
-import { deepFreeze, plain } from "./static/handles";
+import { deepFreeze, plain, Tile } from "./static/handles";
 import { IViewModel, IPseudo, IRIVM } from "./interfaces";
 import { getViewModel } from "./viewModels";
 import { AttrPromise } from "./utils";
-import { createStaticTile, describeField, describeFieldGroup } from "./backend";
+import { describeField, describeFieldGroup } from "./backend";
 import { PseudoNode, WasmPseudoValue, WasmPseudoList } from '../pkg/alizarin';
 
 class PseudoUnavailable implements IPseudo {
@@ -106,12 +105,17 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     return this.getSnapshot().isOuter;
   }
 
-  get tile(): StaticTile | null {
-    return this._wasm.tile;
+  /** The value's tile, as a `Tile` over core's handle. */
+  get tile(): Tile | null {
+    const handle = this._wasm.tile;
+    return handle ? new Tile(handle) : null;
   }
 
-  set tile(t: StaticTile | null) {
-    this._wasm.tile = t;
+  set tile(t: Tile | null) {
+    if (t !== null && !(t instanceof Tile)) {
+      throw new TypeError("A value's tile is a Tile (Tile.create, or a resource's tiles), not a tile handle or JSON");
+    }
+    this._wasm.tile = t ? t.handle : null;
     // Invalidate snapshot when tile changes
     this._snapshot = null;
   }
@@ -196,7 +200,7 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     return tile ? tile.parenttile_id : null;
   }
 
-  async getTile(): Promise<[StaticTile | null, any[]]> {
+  async getTile(): Promise<[Tile | null, any[]]> {
     await this.updateValue();
 
     let relationships: Array<any> = [];
@@ -219,7 +223,7 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     if (!this.getSnapshot().hasTile) {
       throw Error("No tile available");
     }
-    const returnTile = this.independent ? this._wasm.tile : null;
+    const returnTile = this.independent ? this.tile : null;
 
     return [returnTile, relationships];
   }
@@ -231,7 +235,7 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
     this._snapshot = null;
   }
 
-  updateValue(newTile?: StaticTile | null): AttrPromise<VM> {
+  updateValue(newTile?: Tile | null): AttrPromise<VM> {
     if (newTile) {
       this.tile = newTile;
     }
@@ -269,18 +273,16 @@ class PseudoValue<VM extends IViewModel> implements IPseudo {
 
     // Create tile if needed
     if (!snapshot.hasTile) {
-      this.tile = createStaticTile({
+      this.tile = Tile.create({
         nodegroup_id: snapshot.nodegroupId || "",
         tileid: null,
-        data: new Map<string, any>(),
-        sortorder: snapshot.sortorder,
+        data: {},
+        sortorder: snapshot.sortorder ?? null,
         resourceinstance_id: "",
         parenttile_id: null,
-        provisionaledits: null,
-        ensureId: () => ""
       });
     }
-    const currentTile = this._wasm.tile;
+    const currentTile = this.tile;
 
     // No outer/inner "_" split here: `data` is core's value for this node
     // alone (an outer node's children have their own), never a "_" tree.
@@ -344,7 +346,7 @@ class PseudoList extends Array implements IPseudo {
   /** @internal */
   parentValue: PseudoValue<any> | null = null;
   /** @internal */
-  tile: StaticTile | undefined;
+  tile: Tile | undefined;
   /** @internal */
   parenttileId: string | undefined;
   /** @internal */
@@ -431,8 +433,8 @@ class PseudoList extends Array implements IPseudo {
   // and unnumbered tiles in load order (as core orders semantic children).
   async sorted() {
     const resolved = await Promise.all(this.map(async (pn) => await pn));
-    const sortorder = (val: { __parentPseudo?: { tile?: { sortorder?: number | null } } | null }) =>
-      val?.__parentPseudo?.tile?.sortorder;
+    const sortorder = (val: { __parentPseudo?: { tile?: Tile | null } | null }) =>
+      val?.__parentPseudo?.tile?.sortOrder;
     // Array.prototype.sort is stable, so equal keys keep load order.
     return resolved.sort((a, b) => {
       const [x, y] = [sortorder(a), sortorder(b)];

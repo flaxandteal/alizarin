@@ -7,9 +7,7 @@ import {
 import { AttrPromise } from "./utils";
 import { wrapRustPseudo, PseudoList } from "./pseudos";
 import type { PseudoValue } from "./pseudos";
-import {
-  StaticTile,
-} from "./static-types";
+import type { Tile } from "./static/handles";
 import type { Node } from "./static/wrappers";
 
 // Aggregated timing stats for profiling
@@ -62,7 +60,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   __parentPseudo: PseudoValue<any> | undefined;
   __childValues: Map<string, any>;
   __parentWkri: IRIVM<any> | null;
-  __tile: StaticTile | null;
+  __tile: Tile | null;
   __node: Node;
 
   __forJsonCache(): null {
@@ -85,7 +83,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
 
   constructor(
     parentWkri: IRIVM<any> | null,
-    tile: StaticTile | null,
+    tile: Tile | null,
     node: Node,
   ) {
     this.__childValues = new Map<string, any>();
@@ -158,7 +156,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     const t3 = performance.now();
     // A Map from WASM, an object from NAPI.
     const childValues: Map<string, any> | Record<string, any> = wasmWrapper.getAllSemanticChildValues(
-      this.__tile?.tileid || null,
+      this.__tile?.tileId || null,
       this.__node.nodeId,
       this.__node.nodegroupId || null,
     );
@@ -176,7 +174,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       : Object.entries(childValues).map(([alias, snapshot]) => [
         alias,
         snapshot === null ? null : wasmWrapper.getSemanticChildValue(
-          this.__tile?.tileid || null, this.__node.nodeId, this.__node.nodegroupId || null, alias,
+          this.__tile?.tileId || null, this.__node.nodeId, this.__node.nodegroupId || null, alias,
         ),
       ] as [string, any]);
     for (const [alias, rustValue] of childEntries) {
@@ -191,7 +189,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       child.parentNode = this.__parentPseudo || null;
       // An empty list can't tell its parent tile from its items: it is ours.
       if (Array.isArray(child) && (child as any).parenttileId === undefined) {
-        (child as any).parenttileId = this.__tile?.tileid ?? undefined;
+        (child as any).parenttileId = this.__tile?.tileId ?? undefined;
       }
       // Cache the wrapped child for future use
       this.__childValues.set(alias, child);
@@ -221,7 +219,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   __emptyChildList(key: string): PseudoList | null {
     const wrapper = this.__parentWkri?.$;
     const child = wrapper?.model.getChildNodes(this.__node.nodeId).get(key);
-    if (!wrapper || !child?.nodegroupId || child.nodegroupId === this.__tile?.nodegroup_id) {
+    if (!wrapper || !child?.nodegroupId || child.nodegroupId === this.__tile?.nodegroupId) {
       return null;
     }
     if (wrapper.model.getNodegroupObjects().get(child.nodegroupId)?.cardinality !== 'n') {
@@ -230,14 +228,14 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     const list = new PseudoList();
     list.initialize(child, this.__parentWkri);
     list.__alias = key;
-    list.parenttileId = this.__tile?.tileid ?? undefined;
+    list.parenttileId = this.__tile?.tileId ?? undefined;
     list.__editable = true;
     return list;
   }
 
   async __get(key: string) {
     // A value assigned since the last $commit()
-    const pending = this.__parentWkri?.$?.pendingValue(this.__tile?.tileid, key);
+    const pending = this.__parentWkri?.$?.pendingValue(this.__tile?.tileId, key);
     if (pending) {
       return pending.value;
     }
@@ -277,7 +275,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     try {
       // Sync call - returns immediately if tiles loaded, throws if not
       rustValue = wasmWrapper.getSemanticChildValue(
-        tile?.tileid || null,
+        tile?.tileId || null,
         node.nodeId,
         node.nodegroupId || null,
         key
@@ -299,7 +297,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
         // Retry sync call after loading tiles
         const t3 = performance.now();
         rustValue = wasmWrapper.getSemanticChildValue(
-          tile?.tileid || null,
+          tile?.tileId || null,
           node.nodeId,
           node.nodegroupId || null,
           key
@@ -325,7 +323,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     child.parentNode = this.__parentPseudo || null;
     // An empty list can't tell its parent tile from its items: it is ours.
     if (Array.isArray(child) && (child as any).parenttileId === undefined) {
-      (child as any).parenttileId = this.__tile?.tileid ?? undefined;
+      (child as any).parenttileId = this.__tile?.tileId ?? undefined;
     }
 
     // Cache the child
@@ -335,7 +333,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   }
 
   static async __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     _value: any,
     parent: IRIVM<any> | null,

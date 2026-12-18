@@ -1,5 +1,5 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { ResourceInstanceListCacheEntry } from "./cacheEntries";
 import { ResourceInstanceViewModel } from "./ResourceInstanceViewModel";
@@ -33,7 +33,7 @@ export class ResourceInstanceListViewModel extends Array implements IViewModel {
   }
 
   static async __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
     cacheEntry: ResourceInstanceListCacheEntry | null = null

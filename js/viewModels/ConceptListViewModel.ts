@@ -1,5 +1,5 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile } from "../static-types";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { ConceptListCacheEntry } from "./cacheEntries";
 import { ConceptValueViewModel } from "./ConceptValueViewModel";
@@ -34,7 +34,7 @@ export class ConceptListViewModel extends Array implements IViewModel {
     });
   }
   static async __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
     cacheEntry: ConceptListCacheEntry | null = null

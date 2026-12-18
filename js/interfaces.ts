@@ -1,6 +1,7 @@
-import { StaticTile, StaticCollection } from "./static-types";
+import { StaticCollection } from "./static-types";
 import type { GraphMeta, Node, Nodegroup } from "./static/wrappers";
-import type { Resource } from "./static/handles";
+import type { StaticTile as StaticTileJson } from "./static/data";
+import type { Resource, Tile } from "./static/handles";
 import { AttrPromise } from "./utils";
 
 type ResourceInstanceViewModelConstructor<T extends IRIVM<T>> =
@@ -46,7 +47,7 @@ interface IViewModel {
   forJson(): {[key: string]: any} | {[key: string]: any}[] | string | number | boolean | null;
   __forJsonCache(getMeta: GetMeta): IStringKeyedObject | null;
   // static __create(
-  //   tile: StaticTile,
+  //   tile: Tile,
   //   node: Node,
   //   value: any,
   //   cacheEntry: IViewModel | null
@@ -60,12 +61,12 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
   fetchNodegroupTiles(nodegroupId: string | null): Promise<void>;
   ensureTilesLoaded(): Promise<void>;
   fetchNodegroups(nodegroupIds: string[]): Promise<void>;
-  assign(tile: StaticTile | null, node: Node | null, key: string, value: any): void;
+  assign(tile: Tile | null, node: Node | null, key: string, value: any): void;
   pendingValue(tileId: string | null | undefined, key: string): { value: any } | undefined;
   setPendingValue(tileId: string | null | undefined, key: string, value: any): void;
   recordEdit(op: any): number;
   hasPendingEdits(): boolean;
-  commitEdits(): { upserted: StaticTile[]; removed: string[] };
+  commitEdits(): { upserted: StaticTileJson[]; removed: string[] };
   discardEdits(): void;
   allEntries(): MapIterator<[string, Array<IPseudo> | false | null]>;
   setOrmAttribute(key: string, value: any): Promise<void>;
@@ -137,7 +138,7 @@ interface IModelWrapperBackend {
   // Permissions
   setPermittedNodegroups(permissions: any): void;
   getPermittedNodegroups(): Record<string, PermissionValue>;
-  isNodegroupPermitted(nodegroupId: string, tile?: StaticTile | null): boolean;
+  isNodegroupPermitted(nodegroupId: string, tile?: unknown): boolean;
   setDefaultAllowAllNodegroups?(defaultAllow: boolean): void;
 
   // Graph pruning
@@ -152,7 +153,7 @@ interface IModelWrapper<T extends IRIVM<T>> {
   all(params: { limit?: number; lazy?: boolean } | undefined): Promise<Array<T>>;
   // Supports both boolean and conditional permission rules
   getPermittedNodegroups(): Map<string | null, PermissionValue>;
-  isNodegroupPermitted(nodegroupId: string, tile: StaticTile | null): boolean;
+  isNodegroupPermitted(nodegroupId: string, tile: Tile | null): boolean;
   getChildNodes(nodeId: string): Map<string, Node>;
   getChildNodeAliases(nodeId: string): string[];
   getNodeObjectsByAlias(): Map<string, Node>;

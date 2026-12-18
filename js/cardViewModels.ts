@@ -39,7 +39,7 @@ async function widgetValue(wrapper: any, alias: string, tileId: string | null): 
       // A list's items are its values' view models; their tiles, __tileIds.
       const index = (pseudo as any).__tileIds?.indexOf(tileId) ?? -1;
       if (index >= 0) return await pseudo[index];
-    } else if ((pseudo as any)?.tile?.tileid === tileId) {
+    } else if ((pseudo as any)?.tile?.tileId === tileId) {
       return (pseudo as any).getValue();
     }
   }

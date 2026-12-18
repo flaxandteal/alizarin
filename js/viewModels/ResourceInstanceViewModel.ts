@@ -7,7 +7,9 @@ import {
   IRIVM,
   GetMeta,
 } from "../interfaces";
-import { StaticTile, StaticResource, StaticResourceReference } from "../static-types";
+import { StaticResource, StaticResourceReference } from "../static-types";
+import type { StaticTile as StaticTileJson } from "../static/data";
+import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { recordNativeTiming } from '../wasmTiming';
@@ -45,7 +47,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
    * and the ids to delete; persisting them is the caller's. As Python's
    * `commit()`.
    */
-  $commit(): { upserted: StaticTile[]; removed: string[] } {
+  $commit(): { upserted: StaticTileJson[]; removed: string[] } {
     if (!this.$) {
       throw Error("Nothing to commit: this resource hasn't been retrieved");
     }
@@ -339,7 +341,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
   }
 
   static async __create(
-    tile: StaticTile,
+    tile: Tile,
     node: Node,
     value: any,
     cacheEntry: ResourceInstanceCacheEntry | null
