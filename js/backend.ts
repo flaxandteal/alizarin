@@ -687,16 +687,6 @@ export function createStaticResource(data: any): any {
 }
 
 /**
- * Whether a resource carries its tiles. The resource classes have a
- * `tilesLoaded` getter; a plain object only has `tiles_loaded` when something
- * set it, so fall back to the rule their constructors apply: tiles present and
- * non-empty.
- */
-export function resourceTilesLoaded(resource: any): boolean {
-  return resource.tilesLoaded ?? resource.tiles_loaded ?? (resource.tiles?.length > 0);
-}
-
-/**
  * The metadata header for a summary (core's JSON, a `ResourceSummary`, or
  * anything with core's JSON as `toJSON()`), as core's JSON.
  */

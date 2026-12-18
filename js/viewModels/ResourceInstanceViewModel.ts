@@ -7,7 +7,6 @@ import {
   IRIVM,
   GetMeta,
 } from "../interfaces";
-import { StaticResource, StaticResourceReference } from "../static-types";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
@@ -351,7 +350,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     let val: string | null = value;
     if (tile) {
       if (value !== null) {
-        if (!value && !(value instanceof StaticResource) && !(value instanceof StaticResourceReference)) {
+        if (!value) {
           val = null;
         } else if (value instanceof Promise) {
           return value.then((value) => {

@@ -236,7 +236,7 @@ describe(`Backend consistency [${getBackend()}]`, () => {
     });
 
     test("a resource from a registry with no tiles loaded leaves its nodegroups to fetch", () => {
-      // As TypeScript's resourceTilesLoaded: an empty list isn't the resource's
+      // As a Resource's tilesLoaded: an empty list isn't the resource's
       // tiles, so nothing counts as loaded (NAPI's loadFromRegistry marked all).
       const empty = structuredClone((GroupResourceJSON as any).business_data.resources[0]);
       empty.resourceinstance.resourceinstanceid = "0e0e0e0e-0000-4000-8000-000000000001";

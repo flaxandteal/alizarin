@@ -194,6 +194,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - The ORM frees WASM's `populate` result once read: it held a copy of the
   resource's values on the WASM heap, which garbage collection can't see, so
   loading many resources in one go could run WASM out of memory.
+- The value cache (`$.getValueCache`) leaves out values on a tile with no id
+  yet, as Python's does. JS cached them under an id made on a copy of the
+  tile, which nothing could look up.
 
 ## 2.0.0-alpha.157
 

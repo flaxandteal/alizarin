@@ -623,11 +623,14 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
         await Promise.all(pseudos.map(async (pseudo: IPseudo) => {
           const value = await pseudo.getValue();
           // We do not try to cache pseudolists
-          if (pseudo.tile && value && (!Array.isArray(pseudo))) {
+          // Cached by tile id, as getViewModel reads it: a tile with no id yet
+          // has nothing to cache under (an id made here would be on a copy of
+          // the tile, which nothing reads back).
+          const tileId = pseudo.tile?.tileId;
+          if (tileId && value && (!Array.isArray(pseudo))) {
             // @ts-expect-error this can be IViewModel[] while using a pseudolist
             const cacheJson = await value.__forJsonCache(getMeta); // caching JSON
             if (cacheJson) {
-              const tileId = pseudo.tile.handle.ensureId();
               const nodeId = pseudo.node.nodeId;
               if (!(tileId in cacheByTile)) {
                 cacheByTile[tileId] = {};
