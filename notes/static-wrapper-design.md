@@ -158,6 +158,25 @@ It is paid once per graph per process. A resource's tiles aren't kept: a
 resource changes in place (its tiles are loaded and set), so a cache would go
 stale, and reading them isn't the slow path.
 
+After phase 3, with the ORM on the wrappers (the same benchmark, the median of
+three runs' means, each run's within 5% of it; 2026-12-18). This was not run
+interleaved with the old tree, so set it beside the tables above with care:
+
+| | WASM | NAPI |
+|---|---|---|
+| `graph.nodes` on the handle: read three fields of each (Monument, 433) | 0.50 ms | 3.04 ms |
+| `graph.nodes` wrapper: read three fields of each | 0.012 ms | 0.012 ms |
+| `Graph`'s first `nodes` read on a new handle, less the copy | 5.8 ms | 3.7 ms |
+| `resource.tiles` through `Resource` | 1.34 ms | 0.86 ms |
+| ORM: 3 Monuments, `all()` and the root's `forJson` | 20.8 ms | 28.1 ms |
+
+The ORM is no slower on the wrappers: 20.8 ms against 23.0 ms on WASM, and
+28.1 ms against 34.6 ms on NAPI. NAPI's gain is consistent with the ORM's
+node lookups no longer copying the graph's lists across the boundary. Lists
+stay cached per handle and tiles are read through, as decided above.
+`benchmarks/backend.bench.ts` had to be ported to run at all: its client and
+model setup still handed the ORM raw handles.
+
 ## Order
 
 Each phase lands green on all three backends, with its CHANGELOG entries.
@@ -266,3 +285,8 @@ Phase 4: Python's one handle, the registry, is the native `RegistryHandle`,
 as on WASM and NAPI, and the package exports it as `ResourceRegistry` too,
 JS's wrapper's name, so Python code is unchanged. Its graphs, resources and
 tiles are dataclasses, not handles, so they have no handle names to take.
+
+Phase 5: the binding manifest's reasons name the handles (`ResourceHandle`,
+`TileHandle`, `GraphHandle`), and NAPI's plain-JSON static types are explained
+as read through the wrappers. The support matrix has a static-types row.
+Measurements are above.

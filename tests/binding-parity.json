@@ -235,7 +235,7 @@
           "napi": "loadFromRegistry",
           "python": "load_from_registry",
           "why": {
-            "wasm": "ecosystem: takes the WASM StaticResource directly, so there is no JSON round trip to avoid"
+            "wasm": "ecosystem: takes the WASM ResourceHandle directly, so there is no JSON round trip to avoid"
           },
           "params": [
             [
@@ -287,8 +287,8 @@
           "napi": null,
           "python": null,
           "why": {
-            "napi": "ecosystem: takes WASM-native StaticTile objects",
-            "python": "ecosystem: takes WASM-native StaticTile objects"
+            "napi": "ecosystem: takes WASM TileHandle objects",
+            "python": "ecosystem: takes WASM TileHandle objects"
           },
           "params": [
             [
@@ -485,7 +485,7 @@
           "napi": "fromGraph",
           "python": null,
           "why": {
-            "wasm": "ecosystem: WASM's constructor takes the StaticGraph object, as fromGraph takes a NapiStaticGraph",
+            "wasm": "ecosystem: WASM's constructor takes the GraphHandle, as NAPI's fromGraph does",
             "python": "ecosystem: Python's constructor takes a registered graph's id"
           },
           "params": [
@@ -2157,8 +2157,8 @@
           "napi": null,
           "python": null,
           "why": {
-            "napi": "ecosystem: takes WASM StaticResource objects; NAPI takes JSON (populate_caches_from_json)",
-            "python": "ecosystem: takes WASM StaticResource objects; Python takes JSON (populate_caches_from_json)"
+            "napi": "ecosystem: takes WASM ResourceHandle objects; NAPI takes JSON (populate_caches_from_json)",
+            "python": "ecosystem: takes WASM ResourceHandle objects; Python takes JSON (populate_caches_from_json)"
           },
           "params": [
             [
@@ -2578,7 +2578,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -2691,7 +2691,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -2750,7 +2750,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -2838,7 +2838,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -2890,7 +2890,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3142,7 +3142,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3482,7 +3482,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3645,7 +3645,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3685,7 +3685,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3802,7 +3802,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3855,7 +3855,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3922,7 +3922,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -3969,7 +3969,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [
@@ -4134,7 +4134,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "stringLike": true,
@@ -4183,7 +4183,7 @@
       "napi": null,
       "python": null,
       "why": {
-        "napi": "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)",
+        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
         "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
       },
       "operations": [

@@ -7,6 +7,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Capability | WASM (browser) | Python (notebooks/ETL) | NAPI (Node ETL/builder) |
 |---|:--:|:--:|:--:|
 | Instance / viewmodel wrapper | ✓ | ✓ | ✓ |
+| Static types: JS's wrappers (`Graph`, `Node`, `Tile`, `Resource`, ... over core's JSON or a handle), Python's dataclasses; `Graph.new` / `StaticGraph.new` | ✓ | ✓ | ✓ |
 | Resource registry (`getFull`/`getSummary`) | ✓ | ✓ | ✓ |
 | Registry calls behind `StaticStore` (`getAllFullForGraph`/`mergeFromResources`/`insert`) | ✓ | ✓ | ✓ |
 | Graph / prebuild export | ✓ | ✓ | ✓ |

@@ -93,7 +93,8 @@ FUNCTION_RENAMES = {}
 DEPRECATED_ALIASES = {}
 
 ECO_FS = "ecosystem: reads or writes the filesystem, which WASM has not"
-ECO_PLAIN_JSON = "ecosystem: core's JSON as plain objects, built by js/backend.ts createStatic* (constructStatic)"
+ECO_PLAIN_JSON = ("ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through "
+                  "js/static/wrappers.ts on both backends")
 ECO_DATACLASS = "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
 ECO_RDM_LOADER = ("ecosystem: Python's async loader callback (an awaitable per missing collection); "
                   "JS loads collections through js/rdm.ts's ReferenceDataManager.retrieveCollection")
@@ -167,8 +168,8 @@ REASONS = [
     ("op:resourceRegistry.length", {"python": "ecosystem: len(registry)"}),
     ("op:resourceRegistry.insert_from_json", {"napi": "ecosystem: NAPI's insert takes JSON already",
                                               "python": "ecosystem: Python's insert takes the JSON string already"}),
-    ("op:resourceRegistry.populate_caches", {"napi": "ecosystem: takes WASM StaticResource objects; NAPI takes JSON (populate_caches_from_json)",
-                                             "python": "ecosystem: takes WASM StaticResource objects; Python takes JSON (populate_caches_from_json)"}),
+    ("op:resourceRegistry.populate_caches", {"napi": "ecosystem: takes WASM ResourceHandle objects; NAPI takes JSON (populate_caches_from_json)",
+                                             "python": "ecosystem: takes WASM ResourceHandle objects; Python takes JSON (populate_caches_from_json)"}),
     ("op:resourceRegistry.merge_from_resources", {"python": "ecosystem: takes resource objects; Python takes the JSON string (merge_from_resources_json)"}),
 ]
 

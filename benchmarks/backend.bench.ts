@@ -12,7 +12,6 @@ import {
   getBackend,
   createInstanceWrapperForModel,
   createResourceRegistry,
-  createStaticGraphMeta,
   parseStaticGraph,
   createStaticTile,
   loadTiles,
@@ -21,7 +20,7 @@ import {
 } from "../js/backend";
 import * as fs from "fs";
 import * as path from "path";
-import { ArchesClientLocal } from "../js/client";
+import { ArchesClientLocal, GraphResult } from "../js/client";
 import { ResourceModelWrapper, createWKRM, graphManager, staticStore } from "../js/graphManager";
 import { RDM } from "../js/rdm";
 import { Graph, Resource } from "../js/static/handles";
@@ -42,9 +41,8 @@ const backend = getBackend();
 const MONUMENT_ID = "076f9381-7b00-11e9-8d6b-80000b44d1d9";
 const MONUMENT_DATA = "tests/data/monument/business_data.json";
 class MonumentClient extends ArchesClientLocal {
-  async getGraphs(): Promise<any> {
-    const meta = createStaticGraphMeta({ graphid: MONUMENT_ID, name: { en: "Monument" }, isresource: true });
-    return { models: { [MONUMENT_ID]: meta } };
+  async getGraphs(): Promise<GraphResult> {
+    return new GraphResult({ models: { [MONUMENT_ID]: { name: { en: "Monument" }, isresource: true } } });
   }
 }
 const archesClient = new MonumentClient({
@@ -61,15 +59,13 @@ await graphManager.initialize({ defaultAllowAllNodegroups: true });
 const monuments = await graphManager.get("Monument");
 
 function createTestWKRM(graphData: any): IWKRM {
-  const meta = createStaticGraphMeta({
+  return createWKRM({
     graphid: graphData.graphid,
-    name: graphData.name || "Test Graph",
+    name: { en: "Test Graph" },
     slug: "test_graph",
     relatable_resource_model_ids: [],
     resource_2_resource_constraints: [],
-    extra_fields: {},
   });
-  return createWKRM(meta);
 }
 
 const groupGraphJson = JSON.stringify(GroupJSON);
@@ -81,7 +77,7 @@ const personGraph = parseStaticGraph(personGraphJson);
 
 // Register group model
 const groupWkrm = createTestWKRM(groupGraph);
-const groupModelWrapper = new ResourceModelWrapper(groupWkrm, groupGraph, undefined, true);
+const groupModelWrapper = new ResourceModelWrapper(groupWkrm, Graph.from(groupGraph), undefined, true);
 
 // Set up instance wrapper with tiles
 const groupWrapper = createInstanceWrapperForModel(groupGraph.graphid);
@@ -120,12 +116,12 @@ describe(`Graph parsing [${backend}]`, () => {
 describe(`Model registration [${backend}]`, () => {
   bench("register Group model + build nodes", () => {
     const wkrm = createTestWKRM(groupGraph);
-    new ResourceModelWrapper(wkrm, groupGraph, undefined, true);
+    new ResourceModelWrapper(wkrm, Graph.from(groupGraph), undefined, true);
   });
 
   bench("register Person model + build nodes", () => {
     const wkrm = createTestWKRM(personGraph);
-    new ResourceModelWrapper(wkrm, personGraph, undefined, true);
+    new ResourceModelWrapper(wkrm, Graph.from(personGraph), undefined, true);
   });
 });
 
