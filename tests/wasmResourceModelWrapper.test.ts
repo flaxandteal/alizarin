@@ -1,6 +1,6 @@
 import { test, beforeAll } from "vitest";
 import { assert } from 'chai';
-import { createStaticGraph as createGraph, Graph, StaticNode, StaticNodegroup, StaticGraph, StaticGraphMeta } from '../js/static-types';
+import { Graph, StaticNode, StaticNodegroup, StaticGraph, StaticGraphMeta } from '../js/static-types';
 import { WASMResourceModelWrapper, WKRM } from '../pkg/alizarin';
 import { GraphMutator } from '../js/graphManager';
 import { initWasmForTests } from './wasm-init';
@@ -11,8 +11,8 @@ beforeAll(async () => {
 });
 
 // The binding's own model wrapper takes the WASM graph handle, not a `Graph`.
-function createStaticGraph(props: Parameters<typeof createGraph>[0]): StaticGraph {
-  return createGraph(props).handle;
+function newGraphHandle(props: { name: string, author: string }): StaticGraph {
+  return Graph.new({ ...props, rootAlias: "test_graph", isResource: true }).handle;
 }
 
 // Helper function to create a WKRM instance for testing
@@ -33,7 +33,7 @@ function createTestWKRM(graph: StaticGraph): WKRM {
 // ============================================================================
 
 test("WASMResourceModelWrapper > constructor > should initialize with wkrm and graph", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -49,7 +49,7 @@ test("WASMResourceModelWrapper > constructor > should initialize with wkrm and g
 });
 
 test("WASMResourceModelWrapper > caches built from the graph > should populate all caches", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -91,7 +91,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should populate a
 });
 
 test("WASMResourceModelWrapper > caches built from the graph > should build edges correctly", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -129,7 +129,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should build edge
 });
 
 test("WASMResourceModelWrapper > caches built from the graph > should create nodesByAlias map", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -161,7 +161,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should create nod
 });
 
 test("WASMResourceModelWrapper > caches built from the graph > should error when trying to rebuild", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -185,7 +185,7 @@ test("WASMResourceModelWrapper > caches built from the graph > should error when
 // ============================================================================
 
 test("WASMResourceModelWrapper > getNodeObjects > should return all nodes", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -219,7 +219,7 @@ test("WASMResourceModelWrapper > getNodeObjects > should return all nodes", () =
 // ============================================================================
 
 test("WASMResourceModelWrapper > getRootNode > should return root node", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -238,7 +238,7 @@ test("WASMResourceModelWrapper > getRootNode > should return root node", () => {
 });
 
 test("WASMResourceModelWrapper > getRootNode > should ensure alias is set", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -288,7 +288,7 @@ test("WASMResourceModelWrapper > getRootNode > should throw if no root found", (
 // ============================================================================
 
 test("WASMResourceModelWrapper > createPseudoNode > should create pseudo node", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -372,7 +372,7 @@ test("WASMResourceModelWrapper > Group model > should get root node correctly", 
 // ============================================================================
 
 test("WASMResourceModelWrapper > should handle graph with no edges", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });
@@ -391,7 +391,7 @@ test("WASMResourceModelWrapper > should handle graph with no edges", () => {
 });
 
 test("WASMResourceModelWrapper > should handle nodes without nodegroups", () => {
-  const graph = createStaticGraph({
+  const graph = newGraphHandle({
     name: "Test Graph",
     author: "Test Author",
   });

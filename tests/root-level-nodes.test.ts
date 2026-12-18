@@ -20,7 +20,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../js/graphManager';
 import { ResourceInstanceViewModel } from '../js/viewModels/ResourceInstanceViewModel';
 import type { ResourceInstanceWrapper } from '../js/graphManager';
-import { createStaticGraph, Graph, GraphMeta, Resource } from '../js/static-types';
+import { Graph, GraphMeta, Resource } from '../js/static-types';
 
 function makeModelWrapper(graph: Graph) {
   const meta = GraphMeta.create({
@@ -62,7 +62,7 @@ function makeBusinessData(graphId: string, resourceId: string, tiles: any[]) {
 
 test("Root-level cardinality-1 string node resolves via dot-access", async () => {
   // Build a minimal graph with one string node under root
-  const graph = createStaticGraph({ name: "Test Graph", author: "Test" });
+  const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test" });
   const mutator = new GraphMutator(graph);
   mutator.addStringNode(null, "simple_field", "Simple Field", "1",
     "http://www.w3.org/2000/01/rdf-schema#Literal",
@@ -99,7 +99,7 @@ test("Root-level cardinality-1 string node resolves via dot-access", async () =>
 });
 
 test("Multiple root-level cardinality-1 nodes all resolve", async () => {
-  const graph = createStaticGraph({ name: "Multi Graph", author: "Test" });
+  const graph = Graph.new({ name: "Multi Graph", rootAlias: "multi_graph", isResource: true, author: "Test" });
   const mutator = new GraphMutator(graph);
   mutator.addStringNode(null, "field_a", "Field A", "1",
     "http://www.w3.org/2000/01/rdf-schema#Literal",
@@ -146,7 +146,7 @@ test("Multiple root-level cardinality-1 nodes all resolve", async () => {
 });
 
 test("Root-level cardinality-N collector node resolves multiple tiles", async () => {
-  const graph = createStaticGraph({ name: "Collector Graph", author: "Test" });
+  const graph = Graph.new({ name: "Collector Graph", rootAlias: "collector_graph", isResource: true, author: "Test" });
   const mutator = new GraphMutator(graph);
   mutator.addStringNode(null, "multi_field", "Multi Field", "n",
     "http://www.w3.org/2000/01/rdf-schema#Literal",
@@ -189,7 +189,7 @@ test("Root-level cardinality-N collector node resolves multiple tiles", async ()
 });
 
 test("Nested node under semantic parent also resolves (not a root-level regression)", async () => {
-  const graph = createStaticGraph({ name: "Nested Graph", author: "Test" });
+  const graph = Graph.new({ name: "Nested Graph", rootAlias: "nested_graph", isResource: true, author: "Test" });
   const mutator = new GraphMutator(graph);
   // Add a semantic node (group), then a string node under it
   mutator.addSemanticNode(null, "group_node", "Group Node", "1",

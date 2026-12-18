@@ -11,7 +11,7 @@ import json
 from typing import Any, Dict, List, Optional, Type, TypeVar, Union
 from dataclasses import dataclass, field
 
-from .alizarin import canonical_static, construct_static, get_current_language, summary_to_metadata
+from .alizarin import apply_mutations_create, canonical_static, construct_static, get_current_language, summary_to_metadata
 
 
 # =============================================================================
@@ -761,6 +761,43 @@ class StaticGraph:
             data = data["graph"][0]
 
         return cls.from_dict(data)
+
+    @classmethod
+    def new(
+        cls,
+        name: str,
+        root_alias: str,
+        is_resource: bool,
+        *,
+        root_ontology_class: Optional[Union[str, List[str]]] = None,
+        graph_id: Optional[str] = None,
+        author: Optional[str] = None,
+        description: Optional[str] = None,
+        ontology_id: Optional[Union[str, List[str]]] = None,
+        published: bool = True,
+    ) -> StaticGraph:
+        """
+        A new graph with only its root node, built by core (its CreateGraph
+        mutation), as JS's ``Graph.new``: add to it with a GraphMutator. Its
+        id is made from its name unless ``graph_id`` is given; a branch's root
+        is a collector. Published (stamped with a publication) unless
+        ``published`` is False.
+        """
+        params: Dict[str, Any] = {
+            "name": name,
+            "is_resource": is_resource,
+            "root_alias": root_alias,
+            "root_ontology_class": root_ontology_class,
+            "ontology_id": ontology_id,
+        }
+        for key, value in (("graph_id", graph_id), ("author", author), ("description", description)):
+            if value is not None:
+                params[key] = value
+        request = {
+            "mutations": [{"CreateGraph": params}],
+            "options": {"skip_publication": not published},
+        }
+        return cls.from_json(apply_mutations_create(json.dumps(request), None))
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StaticGraph:

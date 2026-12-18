@@ -23,7 +23,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, Graph, GraphMeta, Resource } from '../../js/static-types';
+import { Graph, GraphMeta, Resource } from '../../js/static-types';
 import { getCurrentLanguage, setCurrentLanguage } from '../../js/utils';
 import { wasmReady } from '../../js/_wasm';
 
@@ -57,7 +57,7 @@ beforeAll(async () => {
 async function place(
   role = "easting", datatype = "number",
 ): Promise<{ asset: any; node: (alias: string) => any }> {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Place", rootAlias: "place", isResource: true, author: "Test" }));
   const add = (mutator as any)._addGenericNode.bind(mutator);
   add(null, "location", "Location", "1", "geojson-feature-collection", `${CRM}E53_Place`, `${CRM}P168_place_is_defined_by`);
   add(null, role, role, "1", datatype, `${CRM}E54_Dimension`, `${CRM}P43_has_dimension`);

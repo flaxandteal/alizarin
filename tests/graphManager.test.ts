@@ -1,6 +1,6 @@
 import { test, beforeAll, expect } from "vitest";
 import { assert } from 'chai';
-import { createStaticGraph, StaticCollection, StaticConcept, StaticNode, StaticNodegroup, Graph, GraphMeta } from '../js/static-types';
+import { StaticCollection, StaticConcept, StaticNode, StaticNodegroup, Graph, GraphMeta } from '../js/static-types';
 import { ResourceModelWrapper, GraphMutator, createWKRM, GraphManager, StaticStore } from '../js/graphManager';
 import { IWKRM } from '../js/interfaces';
 import { initWasmForTests } from './wasm-init';
@@ -23,8 +23,10 @@ function createTestWKRM(graph: Graph): IWKRM {
 }
 
 test("ResourceModelWrapper > buildNodes > should cache nodes, edges, and nodegroups", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -64,8 +66,10 @@ test("ResourceModelWrapper > buildNodes > should cache nodes, edges, and nodegro
 });
 
 test("ResourceModelWrapper > getNodeObjects > should build nodes if not cached", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -84,8 +88,10 @@ test("ResourceModelWrapper > getNodeObjects > should build nodes if not cached",
 });
 
 test("ResourceModelWrapper > getEdges > should return edge map", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -117,8 +123,10 @@ test("ResourceModelWrapper > getEdges > should return edge map", () => {
 });
 
 test("ResourceModelWrapper > getChildNodes > should return child nodes", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -147,8 +155,10 @@ test("ResourceModelWrapper > getChildNodes > should return child nodes", () => {
 });
 
 test("ResourceModelWrapper > getRootNode > should return root node", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -166,8 +176,10 @@ test("ResourceModelWrapper > getRootNode > should return root node", () => {
 });
 
 test("ResourceModelWrapper > getCollections > should return unique collection IDs", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -214,8 +226,10 @@ test("ResourceModelWrapper > getCollections > should return unique collection ID
 });
 
 test("ResourceModelWrapper > getCollections > should filter by accessible when specified", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -275,8 +289,10 @@ test("ResourceModelWrapper > getCollections > should filter by accessible when s
 });
 
 test("ResourceModelWrapper > getBranchPublicationIds > should return unique branch publication IDs", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -313,8 +329,10 @@ test("ResourceModelWrapper > getBranchPublicationIds > should return unique bran
 });
 
 test("ResourceModelWrapper > getPermittedNodegroups > should default to all permitted", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -344,8 +362,10 @@ test("ResourceModelWrapper > getPermittedNodegroups > should default to all perm
 });
 
 test("ResourceModelWrapper > setPermittedNodegroups > should set permissions by nodegroup ID", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -380,8 +400,10 @@ test("ResourceModelWrapper > setPermittedNodegroups > should set permissions by 
 });
 
 test("ResourceModelWrapper > setPermittedNodegroups > should accept node alias for semantic nodes", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -428,8 +450,10 @@ test("ResourceModelWrapper > setPermittedNodegroups > should accept node alias f
 // Phase 4h: Removed function-based permission test - now boolean-only
 
 test("ResourceModelWrapper > pruneGraph > should remove unpermitted nodes", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -481,8 +505,10 @@ test("ResourceModelWrapper > pruneGraph > should remove unpermitted nodes", () =
 });
 
 test("ResourceModelWrapper > pruneGraph > should preserve parent nodes of permitted children", () => {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
 
@@ -534,8 +560,10 @@ test("ResourceModelWrapper > pruneGraph > should preserve parent nodes of permit
 // which causes "Reflect.get called on non-object" error. This needs to be fixed by serializing
 // the arrays to plain JS objects first, or by using a different approach.
 // test("ResourceModelWrapper > exportGraph > should create new StaticGraph with same properties", () => {
-//   const graph = createStaticGraph({
+//   const graph = Graph.new({
 //     name: "Test Graph",
+//     rootAlias: "test_graph",
+//     isResource: true,
 //     author: "Test Author",
 //   });
 //

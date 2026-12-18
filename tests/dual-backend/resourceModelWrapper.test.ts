@@ -12,7 +12,6 @@
 import { test, describe, beforeAll } from "vitest";
 import { assert } from 'chai';
 import {
-  createStaticGraph,
   Graph,
   GraphMeta,
 } from '../../js/static-types';
@@ -37,8 +36,10 @@ function createTestWKRM(graph: Graph): IWKRM {
 
 // Helper: create a simple graph with one string child node
 function createGraphWithChild(alias: string = "child", name: string = "Child Node") {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     name: "Test Graph",
+    rootAlias: "test_graph",
+    isResource: true,
     author: "Test Author",
   });
   const mutator = new GraphMutator(graph);
@@ -82,7 +83,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   // =========================================================================
 
   test("getNodeObjects > should auto-build nodes if not cached", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const wrapper = wrapGraph(graph);
 
     const nodes = wrapper.getNodeObjects();
@@ -119,7 +120,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   });
 
   test("getEdges > should handle graph with no child edges", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const wrapper = wrapGraph(graph);
 
     const edges = wrapper.getEdges();
@@ -133,7 +134,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   // =========================================================================
 
   test("getRootNode > should return root node with correct ID", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const wrapper = wrapGraph(graph);
 
     const rootNode = wrapper.getRootNode();
@@ -142,7 +143,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   });
 
   test("getRootNode > should have istopnode true", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const wrapper = wrapGraph(graph);
 
     const rootNode = wrapper.getRootNode();
@@ -179,7 +180,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   // =========================================================================
 
   test("getChildNodeAliases > should return alias strings, sorted", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const mutator = new GraphMutator(graph);
     // Added out of order: the list is sorted, as on every binding.
     for (const alias of ["zeta", "alpha", "mu"]) {
@@ -347,7 +348,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   // =========================================================================
 
   test("pruneGraph > should remove unpermitted nodegroups", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const mutator = new GraphMutator(graph);
     mutator.addStringNode(null, "keep", "Keep Me", "n",
       "http://www.w3.org/2000/01/rdf-schema#Literal",
@@ -417,7 +418,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   // =========================================================================
 
   test("GraphMutator > addStringNode > should add node to graph", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const mutator = new GraphMutator(graph);
 
     mutator.addStringNode(
@@ -437,7 +438,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   });
 
   test("GraphMutator > addSemanticNode > should add semantic node to graph", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const mutator = new GraphMutator(graph);
 
     mutator.addSemanticNode(
@@ -457,7 +458,7 @@ describe(`ResourceModelWrapper [${getBackend()} backend]`, () => {
   });
 
   test("GraphMutator > nested nodes > should create parent-child edges", () => {
-    const graph = createStaticGraph({ name: "Test Graph", author: "Test Author" });
+    const graph = Graph.new({ name: "Test Graph", rootAlias: "test_graph", isResource: true, author: "Test Author" });
     const mutator = new GraphMutator(graph);
 
     mutator.addSemanticNode(

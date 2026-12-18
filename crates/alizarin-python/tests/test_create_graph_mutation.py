@@ -266,5 +266,46 @@ class TestGetMutationSchema:
         assert "root_ontology_class" in params["properties"]
 
 
+class TestStaticGraphNew:
+    """StaticGraph.new: core's CreateGraph, as JS's Graph.new."""
+
+    def test_new_graph_has_only_its_root(self):
+        from alizarin.static_types import StaticGraph
+
+        graph = StaticGraph.new(
+            "Test Graph", "test_graph", True,
+            author="Test Author", description="A test graph",
+        )
+        assert graph.isresource is True
+        assert graph.author == "Test Author"
+        assert graph.description == {"en": "A test graph"}
+        assert graph.root.alias == "test_graph"
+        assert graph.root.istopnode is True
+        assert [node.nodeid for node in graph.nodes] == [graph.root.nodeid]
+        assert graph.publication is not None
+
+    def test_new_graph_id_from_name_unless_given(self):
+        from alizarin.static_types import StaticGraph
+
+        a = StaticGraph.new("Same Name", "same", True)
+        b = StaticGraph.new("Same Name", "same", True)
+        assert a.graphid == b.graphid
+        given = StaticGraph.new("Same Name", "same", True, graph_id="test-graph-123")
+        assert given.graphid == "test-graph-123"
+        assert given.root.graph_id == "test-graph-123"
+
+    def test_new_branch_root_is_a_collector(self):
+        from alizarin.static_types import StaticGraph
+
+        branch = StaticGraph.new("Same Name", "same", False)
+        assert branch.graphid != StaticGraph.new("Same Name", "same", True).graphid
+        assert branch.root.nodegroup_id == branch.root.nodeid
+
+    def test_new_graph_unpublished(self):
+        from alizarin.static_types import StaticGraph
+
+        assert StaticGraph.new("Draft", "draft", True, published=False).publication is None
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

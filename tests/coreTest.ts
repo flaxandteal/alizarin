@@ -1,11 +1,13 @@
 import { test } from "vitest";
-import { createStaticGraph, Graph, StaticCollection, StaticConcept } from '../js/static-types';
+import { Graph, StaticCollection, StaticConcept } from '../js/static-types';
 
 async function basicGraph({}, use: any) {
-  const graph = createStaticGraph({
+  const graph = Graph.new({
     author: "Author",
     description: "Graph description",
     name: "Graph",
+    rootAlias: "graph",
+    isResource: true,
   });
   await use(graph);
 }

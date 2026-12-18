@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import {
   StaticTranslatableString,
   StaticGraph,
-  createStaticGraph,
+  Graph,
   StaticNode,
   StaticEdge,
   StaticNodegroup,
@@ -540,45 +540,61 @@ describe('Static Types', () => {
     });
   });
 
-  describe('StaticGraph', () => {
+  describe('Graph.new', () => {
     it('should create graph', () => {
-      const graph = createStaticGraph({
+      const graph = Graph.new({
         name: 'Test Graph',
+        rootAlias: 'test_graph',
+        isResource: true,
         author: 'Test Author',
         description: 'A test graph for unit testing'
       });
-      
+
       expect(graph).toBeDefined();
       expect(graph.graphId).toBeDefined();
       expect(graph.name?.toString()).toBe('Test Graph');
       expect(graph.author).toBe('Test Author');
+      expect(graph.description?.toString()).toBe('A test graph for unit testing');
+      expect(graph.isResource).toBe(true);
+      expect(graph.publication).not.toBeNull();
     });
 
-    it('should find root node when present', () => {
-      // createStaticGraph() automatically creates a root node with the graph's ID
-      const graph = createStaticGraph({
+    it('should give the root the graph id given, and the alias', () => {
+      const graph = Graph.new({
         name: 'Test Graph with Nodes',
-        description: 'Graph containing root and child nodes',
-        graphid: 'test-graph-123'
+        rootAlias: 'with_nodes',
+        isResource: true,
+        graphId: 'test-graph-123'
       });
-      
-      expect(graph.root).toBeDefined();
-      expect(graph.root?.nodeId).toBe('test-graph-123');
+
+      expect(graph.graphId).toBe('test-graph-123');
+      expect(graph.root?.graphId).toBe('test-graph-123');
+      expect(graph.root?.alias).toBe('with_nodes');
       expect(graph.root?.isTopNode).toBe(true);
       expect(graph.root?.name).toBe('Test Graph with Nodes');
     });
 
-    it('should always create a root node', () => {
-      // createStaticGraph() always creates a root node
-      const graph = createStaticGraph({
-        name: 'No Root Graph',
-        description: 'Graph without any root nodes'
-      });
-      
-      expect(graph.root).toBeDefined();
+    it('should always create a root node, and only that', () => {
+      const graph = Graph.new({ name: 'No Root Graph', rootAlias: 'no_root', isResource: true });
+
       expect(graph.root?.isTopNode).toBe(true);
       expect(graph.nodes).toHaveLength(1);
-      expect(graph.nodes[0].nodeId).toBe(graph.graphId);
+      expect(graph.nodes[0].nodeId).toBe(graph.root?.nodeId);
+    });
+
+    it('should make the id from the name, and a branch root a collector', () => {
+      const a = Graph.new({ name: 'Same Name', rootAlias: 'same', isResource: true });
+      const b = Graph.new({ name: 'Same Name', rootAlias: 'same', isResource: true });
+      expect(a.graphId).toBe(b.graphId);
+
+      const branch = Graph.new({ name: 'Same Name', rootAlias: 'same', isResource: false });
+      expect(branch.graphId).not.toBe(a.graphId);
+      expect(branch.root?.nodegroupId).toBe(branch.root?.nodeId);
+    });
+
+    it('should leave out the publication when not published', () => {
+      const graph = Graph.new({ name: 'Draft', rootAlias: 'draft', isResource: true }, false);
+      expect(graph.publication).toBeNull();
     });
   });
 
@@ -643,18 +659,20 @@ describe('Static Types', () => {
 
   describe('Integration', () => {
     it('should create complete graph structure', () => {
-      // createStaticGraph() creates a simple graph with just a root node
-      const graph = createStaticGraph({
+      // Graph.new creates a simple graph with just a root node
+      const graph = Graph.new({
         name: 'Integration Test Graph',
-        graphid: 'integration-graph',
+        rootAlias: 'integration',
+        isResource: true,
+        graphId: 'integration-graph',
         author: 'Test Author',
         description: 'A test graph'
       });
-      
+
       expect(graph.nodes).toHaveLength(1);
       expect(graph.edges).toHaveLength(0);
       expect(graph.nodegroups).toHaveLength(0);
-      expect(graph.root?.nodeId).toBe('integration-graph');
+      expect(graph.root?.graphId).toBe('integration-graph');
       expect(graph.root?.name).toBe('Integration Test Graph');
       expect(graph.author).toBe('Test Author');
       

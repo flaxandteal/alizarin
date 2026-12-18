@@ -250,5 +250,8 @@ a handle; the view models, `assign`, permissions, the store's `loadTiles` and
 the clients' `getResourceTiles` take and give `Tile`s. The tile loader the
 backend calls still gets handles (`.handle`), as does `ensureId`, which
 Python's tile lacks, so `Tile` doesn't gain it. `$commit()`'s tiles were
-always core's JSON; only their type changed. Next: 3d, the proxies and
-`Static*` exports go.
+always core's JSON; only their type changed. 3d: `createStaticGraph` (a
+graph built in TypeScript) became `Graph.new`, core's `CreateGraph` on every
+binding (Python's `StaticGraph.new`); `Graph.create` was taken, as the
+JSON constructor the other wrappers have. Next: the proxies and `Static*`
+exports go, and G-2.

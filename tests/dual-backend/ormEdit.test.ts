@@ -17,7 +17,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, GraphMeta, Resource } from '../../js/static-types';
+import { Graph, GraphMeta, Resource } from '../../js/static-types';
 import { setCurrentLanguage } from '../../js/utils';
 
 const LITERAL = "http://www.w3.org/2000/01/rdf-schema#Literal";
@@ -26,7 +26,7 @@ const RESOURCE_ID = "eeeeeeee-1111-2222-3333-444444444444";
 
 /** A model with `title` (translatable, cardinality 1) and `nicknames` (n). */
 function model() {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Place", rootAlias: "place", isResource: true, author: "Test" }));
   mutator.addStringNode(null, "title", "Title", "1", LITERAL, NOTE);
   mutator.addStringNode(null, "nicknames", "Nicknames", "n", LITERAL, NOTE);
   const graph = mutator.apply();
@@ -153,7 +153,7 @@ describe(`ORM editing [${getBackend()} backend]`, () => {
 
 /** A place, with no tiles yet, whose `kind` (a string) has a child `kind_note`. */
 async function placeWithKind(): Promise<any> {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Place", rootAlias: "place", isResource: true, author: "Test" }));
   mutator.addStringNode(null, "kind", "Kind", "1", LITERAL, NOTE);
   mutator.addStringNode("kind", "kind_note", "Kind note", "1", LITERAL, NOTE);
   const graph = mutator.apply();
@@ -203,7 +203,7 @@ const EVENT_2 = "bbbbbbbb-0000-0000-0000-000000000002";
  * has one note, the second none. `tileIds: false` loads the tiles without ids.
  */
 async function placeWithEvents(tileIds: boolean = true): Promise<any> {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Place", rootAlias: "place", isResource: true, author: "Test" }));
   mutator.addSemanticNode(null, "events", "Events", "n", "http://www.cidoc-crm.org/cidoc-crm/E5_Event", NOTE);
   mutator.addStringNode("events", "notes", "Notes", "n", LITERAL, NOTE);
   const graph = mutator.apply();

@@ -1,17 +1,13 @@
-import { v4 as uuidv4 } from 'uuid';
 import { generateUuidv5 } from './utils';
-import { getCurrentLanguage, slugify } from './utils';
+import { getCurrentLanguage } from './utils';
 import {
   createStaticGraph as _createStaticGraph,
   createStaticNode,
-  createStaticTranslatableString,
-  createStaticPublication,
   createStaticTile,
   createWasmType,
   getRdmCache,
   parseStaticGraph as _parseStaticGraph,
 } from './backend';
-import { Graph } from './static/handles';
 import {
   StaticGraphMeta as _WasmStaticGraphMeta,
   StaticNode as _WasmStaticNode,
@@ -83,118 +79,6 @@ interface IStaticDescriptorConfig {
     string_template: string
   }[],
 };
-
-// A new graph, with only its root node (kept in TypeScript): a `Graph`.
-function createStaticGraph(props: {
-    author?: string,
-    color?: string | null,
-    config?: object,
-    deploymentdate?: null | string,
-    deploymentfile?: null | string,
-    description?: string | StaticTranslatableString,
-    graphid?: string,
-    iconclass?: string,
-    is_editable?: boolean | null,
-    isresource?: boolean,
-    jsonldcontext?: string | {[key: string]: any} | null,
-    name: string | StaticTranslatableString,
-    ontology_id?: string | string[] | null,
-    relatable_resource_model_ids?: Array<string>,
-    resource_2_resource_constraints?: Array<any> | null,
-    slug?: string | null,
-    subtitle?: string | StaticTranslatableString,
-    template_id?: string,
-    version?: string
-  }, published: boolean=true): Graph {
-    const graphid = props.graphid || uuidv4();
-    const publication = published ? createStaticPublication({
-      graph_id: graphid,
-      notes: null,
-      publicationid: uuidv4(),
-      published_time: (new Date()).toISOString()
-    }) : null;
-    // Convert name to plain JS object for Rust deserialization
-    let nameForRust;
-    if (props.name && typeof props.name === 'object' && 'toJSON' in props.name) {
-      nameForRust = props.name.toJSON();
-    } else if (typeof props.name === 'string') {
-      nameForRust = props.name;
-    } else {
-      throw Error(`Name of graph must be string or StaticTranslatableString, not ${props.name}`);
-    }
-    const alias = slugify(typeof nameForRust === 'string' ? nameForRust : JSON.stringify(nameForRust));
-    const root = createStaticNode({
-      "alias": alias,
-      "config": {},
-      "datatype": "semantic",
-      "description": "",
-      "exportable": false,
-      "fieldname": "",
-      "graph_id": graphid,
-      "hascustomalias": false,
-      "is_collector": false,
-      "isrequired": false,
-      "issearchable": true,
-      "istopnode": true,
-      "name": typeof nameForRust === 'string' ? nameForRust : (nameForRust.en || Object.values(nameForRust)[0] || ''),
-      "nodegroup_id": null,
-      "nodeid": graphid,
-      "ontologyclass": props.ontology_id ?? null,
-      "parentproperty": null,
-      "sortorder": 0,
-      "sourcebranchpublication_id": null
-    });
-
-    let subtitleForRust;
-    if (props.subtitle) {
-      if (props.subtitle && typeof props.subtitle === 'object' && 'toJSON' in props.subtitle) {
-        subtitleForRust = props.subtitle.toJSON();
-      } else {
-        subtitleForRust = props.subtitle;
-      }
-    } else {
-      subtitleForRust = '';
-    }
-
-    const descriptionValue = props.description
-      ? (typeof props.description === 'object' && 'toJSON' in props.description
-          ? props.description
-          : createStaticTranslatableString(props.description))
-      : createStaticTranslatableString('');
-
-    // Use copy() if available (WASM), otherwise spread (NAPI plain object)
-    const rootCopy = typeof root.copy === 'function' ? root.copy() : { ...root };
-
-    return Graph.from(_createStaticGraph({
-      author: props.author || '',
-      cards: null,
-      cards_x_nodes_x_widgets: null,
-      color: props.color || null,
-      config: props.config || {},
-      deploymentdate: props.deploymentdate || null,
-      deploymentfile: props.deploymentfile || null,
-      description: descriptionValue,
-      edges: [],
-      functions_x_graphs: [],
-      graphid: graphid,
-      iconclass: props.iconclass || '',
-      is_editable: props.is_editable || null,
-      isresource: props.isresource ?? false,
-      jsonldcontext: props.jsonldcontext || null,
-      name: nameForRust,
-      nodegroups: [],
-      nodes: root ? [rootCopy] : [],
-      ontology_id: props.ontology_id || null,
-      publication: publication,
-      relatable_resource_model_ids: props.relatable_resource_model_ids || [],
-      resource_2_resource_constraints: props.resource_2_resource_constraints || null,
-      root: root,
-      slug: props.slug || null,
-      subtitle: subtitleForRust,
-      template_id: props.template_id || '',
-      version: props.version || ''
-    }));
-}
 
 /// Resources
 //
@@ -601,7 +485,6 @@ export {
   StaticValue,
   StaticTile,
   StaticGraph,
-  createStaticGraph,
   StaticResource,
   StaticResourceSummary,
   StaticResourceMetadata,

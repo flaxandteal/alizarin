@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { PseudoUnavailable, PseudoValue, PseudoList } from '../js/pseudos';
-import { StaticTile, Tile, createStaticGraph } from '../js/static-types';
+import { StaticTile, Tile, Graph } from '../js/static-types';
 import { GraphMeta, Node as NodeWrapper } from '../js/static/wrappers';
-import type { Graph } from '../js/static/handles';
 type Node = NodeWrapper;
 import { initWasmForTests } from './wasm-init';
 import { ResourceModelWrapper, GraphMutator, createWKRM } from '../js/graphManager';
@@ -139,8 +138,10 @@ describe('Pseudos', () => {
 
     beforeEach(() => {
       // Create a graph with nodes of different datatypes for testing
-      graph = createStaticGraph({
+      graph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -223,8 +224,10 @@ describe('Pseudos', () => {
 
     it('should identify iterable datatypes correctly', () => {
       // Create a separate graph with list datatypes for this test
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -318,8 +321,10 @@ describe('Pseudos', () => {
 
     it('should automatically create inner/outer structure for non-semantic nodes with children', () => {
       // Create a non-semantic node with children - this should trigger inner/outer creation
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -373,8 +378,10 @@ describe('Pseudos', () => {
       // The bug was: updateValue() set _cachedValue to a promise that called
       // updateValue() recursively, which returned the same _cachedValue promise,
       // creating a circular reference that never resolved.
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -429,8 +436,10 @@ describe('Pseudos', () => {
 
     it('should not create inner/outer for semantic nodes', () => {
       // Semantic nodes should not trigger inner/outer creation even with children
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -479,8 +488,10 @@ describe('Pseudos', () => {
 
     beforeEach(() => {
       // Create a graph with test nodes
-      graph = createStaticGraph({
+      graph = Graph.new({
         name: "Test Model",
+        rootAlias: "test_model",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -586,8 +597,10 @@ describe('Pseudos', () => {
 
       it('should build deep nested placeholder', () => {
         // Create a graph with 3 levels of nesting for testing
-        const nestedGraph = createStaticGraph({
+        const nestedGraph = Graph.new({
           name: "Nested Graph",
+          rootAlias: "nested_graph",
+          isResource: true,
           author: "Test Author",
         });
 
@@ -653,8 +666,10 @@ describe('Pseudos', () => {
     describe('childNodes property', () => {
       it('should access childNodes from WASM wrapper', () => {
         // Create a graph with parent-child relationship
-        const testGraph = createStaticGraph({
+        const testGraph = Graph.new({
           name: "Test Graph",
+          rootAlias: "test_graph",
+          isResource: true,
           author: "Test Author",
         });
 
@@ -970,8 +985,10 @@ describe('Pseudos', () => {
 
     beforeEach(() => {
       // Create a graph with test nodes
-      graph = createStaticGraph({
+      graph = Graph.new({
         name: "Test Model",
+        rootAlias: "test_model",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -1025,8 +1042,10 @@ describe('Pseudos', () => {
 
     it('should create PseudoNode for cardinality n collector node', () => {
       // Create a new graph with a collector node in a cardinality-n nodegroup
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -1062,8 +1081,10 @@ describe('Pseudos', () => {
 
     it('should create PseudoNode even for list when single=true', () => {
       // Create a new graph with a collector node in a cardinality-n nodegroup
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 
@@ -1116,8 +1137,10 @@ describe('Pseudos', () => {
 
     it('should create PseudoNode when tile is provided', () => {
       // Create a new graph with a collector node
-      const testGraph = createStaticGraph({
+      const testGraph = Graph.new({
         name: "Test Graph",
+        rootAlias: "test_graph",
+        isResource: true,
         author: "Test Author",
       });
 

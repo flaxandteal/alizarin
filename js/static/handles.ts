@@ -18,6 +18,7 @@
  * them back.
  */
 import {
+  applyGraphMutationsCreate,
   constructStatic,
   createResourceRegistry,
   createStaticGraph,
@@ -25,6 +26,20 @@ import {
   createStaticTile,
   parseStaticGraph,
 } from '../backend';
+
+/** A new graph's own details: core's `CreateGraph` parameters, camelCase. */
+export interface NewGraphParams {
+  name: string;
+  /** A resource model (true) or a branch (false). */
+  isResource: boolean;
+  /** The root node's alias. */
+  rootAlias: string;
+  rootOntologyClass?: string | string[] | null;
+  graphId?: string;
+  author?: string;
+  description?: string;
+  ontologyId?: string | string[] | null;
+}
 import type { StaticGraph, StaticResource, StaticResourceMetadata, StaticResourceSummary, StaticTile, StaticTranslatableString } from './data';
 import {
   Card,
@@ -100,6 +115,32 @@ export class Graph {
   /** A graph built by core from its JSON. */
   static create(json: StaticGraph): Graph {
     return Graph.from(createStaticGraph(json));
+  }
+
+  /**
+   * A new graph with only its root node, built by core (its `CreateGraph`
+   * mutation), as Python's `StaticGraph.new`: add to it with a
+   * `GraphMutator`. Its id is made from its name unless `graphId` is given;
+   * a branch's root is a collector. Published (stamped with a publication)
+   * unless `published` is false.
+   */
+  static new(params: NewGraphParams, published: boolean = true): Graph {
+    return Graph.from(applyGraphMutationsCreate(JSON.stringify({
+      mutations: [{
+        // Core's mutation name (as GraphMutator's `mutation(kind, ...)`).
+        ['CreateGraph']: {
+          name: params.name,
+          is_resource: params.isResource,
+          root_alias: params.rootAlias,
+          root_ontology_class: params.rootOntologyClass ?? null,
+          graph_id: params.graphId,
+          author: params.author,
+          description: params.description,
+          ontology_id: params.ontologyId ?? null,
+        },
+      }],
+      options: { skip_publication: !published },
+    })));
   }
 
   /** A field's JSON: the handle's getter's, else the whole graph's. */

@@ -147,6 +147,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
   - `assign` and `isNodegroupPermitted` take a `Tile` (or null).
   - `$commit()` is unchanged: its `upserted` is core's JSON for each tile, now
     typed as such (it was typed as a handle).
+- **Breaking (new graphs, JS):** `staticTypes.createStaticGraph(props)` is
+  gone: `Graph.new({name, rootAlias, isResource, author?, description?,
+  graphId?, rootOntologyClass?, ontologyId?}, published = true)` builds the
+  graph in core (its `CreateGraph` mutation), as Python's new
+  `StaticGraph.new(name, root_alias, is_resource, ...)`. What differs: the
+  root alias is given (it was the slugified name); the graph id is made from
+  the name unless `graphId` is given (it was random), and the root's id from
+  the graph's (it was the graph id); a branch's root is a collector, as Arches
+  requires; colour, slug, subtitle, version and the like are set by mutations
+  or on the JSON, not here.
 - **Breaking (extensions):** a datatype's `__create(tile, node, value, ...)`
   gets a `Node`: read `node.nodeId`, not `node.nodeid`. Its `tile` is a
   `Tile`: read `tile.tileId`, not `tile.tileid`. `@alizarin/clm` and

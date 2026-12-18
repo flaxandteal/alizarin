@@ -778,6 +778,15 @@ export function applyGraphMutations(graph: any, mutationsJson: string): any {
 }
 
 /**
+ * A new graph of the active backend from a core mutation request (JSON)
+ * whose first mutation is `CreateGraph`. Core does the work on every backend.
+ */
+export function applyGraphMutationsCreate(mutationsJson: string): any {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.applyMutationsCreate(mutationsJson, null);
+}
+
+/**
  * Registered graphs (all, or `graphIds`) as prebuild files, by core on either
  * backend: `{graphFiles, referenceDataFiles, businessDataFiles}`, each a list
  * of `{relativePath, content}`.

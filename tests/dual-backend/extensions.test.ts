@@ -29,7 +29,7 @@ import REGISTRATIONS from '../data/extension-registrations.json';
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
 import type { ResourceInstanceWrapper } from '../../js/graphManager';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, Graph, GraphMeta, Resource, StaticCollection, StaticConcept } from '../../js/static-types';
+import { Graph, GraphMeta, Resource, StaticCollection, StaticConcept } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
 
@@ -69,7 +69,7 @@ beforeAll(async () => {
 
 /** The record's graph (see `record`), as plain data. */
 function recordGraphJson(): any {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Record", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Record", rootAlias: "record", isResource: true, author: "Test" }));
   const add = (mutator as any)._addGenericNode.bind(mutator);
   add(null, "attachments", "Attachments", "1", "string", `${CRM}E31_Document`, `${CRM}P70i_is_documented_in`);
   add(null, "kind", "Kind", "1", "string", `${CRM}E55_Type`, `${CRM}P2_has_type`);
@@ -83,7 +83,7 @@ function recordGraphJson(): any {
 
 /** A record with a file-list and a reference node, and a value in each. */
 async function record(kind: unknown = REFERENCE): Promise<any> {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Record", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Record", rootAlias: "record", isResource: true, author: "Test" }));
   const add = (mutator as any)._addGenericNode.bind(mutator);
   // Added as strings, then given their datatypes, as the Python test does
   // (file-list declares no widget, so GraphMutator couldn't add it directly).

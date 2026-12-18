@@ -836,6 +836,10 @@
           "python": "name"
         },
         {
+          "ts": "new",
+          "python": "new"
+        },
+        {
           "ts": "nodegroups",
           "python": "nodegroups"
         },

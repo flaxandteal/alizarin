@@ -15,7 +15,7 @@ import {
 import { ResourceModelWrapper, GraphMutator } from '../js/graphManager';
 import type { ResourceInstanceWrapper } from '../js/graphManager';
 import { ResourceInstanceViewModel } from '../js/viewModels/ResourceInstanceViewModel';
-import { createStaticGraph, Graph, GraphMeta, Resource } from '../js/static-types';
+import { Graph, GraphMeta, Resource } from '../js/static-types';
 
 const LITERAL = "http://www.w3.org/2000/01/rdf-schema#Literal";
 const NOTE = "http://www.cidoc-crm.org/cidoc-crm/P3_has_note";
@@ -51,7 +51,7 @@ registerDeriveProvider(PROVIDER, {
 });
 
 async function place() {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Place", rootAlias: "place", isResource: true, author: "Test" }));
   mutator.addStringNode(null, "name", "Name", "1", LITERAL, NOTE);
   mutator.addStringNode(null, "shout", "Shout", "1", LITERAL, NOTE);
   const raw = JSON.parse(JSON.stringify(mutator.apply()));

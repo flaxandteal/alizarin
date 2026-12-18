@@ -14,7 +14,7 @@ import { createRequire } from "module";
 import * as wasm from "../../pkg/alizarin";
 import { foldMayMatch, getBackend, getNapiModule, registerExtensionHandler, treeToTiles } from "../../js/backend";
 import { GraphMutator } from "../../js/graphManager";
-import { createStaticGraph } from "../../js/static-types";
+import { Graph } from "../../js/static-types";
 
 const CRM = "http://www.cidoc-crm.org/cidoc-crm/";
 const DATATYPE = "geojson-feature-collection";
@@ -57,7 +57,7 @@ beforeAll(async () => {
 
 /** A registered graph with one geometry node, `location`. */
 function placeGraph(): string {
-  const mutator = new GraphMutator(createStaticGraph({ name: "Place", author: "Test" }));
+  const mutator = new GraphMutator(Graph.new({ name: "Place", rootAlias: "place", isResource: true, author: "Test" }));
   (mutator as any)._addGenericNode(
     null, "location", "Location", "1", DATATYPE, `${CRM}E53_Place`, `${CRM}P168_place_is_defined_by`,
   );
