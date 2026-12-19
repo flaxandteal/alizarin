@@ -34,11 +34,14 @@ import json
 if TYPE_CHECKING:
     from .static_types import (
         StaticNode,
+        StaticEdge,
         StaticTile,
         StaticDomainValue,
         StaticValue,
     )
     from .pseudos import PseudoValue, IPseudo
+    from .node_config import StaticNodeConfigBoolean
+    from .alizarin import PseudoNode
 
 # Import SemanticViewModel from its own module
 from .semantic import SemanticViewModel
