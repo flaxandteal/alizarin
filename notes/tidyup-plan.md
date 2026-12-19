@@ -158,7 +158,7 @@ Decided 1 Dec 2026:
 ## 6. Docs
 
 - [x] H-1, H-2 (stale comments). Fixed 14 Dec 2026.
-- [ ] G-5 (extension rows in the support matrix).
+- [x] G-5 (extension rows in the support matrix; generated, checked in CI).
 
 ## 7. Release and infrastructure
 

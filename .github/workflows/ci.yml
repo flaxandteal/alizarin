@@ -107,6 +107,9 @@ jobs:
       - name: Guard - test integrity
         run: python3 scripts/guards/test_integrity.py
 
+      - name: Guard - extension rows of the support matrix
+        run: python3 scripts/guards/extension_matrix.py --check
+
       - name: Guard - mypy baseline
         run: |
           pip install mypy==2.4.1
