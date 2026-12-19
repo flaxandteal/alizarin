@@ -18,9 +18,27 @@ def _generator():
     return module
 
 
+def _records_constructor_signatures() -> bool:
+    """Whether this build gives its classes' constructor signatures. pyo3
+    0.21 leaves them out of an abi3 module built by a Python 3.9 interpreter
+    (as CI's 3.9 job and the release builds are); 3.10 and later keep them."""
+    from alizarin import alizarin as native
+
+    return any(
+        isinstance(obj, type) and obj.__text_signature__ is not None
+        for obj in vars(native).values()
+    )
+
+
 def test_the_committed_stub_is_the_one_the_build_gives():
     stubs = _generator()
-    assert stubs.STUB.read_text() == stubs.render(), (
+    committed = stubs.STUB.read_text()
+    if not _records_constructor_signatures():
+        # Everything else is still compared; only the constructors are absent.
+        committed = "".join(
+            line for line in committed.splitlines(True) if not line.startswith("    def __init__(")
+        )
+    assert committed == stubs.render(), (
         "alizarin.pyi is stale: python3 scripts/guards/python_stubs.py > "
         "crates/alizarin-python/python/alizarin/alizarin.pyi, and review the diff"
     )
