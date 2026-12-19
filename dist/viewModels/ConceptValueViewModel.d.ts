@@ -1,5 +1,7 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile, StaticNode, StaticValue } from "../static-types";
+import { StaticValue } from "../static-types";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 import { ConceptValueCacheEntry } from "./cacheEntries";
 export declare class ConceptValueViewModel extends String implements IViewModel {
     _: IViewModel | Promise<IViewModel> | undefined;
@@ -23,6 +25,6 @@ export declare class ConceptValueViewModel extends String implements IViewModel 
     forJson(): Promise<StaticValue>;
     __forJsonCache(getMeta: GetMeta): Promise<ConceptValueCacheEntry>;
     getValue(): StaticValue | Promise<StaticValue>;
-    static __create(tile: StaticTile, node: StaticNode, value: any, cacheEntry: ConceptValueCacheEntry | null): Promise<ConceptValueViewModel | null>;
+    static __create(tile: Tile, node: Node, value: any, cacheEntry: ConceptValueCacheEntry | null): Promise<ConceptValueViewModel | null>;
     __asTileData(): Promise<string>;
 }

@@ -1,8 +1,8 @@
 import type { interfaces, staticTypes } from "alizarin";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
-type StaticTile = staticTypes.StaticTile;
-type StaticNode = staticTypes.StaticNode;
+type StaticTile = staticTypes.Tile;
+type StaticNode = staticTypes.Node;
 interface LocalizedStringValue {
     direction: string;
     value: string;

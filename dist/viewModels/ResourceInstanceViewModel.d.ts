@@ -1,5 +1,7 @@
 import { IStringKeyedObject, IInstanceWrapper, IModelWrapper, IViewModel, IPseudo, IRIVM, GetMeta } from "../interfaces";
-import { StaticTile, StaticNode } from "../static-types";
+import type { StaticTile as StaticTileJson } from "../static/data";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 import { viewContext } from "./types";
 import { ResourceInstanceCacheEntry, ResourceDescriptors } from "./cacheEntries";
 export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStringKeyedObject {
@@ -22,7 +24,7 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
      * `commit()`.
      */
     $commit(): {
-        upserted: StaticTile[];
+        upserted: StaticTileJson[];
         removed: string[];
     };
     /** Drop every value assigned since the last commit. As Python's `discard()`. */
@@ -73,5 +75,5 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
     }>;
     retrieve(): Promise<[IInstanceWrapper<RIVM>, IModelWrapper<RIVM>]>;
     constructor(id: string, modelWrapper: IModelWrapper<RIVM> | null, instanceWrapperFactory: ((rivm: RIVM) => IInstanceWrapper<RIVM>) | null, cacheEntry: object | null);
-    static __create(tile: StaticTile, node: StaticNode, value: any, cacheEntry: ResourceInstanceCacheEntry | null): Promise<ResourceInstanceViewModel<any> | null>;
+    static __create(tile: Tile, node: Node, value: any, cacheEntry: ResourceInstanceCacheEntry | null): Promise<ResourceInstanceViewModel<any> | null>;
 }

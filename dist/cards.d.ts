@@ -1,4 +1,3 @@
-import { StaticNode } from "./static-types";
 declare class CardComponent {
     id: string;
     name: string;
@@ -15,7 +14,11 @@ declare class Widget {
     };
 }
 declare const DEFAULT_CARD_COMPONENT: CardComponent;
-declare function getDefaultWidgetForNode(node: StaticNode, preferences?: {
+/** The default widget for a node (a `Node`, or core's JSON for one: only its
+ *  datatype is read). */
+declare function getDefaultWidgetForNode(node: {
+    datatype: string;
+}, preferences?: {
     [key: string]: string;
 }): Widget;
 export { DEFAULT_CARD_COMPONENT, CardComponent, getDefaultWidgetForNode, Widget };

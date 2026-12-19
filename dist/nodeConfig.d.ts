@@ -5,7 +5,9 @@
  * Config parsing and storage is done in Rust, shared with Python bindings.
  */
 import { INodeConfig } from './interfaces';
-import { StaticNode, StaticDomainValue, StaticGraph } from './static-types';
+import { StaticDomainValue } from './static-types';
+import type { Node } from './static/wrappers';
+import type { Graph } from './static/handles';
 import { WasmNodeConfigBoolean, WasmNodeConfigConcept, WasmNodeConfigDomain } from '../pkg/alizarin';
 declare class StaticNodeConfigBoolean implements INodeConfig {
     private _wasm;
@@ -49,8 +51,8 @@ declare class NodeConfigManager {
     private getBackendManager;
     /** The backend-native manager (WASM or NAPI). Used by forDisplayJson. */
     get wasmManager(): any;
-    loadFromGraph(graph: StaticGraph): void;
-    retrieve(node: StaticNode): NodeConfigType | null;
+    loadFromGraph(graph: Graph): void;
+    retrieve(node: Node): NodeConfigType | null;
     private getConfigFromWasm;
     clear(): void;
     hasGraph(graphId: string): boolean;

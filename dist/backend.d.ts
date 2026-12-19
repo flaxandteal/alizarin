@@ -9,7 +9,9 @@
  *   import { setBackend, createInstanceWrapper } from './backend';
  *   setBackend('napi');  // before any wrapper creation
  */
-import type { StaticResource } from "./static-types";
+import type { ResourceHandle } from "../pkg/alizarin";
+import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
+import { GraphMeta } from "./static/wrappers";
 export type BackendType = 'wasm' | 'napi';
 /**
  * Register the loaded WASM module. Called by _wasm.ts after initialization.
@@ -37,7 +39,7 @@ export declare function setNapiModule(mod: any): void;
  */
 export declare function setCoreLanguage(lang: string): void;
 /**
- * Safely serialize a value to JSON. NAPI class instances (e.g. NapiStaticGraph)
+ * Safely serialize a value to JSON. NAPI class instances (e.g. GraphHandle)
  * have getter-only properties that are not enumerable, so JSON.stringify produces
  * "{}". This helper detects that case and uses the NAPI object's own toJson/
  * toJsonString method, or throws a clear error instead of silently producing "{}".
@@ -54,10 +56,10 @@ export declare function safeStringify(value: any): string;
  * `modelId` is the model wrapper's `modelId`: the instance then reads through
  * that model (its permissions and prunes); without it, the graph's latest.
  */
-export declare function createInstanceWrapperForResource(resource: StaticResource, registry?: any, modelId?: string): any;
+export declare function createInstanceWrapperForResource(resource: ResourceHandle, registry?: any, modelId?: string): any;
 /**
  * Load tiles onto an instance wrapper from a resource. A resource class
- * (WASM's StaticResource, NAPI's NapiStaticResource) is read in Rust as it
+ * (the ResourceHandle on either backend) is read in Rust as it
  * is; on NAPI a plain object goes as its JSON text, on WASM as its tiles.
  */
 export declare function loadTilesFromResource(wrapper: any, resource: any, assumeComprehensive?: boolean): void;
@@ -146,23 +148,38 @@ export declare function foldMayMatch(datatype: string, summary: unknown, predica
  * In NAPI mode, only the graph and defaultAllow are needed — wkrm is
  * stored in the TS ResourceModelWrapper directly.
  */
-export declare function createResourceModelWrapper(wkrm: any, graph: any, defaultAllow: boolean): any;
+export declare function createResourceModelWrapper(wkrm: WKRM, graph: any, defaultAllow: boolean): any;
 /**
- * Create a WKRM (Well-Known Resource Model) from graph metadata.
- * In WASM mode uses the Rust WKRM class; in NAPI mode uses a pure TS equivalent.
+ * A WKRM (Well-Known Resource Model): a graph's metadata, and the names the
+ * ORM gives its model. The same class on every backend.
  */
-export declare function createWKRM(meta: any): any;
-/**
- * Get the WKRM class itself (for instanceof checks or direct construction).
- */
-export declare function getWKRMClass(): any;
+export declare class WKRM {
+    readonly graphId: string;
+    readonly modelName: string;
+    readonly modelClassName: string;
+    readonly meta: GraphMeta;
+    /** From a graph's metadata: a `GraphMeta`, or core's JSON for one. */
+    constructor(meta: GraphMeta | StaticGraphMetaJson);
+}
+/** A WKRM from a graph's metadata: a `GraphMeta`, or core's JSON for one. */
+export declare function createWKRM(meta: GraphMeta | StaticGraphMetaJson): WKRM;
+/** The WKRM class (for instanceof checks or direct construction). */
+export declare function getWKRMClass(): typeof WKRM;
 /**
  * Generic factory: a static type built by core from a JS object. On WASM, an
  * instance of the class (StaticNode, StaticResource, ...), a serde wrapper with
  * getters; on NAPI, the plain object core builds (`constructStatic`), except
- * a resource, which is a NapiStaticResource held in Rust as on WASM.
+ * a resource, which is a ResourceHandle held in Rust as on WASM.
  */
 export declare function createWasmType(className: string, data: any): any;
+/**
+ * A static type (`"node"`, `"card"`, ...) built from a JS object by core:
+ * core's JSON, defaults filled, on either backend. The wrappers' `create`.
+ */
+export declare function constructStatic(kind: string, data: unknown): any;
+/** The summaries of a business data file's resources, without reading their
+ *  tiles, as core's JSON: core's reading on either backend. */
+export declare function summariesFromBusinessDataJson(json: string): any[];
 export declare function createStaticGraphMeta(data: any): any;
 export declare function createStaticGraph(data: any): any;
 export declare function createStaticNode(data: any): any;
@@ -170,19 +187,15 @@ export declare function createStaticTile(data: any): any;
 export declare function createStaticEdge(data: any): any;
 export declare function createStaticResource(data: any): any;
 /**
- * Whether a resource carries its tiles. The resource classes have a
- * `tilesLoaded` getter; a plain object only has `tiles_loaded` when something
- * set it, so fall back to the rule their constructors apply: tiles present and
- * non-empty.
- */
-export declare function resourceTilesLoaded(resource: any): boolean;
-/**
- * Metadata header for a registry summary (a WASM class, or a plain object on NAPI).
+ * The metadata header for a summary (core's JSON, a `ResourceSummary`, or
+ * anything with core's JSON as `toJSON()`), as core's JSON.
  */
 export declare function summaryToMetadata(summary: any): any;
 /**
  * Lightweight resource with no tiles, from a registry summary.
  */
+/** A resource handle without tiles from a summary: core's JSON for one, a
+ *  `ResourceSummary`, or anything else with core's JSON as `toJSON()`. */
 export declare function createStaticResourceFromSummary(summary: any): any;
 export declare function createStaticNodegroup(data: any): any;
 export declare function createStaticCard(data: any): any;
@@ -200,6 +213,11 @@ export declare function parseStaticGraph(jsonText: string): any;
  * giving a new graph of the same kind. Core does the work on every backend.
  */
 export declare function applyGraphMutations(graph: any, mutationsJson: string): any;
+/**
+ * A new graph of the active backend from a core mutation request (JSON)
+ * whose first mutation is `CreateGraph`. Core does the work on every backend.
+ */
+export declare function applyGraphMutationsCreate(mutationsJson: string): any;
 /**
  * Registered graphs (all, or `graphIds`) as prebuild files, by core on either
  * backend: `{graphFiles, referenceDataFiles, businessDataFiles}`, each a list
@@ -253,7 +271,7 @@ export declare function batchMergeResources(batchesJson: string, recomputeDescri
 export declare function compareNodes(a: any, b: any): string;
 /**
  * Parse a business_data JSON string into resources held in Rust, by core on
- * either backend (WASM's StaticResource, NAPI's NapiStaticResource).
+ * either backend (the ResourceHandle).
  */
 export declare function parseStaticResources(jsonText: string): any[];
 /**

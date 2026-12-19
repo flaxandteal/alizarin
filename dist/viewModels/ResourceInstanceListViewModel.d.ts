@@ -1,5 +1,6 @@
 import { IViewModel, IPseudo, GetMeta } from "../interfaces";
-import { StaticTile, StaticNode } from "../static-types";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 import { ResourceInstanceListCacheEntry } from "./cacheEntries";
 import { ResourceInstanceViewModel } from "./ResourceInstanceViewModel";
 export declare class ResourceInstanceListViewModel extends Array implements IViewModel {
@@ -21,6 +22,6 @@ export declare class ResourceInstanceListViewModel extends Array implements IVie
         root: any;
     }[]>;
     __forJsonCache(getMeta: GetMeta): Promise<ResourceInstanceListCacheEntry>;
-    static __create(tile: StaticTile, node: StaticNode, value: any, cacheEntry?: ResourceInstanceListCacheEntry | null): Promise<ResourceInstanceListViewModel | null>;
+    static __create(tile: Tile, node: Node, value: any, cacheEntry?: ResourceInstanceListCacheEntry | null): Promise<ResourceInstanceListViewModel | null>;
     __asTileData(): Promise<import("../interfaces").IStringKeyedObject[]>;
 }

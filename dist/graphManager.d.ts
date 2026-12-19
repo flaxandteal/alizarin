@@ -1,7 +1,12 @@
 import { ArchesClient, ArchesClientRemote } from './client';
 import { staticStore, StaticStore } from './staticStore';
 import { CardComponent, Widget } from './cards';
-import { StaticTranslatableString, StaticCollection, StaticTile, StaticGraph, StaticNode, StaticNodegroup, StaticResource, StaticResourceSummary } from "./static-types";
+import { StaticCollection } from "./static-types";
+import { Node, Nodegroup, TranslatableString } from "./static/wrappers";
+import type { Edge, ResourceSummary } from "./static/wrappers";
+import type { StaticTile as StaticTileJson } from "./static/data";
+import { Graph, Resource } from "./static/handles";
+import type { Tile } from "./static/handles";
 import { PseudoValue } from "./pseudos.ts";
 import { SemanticViewModel, NodeViewModel } from "./viewModels.ts";
 import { RootCardViewModel } from "./cardViewModels";
@@ -31,7 +36,7 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
     wkri: RIVM;
     model: ResourceModelWrapper<RIVM>;
     wasmWrapper: any;
-    resource?: StaticResource;
+    resource?: Resource;
     private _pseudoCache;
     cache: {
         [tileId: string]: {
@@ -41,7 +46,7 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
     scopes?: string[];
     private tilesLoaded;
     private pruneTiles;
-    constructor(wkri: RIVM, model: ResourceModelWrapper<RIVM>, resource: StaticResource | null | false, // False to disable dynamic resource-loading
+    constructor(wkri: RIVM, model: ResourceModelWrapper<RIVM>, resource: Resource | null | false, // False to disable dynamic resource-loading
     pruneTiles?: boolean, lazy?: boolean, assumeTilesComprehensiveForNodegroup?: boolean);
     ensureTilesLoaded(): Promise<void>;
     /**
@@ -72,7 +77,7 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
      * unloaded nodegroup) throw now; coercion happens at commit. As Python's
      * `ResourceInstanceWrapper.assign`.
      */
-    assign(tile: StaticTile | null, node: StaticNode | null, key: string, value: any): void;
+    assign(tile: Tile | null, node: Node | null, key: string, value: any): void;
     /** The value `key` was given under `tileId` since the last commit, if any. */
     pendingValue(tileId: string | null | undefined, key: string): {
         value: any;
@@ -94,7 +99,7 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
      * dropped either way, so a failure leaves the resource as it was.
      */
     commitEdits(): {
-        upserted: StaticTile[];
+        upserted: StaticTileJson[];
         removed: string[];
     };
     /** Drop every pending edit; reads see the resource as committed. */
@@ -178,10 +183,10 @@ type NodeOptions = {
  * Cards and widgets for new nodes are created by core when `autocreateCard`.
  */
 declare class GraphMutator {
-    baseGraph: StaticGraph;
+    baseGraph: Graph;
     mutations: GraphMutation[];
     autocreateCard: boolean;
-    constructor(baseGraph: StaticGraph, options?: {
+    constructor(baseGraph: Graph, options?: {
         autocreateCard?: boolean;
     });
     addSemanticNode(parentAlias: string | null, alias: string, name: string, cardinality: 'n' | '1', ontologyClass: string | string[], parentProperty: string, description?: string, options?: NodeOptions, config?: {
@@ -195,15 +200,15 @@ declare class GraphMutator {
     addStringNode(parentAlias: string | null, alias: string, name: string, cardinality: 'n' | '1', ontologyClass: string | string[], parentProperty: string, description?: string, options?: NodeOptions, config?: {
         [key: string]: any;
     }): this;
-    addCard(nodegroup: string | StaticNodegroup, name: string | StaticTranslatableString, component?: CardComponent, options?: {
+    addCard(nodegroup: string | Nodegroup, name: string | TranslatableString, component?: CardComponent, options?: {
         active?: boolean;
         cssclass?: string | null;
         helpenabled?: boolean;
-        helptext?: string | null | StaticTranslatableString;
-        helptitle?: string | null | StaticTranslatableString;
-        instructions?: string | null | StaticTranslatableString;
+        helptext?: string | null | TranslatableString;
+        helptitle?: string | null | TranslatableString;
+        instructions?: string | null | TranslatableString;
         is_editable?: boolean;
-        description?: string | null | StaticTranslatableString;
+        description?: string | null | TranslatableString;
         sortorder?: number | null;
         visible?: boolean;
     }, config?: {
@@ -219,7 +224,7 @@ declare class GraphMutator {
         visible?: boolean;
     }): GraphMutator;
     /** A new graph with the mutations applied, by core; the base graph is untouched. */
-    apply(): StaticGraph;
+    apply(): Graph;
 }
 /**
  * ResourceModelWrapper — graph schema access with backend delegation.
@@ -238,28 +243,31 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     staticStore: StaticStore;
     private _nodes;
     private _nodesByAlias;
+    private _rootNodeId;
     private _edges;
     private _nodegroups;
     private _graph;
-    private _edgeObjects;
     /** `defaultAllow` is required, as `initialize`'s `defaultAllowAllNodegroups`:
      *  whether nodegroups without a permission rule are readable. */
-    constructor(wkrm: IWKRM, graph: StaticGraph, viewModelClass: ResourceInstanceViewModelConstructor<RIVM> | undefined | null, defaultAllow: boolean, store?: StaticStore);
-    get graph(): StaticGraph;
-    set graph(g: StaticGraph);
-    get nodes(): Map<string, StaticNode> | null;
-    get nodesByAlias(): Map<string, StaticNode> | null;
+    constructor(wkrm: IWKRM, graph: Graph, viewModelClass: ResourceInstanceViewModelConstructor<RIVM> | undefined | null, defaultAllow: boolean, store?: StaticStore);
+    /** The model's graph, as its backend holds it (pruned, if pruned). */
+    get graph(): Graph;
+    set graph(g: Graph);
+    get nodes(): Map<string, Node> | null;
+    /** The nodes by alias: the same `Node`s as `nodes`. */
+    get nodesByAlias(): Map<string, Node> | null;
     get edges(): Map<string, string[]> | null;
-    get nodegroups(): Map<string, StaticNodegroup> | null;
+    get nodegroups(): Map<string, Nodegroup> | null;
     private _clearCaches;
-    getRootNode(): StaticNode;
-    getChildNodes(nodeId: string): Map<string, StaticNode>;
+    getRootNode(): Node;
+    /** A node's children, by alias: the model's own `Node`s. */
+    getChildNodes(nodeId: string): Map<string, Node>;
     getChildNodeAliases(nodeId: string): string[];
     /** This model's own core model id. Its instances read through it, so two
      *  models of one graph (two managers) keep their own permissions. */
     get modelId(): string;
-    getNodeObjectFromAlias(alias: string): StaticNode;
-    getNodeObjectFromId(id: string): StaticNode;
+    getNodeObjectFromAlias(alias: string): Node;
+    getNodeObjectFromId(id: string): Node;
     getNodeIdFromAlias(alias: string): string;
     getNodegroupIds(): string[];
     getNodegroupName(nodegroupId: string): string;
@@ -267,13 +275,13 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     createPseudoNodeChild(childNode: string, parent: any): any;
     getRoot(): NodeViewModel;
     buildNodes(): void;
-    getNodeObjects(): Map<string, StaticNode>;
-    getNodeObjectsByAlias(): Map<string, StaticNode>;
+    getNodeObjects(): Map<string, Node>;
+    getNodeObjectsByAlias(): Map<string, Node>;
     getEdges(): Map<string, string[]>;
-    getNodegroupObjects(): Map<string, StaticNodegroup>;
+    getNodegroupObjects(): Map<string, Nodegroup>;
     getBranchPublicationIds(accessible?: boolean): string[];
-    /** The graph's edges, cached (unlike `graph.edges`, built on every read). */
-    getEdgeObjects(): any[];
+    /** The graph's edges: `graph.edges`, read once and frozen. */
+    getEdgeObjects(): readonly Edge[];
     getCollections(accessible?: boolean): string[];
     pruneGraph(keepFunctions?: string[]): undefined;
     getPruneTiles(pruneTiles?: boolean): boolean;
@@ -282,13 +290,13 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
         lazy?: boolean;
         pruneTiles?: boolean;
     } | undefined): Promise<Array<RIVM>>;
-    resourceGenerator(staticResources: AsyncIterable<StaticResource, RIVM, unknown>, lazy?: boolean, pruneTiles?: boolean): AsyncGenerator<RIVM, void, unknown>;
+    resourceGenerator(staticResources: AsyncIterable<Resource, RIVM, unknown>, lazy?: boolean, pruneTiles?: boolean): AsyncGenerator<RIVM, void, unknown>;
     iterAll(params: {
         limit?: number;
         lazy?: boolean;
         pruneTiles?: boolean;
     }): AsyncGenerator<RIVM>;
-    summaryGenerator(staticSummaries: AsyncIterable<StaticResourceSummary>, lazy?: boolean): AsyncGenerator<RIVM>;
+    summaryGenerator(staticSummaries: AsyncIterable<ResourceSummary>, lazy?: boolean): AsyncGenerator<RIVM>;
     iterAllSummaries(params: {
         limit?: number;
     }): AsyncGenerator<RIVM>;
@@ -296,14 +304,14 @@ declare class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
         limit?: number;
     } | undefined): Promise<Array<RIVM>>;
     loadFullResource(id: string): Promise<RIVM>;
-    findStatic(id: string): Promise<StaticResource>;
+    findStatic(id: string): Promise<Resource>;
     find(id: string, lazy?: boolean, pruneTiles?: boolean): Promise<RIVM>;
     setDefaultAllowAllNodegroups(defaultAllow: boolean): void;
     setPermittedNodegroups(permissions: Map<string, PermissionValue>): void;
     getPermittedNodegroups(): Map<string, PermissionValue>;
-    isNodegroupPermitted(nodegroupId: string, _tile: StaticTile | null): boolean;
-    makeInstance(id: string, resource: StaticResource | null, pruneTiles?: boolean, lazy?: boolean): RIVM;
-    fromStaticResource(resource: StaticResource, lazy?: boolean, pruneTiles?: boolean): Promise<RIVM>;
+    isNodegroupPermitted(nodegroupId: string, _tile: Tile | null): boolean;
+    makeInstance(id: string, resource: Resource | null, pruneTiles?: boolean, lazy?: boolean): RIVM;
+    fromStaticResource(resource: Resource, lazy?: boolean, pruneTiles?: boolean): Promise<RIVM>;
     asTree(): {
         [key: string]: any;
     };

@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 import { Url } from "./types";
 export declare class UrlViewModel extends String implements IViewModel {
     _: IViewModel | Promise<IViewModel> | undefined;
@@ -15,7 +16,7 @@ export declare class UrlViewModel extends String implements IViewModel {
     };
     label(): string;
     href(): string;
-    static __create(tile: StaticTile, node: StaticNode, value: any): UrlViewModel | Promise<UrlViewModel | null> | null;
+    static __create(tile: Tile, node: Node, value: any): UrlViewModel | Promise<UrlViewModel | null> | null;
     __asTileData(): {
         [key: string]: string;
     };

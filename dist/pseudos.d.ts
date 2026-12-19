@@ -1,13 +1,14 @@
-import { StaticTile, StaticNode } from "./static-types";
+import { Node } from "./static/wrappers";
+import { Tile } from "./static/handles";
 import { IViewModel, IPseudo, IRIVM } from "./interfaces";
 import { AttrPromise } from "./utils";
 import { PseudoNode, WasmPseudoValue, WasmPseudoList } from '../pkg/alizarin';
 declare class PseudoUnavailable implements IPseudo {
     parentValue: PseudoValue<any> | null;
     tile: null;
-    node: StaticNode;
+    node: Node;
     isOuter: boolean;
-    constructor(node: StaticNode);
+    constructor(node: Node);
     forJson(): Promise<{
         [key: string]: any;
     }[] | null>;
@@ -38,10 +39,11 @@ declare class PseudoValue<VM extends IViewModel> implements IPseudo {
     get datatype(): string;
     get isInner(): boolean;
     get isOuter(): boolean;
-    get tile(): StaticTile | null;
-    set tile(t: StaticTile | null);
+    /** The value's tile, as a `Tile` over core's handle. */
+    get tile(): Tile | null;
+    set tile(t: Tile | null);
     get independent(): boolean;
-    get node(): StaticNode;
+    get node(): Node;
     get inner(): PseudoValue<any> | null;
     get parentValue(): PseudoValue<any> | null;
     set parentValue(newParentValue: PseudoValue<any> | null);
@@ -57,9 +59,9 @@ declare class PseudoValue<VM extends IViewModel> implements IPseudo {
      */
     private constructor();
     getParentTileId(): string | null;
-    getTile(): Promise<[StaticTile | null, any[]]>;
+    getTile(): Promise<[Tile | null, any[]]>;
     clear(): void;
-    updateValue(newTile?: StaticTile | null): AttrPromise<VM>;
+    updateValue(newTile?: Tile | null): AttrPromise<VM>;
     private _updateValueReal;
     getValue(): AttrPromise<VM | null>;
     getChildTypes(): Promise<object>;
@@ -71,13 +73,13 @@ declare class PseudoValue<VM extends IViewModel> implements IPseudo {
 }
 declare class PseudoList extends Array implements IPseudo {
     /** @internal */
-    node: StaticNode | undefined;
+    node: Node | undefined;
     /** @internal */
     parent: IRIVM<any> | null | undefined;
     /** @internal */
     parentValue: PseudoValue<any> | null;
     /** @internal */
-    tile: StaticTile | undefined;
+    tile: Tile | undefined;
     /** @internal */
     parenttileId: string | undefined;
     /** @internal */
@@ -106,7 +108,7 @@ declare class PseudoList extends Array implements IPseudo {
     describeField(): string;
     describeFieldGroup(): string;
     /** @internal */
-    initialize(node: StaticNode, parent: IRIVM<any> | null): void;
+    initialize(node: Node, parent: IRIVM<any> | null): void;
     forJson(): Promise<{
         [key: string]: any;
     }[] | {

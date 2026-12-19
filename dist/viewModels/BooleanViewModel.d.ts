@@ -1,6 +1,7 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 import { StaticNodeConfigBoolean } from '../nodeConfig';
 export declare class BooleanViewModel extends Boolean implements IViewModel {
     _: IViewModel | Promise<IViewModel> | undefined;
@@ -12,6 +13,6 @@ export declare class BooleanViewModel extends Boolean implements IViewModel {
     toString(lang?: string | undefined): string;
     __forJsonCache(): null;
     forJson(): boolean;
-    static __create(tile: StaticTile, node: StaticNode, value: any): BooleanViewModel | Promise<BooleanViewModel | null> | null;
+    static __create(tile: Tile, node: Node, value: any): BooleanViewModel | Promise<BooleanViewModel | null> | null;
     __asTileData(): boolean;
 }

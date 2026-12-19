@@ -1,51 +1,9 @@
-import { StaticGraphMeta as _WasmStaticGraphMeta, StaticNode as _WasmStaticNode, StaticTranslatableString, StaticNodegroup as _WasmStaticNodegroup, StaticConstraint, StaticCard as _WasmStaticCard, StaticCardsXNodesXWidgets as _WasmStaticCardsXNodesXWidgets, StaticFunctionsXGraphs, StaticPublication, StaticTile as _WasmStaticTile, StaticGraph as _WasmStaticGraph, StaticEdge as _WasmStaticEdge, StaticResourceDescriptors, StaticResourceMetadata, StaticResourceSummary, StaticResourceReference, StaticResource as _WasmStaticResource, StaticResourceRegistry } from '../pkg/alizarin';
-declare const StaticGraph: typeof _WasmStaticGraph;
-type StaticGraph = _WasmStaticGraph;
-declare const StaticGraphMeta: typeof _WasmStaticGraphMeta;
-type StaticGraphMeta = _WasmStaticGraphMeta;
-declare const StaticNode: typeof _WasmStaticNode;
-type StaticNode = _WasmStaticNode;
-declare const StaticEdge: typeof _WasmStaticEdge;
-type StaticEdge = _WasmStaticEdge;
-declare const StaticTile: typeof _WasmStaticTile;
-type StaticTile = _WasmStaticTile;
-declare const StaticResource: typeof _WasmStaticResource;
-type StaticResource = _WasmStaticResource;
-declare const StaticNodegroup: typeof _WasmStaticNodegroup;
-type StaticNodegroup = _WasmStaticNodegroup;
-declare const StaticCard: typeof _WasmStaticCard;
-type StaticCard = _WasmStaticCard;
-declare const StaticCardsXNodesXWidgets: typeof _WasmStaticCardsXNodesXWidgets;
-type StaticCardsXNodesXWidgets = _WasmStaticCardsXNodesXWidgets;
 interface IStaticDescriptorConfig {
     descriptor_types: {
         nodegroup_id: string;
         string_template: string;
     }[];
 }
-declare function createStaticGraph(props: {
-    author?: string;
-    color?: string | null;
-    config?: object;
-    deploymentdate?: null | string;
-    deploymentfile?: null | string;
-    description?: string | StaticTranslatableString;
-    graphid?: string;
-    iconclass?: string;
-    is_editable?: boolean | null;
-    isresource?: boolean;
-    jsonldcontext?: string | {
-        [key: string]: any;
-    } | null;
-    name: string | StaticTranslatableString;
-    ontology_id?: string | string[] | null;
-    relatable_resource_model_ids?: Array<string>;
-    resource_2_resource_constraints?: Array<any> | null;
-    slug?: string | null;
-    subtitle?: string | StaticTranslatableString;
-    template_id?: string;
-    version?: string;
-}, published?: boolean): StaticGraph;
 declare class StaticValue {
     id: string;
     value: string;
@@ -179,4 +137,7 @@ declare class StaticDomainValue {
         };
     }>;
 }
-export { StaticValue, StaticTile, StaticGraph, createStaticGraph, StaticResource, StaticResourceSummary, StaticResourceMetadata, StaticResourceRegistry, StaticNode, StaticNodegroup, StaticEdge, StaticCard, StaticCardsXNodesXWidgets, StaticCollection, StaticConcept, StaticDomainValue, StaticResourceReference, StaticGraphMeta, StaticFunctionsXGraphs, StaticResourceDescriptors, StaticTranslatableString, StaticConstraint, StaticPublication, type IStaticDescriptorConfig, type SkosNodeType };
+export { StaticValue, StaticCollection, StaticConcept, StaticDomainValue, type IStaticDescriptorConfig, type SkosNodeType };
+export type { StaticTranslatableString, StaticNode, StaticNodegroup, StaticEdge, StaticConstraint, StaticCard, StaticCardsXNodesXWidgets, StaticFunctionsXGraphs, StaticPublication, StaticGraphMeta, StaticResourceDescriptors, StaticResourceSummary, StaticResourceMetadata, StaticResourceReference, StaticGraph, StaticTile, StaticResource, } from './static/data';
+export { TranslatableString, Node, Nodegroup, Edge, Constraint, Card, CardsXNodesXWidgets, FunctionsXGraphs, Publication, GraphMeta, ResourceDescriptors, ResourceSummary, ResourceMetadata, ResourceReference, } from './static/wrappers';
+export { Graph, Tile, Resource, ResourceRegistry } from './static/handles';

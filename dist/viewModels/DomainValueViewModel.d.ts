@@ -1,6 +1,8 @@
 import { IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode, StaticDomainValue } from "../static-types";
+import { StaticDomainValue } from "../static-types";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 export declare class DomainValueViewModel extends String implements IViewModel {
     _: IViewModel | Promise<IViewModel> | undefined;
     __parentPseudo: PseudoValue<any> | undefined;
@@ -12,6 +14,6 @@ export declare class DomainValueViewModel extends String implements IViewModel {
     __forJsonCache(): null;
     getValue(): StaticDomainValue | Promise<StaticDomainValue>;
     lang(lang: string): Promise<string | undefined>;
-    static __create(tile: StaticTile, node: StaticNode, value: any): Promise<DomainValueViewModel | null>;
+    static __create(tile: Tile, node: Node, value: any): Promise<DomainValueViewModel | null>;
     __asTileData(): Promise<string>;
 }

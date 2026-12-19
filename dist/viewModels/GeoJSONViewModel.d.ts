@@ -1,6 +1,7 @@
 import { IStringKeyedObject, IViewModel } from "../interfaces";
 import { PseudoValue } from "../pseudos";
-import { StaticTile, StaticNode } from "../static-types";
+import type { Tile } from "../static/handles";
+import type { Node } from "../static/wrappers";
 export declare class GeoJSONViewModel implements IViewModel, IStringKeyedObject {
     [key: string | symbol]: any;
     _: IViewModel | Promise<IViewModel> | undefined;
@@ -16,7 +17,7 @@ export declare class GeoJSONViewModel implements IViewModel, IStringKeyedObject 
     constructor(jsonData: {
         [key: string]: any;
     });
-    static __create(tile: StaticTile, node: StaticNode, value: any): GeoJSONViewModel | Promise<GeoJSONViewModel | null> | null;
+    static __create(tile: Tile, node: Node, value: any): GeoJSONViewModel | Promise<GeoJSONViewModel | null> | null;
     toString(): string;
     forJson(): Promise<{
         [key: string]: any;

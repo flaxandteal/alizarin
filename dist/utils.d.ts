@@ -1,5 +1,6 @@
 import { IStringKeyedObject, IInstanceWrapper } from "./interfaces";
-import type { StaticGraph, StaticNode, StaticResourceDescriptors } from "./static-types";
+import type { Node, ResourceDescriptors } from "./static/wrappers";
+import type { Graph } from "./static/handles";
 declare function getCurrentLanguage(): string;
 declare function setCurrentLanguage(lang: string): void;
 /**
@@ -38,7 +39,7 @@ declare const DESCRIPTOR_FUNCTION_ID = "60000000-0000-0000-0000-000000000001";
  * // And a resource with Title="Rome" and Year="100 AD"
  * // Returns descriptors with populated field: "The Rome from 100 AD"
  */
-declare function buildResourceDescriptors(graph: StaticGraph, nodes: Map<string, StaticNode>, wrapper: IInstanceWrapper<any>): Promise<StaticResourceDescriptors>;
+declare function buildResourceDescriptors(graph: Pick<Graph, 'functionsXGraphs'>, nodes: Map<string, Node>, wrapper: IInstanceWrapper<any>): Promise<ResourceDescriptors>;
 /**
  * Serialize a Map<string, any> to a simple object for passing to WASM
  * Converts values to Option<bool>: Some(true)=truthy, Some(false)=false, None=undefined

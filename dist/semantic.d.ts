@@ -1,7 +1,8 @@
 import { IStringKeyedObject, IViewModel, IPseudo, IRIVM } from "./interfaces.ts";
 import { PseudoList } from "./pseudos";
 import type { PseudoValue } from "./pseudos";
-import { StaticTile, StaticNode } from "./static-types";
+import type { Tile } from "./static/handles";
+import type { Node } from "./static/wrappers";
 export declare function resetTimingStats(): void;
 export declare function getTimingStats(): {
     wasmAvgMs: number;
@@ -21,14 +22,14 @@ declare class SemanticViewModel implements IStringKeyedObject, IViewModel {
     __parentPseudo: PseudoValue<any> | undefined;
     __childValues: Map<string, any>;
     __parentWkri: IRIVM<any> | null;
-    __tile: StaticTile | null;
-    __node: StaticNode;
+    __tile: Tile | null;
+    __node: Node;
     __forJsonCache(): null;
     describeField: () => string;
     describeFieldGroup: () => string;
     /** Each child's JSON form, by alias, as Python's for_json gives. */
     forJson(): Promise<Record<string, any>>;
-    constructor(parentWkri: IRIVM<any> | null, tile: StaticTile | null, node: StaticNode);
+    constructor(parentWkri: IRIVM<any> | null, tile: Tile | null, node: Node);
     /** The group, by its node's alias, as Python's str: never its children,
      * which may not be loaded yet (lazy resources); `forJson` gives those. */
     toString(): string;
@@ -40,9 +41,9 @@ declare class SemanticViewModel implements IStringKeyedObject, IViewModel {
      */
     __emptyChildList(key: string): PseudoList | null;
     __get(key: string): Promise<any>;
-    __has(key: string): any;
+    __has(key: string): boolean;
     __getChildValue(key: string): Promise<IPseudo> | null | undefined;
-    static __create(tile: StaticTile, node: StaticNode, _value: any, parent: IRIVM<any> | null): Promise<SemanticViewModel>;
+    static __create(tile: Tile, node: Node, _value: any, parent: IRIVM<any> | null): Promise<SemanticViewModel>;
     __asTileData(): Promise<[null, any[]]>;
 }
 export { SemanticViewModel };

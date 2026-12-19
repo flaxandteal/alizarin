@@ -1,4 +1,7 @@
-import { StaticResource, StaticTile, StaticGraphMeta, StaticCollection, StaticNode, StaticNodegroup } from "./static-types";
+import { StaticCollection } from "./static-types";
+import type { GraphMeta, Node, Nodegroup } from "./static/wrappers";
+import type { StaticTile as StaticTileJson } from "./static/data";
+import type { Resource, Tile } from "./static/handles";
 import { AttrPromise } from "./utils";
 type ResourceInstanceViewModelConstructor<T extends IRIVM<T>> = new (id: string, modelWrapper: IModelWrapper<T> | null, instanceWrapperFactory: ((rivm: T) => IInstanceWrapper<T>) | null, cacheEntry: object | null) => T;
 interface IRIVM<T extends IRIVM<T>> {
@@ -36,13 +39,13 @@ interface IViewModel {
     __forJsonCache(getMeta: GetMeta): IStringKeyedObject | null;
 }
 interface IInstanceWrapper<T extends IRIVM<T>> {
-    resource: StaticResource | null | false;
+    resource?: Resource | null | false;
     model: IModelWrapper<T>;
     loadNodes(aliases: Array<string>): Promise<void>;
     fetchNodegroupTiles(nodegroupId: string | null): Promise<void>;
     ensureTilesLoaded(): Promise<void>;
     fetchNodegroups(nodegroupIds: string[]): Promise<void>;
-    assign(tile: StaticTile | null, node: StaticNode | null, key: string, value: any): void;
+    assign(tile: Tile | null, node: Node | null, key: string, value: any): void;
     pendingValue(tileId: string | null | undefined, key: string): {
         value: any;
     } | undefined;
@@ -50,7 +53,7 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
     recordEdit(op: any): number;
     hasPendingEdits(): boolean;
     commitEdits(): {
-        upserted: StaticTile[];
+        upserted: StaticTileJson[];
         removed: string[];
     };
     discardEdits(): void;
@@ -73,10 +76,10 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
 declare class INodeConfig {
 }
 interface IWKRM {
-    modelName: string;
-    modelClassName: string;
-    graphId: string;
-    meta: StaticGraphMeta;
+    readonly modelName: string;
+    readonly modelClassName: string;
+    readonly graphId: string;
+    readonly meta: GraphMeta;
 }
 /**
  * Backend interface for graph schema operations.
@@ -88,20 +91,20 @@ interface IWKRM {
  */
 interface IModelWrapperBackend {
     graph: any;
-    readonly nodes: Map<string, StaticNode> | Record<string, StaticNode> | null;
-    readonly nodesByAlias: Map<string, StaticNode> | Record<string, StaticNode> | null;
+    readonly nodes: Map<string, unknown> | Record<string, unknown> | null;
+    readonly nodesByAlias: Map<string, unknown> | Record<string, unknown> | null;
     readonly edges: Map<string, string[]> | Record<string, string[]> | null;
-    readonly nodegroups: Map<string, StaticNodegroup> | Record<string, StaticNodegroup> | null;
+    readonly nodegroups: Map<string, unknown> | Record<string, unknown> | null;
     buildNodes(): void;
     getGraphId(): string;
     /** This wrapper's own core model id (its permissions and prunes). */
     readonly modelId: string;
-    getRootNode(): StaticNode;
-    getNodeObjects(): Map<string, StaticNode> | Record<string, StaticNode>;
-    getNodeObjectsByAlias(): Map<string, StaticNode> | Record<string, StaticNode>;
-    getNodeObjectFromAlias(alias: string): StaticNode;
-    getNodeObjectFromId(id: string): StaticNode;
-    getChildNodes(nodeId: string): Map<string, StaticNode> | Record<string, StaticNode>;
+    getRootNode(): unknown;
+    getNodeObjects(): Map<string, unknown> | Record<string, unknown>;
+    getNodeObjectsByAlias(): Map<string, unknown> | Record<string, unknown>;
+    getNodeObjectFromAlias(alias: string): unknown;
+    getNodeObjectFromId(id: string): unknown;
+    getChildNodes(nodeId: string): Map<string, unknown> | Record<string, unknown>;
     getChildNodeAliases(nodeId: string): string[];
     getNodeIdFromAlias(alias: string): string;
     /** The model's tree of aliases: core's. */
@@ -109,12 +112,12 @@ interface IModelWrapperBackend {
         [key: string]: any;
     };
     getEdges(): Map<string, string[]> | Record<string, string[]>;
-    getNodegroupObjects(): Map<string, StaticNodegroup> | Record<string, StaticNodegroup>;
+    getNodegroupObjects(): Map<string, unknown> | Record<string, unknown>;
     getNodegroupIds(): string[];
     getNodegroupName(nodegroupId: string): string;
     setPermittedNodegroups(permissions: any): void;
     getPermittedNodegroups(): Record<string, PermissionValue>;
-    isNodegroupPermitted(nodegroupId: string, tile?: StaticTile | null): boolean;
+    isNodegroupPermitted(nodegroupId: string, tile?: unknown): boolean;
     setDefaultAllowAllNodegroups?(defaultAllow: boolean): void;
     pruneGraph(keepFunctions?: string[]): void;
     createPseudoNode(alias?: string | null): any;
@@ -126,11 +129,13 @@ interface IModelWrapper<T extends IRIVM<T>> {
         lazy?: boolean;
     } | undefined): Promise<Array<T>>;
     getPermittedNodegroups(): Map<string | null, PermissionValue>;
-    isNodegroupPermitted(nodegroupId: string, tile: StaticTile | null): boolean;
-    getChildNodes(nodeId: string): Map<string, StaticNode>;
-    getNodeObjectsByAlias(): Map<string, StaticNode>;
-    getNodeObjects(): Map<string, StaticNode>;
-    getNodegroupObjects(): Map<string, StaticNodegroup>;
+    isNodegroupPermitted(nodegroupId: string, tile: Tile | null): boolean;
+    getChildNodes(nodeId: string): Map<string, Node>;
+    getChildNodeAliases(nodeId: string): string[];
+    getNodeObjectsByAlias(): Map<string, Node>;
+    getNodeObjectFromAlias(alias: string): Node;
+    getNodeObjects(): Map<string, Node>;
+    getNodegroupObjects(): Map<string, Nodegroup>;
     getEdges(): Map<string, string[]>;
     wkrm: IWKRM;
     getNodegroupName(nodegroupId: string): string;
