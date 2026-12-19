@@ -474,6 +474,13 @@
         "ts": "ecosystem: Python's view of a collection in core's global RDM cache; TS's StaticCollection reads that cache itself"
       }
     },
+    "CustomDatatype": {
+      "ts": null,
+      "python": "CustomDatatype",
+      "why": {
+        "ts": "ecosystem: the type of CUSTOM_DATATYPES' extension classes; TS's map holds IViewModel classes"
+      }
+    },
     "DateViewModel": {
       "ts": "DateViewModel",
       "python": "DateViewModel",

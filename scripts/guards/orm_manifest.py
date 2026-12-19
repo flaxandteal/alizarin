@@ -120,6 +120,8 @@ REASONS = [
     ("class:CardInfo", {"ts": "ecosystem: an interface in TS (js/cardViewModels.ts), a dataclass in Python"}),
     ("class:ConditionalPermission", {"ts": "ecosystem: a type in TS (js/interfaces.ts), a TypedDict in Python"}),
     ("class:I*", {"ts": ECO_PROTOCOL}),
+    ("class:CustomDatatype", {"ts": "ecosystem: the type of CUSTOM_DATATYPES' extension classes; TS's map "
+                                    "holds IViewModel classes"}),
     ("class:CoreCollection", {"ts": "ecosystem: Python's view of a collection in core's global RDM cache; TS's "
                                     "StaticCollection reads that cache itself"}),
     ("class:EditableList", {"ts": "ecosystem: Python's editable list of a child's values (append, del, ...); "

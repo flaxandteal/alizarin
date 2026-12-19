@@ -57,11 +57,12 @@ class IRIVM(Protocol):
     """
     Interface for Resource Instance ViewModel.
 
-    Matches TypeScript IRIVM<T> interface.
+    Matches TypeScript IRIVM<T> interface. (Its parent pseudo is kept under
+    the view model's own class's mangled name: private, so not part of the
+    protocol, which no class could otherwise satisfy.)
     """
     id: str
     then: None
-    __parentPseudo: Optional[IPseudo]
 
     @property
     def _i(self) -> Optional[IInstanceWrapper]:
@@ -79,12 +80,17 @@ class IWKRM(Protocol):
     """
     Well-Known Resource Model metadata.
 
-    Matches TypeScript IWKRM interface.
+    Matches TypeScript IWKRM interface (read-only, as its members are).
+    `meta` is None for a WKRM made without the graph's metadata.
     """
-    model_name: str
-    model_class_name: str
-    graph_id: str
-    meta: StaticGraphMeta
+    @property
+    def model_name(self) -> str: ...
+    @property
+    def model_class_name(self) -> str: ...
+    @property
+    def graph_id(self) -> str: ...
+    @property
+    def meta(self) -> Optional[StaticGraphMeta]: ...
 
 
 @runtime_checkable

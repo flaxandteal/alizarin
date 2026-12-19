@@ -13,17 +13,7 @@
   },
   "skips": {},
   "typeBaselines": {
-    "mypy": {
-      "arg-type": 12,
-      "assignment": 9,
-      "attr-defined": 2,
-      "index": 2,
-      "misc": 2,
-      "override": 2,
-      "return-value": 11,
-      "union-attr": 2,
-      "var-annotated": 1
-    },
+    "mypy": {},
     "tsc": {
       "TS1064": 1,
       "TS18047": 12,

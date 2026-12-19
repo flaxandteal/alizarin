@@ -144,7 +144,8 @@ Decided 1 Dec 2026:
       `test_geo.py`).
 - [x] C-5: tsc and mypy in CI against baselines (done); with C-2 (`.pyi`
       stubs; done, generated from the build), C-3/C-4 (duplicate TS
-      interfaces; done, tsc 68 → 48), C-6 (done, mypy 48 → 43).
+      interfaces; done, tsc 68 → 48), C-6 (done, mypy 48 → 43), and mypy
+      to zero with `py.typed` (done, 43 → 0; baseline empty).
 - [ ] B-6: more real fixtures. Done: arches-her's graphs (Monument kept),
       resources made against Monument, three fixes; checked in place against
       a client's real Arches export (not in the repo): B-14 and the outer

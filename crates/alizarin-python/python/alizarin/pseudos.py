@@ -19,13 +19,16 @@ from typing import (
     Awaitable,
     Dict,
     Generic,
+    Iterable,
     List,
     Optional,
     Protocol,
+    SupportsIndex,
     Tuple,
     TypeVar,
     Union,
     TYPE_CHECKING,
+    cast,
     runtime_checkable,
 )
 
@@ -56,9 +59,14 @@ class IPseudo(Protocol):
 
     Matches TypeScript IPseudo interface from interfaces.ts.
     """
-    parent_value: Optional[IPseudo]
     tile: Any
     node: Any
+
+    @property
+    def parent_value(self) -> Optional[IPseudo]:
+        """The parent pseudo, for a nested value (read-only here, so that a
+        class may narrow it)."""
+        ...
 
     def get_value(self) -> Awaitable[Union[IViewModel, None, List[IViewModel]]]:
         """Get the wrapped value as a ViewModel."""
@@ -180,6 +188,9 @@ class PseudoValue(Generic[VM]):
             if node_json_str:
                 node_dict = json.loads(node_json_str)
                 node = from_core(StaticNode, node_dict)
+        if node is None:
+            # A RustPseudoValue is made from its node's JSON, so this is a broken value.
+            raise ValueError(f"Pseudo value for node {node_id} has no node")
 
         # Reconstruct tile from Rust JSON
         tile = None
@@ -264,7 +275,9 @@ class PseudoValue(Generic[VM]):
         """
         if self._view_model is None:
             from .view_models import get_view_model
-            self._view_model = await get_view_model(
+            # get_view_model picks the class by the node's datatype at runtime;
+            # VM is the caller's name for that class.
+            self._view_model = cast(Optional[VM], await get_view_model(
                 parentPseudo=self,
                 tile=self.tile,
                 node=self.node,
@@ -272,7 +285,7 @@ class PseudoValue(Generic[VM]):
                 parent=self._parent_wkri,
                 # An inner is semantic (its children), as TypeScript passes it.
                 isInner=self.is_inner,
-            )
+            ))
             # An outer node's children are reached through its value's `_`:
             # the inner (semantic) value, as TypeScript attaches it.
             if self._view_model is not None and self.is_outer and self.inner is not None:
@@ -408,13 +421,18 @@ class EditableList(list):
         super().append(item)
         wrapper.set_pending_value(self._parent_tile_id, self._alias, self)
 
-    def extend(self, items: Any) -> None:
+    def extend(self, items: Iterable[Any]) -> None:
         for item in items:
             self.append(item)
 
-    def __iadd__(self, items: Any) -> "EditableList":
+    def __iadd__(self, items: Iterable[Any]) -> "EditableList":
         self.extend(items)
         return self
+
+    def __add__(self, other: List[Any]) -> List[Any]:
+        # A plain list, recording nothing, as list's own `+`; stated so `+=`
+        # (which records) and `+` agree for the type checker.
+        return list(self) + other
 
     def __delitem__(self, index: Any) -> None:
         wrapper = self._require_wrapper()
@@ -432,7 +450,7 @@ class EditableList(list):
             super().__delitem__(i)
         wrapper.set_pending_value(self._parent_tile_id, self._alias, self)
 
-    def pop(self, index: int = -1) -> Any:
+    def pop(self, index: SupportsIndex = -1) -> Any:
         item = self[index]
         del self[index]
         return item
@@ -440,7 +458,7 @@ class EditableList(list):
     def remove(self, value: Any) -> None:
         del self[self.index(value)]
 
-    def insert(self, index: int, item: Any) -> None:
+    def insert(self, index: SupportsIndex, item: Any) -> None:
         raise ValueError("Add items with append: tile order follows sortorder")
 
     def __setitem__(self, index: Any, value: Any) -> None:

@@ -8,7 +8,7 @@ Usage:
 import json
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Dict, Optional
 
 import click
 
@@ -334,7 +334,7 @@ def info(graph: Path):
     click.echo(f"Nodes: {len(nodes)}")
 
     # Count datatypes
-    datatypes = {}
+    datatypes: Dict[str, int] = {}
     for node in nodes:
         dt = node.get('datatype', 'none')
         datatypes[dt] = datatypes.get(dt, 0) + 1

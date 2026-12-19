@@ -1109,7 +1109,7 @@ class StaticResource:
         return self.tiles or []
 
     def to_dict(self) -> Dict[str, Any]:
-        result = {
+        result: Dict[str, Any] = {
             "resourceinstance": self.resourceinstance.to_dict(),
             "metadata": self.metadata,
         }

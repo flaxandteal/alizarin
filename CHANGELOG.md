@@ -13,12 +13,30 @@ entries is tracked in `PARITY-RESEARCH.md`.
   it holds NAPI's instance wrapper on NAPI. `IInstanceWrapper` declares it
   and `getDescriptors`. Use `$.handle`.
 - Python: the native module `alizarin.alizarin` has a type stub listing its
-  classes, methods and parameters (types are `Any`). It is in the wheel, but
-  the package has no `py.typed` marker yet, so consumers' type checkers don't
-  read it. `alizarin.pseudos.HAS_RUST_PSEUDOS` is gone: the package has never
-  loaded without the native module.
+  classes, methods and parameters (types are `Any`).
+  `alizarin.pseudos.HAS_RUST_PSEUDOS` is gone: the package has never loaded
+  without the native module.
+- Python: the package is typed (it has a `py.typed` marker), so consumers'
+  type checkers read its annotations and the native module's stub; mypy
+  reports no errors over it, and CI keeps it so. Annotations corrected on
+  the way: a view model's `_create` and `get_view_model` take
+  `tile: Optional[StaticTile]`; `IWKRM`'s members are read-only properties,
+  with `meta` optional, so `WKRM` satisfies it; `IPseudo.parent_value` is
+  read-only; `IRIVM` and `IViewModel` no longer list the parent pseudo, a
+  name-mangled private member that no class could match;
+  `ResourceInstanceWrapper.semantic_child` returns
+  `PseudoValue | PseudoList | None`; `CUSTOM_DATATYPES` holds a datatype's
+  name or a `CustomDatatype` (an extension's class with a static `_create`).
 
 ### Fixed
+- Python: `get_view_model` returns a view model, not a coroutine, when it is
+  given an awaitable value (each `_create` handed back its re-call on the
+  resolved value un-awaited).
+- Python: a value without a tile no longer raises `AttributeError` reading
+  its tile id from the value cache or in each datatype's `_create`
+  (`tile.data` was read outside the `if tile:` guard).
+- Python: the value-cache entries (`ConceptValueCacheEntry` and the rest)
+  default `meta` and `_` to a fresh dict and list rather than None.
 - `utils.buildResourceDescriptors` no longer throws when a descriptor's
   semantic node has no value (its tile absent or not permitted): it reads
   each placeholder's node alone, as it already did for unfilled ones.

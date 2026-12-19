@@ -26,7 +26,7 @@ from typing import (
     runtime_checkable,
 )
 from datetime import datetime, timezone
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import functools
 import inspect
 import json
@@ -70,9 +70,10 @@ class ConceptValueCacheEntry:
     id: str = ''
     value: str = ''
     conceptId: Optional[str] = None
-    meta: Dict[str, Any] = None
+    meta: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
+        # A cached entry's JSON may hold null.
         if self.meta is None:
             self.meta = {}
 
@@ -85,10 +86,11 @@ class ConceptListCacheEntry:
     Matches TypeScript ConceptListCacheEntry.
     """
     datatype: str = 'concept-list'
-    _: List[ConceptValueCacheEntry] = None
-    meta: Dict[str, Any] = None
+    _: List[ConceptValueCacheEntry] = field(default_factory=list)
+    meta: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
+        # A cached entry's JSON may hold null.
         if self._ is None:
             self._ = []
         if self.meta is None:
@@ -113,9 +115,10 @@ class ResourceInstanceCacheEntry:
     graphId: str = ''
     title: Optional[str] = None
     descriptors: Optional[Dict[str, Optional[str]]] = None
-    meta: Dict[str, Any] = None
+    meta: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
+        # A cached entry's JSON may hold null.
         if self.meta is None:
             self.meta = {}
         # Prefer title from meta if available
@@ -131,10 +134,11 @@ class ResourceInstanceListCacheEntry:
     Matches TypeScript ResourceInstanceListCacheEntry.
     """
     datatype: str = 'resource-instance-list'
-    _: List[ResourceInstanceCacheEntry] = None
-    meta: Dict[str, Any] = None
+    _: List[ResourceInstanceCacheEntry] = field(default_factory=list)
+    meta: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
+        # A cached entry's JSON may hold null.
         if self._ is None:
             self._ = []
         if self.meta is None:
@@ -240,10 +244,11 @@ class IViewModel(Protocol):
     """
     Base protocol for all view models.
 
-    Matches TypeScript IViewModel interface from interfaces.ts.
+    Matches TypeScript IViewModel interface from interfaces.ts. (Each view
+    model also keeps its parent pseudo, under its own class's mangled name,
+    which _set_parent_pseudo sets: private, so not part of the protocol.)
     """
 
-    __parentPseudo: Optional[IPseudo]
     _: Optional[Union[IViewModel, Awaitable[IViewModel]]]
 
     async def for_json(self) -> Any:
@@ -280,7 +285,8 @@ def _as_tile_data_function(view_model_type: type) -> Optional[Callable[[Any], An
 
 def as_tile_data_method(view_model: Any) -> Optional[Callable[[], Any]]:
     """`view_model`'s __asTileData, bound, or None."""
-    function = _as_tile_data_function(type(view_model))
+    # A class is hashable; mypy doesn't count `type[Any]` as Hashable for lru_cache.
+    function = _as_tile_data_function(cast(type, type(view_model)))
     return function.__get__(view_model) if function is not None else None
 
 
@@ -332,11 +338,11 @@ class ConceptListViewModel(list):
                 entries.append(entry)
 
         meta = await getMeta(self) if getMeta else None
-        return ConceptListCacheEntry(_=entries, meta=meta)
+        return ConceptListCacheEntry(_=entries, meta=meta or {})
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
         cacheEntry: Optional[ConceptListCacheEntry] = None
@@ -405,7 +411,7 @@ class ResourceInstanceListViewModel(list):
                 entries.append(entry)
 
         meta = await getMeta(self) if getMeta else None
-        return ResourceInstanceListCacheEntry(_=entries, meta=meta)
+        return ResourceInstanceListCacheEntry(_=entries, meta=meta or {})
 
     @staticmethod
     async def _create(
@@ -549,7 +555,7 @@ class ConceptValueViewModel(str):
             id=value.id,
             value=value.value,
             conceptId=getattr(value, '_concept_id', None),
-            meta=meta
+            meta=meta or {}
         )
 
     def getValue(self) -> Union['StaticValue', Awaitable['StaticValue']]:
@@ -604,7 +610,7 @@ class ConceptValueViewModel(str):
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
         cacheEntry: Optional[ConceptValueCacheEntry]
@@ -974,7 +980,7 @@ class ResourceInstanceViewModel:
             type=wrapper.wkrm.model_class_name,
             graphId=wrapper.wkrm.graph_id,
             title=None,
-            meta=meta
+            meta=meta or {}
         )
         return self.__cacheEntry
 
@@ -987,34 +993,32 @@ class ResourceInstanceViewModel:
         from .static_types import StaticResourceReference
 
         if not cascade and self.__cacheEntry:
-            jsonData = {
-                'type': self.__cacheEntry.type,
-                'graphId': self.__cacheEntry.graphId,
-                'id': self.__cacheEntry.id,
-                'title': self.__cacheEntry.title,
-                'meta': self.__cacheEntry.meta,
-                'root': None
-            }
+            basic = StaticResourceReference(
+                type=self.__cacheEntry.type,
+                graphId=self.__cacheEntry.graphId,
+                id=self.__cacheEntry.id,
+                title=self.__cacheEntry.title,
+                meta=self.__cacheEntry.meta,
+                root=None,
+            )
         elif self.__:
-            jsonData = {
-                'type': self.__.wkrm.model_class_name,
-                'graphId': self.__.wkrm.graph_id,
-                'id': self.id,
-                'title': None,
-                'meta': None,
-                'root': None
-            }
+            basic = StaticResourceReference(
+                type=self.__.wkrm.model_class_name,
+                graphId=self.__.wkrm.graph_id,
+                id=self.id,
+                title=None,
+                meta=None,
+                root=None,
+            )
         else:
-            jsonData = {
-                'type': "(unknown)",
-                'graphId': "",
-                'id': self.id,
-                'title': None,
-                'meta': None,
-                'root': None
-            }
-
-        basic = StaticResourceReference(**jsonData)
+            basic = StaticResourceReference(
+                type="(unknown)",
+                graphId="",
+                id=self.id,
+                title=None,
+                meta=None,
+                root=None,
+            )
 
         if cascade:
             if not self._i:
@@ -1171,7 +1175,7 @@ class DateViewModel(datetime):
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['DateViewModel']:
@@ -1183,10 +1187,7 @@ class DateViewModel(datetime):
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return DateViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await DateViewModel._create(tile, node, await value)
 
         if tile:
             if nodeid not in tile.data:
@@ -1194,7 +1195,7 @@ class DateViewModel(datetime):
             if value is not None:
                 tile.data[nodeid] = value
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
 
         # Handle rendering issues (workaround for objects with 'en' key)
         if isinstance(val, dict) and 'en' in val:
@@ -1266,7 +1267,7 @@ class GeoJSONViewModel:
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['GeoJSONViewModel']:
@@ -1278,10 +1279,7 @@ class GeoJSONViewModel:
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return GeoJSONViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await GeoJSONViewModel._create(tile, node, await value)
 
         if tile:
             if nodeid not in tile.data:
@@ -1289,7 +1287,7 @@ class GeoJSONViewModel:
             if value is not None:
                 tile.data[nodeid] = value
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1332,7 +1330,7 @@ class EDTFViewModel(str):
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['EDTFViewModel']:
@@ -1344,16 +1342,13 @@ class EDTFViewModel(str):
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return EDTFViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await EDTFViewModel._create(tile, node, await value)
 
         if tile:
             if value is not None:
                 tile.data[nodeid] = value
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1393,7 +1388,7 @@ class NonLocalizedStringViewModel(str):
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['NonLocalizedStringViewModel']:
@@ -1405,16 +1400,13 @@ class NonLocalizedStringViewModel(str):
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return NonLocalizedStringViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await NonLocalizedStringViewModel._create(tile, node, await value)
 
         if tile:
             if value is not None:
                 tile.data[nodeid] = value
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1458,7 +1450,7 @@ class NumberViewModel(float):
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['NumberViewModel']:
@@ -1470,16 +1462,13 @@ class NumberViewModel(float):
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return NumberViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await NumberViewModel._create(tile, node, await value)
 
         if tile:
             if value is not None:
                 tile.data[nodeid] = value
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1537,7 +1526,7 @@ class BooleanViewModel:
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['BooleanViewModel']:
@@ -1551,16 +1540,13 @@ class BooleanViewModel:
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return BooleanViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await BooleanViewModel._create(tile, node, await value)
 
         if tile:
             if value is not None:
                 tile.data[nodeid] = value
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1625,13 +1611,13 @@ class UrlViewModel(str):
         """Get the URL"""
         return self._value.url
 
-    def __asTileData(self) -> Dict[str, str]:
+    async def __asTileData(self) -> Dict[str, str]:
         """Convert to tile data"""
-        return self.for_json()
+        return await self.for_json()
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['UrlViewModel']:
@@ -1643,10 +1629,7 @@ class UrlViewModel(str):
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return UrlViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await UrlViewModel._create(tile, node, await value)
 
         if tile:
             if nodeid not in tile.data:
@@ -1664,7 +1647,7 @@ class UrlViewModel(str):
                     'url_label': value.url_label if isinstance(value, Url) else value.get('url_label'),
                 }
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1687,6 +1670,11 @@ class StringTranslatedLanguage:
     value: str = ""
 
 
+# One language's value: a plain string, a StringTranslatedLanguage, or core's
+# tile data ({"value": ..., "direction": ...}).
+StringLanguageValue = Union[str, StringTranslatedLanguage, Dict[str, Any]]
+
+
 class StringViewModel(str):
     """
     ViewModel for translatable string values.
@@ -1694,7 +1682,9 @@ class StringViewModel(str):
     Matches TypeScript StringViewModel extends String.
     """
 
-    def __new__(cls, value: Dict[str, Union[str, StringTranslatedLanguage]], language: Optional[str] = None):
+    _language: Optional[str]
+
+    def __new__(cls, value: Dict[str, StringLanguageValue], language: Optional[str] = None):
         # The current language (what a plain string is assigned in), falling
         # back to the default where the value has none: as TypeScript's
         # StringViewModel.
@@ -1723,8 +1713,8 @@ class StringViewModel(str):
         # copy and pickle rebuild through __new__, which takes the value, not the string.
         return (self._value, self._language)
 
-    def __init__(self, value: Dict[str, Union[str, StringTranslatedLanguage]], language: Optional[str] = None):
-        self._value: Dict[str, Union[str, StringTranslatedLanguage]] = value
+    def __init__(self, value: Dict[str, StringLanguageValue], language: Optional[str] = None):
+        self._value: Dict[str, StringLanguageValue] = value
         self._: Optional[Union[IViewModel, Awaitable[IViewModel]]] = None
         self.__parentPseudo: Optional['PseudoValue'] = None
 
@@ -1745,18 +1735,20 @@ class StringViewModel(str):
         """Get value in specific language"""
         elt = self._value.get(language)
         if elt:
-            if isinstance(elt, dict) or hasattr(elt, 'value'):
-                return elt.value if hasattr(elt, 'value') else elt['value']
+            if isinstance(elt, StringTranslatedLanguage):
+                return elt.value
+            if isinstance(elt, dict):
+                return elt['value']
             return elt
         return None
 
-    def __asTileData(self) -> Dict[str, Union[str, StringTranslatedLanguage]]:
+    def __asTileData(self) -> Dict[str, StringLanguageValue]:
         """Convert to tile data"""
         return self._value
 
     @staticmethod
     async def _create(
-        tile: 'StaticTile',
+        tile: Optional['StaticTile'],
         node: 'StaticNode',
         value: Any,
     ) -> Optional['StringViewModel']:
@@ -1768,10 +1760,7 @@ class StringViewModel(str):
         nodeid = node.nodeid
 
         if hasattr(value, '__await__'):
-            async def handle_promise():
-                resolved = await value
-                return StringViewModel._create(tile, node, resolved)
-            return handle_promise()
+            return await StringViewModel._create(tile, node, await value)
 
         if tile:
             if nodeid not in tile.data:
@@ -1790,7 +1779,7 @@ class StringViewModel(str):
                     # Non-dict value, use default language
                     tile.data[nodeid] = {DEFAULT_LANGUAGE: value}
 
-        val = tile.data.get(nodeid)
+        val = tile.data.get(nodeid) if tile else None
         if not tile or val is None:
             return None
 
@@ -1833,6 +1822,8 @@ class NodeViewModel:
 
         domainId = self.__parentPseudo.nodeid
         rangeId = childNode["nodeid"]
+        if self.__parentWkrm is None:
+            raise ValueError("This node view model has no model to read its edges from")
         edges = [
             edge for edge in self.__parentWkrm.graph.edges
             if edge.domainnode_id == domainId and edge.rangenode_id == rangeId
@@ -1845,6 +1836,8 @@ class NodeViewModel:
 
     async def __get(self, key: str) -> 'NodeViewModel':
         """Get child node by alias"""
+        if self.__parentWkrm is None:
+            raise ValueError("This node view model has no model to read its children from")
         pseudo = self.__parentWkrm.create_pseudo_node_child(key, self.__parentPseudo)
         return await NodeViewModel._create(pseudo, self.__parentWkrm)
 
@@ -1903,7 +1896,15 @@ view_context = viewContext  # snake_case alias
 # Custom Datatypes Registry
 # ============================================================================
 
-CUSTOM_DATATYPES: Dict[str, Union[str, type]] = {}
+class CustomDatatype(Protocol):
+    """An extension's view-model class for a datatype (clm's, filelist's):
+    get_view_model calls its static `_create(tile, node, value, cache_entry)`."""
+
+    def _create(self, tile: Any, node: Any, value: Any, cache_entry: Any, /) -> Awaitable[Any]: ...
+
+
+# A datatype -> another datatype's name, or an extension's view-model class.
+CUSTOM_DATATYPES: Dict[str, Union[str, CustomDatatype]] = {}
 
 
 # ============================================================================
@@ -1912,7 +1913,7 @@ CUSTOM_DATATYPES: Dict[str, Union[str, type]] = {}
 
 async def get_view_model(
     parentPseudo: 'PseudoValue',
-    tile: 'StaticTile',
+    tile: Optional['StaticTile'],
     node: 'StaticNode',
     data: Any,
     parent: Optional[Any] = None,
@@ -1930,7 +1931,7 @@ async def get_view_model(
         cacheEntries = await parent_wkri._i.get_value_cache(False, None)
 
     cacheEntry: Optional[Any] = None
-    if cacheEntries and tile.tileid:
+    if cacheEntries and tile is not None and tile.tileid:
         cacheEntry = cacheEntries.get(tile.tileid, {}).get(node.nodeid)
 
     datatype = "semantic" if isInner else CUSTOM_DATATYPES.get(node.datatype, node.datatype)
@@ -1982,28 +1983,25 @@ async def get_view_model(
                 conceptCacheEntry = cacheEntry
             vm = await ConceptListViewModel._create(tile, node, data, conceptCacheEntry)
         elif datatype == "date":
-            vm = DateViewModel._create(tile, node, data)
+            vm = await DateViewModel._create(tile, node, data)
         elif datatype == "geojson-feature-collection":
-            vm = GeoJSONViewModel._create(tile, node, data)
+            vm = await GeoJSONViewModel._create(tile, node, data)
         elif datatype == "boolean":
-            vm = BooleanViewModel._create(tile, node, data)
+            vm = await BooleanViewModel._create(tile, node, data)
         elif datatype == "string":
-            vm = StringViewModel._create(tile, node, data)
+            vm = await StringViewModel._create(tile, node, data)
         elif datatype == "number":
-            vm = NumberViewModel._create(tile, node, data)
+            vm = await NumberViewModel._create(tile, node, data)
         elif datatype == "edtf":
-            vm = EDTFViewModel._create(tile, node, data)
+            vm = await EDTFViewModel._create(tile, node, data)
         elif datatype == "url":
-            vm = UrlViewModel._create(tile, node, data)
+            vm = await UrlViewModel._create(tile, node, data)
         elif datatype == "non-localized-string":
-            vm = NonLocalizedStringViewModel._create(tile, node, data)
+            vm = await NonLocalizedStringViewModel._create(tile, node, data)
         else:
-            print(f"Warning: Missing type for tile {tile.tileid} on node {node.alias} with type {node.datatype}")
-            vm = NonLocalizedStringViewModel._create(tile, node, data)
-
-    # Handle promises from _create
-    if hasattr(vm, '__await__'):
-        vm = await vm
+            tile_id = tile.tileid if tile is not None else None
+            print(f"Warning: Missing type for tile {tile_id} on node {node.alias} with type {node.datatype}")
+            vm = await NonLocalizedStringViewModel._create(tile, node, data)
 
     if vm is None:
         return None

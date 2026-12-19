@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from .static_types import StaticTile, StaticNode, StaticResource
     from .model_wrapper import ResourceModelWrapper
     from .graph_manager import IRIVM
-    from .pseudos import IPseudo
 
 from .pseudos import PseudoValue, PseudoList, wrap_rust_pseudo
 
@@ -224,7 +223,7 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         tile: Optional[StaticTile],
         node: StaticNode,
         key: str,
-    ) -> Optional[IPseudo]:
+    ) -> Optional[Union[PseudoValue[Any], PseudoList[Any]]]:
         """
         The child `key` of semantic `node` within `tile` (None at the root):
         core's lookup, as TypeScript's SemanticViewModel makes it. In lazy
@@ -280,7 +279,10 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         if tile is not None and tile.nodegroup_id == child.nodegroup_id:
             op = {"op": "set", "tile": tile_id, "alias": key, "value": value}
         else:
-            nodegroup = self.model.get_nodegroup_objects().get(child.nodegroup_id)
+            nodegroup = (
+                self.model.get_nodegroup_objects().get(child.nodegroup_id)
+                if child.nodegroup_id else None
+            )
             if nodegroup is not None and nodegroup.cardinality == "n":
                 raise ValueError(
                     f"{key} is multi-valued: append to its list, or set values on one of its items"
