@@ -28,7 +28,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `PseudoValue | PseudoList | None`; `CUSTOM_DATATYPES` holds a datatype's
   name or a `CustomDatatype` (an extension's class with a static `_create`).
 
+- Python: the native module and the four Python extensions are built on
+  pyo3 0.29 (from 0.21) and pythonize 0.29, clearing pyo3's security
+  advisories (an out-of-bounds read in `PyList`/`PyTuple` iterators, fixed
+  in 0.29). Nothing a Python caller sees changes (the stub and binding
+  manifest are unchanged); the modules still declare that they need the GIL
+  (`gil_used = true`).
+
 ### Fixed
+- Python extensions: clm's reference-handler capsule and filelist's handler
+  capsule named themselves with a `CString` freed on return, which the
+  capsule kept (CPython doesn't copy the name) and alizarin read when
+  registering: a use-after-free. Their names are `'static` now, as geo's
+  and pg's were. A capsule alizarin can't read is an error, not a null.
 - Python: `get_view_model` returns a view model, not a coroutine, when it is
   given an awaitable value (each `_create` handed back its re-call on the
   resolved value un-awaited).

@@ -73,13 +73,14 @@ pub fn has_global_rdm_cache() -> bool {
 
 /// A value as `{id, value, conceptId, language}`, as `RustRdmCache.lookup_value`.
 /// A value as core's `RdmValueInfo`, as WASM's and NAPI's lookups give it.
-fn value_dict(py: Python, value: &alizarin_core::rdm_cache::RdmValue) -> PyResult<PyObject> {
+fn value_dict(py: Python, value: &alizarin_core::rdm_cache::RdmValue) -> PyResult<Py<PyAny>> {
     to_py(py, &alizarin_core::RdmValueInfo::from(value))
 }
 
 /// Core's serialisation of `value`, as a Python object.
-fn to_py<T: serde::Serialize + ?Sized>(py: Python, value: &T) -> PyResult<PyObject> {
+fn to_py<T: serde::Serialize + ?Sized>(py: Python, value: &T) -> PyResult<Py<PyAny>> {
     pythonize::pythonize(py, value)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -119,7 +120,7 @@ pub fn global_rdm_lookup_value(
     py: Python,
     collection_id: &str,
     value_id: &str,
-) -> PyResult<Option<PyObject>> {
+) -> PyResult<Option<Py<PyAny>>> {
     alizarin_core::global_rdm_lookup_value(collection_id, value_id)
         .map(|info| to_py(py, &info))
         .transpose()
@@ -140,7 +141,7 @@ pub fn global_rdm_concept_pref_label(
     collection_id: &str,
     concept_id: &str,
     language: &str,
-) -> PyResult<Option<PyObject>> {
+) -> PyResult<Option<Py<PyAny>>> {
     alizarin_core::global_rdm_concept_pref_label(collection_id, concept_id, language)
         .map(|info| to_py(py, &info))
         .transpose()
@@ -148,10 +149,10 @@ pub fn global_rdm_concept_pref_label(
 
 /// A collection argument: a `RustRdmCollection`, or a dict as core serialises
 /// one, `{id, name, concepts}` (what WASM's and NAPI's take).
-fn collection_arg(py: Python, collection: PyObject) -> PyResult<CoreRdmCollection> {
+fn collection_arg(py: Python, collection: Py<PyAny>) -> PyResult<CoreRdmCollection> {
     match collection.extract::<RdmCollection>(py) {
         Ok(collection) => Ok(collection.into_inner()),
-        Err(_) => pythonize::depythonize_bound(collection.bind(py).clone()).map_err(|e| {
+        Err(_) => pythonize::depythonize(collection.bind(py)).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
                 "collection must be a RustRdmCollection or a {{id, name, concepts}} dict: {e}"
             ))
@@ -166,7 +167,7 @@ fn collection_arg(py: Python, collection: PyObject) -> PyResult<CoreRdmCollectio
 /// creates one first.
 #[pyfunction]
 #[pyo3(name = "add_collection_to_global_rdm_cache")]
-pub fn add_collection_to_global_cache(py: Python, collection: PyObject) -> PyResult<()> {
+pub fn add_collection_to_global_cache(py: Python, collection: Py<PyAny>) -> PyResult<()> {
     alizarin_core::add_collection_to_global_rdm_cache(collection_arg(py, collection)?);
     Ok(())
 }
@@ -280,7 +281,7 @@ pub fn add_from_skos_json_to_global_cache(json_content: &str) -> PyResult<Vec<St
 pub fn update_collection_in_global_cache(
     py: Python,
     collection_id: String,
-    labels: Vec<PyObject>,
+    labels: Vec<Py<PyAny>>,
 ) -> PyResult<usize> {
     alizarin_core::update_collection_in_global_rdm_cache(&collection_id, &rdm_labels(py, &labels)?)
         .map_err(value_error)
@@ -422,22 +423,22 @@ fn get_required_namespace() -> PyResult<Uuid> {
 }
 
 /// A label (a string or `{language: label}` dict) as core's `RdmLabel`.
-fn rdm_label(py: Python, label: &PyObject) -> PyResult<RdmLabel> {
-    pythonize::depythonize_bound(label.bind(py).clone()).map_err(|_| {
+fn rdm_label(py: Python, label: &Py<PyAny>) -> PyResult<RdmLabel> {
+    pythonize::depythonize(label.bind(py)).map_err(|_| {
         PyErr::new::<pyo3::exceptions::PyTypeError, _>(
             "label must be a string or dict of {language: label}",
         )
     })
 }
 
-fn rdm_labels(py: Python, labels: &[PyObject]) -> PyResult<Vec<RdmLabel>> {
+fn rdm_labels(py: Python, labels: &[Py<PyAny>]) -> PyResult<Vec<RdmLabel>> {
     labels.iter().map(|label| rdm_label(py, label)).collect()
 }
 
 /// A nested `{label: None | {child: ...}}` dict as core's `NestedLabels`, in
 /// the dict's order.
 fn nested_labels(structure: &Bound<'_, PyDict>) -> PyResult<NestedLabels> {
-    pythonize::depythonize_bound(structure.clone().into_any())
+    pythonize::depythonize(structure.as_any())
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyTypeError, _>(e.to_string()))
 }
 
@@ -461,7 +462,7 @@ fn generate_collection_id(name: &str) -> PyResult<String> {
 ///
 /// Wraps core::RdmConcept with Python bindings.
 #[derive(Clone, Debug)]
-#[pyclass(name = "RustRdmConcept")]
+#[pyclass(name = "RustRdmConcept", from_py_object)]
 pub struct RdmConcept {
     inner: CoreRdmConcept,
 }
@@ -514,14 +515,14 @@ impl RdmConcept {
     ///     concept = RustRdmConcept.from_label("uuid-1", "Category A")
     ///     concept = RustRdmConcept.from_label("uuid-1", {"en": "Category A", "de": "Kategorie A"})
     #[staticmethod]
-    fn from_label(py: Python, id: String, label: PyObject) -> PyResult<Self> {
+    fn from_label(py: Python, id: String, label: Py<PyAny>) -> PyResult<Self> {
         let pref_label: BTreeMap<String, CoreRdmValue> = if let Ok(s) = label.extract::<String>(py)
         {
             let lang = get_current_language();
             let mut map = BTreeMap::new();
             map.insert(lang, CoreRdmValue::new("__pending__".to_string(), s));
             map
-        } else if let Ok(dict) = label.bind(py).downcast::<PyDict>() {
+        } else if let Ok(dict) = label.bind(py).cast::<PyDict>() {
             let mut map = BTreeMap::new();
             for (key, value) in dict.iter() {
                 let lang: String = key.extract()?;
@@ -613,12 +614,12 @@ impl RdmConcept {
     }
 
     /// Convert to Python dict
-    fn to_dict(&self, py: Python) -> PyResult<PyObject> {
+    fn to_dict(&self, py: Python) -> PyResult<Py<PyAny>> {
         let json_str = serde_json::to_string(&self.inner)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
-        let json_module = py.import_bound("json")?;
+        let json_module = py.import("json")?;
         let py_dict = json_module.call_method1("loads", (json_str,))?;
-        Ok(py_dict.to_object(py))
+        Ok(py_dict.unbind())
     }
 }
 
@@ -635,7 +636,7 @@ impl RdmConcept {
 /// - "ConceptScheme" (default): Uses skos:inScheme for membership
 /// - "Collection": Uses skos:member for membership (Arches-compatible), lists all concepts including children
 #[derive(Clone, Debug, Default)]
-#[pyclass(name = "RustRdmCollection")]
+#[pyclass(name = "RustRdmCollection", from_py_object)]
 pub struct RdmCollection {
     inner: CoreRdmCollection,
     /// Node type: "ConceptScheme" or "Collection"
@@ -729,7 +730,7 @@ impl RdmCollection {
     fn from_labels(
         py: Python,
         name: String,
-        labels: Vec<PyObject>,
+        labels: Vec<Py<PyAny>>,
         id: Option<String>,
         node_type: Option<String>,
     ) -> PyResult<Self> {
@@ -864,7 +865,7 @@ impl RdmCollection {
     fn add_from_label(
         &mut self,
         py: Python,
-        label: PyObject,
+        label: Py<PyAny>,
         id: Option<String>,
     ) -> PyResult<String> {
         self.inner
@@ -897,7 +898,7 @@ impl RdmCollection {
         &mut self,
         py: Python,
         parent_id: String,
-        label: PyObject,
+        label: Py<PyAny>,
         id: Option<String>,
     ) -> PyResult<String> {
         self.inner
@@ -920,7 +921,7 @@ impl RdmCollection {
     ///     added = collection.update_from_labels(["Green", "Blue"])
     ///     # added == 1 (Green skipped, Blue added)
     #[pyo3(signature = (labels,))]
-    fn update_from_labels(&mut self, py: Python, labels: Vec<PyObject>) -> PyResult<usize> {
+    fn update_from_labels(&mut self, py: Python, labels: Vec<Py<PyAny>>) -> PyResult<usize> {
         self.inner
             .update_from_labels(&rdm_labels(py, &labels)?)
             .map_err(value_error)
@@ -972,10 +973,10 @@ impl RdmCollection {
     ///
     /// This is the primary lookup method used by ViewModels.
     /// Returns a dict with {id, value, conceptId, language} or None if not found.
-    fn get_value_by_id(&self, py: Python, value_id: &str) -> PyResult<Option<PyObject>> {
+    fn get_value_by_id(&self, py: Python, value_id: &str) -> PyResult<Option<Py<PyAny>>> {
         match self.inner.get_value_by_id(value_id) {
             Some(value) => {
-                let dict = pyo3::types::PyDict::new_bound(py);
+                let dict = pyo3::types::PyDict::new(py);
                 dict.set_item("id", &value.id)?;
                 dict.set_item("value", &value.value)?;
                 dict.set_item("conceptId", &value.concept_id)?;
@@ -1031,6 +1032,7 @@ impl RdmCollection {
     }
 
     /// Search concepts by label (case-insensitive prefix match)
+    #[pyo3(signature = (query, language=None))]
     fn search(&self, query: &str, language: Option<&str>) -> Vec<RdmConcept> {
         self.inner
             .search(query, language)
@@ -1094,7 +1096,7 @@ impl RdmCollection {
 
     /// The collection as core serialises it, `{id, name, concepts}`: what
     /// WASM's and NAPI's `getCollection` give (as `RustRdmConcept.to_dict`).
-    fn to_dict(&self, py: Python) -> PyResult<PyObject> {
+    fn to_dict(&self, py: Python) -> PyResult<Py<PyAny>> {
         to_py(py, &self.inner)
     }
 
@@ -1160,13 +1162,13 @@ use alizarin_core::rdm_to_skos_collection;
 ///
 ///     cache = RustRdmCache(loader=my_loader)
 ///     await cache.ensure_collection("collection-id")  # Loads if not cached
-#[derive(Clone, Default)]
+#[derive(Default)]
 #[pyclass(name = "RustRdmCache")]
 pub struct RdmCache {
     inner: CoreRdmCache,
     /// Optional async loader for lazy loading (stored as Python object)
     #[pyo3(get, set)]
-    loader: Option<PyObject>,
+    loader: Option<Py<PyAny>>,
 }
 
 impl RdmCache {
@@ -1185,7 +1187,7 @@ impl RdmCache {
 impl RdmCache {
     #[new]
     #[pyo3(signature = (loader=None))]
-    fn new(loader: Option<PyObject>) -> Self {
+    fn new(loader: Option<Py<PyAny>>) -> Self {
         Self {
             inner: CoreRdmCache::new(),
             loader,
@@ -1203,7 +1205,7 @@ impl RdmCache {
     ///
     /// Returns None if already cached or no loader set.
     /// Returns the loader coroutine if loading is needed.
-    fn fetch_if_missing(&self, py: Python, collection_id: &str) -> PyResult<Option<PyObject>> {
+    fn fetch_if_missing(&self, py: Python, collection_id: &str) -> PyResult<Option<Py<PyAny>>> {
         // Already cached?
         if self.inner.has_collection(collection_id) {
             return Ok(None);
@@ -1239,7 +1241,7 @@ impl RdmCache {
     /// or a dict as core serialises one, `{id, name, concepts}` (what
     /// `RustRdmCollection.to_dict` gives, and WASM's and NAPI's `addCollection`
     /// take).
-    fn add_collection(&mut self, py: Python, collection: PyObject) -> PyResult<()> {
+    fn add_collection(&mut self, py: Python, collection: Py<PyAny>) -> PyResult<()> {
         self.inner.add_collection(collection_arg(py, collection)?);
         Ok(())
     }
@@ -1263,7 +1265,7 @@ impl RdmCache {
         &mut self,
         py: Python,
         collection_id: String,
-        labels: Vec<PyObject>,
+        labels: Vec<Py<PyAny>>,
     ) -> PyResult<usize> {
         self.inner
             .update_collection(&collection_id, &rdm_labels(py, &labels)?)
@@ -1317,7 +1319,7 @@ impl RdmCache {
         random_ids: bool,
         scopes: Option<String>,
         tile_namespace: Option<String>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         crate::tree_to_tiles_against(
             py,
             Some(&self.inner),
@@ -1359,7 +1361,7 @@ impl RdmCache {
         scopes: Option<String>,
         skip_extensions: bool,
         tile_namespace: Option<String>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         crate::batch_trees_to_tiles_against(
             py,
             Some(&self.inner),
@@ -1386,14 +1388,16 @@ impl RdmCache {
         py: Python,
         resources_json: &str,
         graph_id: &str,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let validation = alizarin_core::validate_concept_values_from_json(
             resources_json,
             graph_id,
             Some(&self.inner),
         )
         .map_err(value_error)?;
-        pythonize::pythonize(py, &validation).map_err(|e| value_error(e.to_string()))
+        pythonize::pythonize(py, &validation)
+            .map(Bound::unbind)
+            .map_err(|e| value_error(e.to_string()))
     }
 
     /// Add the SKOS collection in `json_str` (one, or an array), as NAPI's
@@ -1477,7 +1481,7 @@ impl RdmCache {
         py: Python,
         collection_id: &str,
         value_id: &str,
-    ) -> PyResult<Option<PyObject>> {
+    ) -> PyResult<Option<Py<PyAny>>> {
         // Core's RdmValueInfo, as WASM's and NAPI's lookupValue.
         self.inner
             .lookup_value(collection_id, value_id)
@@ -1561,6 +1565,7 @@ impl RdmCache {
     }
 
     /// Search across all collections (for autocomplete)
+    #[pyo3(signature = (query, language=None))]
     fn search_all(&self, query: &str, language: Option<&str>) -> Vec<(String, RdmConcept)> {
         self.inner
             .search_all(query, language)

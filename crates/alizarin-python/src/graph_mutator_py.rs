@@ -26,7 +26,7 @@ fn runtime_error(e: String) -> PyErr {
 struct PyExtensionHandler {
     #[allow(dead_code)]
     name: String,
-    apply_fn: PyObject,
+    apply_fn: Py<PyAny>,
     conformance: MutationConformance,
 }
 
@@ -37,7 +37,7 @@ impl ExtensionMutationHandler for PyExtensionHandler {
         params: &serde_json::Value,
         _options: &MutatorOptions,
     ) -> Result<(), MutationError> {
-        Python::with_gil(|py| {
+        Python::attach(|py| {
             // Serialize graph and params to JSON for Python
             let graph_json = serde_json::to_string(graph)
                 .map_err(|e| MutationError::Other(format!("Failed to serialize graph: {}", e)))?;
@@ -151,7 +151,7 @@ fn generate_uuid_v5(group_type: &str, group_id: Option<&str>, key: &str) -> Stri
 /// Returns a documentation dict describing the structure of each mutation type.
 /// Useful for building UI forms or validating mutation payloads.
 #[pyfunction]
-fn get_mutation_schema(py: Python) -> PyResult<PyObject> {
+fn get_mutation_schema(py: Python) -> PyResult<Py<PyAny>> {
     let schema = core_get_schema();
     let schema_str = serde_json::to_string(&schema).map_err(|e| {
         PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
@@ -160,9 +160,9 @@ fn get_mutation_schema(py: Python) -> PyResult<PyObject> {
         ))
     })?;
 
-    let json_module = py.import_bound("json")?;
+    let json_module = py.import("json")?;
     let py_dict = json_module.call_method1("loads", (schema_str,))?;
-    Ok(py_dict.to_object(py))
+    Ok(py_dict.unbind())
 }
 
 /// Plan a realignment of a graph, with the registered extension mutations.
@@ -187,7 +187,7 @@ fn plan_realignment(
     request_json: &str,
     collections_json: Option<&str>,
     ontology_validator: Option<PyOntologyValidator>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let graph = CoreStaticGraph::from_json_string(graph).map_err(value_error)?;
     let validator = ontology_validator.map(|v| v.inner);
@@ -202,7 +202,9 @@ fn plan_realignment(
     })
     .and_then(|planned| planned)
     .map_err(value_error)?;
-    pythonize::pythonize(py, &planned).map_err(|e| value_error(e.to_string()))
+    pythonize::pythonize(py, &planned)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// Apply a realignment's transform to one resource. Decides nothing: a value
@@ -223,7 +225,7 @@ fn apply_tile_transform(
     resource_json: &str,
     transform_json: &str,
     context_json: Option<&str>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let done = alizarin_core::realign::apply_tile_transform_from_json(
         resource_json,
@@ -231,7 +233,9 @@ fn apply_tile_transform(
         context_json,
     )
     .map_err(value_error)?;
-    pythonize::pythonize(py, &done).map_err(|e| value_error(e.to_string()))
+    pythonize::pythonize(py, &done)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// The distinct values a realignment's transform doesn't settle for one
@@ -244,11 +248,13 @@ fn apply_tile_transform(
 /// Returns:
 ///     The values by node id (core's, as on WASM and NAPI)
 #[pyfunction]
-fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> PyResult<PyObject> {
+fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let values = alizarin_core::realign::undecided_values_from_json(resource_json, transform_json)
         .map_err(value_error)?;
-    pythonize::pythonize(py, &values).map_err(|e| value_error(e.to_string()))
+    pythonize::pythonize(py, &values)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// The tiles of a resource whose `parenttile_id` names no tile of it: what
@@ -260,11 +266,13 @@ fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> Py
 /// Returns:
 ///     The orphaned tiles (core's, as on WASM and NAPI)
 #[pyfunction]
-fn orphaned_tiles(py: Python, resource_json: &str) -> PyResult<PyObject> {
+fn orphaned_tiles(py: Python, resource_json: &str) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let tiles = alizarin_core::json_conversion::orphaned_tiles_from_json(resource_json)
         .map_err(value_error)?;
-    pythonize::pythonize(py, &tiles).map_err(|e| value_error(e.to_string()))
+    pythonize::pythonize(py, &tiles)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// A proposed `Map` table taking values to concepts of a collection, by
@@ -287,7 +295,7 @@ fn propose_concept_map(
     to_json: &str,
     language: &str,
     from_json: Option<&str>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let proposal = alizarin_core::realign::propose_concept_map_from_json(
         values_json,
@@ -296,7 +304,9 @@ fn propose_concept_map(
         language,
     )
     .map_err(value_error)?;
-    pythonize::pythonize(py, &proposal).map_err(|e| value_error(e.to_string()))
+    pythonize::pythonize(py, &proposal)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// The id `AddNode` gives a node aliased `alias` in the graph `graph_id`
@@ -348,11 +358,13 @@ fn grafted_id(
 ///     Core's `NodeDefinition` as a dict, or None if there is no such node
 ///     (as on WASM and NAPI)
 #[pyfunction]
-fn node_definition(py: Python, graph: &str, node: &str) -> PyResult<PyObject> {
+fn node_definition(py: Python, graph: &str, node: &str) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
     let graph = CoreStaticGraph::from_json_string(graph).map_err(value_error)?;
     let definition = alizarin_core::NodeDefinition::of(&graph, node);
-    pythonize::pythonize(py, &definition).map_err(|e| value_error(e.to_string()))
+    pythonize::pythonize(py, &definition)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// The stable fingerprint of a node definition (JSON string, as
@@ -436,12 +448,13 @@ fn apply_mutations_with_extensions(
 fn register_extension_mutation(
     py: Python,
     name: &str,
-    handler: PyObject,
+    handler: Py<PyAny>,
     conformance: &str,
 ) -> PyResult<()> {
-    if let Ok(capsule) = handler.downcast_bound::<PyCapsule>(py) {
-        let ptr = capsule.pointer() as *const alizarin_extension_api::MutationHandlerInfo;
-        // SAFETY: ptr comes from PyCapsule::pointer(), set by the extension
+    if let Ok(capsule) = handler.cast_bound::<PyCapsule>(py) {
+        let ptr =
+            crate::capsule_pointer(capsule)? as *const alizarin_extension_api::MutationHandlerInfo;
+        // SAFETY: ptr comes from the capsule, set by the extension
         // over its static MutationHandlerInfo; core checks the ABI
         // fingerprint before reading anything else.
         let registered = unsafe { mutation_abi::register_mutation_handler_from_ptr(ptr) }
@@ -658,7 +671,7 @@ fn build_graph_from_csv(
 }
 
 /// Python wrapper for OntologyValidator
-#[pyclass(name = "OntologyValidator")]
+#[pyclass(name = "OntologyValidator", from_py_object)]
 #[derive(Clone)]
 pub struct PyOntologyValidator {
     /// Shared with each build it's given to (and each clone of this): a

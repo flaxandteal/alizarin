@@ -23,7 +23,7 @@ use alizarin_core::node_config::{
 
 /// Python wrapper for StaticDomainValue
 #[derive(Clone)]
-#[pyclass(name = "RustStaticDomainValue")]
+#[pyclass(name = "RustStaticDomainValue", from_py_object)]
 pub struct PyStaticDomainValue {
     inner: CoreStaticDomainValue,
 }
@@ -83,12 +83,12 @@ impl PyStaticDomainValue {
     }
 
     /// Convert to Python dict
-    fn to_dict(&self, py: Python) -> PyResult<PyObject> {
+    fn to_dict(&self, py: Python) -> PyResult<Py<PyAny>> {
         let json_str = serde_json::to_string(&self.inner)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
-        let json_module = py.import_bound("json")?;
+        let json_module = py.import("json")?;
         let py_dict = json_module.call_method1("loads", (json_str,))?;
-        Ok(py_dict.to_object(py))
+        Ok(py_dict.unbind())
     }
 }
 
@@ -97,7 +97,7 @@ impl PyStaticDomainValue {
 // =============================================================================
 
 #[derive(Clone)]
-#[pyclass(name = "RustNodeConfigBoolean")]
+#[pyclass(name = "RustNodeConfigBoolean", from_py_object)]
 pub struct PyNodeConfigBoolean {
     inner: CoreNodeConfigBoolean,
 }
@@ -146,7 +146,7 @@ impl PyNodeConfigBoolean {
 // =============================================================================
 
 #[derive(Clone)]
-#[pyclass(name = "RustNodeConfigConcept")]
+#[pyclass(name = "RustNodeConfigConcept", from_py_object)]
 pub struct PyNodeConfigConcept {
     inner: CoreNodeConfigConcept,
 }
@@ -185,7 +185,7 @@ impl PyNodeConfigConcept {
 // =============================================================================
 
 #[derive(Clone)]
-#[pyclass(name = "RustNodeConfigDomain")]
+#[pyclass(name = "RustNodeConfigDomain", from_py_object)]
 pub struct PyNodeConfigDomain {
     inner: CoreNodeConfigDomain,
 }
@@ -286,12 +286,13 @@ impl PyNodeConfigManager {
     /// An extension datatype's node config, as its registered handler supplies
     /// it (a dict; its shape is the extension's), or None if the node has none
     /// or no handler for its datatype is registered.
-    fn get_extension_config(&self, py: Python, nodeid: &str) -> PyResult<Option<PyObject>> {
+    fn get_extension_config(&self, py: Python, nodeid: &str) -> PyResult<Option<Py<PyAny>>> {
         let registry = crate::build_extension_registry();
         self.inner
             .get_extension_config(nodeid, Some(&registry))
             .map(|config| {
                 pythonize::pythonize(py, &config)
+                    .map(Bound::unbind)
                     .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
             })
             .transpose()

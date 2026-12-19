@@ -24,7 +24,7 @@ use alizarin_core::{
 ///
 /// Provides Rust-backed pseudo values with the same API as JS/TS.
 /// The Python pseudos.py PseudoValue class should wrap this.
-#[pyclass(name = "RustPseudoValue")]
+#[pyclass(name = "RustPseudoValue", from_py_object)]
 #[derive(Clone)]
 pub struct PyPseudoValue {
     inner: PseudoValueCore,
@@ -165,7 +165,7 @@ impl PyPseudoValue {
     }
 
     /// Get the tile data as a Python object
-    fn get_tile_data(&self, py: Python<'_>) -> PyResult<PyObject> {
+    fn get_tile_data(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         match &self.inner.tile_data {
             Some(data) => json_to_python(py, data),
             None => Ok(py.None()),
@@ -203,7 +203,7 @@ impl PyPseudoValue {
     /// Every structural property in one call: core's snapshot, as WASM's and
     /// NAPI's `toSnapshot`, with NAPI's runtime state (not accessed; loaded
     /// when it has a tile).
-    fn to_snapshot(&self, py: Python<'_>) -> PyResult<PyObject> {
+    fn to_snapshot(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         let mut map = self.inner.snapshot();
         map.insert("accessed".to_string(), serde_json::Value::Bool(false));
         map.insert(
@@ -247,7 +247,7 @@ impl PyPseudoValue {
 /// Python wrapper for PseudoListCore.
 ///
 /// Provides Rust-backed pseudo list with matching_entries from Rust.
-#[pyclass(name = "RustPseudoList")]
+#[pyclass(name = "RustPseudoList", from_py_object)]
 #[derive(Clone)]
 pub struct PyPseudoList {
     inner: PseudoListCore,

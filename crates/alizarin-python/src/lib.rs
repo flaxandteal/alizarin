@@ -18,8 +18,20 @@ mod rdm_cache_py;
 mod skos_py;
 mod type_coercion_py;
 use pyo3::types::PyCapsule;
+use pyo3::IntoPyObjectExt;
 use std::collections::BTreeMap;
+use std::ffi::c_void;
 use std::sync::Arc;
+
+/// The pointer an extension's capsule carries. Each extension names its own
+/// capsules, so the name is read from the capsule and checked against itself,
+/// as pyo3 0.21's `pointer()` did; a null or invalid capsule is an error.
+pub(crate) fn capsule_pointer(capsule: &Bound<'_, PyCapsule>) -> PyResult<*mut c_void> {
+    // SAFETY: the name is read and used at once, with no Python code run in
+    // between to change it; the extensions' names are 'static.
+    let name = capsule.name()?.map(|name| unsafe { name.as_cstr() });
+    Ok(capsule.pointer_checked(name)?.as_ptr())
+}
 
 use alizarin_extension_api::TypeHandlerInfo;
 
@@ -44,8 +56,8 @@ fn get_registered_extension_handlers() -> Vec<String> {
 /// global-registry install). Called once at import time by an extension.
 #[pyfunction]
 fn register_extension_handler(capsule: &Bound<'_, PyCapsule>) -> PyResult<()> {
-    let ptr = capsule.pointer() as *const TypeHandlerInfo;
-    // SAFETY: ptr comes from PyCapsule::pointer(), set by the extension when it
+    let ptr = capsule_pointer(capsule)? as *const TypeHandlerInfo;
+    // SAFETY: ptr comes from the capsule, set by the extension when it
     // created the capsule; the TypeHandlerInfo and its buffers/fn-pointers are
     // owned by the capsule and valid for its lifetime. core verifies the ABI
     // fingerprint before reading any field or calling any function.
@@ -61,8 +73,8 @@ fn register_extension_handler(capsule: &Bound<'_, PyCapsule>) -> PyResult<()> {
 /// callbacks).
 #[pyfunction]
 fn register_derive_provider(capsule: &Bound<'_, PyCapsule>) -> PyResult<String> {
-    let ptr = capsule.pointer() as *const alizarin_extension_api::DeriveProviderInfo;
-    // SAFETY: ptr comes from PyCapsule::pointer(), set by the extension when
+    let ptr = capsule_pointer(capsule)? as *const alizarin_extension_api::DeriveProviderInfo;
+    // SAFETY: ptr comes from the capsule, set by the extension when
     // it created the capsule over its static DeriveProviderInfo; core checks
     // the ABI fingerprint before reading anything else.
     unsafe { alizarin_core::derive_abi::register_derive_provider_from_ptr(ptr) }
@@ -96,7 +108,7 @@ fn coerce_with_extension(
     datatype: &str,
     value: &str,
     config: Option<&str>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let registry = build_extension_registry();
 
     let value: serde_json::Value = serde_json::from_str(value).map_err(|e| {
@@ -115,6 +127,7 @@ fn coerce_with_extension(
         .coerce_output(datatype, &value, config.as_ref())
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
     pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -165,7 +178,7 @@ fn extension_resolve_markers(
     tile_data: &str,
     language: &str,
     config: Option<&str>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let parse = |json: &str| {
         serde_json::from_str::<serde_json::Value>(json).map_err(|e| {
             PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
@@ -178,6 +191,7 @@ fn extension_resolve_markers(
         .resolve_markers(datatype, &tile_data, language, config.as_ref(), &concepts)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
     pythonize::pythonize(py, resolved.as_ref().unwrap_or(&tile_data))
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -215,15 +229,17 @@ fn get_registered_graph(graph_id: &str) -> PyResult<std::sync::Arc<AlizarinCoreS
 ///     Nested dict structure representing the resource tree with resourceinstanceid and graph_id
 #[pyfunction]
 #[pyo3(name = "tiles_to_tree", signature = (resource_json))]
-fn tiles_to_json_tree(py: Python, resource_json: String) -> PyResult<PyObject> {
+fn tiles_to_json_tree(py: Python, resource_json: String) -> PyResult<Py<PyAny>> {
     let result = alizarin_core::tiles_to_tree_from_json_registered(&resource_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &result).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert result to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Build a tree from pre-extracted tiles (no resource wrapper needed).
@@ -245,16 +261,18 @@ fn build_tree_from_tiles(
     tiles_json: String,
     resource_id: String,
     graph_id: String,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let result = alizarin_core::build_tree_from_tiles(&tiles_json, &resource_id, &graph_id)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-    pythonize::pythonize(py, &result).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert result to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Convert tiles to a card-structured tree.
@@ -270,15 +288,17 @@ fn build_tree_from_tiles(
 ///     Card-structured dict with widgets and nested cards
 #[pyfunction]
 #[pyo3(name = "cards_to_tree", signature = (resource_json))]
-fn cards_to_json_tree(py: Python, resource_json: String) -> PyResult<PyObject> {
+fn cards_to_json_tree(py: Python, resource_json: String) -> PyResult<Py<PyAny>> {
     let result = alizarin_core::cards_to_tree_from_json_registered(&resource_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &result).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert result to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Parse an optional JSON string argument (`what` names it in the error).
@@ -333,7 +353,7 @@ fn json_tree_to_tiles(
     random_ids: bool,
     scopes: Option<String>,
     tile_namespace: Option<String>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     tree_to_tiles_against(
         py,
         None,
@@ -363,7 +383,7 @@ pub(crate) fn tree_to_tiles_against(
     random_ids: bool,
     scopes: Option<String>,
     tile_namespace: Option<String>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let scopes = parse_json_arg(scopes, "scopes")?;
     let opts = alizarin_core::TreeToTilesOptions {
         resource_id: resource_id.as_deref(),
@@ -383,12 +403,14 @@ pub(crate) fn tree_to_tiles_against(
         cache,
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &output).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert result to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &output)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Batch convert multiple JSON trees to tiles in parallel.
@@ -440,7 +462,7 @@ fn batch_trees_to_tiles(
     scopes: Option<String>,
     skip_extensions: bool,
     tile_namespace: Option<String>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     batch_trees_to_tiles_against(
         py,
         None,
@@ -472,7 +494,7 @@ pub(crate) fn batch_trees_to_tiles_against(
     scopes: Option<String>,
     skip_extensions: bool,
     tile_namespace: Option<String>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let scopes = parse_json_arg(scopes, "scopes")?;
     let opts = alizarin_core::BatchOptions {
         graph_id,
@@ -493,12 +515,14 @@ pub(crate) fn batch_trees_to_tiles_against(
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-    pythonize::pythonize(py, &output).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &output)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Convert trees as `batch_trees_to_tiles` does, handing each tile and
@@ -529,7 +553,7 @@ fn batch_trees_to_row_sink(
     random_ids: bool,
     skip_extensions: bool,
     tile_namespace: Option<String>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let graph = get_registered_graph(&graph_id)?;
     let opts = alizarin_core::BatchOptions {
         graph_id: &graph_id,
@@ -542,8 +566,8 @@ fn batch_trees_to_row_sink(
         tile_namespace: tile_namespace.as_deref(),
     };
     let ext_registry = (!skip_extensions).then(build_extension_registry);
-    let ptr = sink.pointer() as *const alizarin_extension_api::RowSinkInfo;
-    // SAFETY: ptr comes from PyCapsule::pointer(), set by the extension over a
+    let ptr = capsule_pointer(sink)? as *const alizarin_extension_api::RowSinkInfo;
+    // SAFETY: ptr comes from the capsule, set by the extension over a
     // RowSinkInfo that it keeps alive for this call; core checks its ABI
     // fingerprint before reading anything else.
     let output = unsafe {
@@ -559,12 +583,14 @@ fn batch_trees_to_row_sink(
     }
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-    pythonize::pythonize(py, &output).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &output)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert to Python: {}",
+                e
+            ))
+        })
 }
 
 /// A static type's dict as core serialises it: the one definition of
@@ -579,10 +605,11 @@ fn batch_trees_to_row_sink(
 ///         "graph_meta", "tile", "resource", "resource_descriptors" or "graph".
 ///     value: the dict to normalise.
 #[pyfunction]
-fn canonical_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResult<PyObject> {
+fn canonical_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let canonical = alizarin_core::canonical_static(kind, python_json::python_to_json(py, value)?)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     pythonize::pythonize(py, &canonical)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -594,20 +621,22 @@ fn canonical_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResul
 ///     kind: as for `canonical_static`.
 ///     value: the dict to build from.
 #[pyfunction]
-fn construct_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResult<PyObject> {
+fn construct_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let built = alizarin_core::construct_static(kind, python_json::python_to_json(py, value)?)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     pythonize::pythonize(py, &built)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 /// The markdown renderers' markup for one value (`{kind, ...}`): core's
 /// `{text, clean}`, as WASM and NAPI give it.
 #[pyfunction]
-fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<PyObject> {
+fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<Py<PyAny>> {
     let fragment = alizarin_core::markdown::render_fragment_from_json(input_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     pythonize::pythonize(py, &fragment)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -615,8 +644,9 @@ fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<PyObject> 
 /// uncertain} (days since 1970-01-01, upper inclusive, None for an open end),
 /// or None if it can't be read, as WASM and NAPI give it.
 #[pyfunction]
-fn quantize_edtf(py: Python, value: &str) -> PyResult<PyObject> {
+fn quantize_edtf(py: Python, value: &str) -> PyResult<Py<PyAny>> {
     pythonize::pythonize(py, &alizarin_core::quantize::quantize_edtf(value))
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -661,20 +691,22 @@ fn compare_nodes(py: Python, a: &Bound<'_, PyAny>, b: &Bound<'_, PyAny>) -> PyRe
 /// The resources of a business data file (`{"business_data": {"resources":
 /// [...]}}`), each as `construct_static("resource", ...)` builds it.
 #[pyfunction]
-fn resources_from_business_data_json(py: Python, json: &str) -> PyResult<PyObject> {
+fn resources_from_business_data_json(py: Python, json: &str) -> PyResult<Py<PyAny>> {
     let resources = alizarin_core::resources_from_business_data_json(json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     pythonize::pythonize(py, &resources)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 /// The summaries of a business data file's resources, without their tiles:
 /// core's `summaries_from_business_data_json`, as WASM's and NAPI's.
 #[pyfunction]
-fn summaries_from_business_data_json(py: Python, json: &str) -> PyResult<PyObject> {
+fn summaries_from_business_data_json(py: Python, json: &str) -> PyResult<Py<PyAny>> {
     let summaries = alizarin_core::summaries_from_business_data_json(json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     pythonize::pythonize(py, &summaries)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -689,8 +721,9 @@ fn summary_arg(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<CoreStaticRes
 /// Args:
 ///     summary: a summary dict, as `ResourceRegistry.get_summary` gives.
 #[pyfunction]
-fn summary_to_metadata(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<PyObject> {
+fn summary_to_metadata(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     pythonize::pythonize(py, &summary_arg(py, summary)?.to_metadata())
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -700,9 +733,10 @@ fn summary_to_metadata(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<PyObj
 /// Args:
 ///     summary: a summary dict, as `ResourceRegistry.get_summary` gives.
 #[pyfunction]
-fn static_resource_from_summary(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<PyObject> {
+fn static_resource_from_summary(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let resource = alizarin_core::StaticResource::from_summary(&summary_arg(py, summary)?);
     pythonize::pythonize(py, &resource)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -730,7 +764,7 @@ fn compose_resource_layers(
     base_graph_json: String,
     overlay_graphs_json: String,
     strict: bool,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let composed = alizarin_core::graph::compose_resource_layers_from_json(
         &resources_json,
         &base_graph_json,
@@ -739,9 +773,14 @@ fn compose_resource_layers(
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-    pythonize::pythonize(py, &composed).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to convert result: {}", e))
-    })
+    pythonize::pythonize(py, &composed)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result: {}",
+                e
+            ))
+        })
 }
 
 /// A resource's lifecycle state resolved against its graph's lifecycle.
@@ -757,12 +796,17 @@ fn resource_lifecycle_state(
     py: Python,
     resource_json: String,
     lifecycle_json: String,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let report = alizarin_core::graph::lifecycle_state_from_json(&resource_json, &lifecycle_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &report).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to convert result: {}", e))
-    })
+    pythonize::pythonize(py, &report)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result: {}",
+                e
+            ))
+        })
 }
 
 /// Move a resource to lifecycle state `target`.
@@ -785,7 +829,7 @@ fn transition_resource_lifecycle(
     lifecycle_json: String,
     target: String,
     strict: bool,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let result = alizarin_core::graph::transition_from_json(
         &resource_json,
         &lifecycle_json,
@@ -793,9 +837,14 @@ fn transition_resource_lifecycle(
         strict,
     )
     .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &result).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to convert result: {}", e))
-    })
+    pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert result: {}",
+                e
+            ))
+        })
 }
 
 // =============================================================================
@@ -863,7 +912,7 @@ impl ResourceRegistry {
     /// Get the summary for a resource (or None if not known)
     ///
     /// Returns a JSON string with {resourceinstanceid, graph_id, name, ...}
-    fn get_summary(&self, py: Python, resource_id: &str) -> PyResult<Option<PyObject>> {
+    fn get_summary(&self, py: Python, resource_id: &str) -> PyResult<Option<Py<PyAny>>> {
         match self.inner.get_summary(resource_id) {
             Some(summary) => {
                 let json = serde_json::to_value(&summary).map_err(|e| {
@@ -872,7 +921,7 @@ impl ResourceRegistry {
                         e
                     ))
                 })?;
-                Ok(Some(pythonize::pythonize(py, &json)?))
+                Ok(Some(pythonize::pythonize(py, &json).map(Bound::unbind)?))
             }
             None => Ok(None),
         }
@@ -881,7 +930,7 @@ impl ResourceRegistry {
     /// Get the full resource if stored (or None if only summary or not known)
     ///
     /// Returns a JSON dict with full resource data including tiles
-    fn get_full(&self, py: Python, resource_id: &str) -> PyResult<Option<PyObject>> {
+    fn get_full(&self, py: Python, resource_id: &str) -> PyResult<Option<Py<PyAny>>> {
         match self.inner.get_full(resource_id) {
             Some(resource) => {
                 let json = serde_json::to_value(resource).map_err(|e| {
@@ -890,7 +939,7 @@ impl ResourceRegistry {
                         e
                     ))
                 })?;
-                Ok(Some(pythonize::pythonize(py, &json)?))
+                Ok(Some(pythonize::pythonize(py, &json).map(Bound::unbind)?))
             }
             None => Ok(None),
         }
@@ -902,7 +951,7 @@ impl ResourceRegistry {
     }
 
     /// Get all full resources as a list of JSON dicts
-    fn get_all_full(&self, py: Python) -> PyResult<PyObject> {
+    fn get_all_full(&self, py: Python) -> PyResult<Py<PyAny>> {
         let resources: Vec<&AlizarinStaticResource> =
             self.inner.iter_full().map(|(_, r)| r).collect();
         let json = serde_json::to_value(&resources).map_err(|e| {
@@ -911,7 +960,9 @@ impl ResourceRegistry {
                 e
             ))
         })?;
-        pythonize::pythonize(py, &json).map_err(|e| e.into())
+        pythonize::pythonize(py, &json)
+            .map(Bound::unbind)
+            .map_err(|e| e.into())
     }
 
     /// Run a resource's Aggregate functions, with this registry as the slice.
@@ -927,14 +978,14 @@ impl ResourceRegistry {
     /// Returns:
     ///     The node values that changed, as `[{"tileid", "nodeid", "value"}]`
     ///     (empty if nothing did), for a consumer caching them
-    fn apply_aggregate_functions(&mut self, py: Python, target_id: &str) -> PyResult<PyObject> {
+    fn apply_aggregate_functions(&mut self, py: Python, target_id: &str) -> PyResult<Py<PyAny>> {
         let changed = alizarin_core::apply_aggregate_functions_in_registry(
             &mut self.inner,
             target_id,
             &build_extension_registry(),
         )
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-        Ok(pythonize::pythonize(py, &changed)?)
+        Ok(pythonize::pythonize(py, &changed).map(Bound::unbind)?)
     }
 
     /// Expand a resource's Aggregate node values with members added since the
@@ -956,7 +1007,7 @@ impl ResourceRegistry {
         py: Python,
         target_id: &str,
         added_ids: Vec<String>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let changed = alizarin_core::apply_aggregate_additions_in_registry(
             &mut self.inner,
             target_id,
@@ -964,7 +1015,7 @@ impl ResourceRegistry {
             &build_extension_registry(),
         )
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-        Ok(pythonize::pythonize(py, &changed)?)
+        Ok(pythonize::pythonize(py, &changed).map(Bound::unbind)?)
     }
 
     /// Add `count` to the pending count each of a resource's Aggregate functions
@@ -984,15 +1035,15 @@ impl ResourceRegistry {
         py: Python,
         target_id: &str,
         count: u64,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let changed =
             alizarin_core::mark_aggregate_pending_in_registry(&mut self.inner, target_id, count)
                 .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-        Ok(pythonize::pythonize(py, &changed)?)
+        Ok(pythonize::pythonize(py, &changed).map(Bound::unbind)?)
     }
 
     /// Get all full resources for a specific graph
-    fn get_all_full_for_graph(&self, py: Python, graph_id: &str) -> PyResult<PyObject> {
+    fn get_all_full_for_graph(&self, py: Python, graph_id: &str) -> PyResult<Py<PyAny>> {
         let resources: Vec<&AlizarinStaticResource> = self
             .inner
             .iter_full_for_graph(graph_id)
@@ -1004,7 +1055,9 @@ impl ResourceRegistry {
                 e
             ))
         })?;
-        pythonize::pythonize(py, &json).map_err(|e| e.into())
+        pythonize::pythonize(py, &json)
+            .map(Bound::unbind)
+            .map_err(|e| e.into())
     }
 
     /// The ids of a graph's full resources, in registration order, for a
@@ -1084,12 +1137,13 @@ impl ResourceRegistry {
         prebuild_dir: &str,
         store_full: bool,
         include_caches: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let refs = self
             .inner
             .load_prebuild_business_data(prebuild_dir, store_full, include_caches)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
         pythonize::pythonize(py, &refs)
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
@@ -1100,7 +1154,7 @@ impl ResourceRegistry {
         bytes: &[u8],
         store_full: bool,
         include_caches: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let refs = self
             .inner
             .load_from_business_data_bytes(bytes, store_full, include_caches)
@@ -1110,12 +1164,14 @@ impl ResourceRegistry {
                     e
                 ))
             })?;
-        pythonize::pythonize(py, &refs).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert result to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, &refs)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert result to Python: {}",
+                    e
+                ))
+            })
     }
 
     /// Populate __cache on resources with summaries for referenced resources
@@ -1145,7 +1201,7 @@ impl ResourceRegistry {
         enrich_relationships: bool,
         strict: bool,
         recompute_descriptors: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let graph = get_registered_graph(graph_id)?;
         let output = self
             .inner
@@ -1158,12 +1214,14 @@ impl ResourceRegistry {
             )
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-        pythonize::pythonize(py, &output).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, &output)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {}",
+                    e
+                ))
+            })
     }
 
     /// Extract node values from all resources, returning a map from resource ID to values.
@@ -1187,7 +1245,7 @@ impl ResourceRegistry {
         py: Python,
         graph_id: &str,
         node_identifier: &str,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let graph = get_registered_graph(graph_id)?;
 
         let index = self
@@ -1195,12 +1253,14 @@ impl ResourceRegistry {
             .get_node_values_index(&graph, node_identifier)
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-        pythonize::pythonize(py, &index).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, &index)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {}",
+                    e
+                ))
+            })
     }
 
     /// Extract node values and return an inverted index: value -> list of resource IDs.
@@ -1225,7 +1285,7 @@ impl ResourceRegistry {
         graph_id: &str,
         node_identifier: &str,
         flatten_localized: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let graph = get_registered_graph(graph_id)?;
 
         // Extension datatypes render through the registered handlers, as on
@@ -1245,12 +1305,14 @@ impl ResourceRegistry {
             )
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
 
-        pythonize::pythonize(py, &index).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, &index)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {}",
+                    e
+                ))
+            })
     }
 
     /// Values of `extract_node` in the tiles whose `filter_node` display
@@ -1268,7 +1330,7 @@ impl ResourceRegistry {
         extract_node: &str,
         flatten_localized: bool,
         required_scope: Option<&str>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let graph = get_registered_graph(graph_id)?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = build_extension_registry();
@@ -1289,19 +1351,22 @@ impl ResourceRegistry {
             )
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
         pythonize::pythonize(py, &values)
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
     /// Entry and tile counts, as WASM's and NAPI's memoryStats.
-    fn memory_stats(&self, py: Python) -> PyResult<PyObject> {
+    fn memory_stats(&self, py: Python) -> PyResult<Py<PyAny>> {
         pythonize::pythonize(py, &self.inner.memory_stats())
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
     /// memory_stats with estimated byte sizes (expensive: re-serialises
     /// everything), as WASM's and NAPI's memoryStatsDetailed.
-    fn memory_stats_detailed(&self, py: Python) -> PyResult<PyObject> {
+    fn memory_stats_detailed(&self, py: Python) -> PyResult<Py<PyAny>> {
         pythonize::pythonize(py, &self.inner.memory_stats_detailed())
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 }
@@ -1393,7 +1458,7 @@ impl TreeToTilesIterator {
         slf
     }
 
-    fn __next__(&mut self, py: Python<'_>) -> PyResult<Option<PyObject>> {
+    fn __next__(&mut self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         if self.index >= self.trees.len() {
             return Ok(None);
         }
@@ -1439,6 +1504,7 @@ impl TreeToTilesIterator {
         };
 
         pythonize::pythonize(py, &output)
+            .map(Bound::unbind)
             .map(Some)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
@@ -1467,15 +1533,17 @@ impl TreeToTilesIterator {
 /// Graphs must be registered via register_graph first.
 #[pyfunction]
 #[pyo3(signature = (resources_json, strict=alizarin_core::conversion_defaults::STRICT))]
-fn batch_tiles_to_trees(py: Python, resources_json: String, strict: bool) -> PyResult<PyObject> {
+fn batch_tiles_to_trees(py: Python, resources_json: String, strict: bool) -> PyResult<Py<PyAny>> {
     let output = alizarin_core::batch_tiles_to_trees_from_json(&resources_json, None, strict)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &output).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &output)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert to Python: {}",
+                e
+            ))
+        })
 }
 
 // camel_to_snake and transform_keys_to_snake are now in alizarin-core/src/string_utils.rs
@@ -1501,10 +1569,14 @@ impl PyPseudoNode {
 
     /// The node, as a dict.
     #[getter]
-    fn node(&self, py: Python) -> PyResult<PyObject> {
-        pythonize::pythonize(py, &*self.core.node).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to convert node: {e}"))
-        })
+    fn node(&self, py: Python) -> PyResult<Py<PyAny>> {
+        pythonize::pythonize(py, &*self.core.node)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert node: {e}"
+                ))
+            })
     }
 
     #[getter]
@@ -1519,18 +1591,20 @@ impl PyPseudoNode {
 
     /// Children by alias, each as a dict.
     #[getter]
-    fn child_nodes(&self, py: Python) -> PyResult<PyObject> {
+    fn child_nodes(&self, py: Python) -> PyResult<Py<PyAny>> {
         let children: std::collections::BTreeMap<&str, &alizarin_core::StaticNode> = self
             .core
             .child_nodes
             .iter()
             .map(|(alias, node)| (alias.as_str(), &**node))
             .collect();
-        pythonize::pythonize(py, &children).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert child nodes: {e}"
-            ))
-        })
+        pythonize::pythonize(py, &children)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert child nodes: {e}"
+                ))
+            })
     }
 
     #[getter]
@@ -1556,12 +1630,12 @@ impl PyPseudoNode {
     // The node's other fields, as WASM's and NAPI's PseudoNode give them.
 
     #[getter]
-    fn description(&self, py: Python) -> PyResult<Option<PyObject>> {
+    fn description(&self, py: Python) -> PyResult<Option<Py<PyAny>>> {
         self.core
             .node
             .description
             .as_ref()
-            .map(|description| pythonize::pythonize(py, &description.to_json()))
+            .map(|description| pythonize::pythonize(py, &description.to_json()).map(Bound::unbind))
             .transpose()
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
@@ -1573,11 +1647,11 @@ impl PyPseudoNode {
 
     /// One class as a string, several as a list, none as None.
     #[getter]
-    fn ontologyclass(&self, py: Python) -> PyResult<Option<PyObject>> {
+    fn ontologyclass(&self, py: Python) -> PyResult<Option<Py<PyAny>>> {
         Ok(match self.core.node.ontologyclass.as_deref() {
             None | Some([]) => None,
-            Some([class]) => Some(class.into_py(py)),
-            Some(classes) => Some(classes.to_vec().into_py(py)),
+            Some([class]) => Some(class.into_py_any(py)?),
+            Some(classes) => Some(classes.to_vec().into_py_any(py)?),
         })
     }
 
@@ -1627,8 +1701,9 @@ impl PyPseudoNode {
     }
 
     #[getter]
-    fn config(&self, py: Python) -> PyResult<PyObject> {
+    fn config(&self, py: Python) -> PyResult<Py<PyAny>> {
         pythonize::pythonize(py, &self.core.node.config)
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
@@ -1664,10 +1739,14 @@ impl PyPseudoNode {
         self.core.is_inner
     }
 
-    fn to_json(&self, py: Python) -> PyResult<PyObject> {
-        pythonize::pythonize(py, &self.core.node.to_json()).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Failed to convert node: {e}"))
-        })
+    fn to_json(&self, py: Python) -> PyResult<Py<PyAny>> {
+        pythonize::pythonize(py, &self.core.node.to_json())
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert node: {e}"
+                ))
+            })
     }
 }
 
@@ -1690,12 +1769,14 @@ impl PyResourceModelWrapper {
     }
 
     /// Core's serialisation of `value`, as a Python object.
-    fn to_py<T: serde::Serialize + ?Sized>(py: Python, value: &T) -> PyResult<PyObject> {
-        pythonize::pythonize(py, value).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert to Python: {e}"
-            ))
-        })
+    fn to_py<T: serde::Serialize + ?Sized>(py: Python, value: &T) -> PyResult<Py<PyAny>> {
+        pythonize::pythonize(py, value)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {e}"
+                ))
+            })
     }
 
     /// `what` is not in the model.
@@ -1744,7 +1825,7 @@ impl PyResourceModelWrapper {
 
     /// A node's children, as {alias: node}, in alias order. As WASM's and
     /// NAPI's `getChildNodes`.
-    fn get_child_nodes(&self, py: Python, node_id: &str) -> PyResult<PyObject> {
+    fn get_child_nodes(&self, py: Python, node_id: &str) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let children = model.get_child_nodes(node_id);
         let by_alias: BTreeMap<&String, &StaticNode> =
@@ -1761,7 +1842,7 @@ impl PyResourceModelWrapper {
     }
 
     /// The node with `alias`. As WASM's and NAPI's `getNodeObjectFromAlias`.
-    fn get_node_object_from_alias(&self, py: Python, alias: &str) -> PyResult<PyObject> {
+    fn get_node_object_from_alias(&self, py: Python, alias: &str) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let node = model
             .get_nodes_by_alias()
@@ -1771,7 +1852,7 @@ impl PyResourceModelWrapper {
     }
 
     /// The node with id `id`. As WASM's and NAPI's `getNodeObjectFromId`.
-    fn get_node_object_from_id(&self, py: Python, id: &str) -> PyResult<PyObject> {
+    fn get_node_object_from_id(&self, py: Python, id: &str) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let node = alizarin_core::ModelAccess::get_nodes(&*model)
             .and_then(|nodes| nodes.get(id))
@@ -1791,7 +1872,7 @@ impl PyResourceModelWrapper {
     }
 
     /// The root node. As WASM's and NAPI's `getRootNode`.
-    fn get_root_node(&self, py: Python) -> PyResult<PyObject> {
+    fn get_root_node(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let root = alizarin_core::ModelAccess::get_root_node(&*model)
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
@@ -1800,7 +1881,7 @@ impl PyResourceModelWrapper {
 
     /// The model's tree of aliases (core's `alias_tree`), as WASM's and
     /// NAPI's `asTree`.
-    fn as_tree(&self, py: Python) -> PyResult<PyObject> {
+    fn as_tree(&self, py: Python) -> PyResult<Py<PyAny>> {
         let tree = self
             .model()?
             .alias_tree()
@@ -1810,7 +1891,7 @@ impl PyResourceModelWrapper {
 
     /// The nodegroups, as {id: nodegroup}. As WASM's and NAPI's
     /// `getNodegroupObjects`.
-    fn get_nodegroup_objects(&self, py: Python) -> PyResult<PyObject> {
+    fn get_nodegroup_objects(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let nodegroups: BTreeMap<&String, &StaticNodegroup> =
             alizarin_core::ModelAccess::get_nodegroups(&*model)
@@ -1841,25 +1922,25 @@ impl PyResourceModelWrapper {
 
     /// `get_node_objects`, as WASM's and NAPI's `nodes` getter.
     #[getter]
-    fn nodes(&self, py: Python) -> PyResult<PyObject> {
+    fn nodes(&self, py: Python) -> PyResult<Py<PyAny>> {
         self.get_node_objects(py)
     }
 
     /// `get_node_objects_by_alias`, as WASM's and NAPI's `nodesByAlias`.
     #[getter]
-    fn nodes_by_alias(&self, py: Python) -> PyResult<PyObject> {
+    fn nodes_by_alias(&self, py: Python) -> PyResult<Py<PyAny>> {
         self.get_node_objects_by_alias(py)
     }
 
     /// `get_nodegroup_objects`, as WASM's and NAPI's `nodegroups` getter.
     #[getter]
-    fn nodegroups(&self, py: Python) -> PyResult<PyObject> {
+    fn nodegroups(&self, py: Python) -> PyResult<Py<PyAny>> {
         self.get_nodegroup_objects(py)
     }
 
     /// `get_edges`, as WASM's and NAPI's `edges` getter.
     #[getter(edges)]
-    fn edges_prop(&self, py: Python) -> PyResult<PyObject> {
+    fn edges_prop(&self, py: Python) -> PyResult<Py<PyAny>> {
         self.get_edges(py)
     }
 
@@ -1891,7 +1972,7 @@ impl PyResourceModelWrapper {
     }
 
     /// All nodes, as {id: node}. As WASM's and NAPI's `getNodeObjects`.
-    fn get_node_objects(&self, py: Python) -> PyResult<PyObject> {
+    fn get_node_objects(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let nodes: BTreeMap<&String, &StaticNode> = alizarin_core::ModelAccess::get_nodes(&*model)
             .into_iter()
@@ -1903,7 +1984,7 @@ impl PyResourceModelWrapper {
 
     /// The edges, as {node_id: [child_node_id, ...]}. As WASM's and NAPI's
     /// `getEdges`.
-    fn get_edges(&self, py: Python) -> PyResult<PyObject> {
+    fn get_edges(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let edges: BTreeMap<&String, &Vec<String>> = alizarin_core::ModelAccess::get_edges(&*model)
             .into_iter()
@@ -1914,7 +1995,7 @@ impl PyResourceModelWrapper {
 
     /// All nodes, as {alias: node}. As WASM's and NAPI's
     /// `getNodeObjectsByAlias`.
-    fn get_node_objects_by_alias(&self, py: Python) -> PyResult<PyObject> {
+    fn get_node_objects_by_alias(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let nodes: BTreeMap<&String, &StaticNode> = model
             .get_nodes_by_alias()
@@ -1933,7 +2014,7 @@ impl PyResourceModelWrapper {
     ///   for conditional filtering based on tile data
     ///
     /// Raises ValueError if any permission rule is invalid.
-    fn set_permitted_nodegroups(&mut self, py: Python, permissions: PyObject) -> PyResult<()> {
+    fn set_permitted_nodegroups(&mut self, py: Python, permissions: Py<PyAny>) -> PyResult<()> {
         let perms = instance_wrapper_py::parse_permissions_dict(py, &permissions)?;
         alizarin_core::set_model_permissions(&self.graph_id, perms)
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
@@ -1942,7 +2023,7 @@ impl PyResourceModelWrapper {
     /// Each nodegroup's effective rule (its own, else the default) and the
     /// root's: a bool, or a {path, allowed} dict. As core's
     /// `PermissionRule::rules_to_json`, NAPI's and WASM's `getPermittedNodegroups`.
-    fn get_permitted_nodegroups(&self, py: Python) -> PyResult<PyObject> {
+    fn get_permitted_nodegroups(&self, py: Python) -> PyResult<Py<PyAny>> {
         let rules = alizarin_core::PermissionRule::rules_to_json(
             self.model()?.get_permitted_nodegroups_rules(),
         );
@@ -1963,6 +2044,7 @@ impl PyResourceModelWrapper {
     }
 
     /// Prune graph to only include permitted nodegroups.
+    #[pyo3(signature = (keep_functions=None))]
     fn prune_graph(&mut self, keep_functions: Option<Vec<String>>) -> PyResult<()> {
         alizarin_core::update_model(&self.graph_id, |model| {
             model.prune_graph(keep_functions.as_deref())
@@ -1977,15 +2059,17 @@ impl PyResourceModelWrapper {
 
     /// The model's graph, as a dict. As WASM's and NAPI's `graph` getter.
     #[getter]
-    fn graph(&self, py: Python) -> PyResult<PyObject> {
+    fn graph(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let graph = model.get_graph();
-        pythonize::pythonize(py, graph).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert graph to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, graph)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert graph to Python: {}",
+                    e
+                ))
+            })
     }
 }
 
@@ -2006,11 +2090,16 @@ impl PyResourceModelWrapper {
 ///     {"diagnostics": [{resourceinstanceid, tileid, node, value, message}],
 ///      "unchecked_collections": [ids no cache held]}
 #[pyfunction]
-fn validate_concept_values(py: Python, resources_json: &str, graph_id: &str) -> PyResult<PyObject> {
+fn validate_concept_values(
+    py: Python,
+    resources_json: &str,
+    graph_id: &str,
+) -> PyResult<Py<PyAny>> {
     let validation =
         alizarin_core::validate_concept_values_from_json(resources_json, graph_id, None)
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
     pythonize::pythonize(py, &validation)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -2258,15 +2347,17 @@ fn get_graph_json(graph_id: String) -> PyResult<String> {
 ///     print(json.dumps(schema, indent=2))
 #[pyfunction]
 #[pyo3(signature = (graph_id,))]
-fn get_graph_schema(py: Python, graph_id: String) -> PyResult<PyObject> {
+fn get_graph_schema(py: Python, graph_id: String) -> PyResult<Py<PyAny>> {
     let graph = get_registered_graph(&graph_id)?;
     let schema = graph.get_schema();
-    pythonize::pythonize(py, &schema).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &schema)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Merge multiple resources with the same resourceinstanceid into one
@@ -2281,15 +2372,17 @@ fn get_graph_schema(py: Python, graph_id: String) -> PyResult<PyObject> {
 ///     Dict with 'resource' (merged StaticResource) and 'warnings' (list of duplicate warnings)
 #[pyfunction]
 #[pyo3(signature = (resources_json,))]
-fn merge_resources(py: Python, resources_json: String) -> PyResult<PyObject> {
+fn merge_resources(py: Python, resources_json: String) -> PyResult<Py<PyAny>> {
     let result = alizarin_core::merge_resources_from_json(&resources_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-    pythonize::pythonize(py, &result).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert to Python: {}",
+                e
+            ))
+        })
 }
 
 /// Batch merge resources from multiple JSON strings
@@ -2317,7 +2410,7 @@ fn batch_merge_resources(
     batches_json: Vec<String>,
     recompute_descriptors: bool,
     strict: bool,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let result = alizarin_core::batch_merge_resources_from_json(
         &batches_json,
         recompute_descriptors,
@@ -2355,7 +2448,7 @@ fn streamed_merge_from_files(
     recompute_descriptors: bool,
     strict: bool,
     output_path: Option<String>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let merged = alizarin_core::streamed_merge_from_files(
         &file_paths,
         chunk_size,
@@ -2371,6 +2464,7 @@ fn streamed_merge_from_files(
         }
     })?;
     pythonize::pythonize(py, &merged)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -2378,7 +2472,7 @@ fn streamed_merge_from_files(
 fn batch_merge_result_to_py(
     py: Python,
     result: alizarin_core::BatchMergeResult,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     if let Some(ref error) = result.error {
         return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
             error.clone(),
@@ -2386,12 +2480,14 @@ fn batch_merge_result_to_py(
     }
 
     // Core's serialisation: {resources, warnings} (no error, as checked above).
-    pythonize::pythonize(py, &result).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-            "Failed to convert to Python: {}",
-            e
-        ))
-    })
+    pythonize::pythonize(py, &result)
+        .map(Bound::unbind)
+        .map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                "Failed to convert to Python: {}",
+                e
+            ))
+        })
 }
 
 // ============================================================================
@@ -2401,20 +2497,22 @@ fn batch_merge_result_to_py(
 /// The registered graphs `graph_ids` as prebuild files, `[{relativePath,
 /// content}]`, in memory: core's, as WASM's and NAPI's `exportGraphs`.
 #[pyfunction]
-fn export_graphs(py: Python, graph_ids: Vec<String>) -> PyResult<PyObject> {
+fn export_graphs(py: Python, graph_ids: Vec<String>) -> PyResult<Py<PyAny>> {
     let files = alizarin_core::export_graphs(&graph_ids)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
     pythonize::pythonize(py, &files)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 /// Every registered graph as prebuild files, in memory: core's, as WASM's
 /// and NAPI's `exportAllGraphs`.
 #[pyfunction]
-fn export_all_graphs(py: Python) -> PyResult<PyObject> {
+fn export_all_graphs(py: Python) -> PyResult<Py<PyAny>> {
     let files = alizarin_core::export_all_graphs()
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
     pythonize::pythonize(py, &files)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -2451,10 +2549,11 @@ fn build_prebuild_export(
     py: Python,
     base_uri: &str,
     graph_ids: Option<Vec<String>>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let data = alizarin_core::build_prebuild_export(graph_ids.as_deref(), None, base_uri)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
     pythonize::pythonize(py, &data)
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
@@ -2521,7 +2620,7 @@ fn import_prebuild(
     base_uri: &str,
     extra_reference_data_dirs: Option<Vec<String>>,
     extra_ontology_dirs: Option<Vec<String>>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     let extra_ref_strs: Option<Vec<&str>> = extra_reference_data_dirs
         .as_ref()
         .map(|v| v.iter().map(|s| s.as_str()).collect());
@@ -2540,14 +2639,15 @@ fn import_prebuild(
     // Core's summary, as NAPI's importPrebuild, with the first ontology
     // validator alongside (an object, not data).
     let summary = pythonize::pythonize(py, &result.summary())
+        .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
-    let dict = summary.downcast_bound::<pyo3::types::PyDict>(py)?.clone();
+    let dict = summary.cast_bound::<pyo3::types::PyDict>(py)?.clone();
     let ontology_validator: Option<graph_mutator_py::PyOntologyValidator> = result
         .ontology_validators
         .into_iter()
         .next()
         .map(graph_mutator_py::PyOntologyValidator::from_inner);
-    dict.set_item("ontologyValidator", ontology_validator.into_py(py))?;
+    dict.set_item("ontologyValidator", ontology_validator)?;
     Ok(dict.into())
 }
 
@@ -2558,7 +2658,7 @@ fn get_registered_graph_ids() -> Vec<String> {
 }
 
 /// Python module definition
-#[pymodule]
+#[pymodule(gil_used = true)]
 fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Graph registry (for batch_merge_resources descriptor computation)
     m.add_function(wrap_pyfunction!(register_graph, m)?)?;

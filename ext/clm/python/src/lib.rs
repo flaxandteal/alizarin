@@ -68,8 +68,9 @@ mod python_module {
         // (alizarin_clm_core::c_abi), shared with the napi binding.
         let ptr = alizarin_clm_core::c_abi::reference_handler_type_info();
 
-        let name = CString::new("alizarin_clm.reference_handler")
-            .expect("handler name contains no null bytes");
+        // 'static: the capsule keeps the name pointer (PyCapsule_New doesn't
+        // copy it), and alizarin reads the name when registering.
+        let name = c"alizarin_clm.reference_handler";
 
         unsafe {
             let capsule = pyo3::ffi::PyCapsule_New(ptr as *mut c_void, name.as_ptr(), None);
@@ -78,7 +79,9 @@ mod python_module {
                 return Err(PyErr::fetch(py));
             }
 
-            Ok(Py::from_owned_ptr(py, capsule))
+            Ok(Bound::from_owned_ptr(py, capsule)
+                .cast_into_unchecked::<PyCapsule>()
+                .unbind())
         }
     }
 
@@ -97,11 +100,13 @@ mod python_module {
             if capsule.is_null() {
                 return Err(PyErr::fetch(py));
             }
-            Ok(Py::from_owned_ptr(py, capsule))
+            Ok(Bound::from_owned_ptr(py, capsule)
+                .cast_into_unchecked::<PyCapsule>()
+                .unbind())
         }
     }
 
-    #[pymodule]
+    #[pymodule(gil_used = true)]
     pub fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(get_reference_handler_capsule, m)?)?;
         m.add_function(wrap_pyfunction!(

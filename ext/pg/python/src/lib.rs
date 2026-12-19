@@ -98,7 +98,7 @@ mod python_module {
         id_keys: Option<Vec<String>>,
         resolve_markers: bool,
         random_ids: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let mut sink = CopySink {
             tiles: Vec::new(),
             resources: Vec::new(),
@@ -129,21 +129,21 @@ mod python_module {
             Bound::from_owned_ptr(py, capsule)
         };
 
-        let kwargs = PyDict::new_bound(py);
+        let kwargs = PyDict::new(py);
         kwargs.set_item("from_camel", from_camel)?;
         kwargs.set_item("strict", strict)?;
         kwargs.set_item("id_keys", id_keys)?;
         kwargs.set_item("resolve_markers", resolve_markers)?;
         kwargs.set_item("random_ids", random_ids)?;
         let batch = py
-            .import_bound("alizarin")?
+            .import("alizarin")?
             .getattr("batch_trees_to_row_sink")?
             .call((trees_json, graph_id, capsule), Some(&kwargs))?;
 
         let tiles_copy = String::from_utf8(sink.tiles).expect("COPY output is always valid UTF-8");
         let resources_copy =
             String::from_utf8(sink.resources).expect("COPY output is always valid UTF-8");
-        let output = PyDict::new_bound(py);
+        let output = PyDict::new(py);
         output.set_item("tiles_copy", tiles_copy)?;
         output.set_item("resources_copy", resources_copy)?;
         output.set_item("errors", batch.get_item("errors")?)?;
@@ -151,7 +151,7 @@ mod python_module {
         Ok(output.into_any().unbind())
     }
 
-    #[pymodule]
+    #[pymodule(gil_used = true)]
     fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(batch_trees_to_pg_copy, m)?)?;
         Ok(())

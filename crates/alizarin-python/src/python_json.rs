@@ -5,6 +5,7 @@
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
+use pyo3::IntoPyObjectExt;
 
 /// Convert a Python object to serde_json::Value
 ///
@@ -46,8 +47,8 @@ fn to_json_tracked(
         return Ok(serde_json::Value::String(s));
     }
 
-    let is_list = obj.downcast::<PyList>().is_ok();
-    let is_dict = !is_list && obj.downcast::<PyDict>().is_ok();
+    let is_list = obj.cast::<PyList>().is_ok();
+    let is_dict = !is_list && obj.cast::<PyDict>().is_ok();
     if is_list || is_dict {
         let address = obj.as_ptr() as usize;
         if open.contains(&address) {
@@ -56,7 +57,7 @@ fn to_json_tracked(
             ));
         }
         open.push(address);
-        let converted = if let Ok(list) = obj.downcast::<PyList>() {
+        let converted = if let Ok(list) = obj.cast::<PyList>() {
             let mut arr = Vec::new();
             for item in list.iter() {
                 arr.push(to_json_tracked(py, &item, open)?);
@@ -64,7 +65,7 @@ fn to_json_tracked(
             serde_json::Value::Array(arr)
         } else {
             let mut map = serde_json::Map::new();
-            for (k, v) in obj.downcast::<PyDict>()?.iter() {
+            for (k, v) in obj.cast::<PyDict>()?.iter() {
                 let key: String = k.extract()?;
                 map.insert(key, to_json_tracked(py, &v, open)?);
             }
@@ -75,7 +76,7 @@ fn to_json_tracked(
     }
 
     // Fall back to JSON serialization via Python's json module
-    let json_module = py.import_bound("json")?;
+    let json_module = py.import("json")?;
     let json_str: String = json_module.call_method1("dumps", (obj,))?.extract()?;
     serde_json::from_str(&json_str).map_err(|e| {
         pyo3::exceptions::PyValueError::new_err(format!("Failed to parse JSON: {}", e))
@@ -85,33 +86,33 @@ fn to_json_tracked(
 /// Convert serde_json::Value to a Python object
 ///
 /// Recursively converts JSON values to their Python equivalents.
-pub fn json_to_python(py: Python<'_>, value: &serde_json::Value) -> PyResult<PyObject> {
+pub fn json_to_python(py: Python<'_>, value: &serde_json::Value) -> PyResult<Py<PyAny>> {
     match value {
         serde_json::Value::Null => Ok(py.None()),
-        serde_json::Value::Bool(b) => Ok(b.to_object(py)),
+        serde_json::Value::Bool(b) => b.into_py_any(py),
         serde_json::Value::Number(n) => {
             if let Some(i) = n.as_i64() {
-                Ok(i.to_object(py))
+                i.into_py_any(py)
             } else if let Some(f) = n.as_f64() {
-                Ok(f.to_object(py))
+                f.into_py_any(py)
             } else {
                 Err(pyo3::exceptions::PyValueError::new_err("Invalid number"))
             }
         }
-        serde_json::Value::String(s) => Ok(s.to_object(py)),
+        serde_json::Value::String(s) => s.into_py_any(py),
         serde_json::Value::Array(arr) => {
-            let list = PyList::empty_bound(py);
+            let list = PyList::empty(py);
             for item in arr {
                 list.append(json_to_python(py, item)?)?;
             }
-            Ok(list.to_object(py))
+            Ok(list.into_any().unbind())
         }
         serde_json::Value::Object(obj) => {
-            let dict = PyDict::new_bound(py);
+            let dict = PyDict::new(py);
             for (k, v) in obj {
                 dict.set_item(k, json_to_python(py, v)?)?;
             }
-            Ok(dict.to_object(py))
+            Ok(dict.into_any().unbind())
         }
     }
 }

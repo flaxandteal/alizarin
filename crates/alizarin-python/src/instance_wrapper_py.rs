@@ -5,6 +5,7 @@
 /// as the WASM implementation.
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
+use pyo3::IntoPyObjectExt;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -26,9 +27,9 @@ use crate::pseudo_value_py::{PyPseudoList, PyPseudoValue};
 /// conditional rules, matching the format accepted by `PyResourceModelWrapper`.
 pub(crate) fn parse_permissions_dict(
     py: Python,
-    permissions: &PyObject,
+    permissions: &Py<PyAny>,
 ) -> PyResult<HashMap<String, PermissionRule>> {
-    let dict = permissions.downcast_bound::<PyDict>(py).map_err(|_| {
+    let dict = permissions.cast_bound::<PyDict>(py).map_err(|_| {
         PyErr::new::<pyo3::exceptions::PyTypeError, _>("permissions must be a dict")
     })?;
     // To JSON, then core's one strict parser, as on WASM and NAPI.
@@ -132,7 +133,7 @@ impl PyResourceInstanceWrapperCore {
         parent_nodegroup_id: Option<&str>,
         max_depth: Option<usize>,
         display: Option<CardDisplay>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let result = match display {
             None => self.inner.serialize_cards(
@@ -174,12 +175,14 @@ impl PyResourceInstanceWrapperCore {
             }
         }
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
-        pythonize::pythonize(py, &result).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, &result)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {}",
+                    e
+                ))
+            })
     }
 
     /// Serialise the resource as a node-hierarchy tree with `options`,
@@ -193,7 +196,7 @@ impl PyResourceInstanceWrapperCore {
         node_config_manager: Option<&alizarin_core::node_config::NodeConfigManager>,
         resource_registry: Option<&alizarin_core::StaticResourceRegistry>,
         resolve: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         // The model's graph: the registered one, or as pruned since.
         let model = self.model()?;
         let graph = model.get_graph_arc();
@@ -252,12 +255,14 @@ impl PyResourceInstanceWrapperCore {
         };
 
         let json = root_list.to_json(&ctx);
-        pythonize::pythonize(py, &json).map_err(|e| {
-            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Failed to convert to Python: {}",
-                e
-            ))
-        })
+        pythonize::pythonize(py, &json)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {}",
+                    e
+                ))
+            })
     }
 }
 
@@ -491,7 +496,7 @@ impl PyResourceInstanceWrapperCore {
         parent_node_id: String,
         parent_nodegroup_id: Option<String>,
         child_alias: String,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let model = &*model;
 
@@ -506,7 +511,7 @@ impl PyResourceInstanceWrapperCore {
             )
             .map_err(sc_err)?;
 
-        Ok(semantic_child_to_py(py, result))
+        semantic_child_to_py(py, result)
     }
 
     /// Resolve a dot-separated path and return a PseudoList for the target node.
@@ -543,13 +548,14 @@ impl PyResourceInstanceWrapperCore {
     ///
     /// Returns a dict with { nodegroupId, isSingle, targetNodeId }, as on WASM
     /// and NAPI — enough for the caller to lazy-load just that nodegroup's tiles.
-    fn resolve_path(&self, py: Python, path: &str) -> PyResult<PyObject> {
+    fn resolve_path(&self, py: Python, path: &str) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let info = self
             .inner
             .resolve_path(path, &*model)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
         pythonize::pythonize(py, &alizarin_core::ResolvedPath::from(&info))
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
@@ -626,11 +632,12 @@ impl PyResourceInstanceWrapperCore {
     }
 
     /// The tile `tile_id`, as a dict; KeyError if not loaded.
-    fn get_tile(&self, py: Python, tile_id: &str) -> PyResult<PyObject> {
+    fn get_tile(&self, py: Python, tile_id: &str) -> PyResult<Py<PyAny>> {
         let tile = self.inner.get_tile(tile_id).ok_or_else(|| {
             PyErr::new::<pyo3::exceptions::PyKeyError, _>(format!("Tile '{}' not found", tile_id))
         })?;
         pythonize::pythonize(py, tile)
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
@@ -651,7 +658,7 @@ impl PyResourceInstanceWrapperCore {
     /// The cached descriptors, built from the tiles (and cached) if
     /// `recompute` or none are cached. Core's, as on NAPI and WASM.
     #[pyo3(signature = (recompute=false))]
-    fn get_descriptors(&mut self, py: Python, recompute: bool) -> PyResult<PyObject> {
+    fn get_descriptors(&mut self, py: Python, recompute: bool) -> PyResult<Py<PyAny>> {
         let model_id = self.inner.model_id.clone();
         let descriptors = self
             .inner
@@ -663,6 +670,7 @@ impl PyResourceInstanceWrapperCore {
             })
             .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
         pythonize::pythonize(py, &descriptors)
+            .map(Bound::unbind)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
@@ -676,7 +684,7 @@ impl PyResourceInstanceWrapperCore {
         parent_tile_id: Option<String>,
         parent_node_id: String,
         parent_nodegroup_id: Option<String>,
-    ) -> PyResult<HashMap<String, PyObject>> {
+    ) -> PyResult<HashMap<String, Py<PyAny>>> {
         let model = self.model()?;
         let values = self
             .inner
@@ -687,10 +695,10 @@ impl PyResourceInstanceWrapperCore {
                 &*model,
             )
             .map_err(sc_err)?;
-        Ok(values
+        values
             .into_iter()
-            .map(|(alias, value)| (alias, semantic_child_to_py(py, value)))
-            .collect())
+            .map(|(alias, value)| Ok((alias, semantic_child_to_py(py, value)?)))
+            .collect()
     }
 
     /// The root pseudo value from the cache, if populated.
@@ -715,13 +723,13 @@ impl PyResourceInstanceWrapperCore {
         tile_id: Option<&str>,
         is_permitted: bool,
         is_single: bool,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
         let result = self
             .inner
             .make_pseudo_value(alias, tile_id, is_permitted, is_single, &*model)
             .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
-        Ok(semantic_child_to_py(py, result))
+        semantic_child_to_py(py, result)
     }
 
     /// Serialize a single card from the populated pseudo_cache.
@@ -742,7 +750,7 @@ impl PyResourceInstanceWrapperCore {
         parent_tile_id: Option<String>,
         parent_nodegroup_id: Option<String>,
         max_depth: Option<usize>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         self.serialize_cards_with(
             py,
             Some(&card_id),
@@ -758,7 +766,7 @@ impl PyResourceInstanceWrapperCore {
     /// Args:
     ///     max_depth: Max recursion depth (None = unlimited, 0 = root cards only)
     #[pyo3(signature = (max_depth=None))]
-    fn serialize_root_cards(&self, py: Python, max_depth: Option<usize>) -> PyResult<PyObject> {
+    fn serialize_root_cards(&self, py: Python, max_depth: Option<usize>) -> PyResult<Py<PyAny>> {
         self.serialize_cards_with(py, None, None, None, max_depth, None)
     }
 
@@ -784,7 +792,7 @@ impl PyResourceInstanceWrapperCore {
         max_depth: Option<usize>,
         language: Option<String>,
         resource_registry: Option<&crate::ResourceRegistry>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         self.serialize_cards_with(
             py,
             Some(&card_id),
@@ -813,7 +821,7 @@ impl PyResourceInstanceWrapperCore {
         max_depth: Option<usize>,
         language: Option<String>,
         resource_registry: Option<&crate::ResourceRegistry>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         self.serialize_cards_with(
             py,
             None,
@@ -842,7 +850,7 @@ impl PyResourceInstanceWrapperCore {
         node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
         language: Option<String>,
         resource_registry: Option<&crate::ResourceRegistry>,
-    ) -> PyResult<PyObject> {
+    ) -> PyResult<Py<PyAny>> {
         let lang = language.unwrap_or_else(|| "en".to_string());
         self.serialize(
             py,
@@ -855,7 +863,7 @@ impl PyResourceInstanceWrapperCore {
 
     /// The resource as a node-hierarchy tree of raw tile values. Populates
     /// from the loaded tiles first if needed. As NAPI's and WASM's `toJson`.
-    fn to_json(&self, py: Python) -> PyResult<PyObject> {
+    fn to_json(&self, py: Python) -> PyResult<Py<PyAny>> {
         self.serialize(
             py,
             alizarin_core::SerializationOptions::tile_data(),
@@ -959,11 +967,11 @@ impl PyPopulateResult {
 }
 
 /// A semantic child as WASM and NAPI return it: a list, a value, or None.
-fn semantic_child_to_py(py: Python, result: SemanticChildResult) -> PyObject {
+fn semantic_child_to_py(py: Python, result: SemanticChildResult) -> PyResult<Py<PyAny>> {
     match result {
-        SemanticChildResult::List(list) => PyPseudoList::from_core(list).into_py(py),
-        SemanticChildResult::Single(value) => PyPseudoValue::from_core(value).into_py(py),
-        SemanticChildResult::Empty => py.None(),
+        SemanticChildResult::List(list) => PyPseudoList::from_core(list).into_py_any(py),
+        SemanticChildResult::Single(value) => PyPseudoValue::from_core(value).into_py_any(py),
+        SemanticChildResult::Empty => Ok(py.None()),
     }
 }
 

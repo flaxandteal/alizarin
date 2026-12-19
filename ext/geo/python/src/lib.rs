@@ -26,7 +26,7 @@ mod python_module {
     use super::*;
     use std::ffi::c_void;
 
-    use pyo3::types::{PyCapsule, PyModule};
+    use pyo3::types::{PyCapsule, PyModule, PyModuleMethods};
     use pyo3::{pyfunction, pymodule, wrap_pyfunction, Bound, Py, PyErr, PyResult, Python};
 
     /// Capsule name: null-terminated and `'static` so the pointer handed to
@@ -53,7 +53,9 @@ mod python_module {
                 return Err(PyErr::fetch(py));
             }
 
-            Ok(Py::from_owned_ptr(py, capsule))
+            Ok(Bound::from_owned_ptr(py, capsule)
+                .cast_into_unchecked::<PyCapsule>()
+                .unbind())
         }
     }
 
@@ -76,7 +78,9 @@ mod python_module {
             if capsule.is_null() {
                 return Err(PyErr::fetch(py));
             }
-            Ok(Py::from_owned_ptr(py, capsule))
+            Ok(Bound::from_owned_ptr(py, capsule)
+                .cast_into_unchecked::<PyCapsule>()
+                .unbind())
         }
     }
 
@@ -105,7 +109,7 @@ mod python_module {
     }
 
     /// Python module definition.
-    #[pymodule]
+    #[pymodule(gil_used = true)]
     pub fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(get_geo_handler_capsule, m)?)?;
         m.add_function(wrap_pyfunction!(get_utm_derive_capsule, m)?)?;
