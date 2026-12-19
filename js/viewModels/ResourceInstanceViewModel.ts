@@ -88,9 +88,9 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
       return this.$.getDescriptors();
     }
     if (retrieveIfNeeded) {
-      await this.retrieve();
-      if (this.$) {
-        return this.$.getDescriptors();
+      const [iw] = await this.retrieve();
+      if (iw) {
+        return iw.getDescriptors();
       }
     }
     return undefined;
@@ -146,10 +146,10 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
       // Every tile, then one synchronous call: core populates as it
       // serialises, on either backend.
       t0 = performance.now();
-      if (!this.$.wasmWrapper.tilesLoaded()) {
+      if (!this.$.handle.tilesLoaded()) {
         await this.$.ensureTilesLoaded();
       }
-      rootJson = this.$.wasmWrapper.toJson();
+      rootJson = this.$.handle.toJson();
       recordNativeTiming("forJson: toJson", performance.now() - t0);
     }
     recordNativeTiming("forJson total (viewModels)", performance.now() - forJsonStart);
@@ -218,10 +218,10 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
 
       // Every tile, then one synchronous call, as forJson.
       t0 = performance.now();
-      if (!this.$.wasmWrapper.tilesLoaded()) {
+      if (!this.$.handle.tilesLoaded()) {
         await this.$.ensureTilesLoaded();
       }
-      rootJson = this.$.wasmWrapper.toDisplayJson(rdmCache, ncm, lang, staticStore.registry.handle);
+      rootJson = this.$.handle.toDisplayJson(rdmCache, ncm, lang, staticStore.registry.handle);
       recordNativeTiming("forDisplayJson: toDisplayJson", performance.now() - t0);
     }
     recordNativeTiming("forDisplayJson total (viewModels)", performance.now() - forJsonStart);

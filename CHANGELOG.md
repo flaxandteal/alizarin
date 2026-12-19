@@ -5,6 +5,19 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- **Breaking (JS):** `ResourceInstanceWrapper.wasmWrapper` (a resource's
+  `$.wasmWrapper`) is renamed `handle`, as on `Graph`, `Tile` and `Resource`:
+  it holds NAPI's instance wrapper on NAPI. `IInstanceWrapper` declares it
+  and `getDescriptors`. Use `$.handle`.
+
+### Fixed
+- `utils.buildResourceDescriptors` no longer throws when a descriptor's
+  semantic node has no value (its tile absent or not permitted): it reads
+  each placeholder's node alone, as it already did for unfilled ones.
+
 ## 2.0.0-alpha.158
 
 ### Added

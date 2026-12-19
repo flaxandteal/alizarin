@@ -60,22 +60,22 @@ describe("testing api", () => {
       console.log("root node alias:", root.__node?.alias);
       const childAliases = groups[0].$.model.getChildNodeAliases(root.__node.nodeId);
       console.log("root child aliases:", childAliases);
-      const wasmWrapper = groups[0].$.wasmWrapper;
+      const handle = groups[0].$.handle;
       // Debug: check tiles
-      console.log("tiles loaded:", wasmWrapper.tilesLoaded);
-      console.log("tile count:", wasmWrapper.getTileIds?.()?.length || 'N/A');
-      const tileIds = wasmWrapper.getTileIds?.();
+      console.log("tiles loaded:", handle.tilesLoaded);
+      console.log("tile count:", handle.getTileIds?.()?.length || 'N/A');
+      const tileIds = handle.getTileIds?.();
       if (tileIds) {
         console.log("tile IDs:", tileIds);
         for (const tid of tileIds) {
-          const ng = wasmWrapper.getNodegroupForTile?.(tid);
+          const ng = handle.getNodegroupForTile?.(tid);
           console.log(`  tile ${tid}: nodegroup=${ng}`);
         }
       }
       // Debug: check nodegroup index
-      console.log("loaded nodegroups:", wasmWrapper.getLoadedNodegroups?.());
+      console.log("loaded nodegroups:", handle.getLoadedNodegroups?.());
 
-      const rustValue = wasmWrapper.getSemanticChildValue(
+      const rustValue = handle.getSemanticChildValue(
         null,
         root.__node.nodeId,
         root.__node.nodegroupId || null,
@@ -121,7 +121,7 @@ describe("testing api", () => {
       console.log(groups[0]);
       console.log("groups[0].$?.resource:", groups[0].$?.resource);
       console.log("groups[0].$?.resource?.tiles?.length:", groups[0].$?.resource?.tiles?.length);
-      console.log("wasmWrapper.tilesLoaded():", groups[0].$?.wasmWrapper?.tilesLoaded());
+      console.log("handle.tilesLoaded():", groups[0].$?.handle?.tilesLoaded());
       const root = await groups[0].$.getRoot();
       console.log("root:", root);
       console.log("root.tile:", root?.tile);
@@ -202,7 +202,7 @@ describe("testing api", () => {
       const groups = await Groups.allSummaries({ limit: 1 });
       const group = groups[0];
 
-      console.log("Using summary - tilesLoaded:", group.$?.wasmWrapper?.tilesLoaded());
+      console.log("Using summary - tilesLoaded:", group.$?.handle?.tilesLoaded());
       console.log("resource.tiles:", group.$?.resource?.tiles);
 
       // Access a property that requires tiles - this should trigger the callback
@@ -275,16 +275,16 @@ describe("testing api", () => {
       const groups: Group[] = await Groups.all({ pruneTiles: false });
       const group = groups[0];
 
-      // Make sure we have an instance wrapper with wasmWrapper
+      // Make sure we have an instance wrapper with a handle
       assert(group.$, "group should have instance wrapper");
-      assert(group.$.wasmWrapper, "instance wrapper should have wasmWrapper");
+      assert(group.$.handle, "instance wrapper should have a handle");
 
       // Verify the cache is populated by accessing a value first
       const basic_info = await group.basic_info;
       console.log("basic_info accessed, length:", basic_info?.length);
 
       // Call toJson() via the Rust path
-      const json = group.$.wasmWrapper.toJson();
+      const json = group.$.handle.toJson();
       console.log("toJson() result:", JSON.stringify(json, null, 2));
 
       // Verify the structure has expected fields
@@ -321,16 +321,16 @@ describe("testing api", () => {
       const groups: Group[] = await Groups.all({ pruneTiles: false });
       const group = groups[0];
 
-      // Make sure we have an instance wrapper with wasmWrapper
+      // Make sure we have an instance wrapper with a handle
       assert(group.$, "group should have instance wrapper");
-      assert(group.$.wasmWrapper, "instance wrapper should have wasmWrapper");
+      assert(group.$.handle, "instance wrapper should have a handle");
 
       // Access a value to populate the cache
       const basic_info = await group.basic_info;
       assert(basic_info?.length > 0, "basic_info should have entries");
 
       // Export the instance's tiles via the Rust path
-      const tiles = JSON.parse(group.$.wasmWrapper.exportTilesJson());
+      const tiles = JSON.parse(group.$.handle.exportTilesJson());
 
       // Verify the result is an array of tiles
       assert(Array.isArray(tiles), "exportTilesJson() should give an array");

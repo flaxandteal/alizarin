@@ -93,7 +93,7 @@ The ORM's own classes (`ResourceModelWrapper`, `ResourceInstanceWrapper`,
 `ResourceInstanceViewModel`, the view models) already are wrappers of this
 kind; they move onto the new ones (`graph.nodes` gives `Node`s), and
 `ResourceInstanceWrapper.wasmWrapper` (it holds the NAPI wrapper too, C-3)
-gets a backend-neutral name.
+gets a backend-neutral name: `handle`, as the wrappers' (done after phase 5).
 
 ## Python
 

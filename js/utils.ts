@@ -1,6 +1,6 @@
 import { v5 as uuidv5 } from 'uuid';
 import { setCoreLanguage } from './backend';
-import { IStringKeyedObject, IViewModel, IInstanceWrapper } from "./interfaces";
+import { IStringKeyedObject, IViewModel, IInstanceWrapper, IPseudo } from "./interfaces";
 import type { IStaticDescriptorConfig } from "./static-types";
 import type { Node, ResourceDescriptors } from "./static/wrappers";
 import type { Graph } from "./static/handles";
@@ -217,21 +217,25 @@ async function buildResourceDescriptors(
     // First try to find all values on one tile for consistency
     if (semanticNode) {
       const retrieved = await wrapper.retrievePseudo(semanticNode.alias || '');
-      let semanticValue = retrieved ? await retrieved[0] : null;
+      const pseudo: IPseudo | IPseudo[] | null = retrieved ? await retrieved[0] : null;
+      // The semantic node's view model, read by its children's aliases.
+      let semanticValue: IStringKeyedObject | null = null;
 
       // Handle PseudoList (which is an array)
-      if (Array.isArray(semanticValue)) {
-        semanticValue = await semanticValue[0];
+      if (Array.isArray(pseudo)) {
+        const item = await pseudo[0];
         // Extract value from the list element if it has getValue
-        if (semanticValue && typeof semanticValue.getValue === 'function') {
-          semanticValue = await semanticValue.getValue();
+        semanticValue = (item && typeof item.getValue === 'function' ? await item.getValue() : item) as IStringKeyedObject | null;
+      } else if (pseudo) {
+        const inner = (pseudo as { inner?: IPseudo | null }).inner;
+        if (inner) {
+          // Handle nested value (e.g., StringViewModel)
+          const outer = await pseudo.getValue();
+          relevantValues.push([semanticNode.name || '', outer ? String(outer) : undefined]);
+          semanticValue = await inner.getValue() as IStringKeyedObject | null;
+        } else {
+          semanticValue = await pseudo.getValue() as IStringKeyedObject | null;
         }
-      } else if (semanticValue && semanticValue.inner) {
-        // Handle nested value (e.g., StringViewModel)
-        relevantValues.push([semanticNode.name || '', await semanticValue.getValue()]);
-        semanticValue = await semanticValue.inner.getValue();
-      } else {
-        semanticValue = await semanticValue.getValue();
       }
 
       // Collect values from semantic node

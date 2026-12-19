@@ -111,7 +111,7 @@ describe("a derive provider registered from JS", () => {
     expect(seen.lookedUp.alias).toBe("shout");
 
     // On-load tiles are never exported as stored data.
-    const exported = JSON.parse(asset.$.wasmWrapper.exportTilesJson());
+    const exported = JSON.parse(asset.$.handle.exportTilesJson());
     expect(exported.map((t: any) => t.nodegroup_id)).toEqual([node("name").nodegroup_id]);
   });
 });

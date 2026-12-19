@@ -136,12 +136,12 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       return {};
     }
 
-    const wasmWrapper = this.__parentWkri.$.wasmWrapper;
+    const handle = this.__parentWkri.$.handle;
     const model = this.__parentWkri.$.model;
 
     // Step 1: Check which nodegroups need tiles loaded (sync call)
     const t0 = performance.now();
-    const missingNodegroups = wasmWrapper.getMissingNodegroupsForChildren(this.__node.nodeId);
+    const missingNodegroups = handle.getMissingNodegroupsForChildren(this.__node.nodeId);
     timingStats.wasmCalls++;
     timingStats.wasmTotalMs += performance.now() - t0;
 
@@ -155,7 +155,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     // Step 3: Get all child values in a single sync batch call (no async boundary crossings)
     const t3 = performance.now();
     // A Map from WASM, an object from NAPI.
-    const childValues: Map<string, any> | Record<string, any> = wasmWrapper.getAllSemanticChildValues(
+    const childValues: Map<string, any> | Record<string, any> = handle.getAllSemanticChildValues(
       this.__tile?.tileId || null,
       this.__node.nodeId,
       this.__node.nodegroupId || null,
@@ -173,7 +173,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       ? childValues.entries()
       : Object.entries(childValues).map(([alias, snapshot]) => [
         alias,
-        snapshot === null ? null : wasmWrapper.getSemanticChildValue(
+        snapshot === null ? null : handle.getSemanticChildValue(
           this.__tile?.tileId || null, this.__node.nodeId, this.__node.nodegroupId || null, alias,
         ),
       ] as [string, any]);
@@ -186,7 +186,6 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       if (child === null || child === undefined) {
         continue;
       }
-      child.parentNode = this.__parentPseudo || null;
       // An empty list can't tell its parent tile from its items: it is ours.
       if (Array.isArray(child) && (child as any).parenttileId === undefined) {
         (child as any).parenttileId = this.__tile?.tileId ?? undefined;
@@ -255,7 +254,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     const parent = this.__parentWkri;
     const tile = this.__tile;
     const node = this.__node;
-    const wasmWrapper = parent.$.wasmWrapper;
+    const handle = parent.$.handle;
     const childAliases = parent.$.model.getChildNodeAliases(node.nodeId);
 
     if (!childAliases.includes(key)) {
@@ -274,7 +273,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
     const t0 = performance.now();
     try {
       // Sync call - returns immediately if tiles loaded, throws if not
-      rustValue = wasmWrapper.getSemanticChildValue(
+      rustValue = handle.getSemanticChildValue(
         tile?.tileId || null,
         node.nodeId,
         node.nodegroupId || null,
@@ -296,7 +295,7 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
         timingStats.wasmTotalMs += performance.now() - t1;
         // Retry sync call after loading tiles
         const t3 = performance.now();
-        rustValue = wasmWrapper.getSemanticChildValue(
+        rustValue = handle.getSemanticChildValue(
           tile?.tileId || null,
           node.nodeId,
           node.nodegroupId || null,
@@ -319,8 +318,6 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
       return this.__emptyChildList(key) ?? child;
     }
 
-    // Set parent node
-    child.parentNode = this.__parentPseudo || null;
     // An empty list can't tell its parent tile from its items: it is ours.
     if (Array.isArray(child) && (child as any).parenttileId === undefined) {
       (child as any).parenttileId = this.__tile?.tileId ?? undefined;

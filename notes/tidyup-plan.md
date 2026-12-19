@@ -143,7 +143,7 @@ Decided 1 Dec 2026:
       phase 3d), G-3 (geo validation and folding; done, `geo.test.ts` and
       `test_geo.py`).
 - [ ] C-5: tsc and mypy in CI against baselines (done); with C-2 (`.pyi`
-      stubs), C-3/C-4 (duplicate TS interfaces), C-6.
+      stubs), C-3/C-4 (duplicate TS interfaces; done, tsc 68 → 48), C-6.
 - [ ] B-6: more real fixtures. Done: arches-her's graphs (Monument kept),
       resources made against Monument, three fixes; checked in place against
       a client's real Arches export (not in the repo): B-14 and the outer

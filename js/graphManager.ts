@@ -72,7 +72,7 @@ type InitializeOptions = Partial<ConfigurationOptions> & { defaultAllowAllNodegr
 export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInstanceWrapper<RIVM> {
   wkri: RIVM;
   model: ResourceModelWrapper<RIVM>;
-  wasmWrapper: any; // WASMResourceInstanceWrapper or NapiResourceInstanceWrapper
+  handle: any; // WASMResourceInstanceWrapper or NapiResourceInstanceWrapper
   resource?: Resource;
 
   // Local cache for wrapped pseudo values (replaces ValueList)
@@ -102,11 +102,11 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     // reading through this model's own core model (its permissions and prunes).
     let t0 = performance.now();
     if (resource) {
-      this.wasmWrapper = createInstanceWrapperForResource(resource.handle, this.model.staticStore.registry.handle, model.modelId);
+      this.handle = createInstanceWrapperForResource(resource.handle, this.model.staticStore.registry.handle, model.modelId);
       this.resource = resource;
       recordNativeTiming("createInstanceWrapperForResource", performance.now() - t0);
     } else {
-      this.wasmWrapper = createInstanceWrapperForModel(model.modelId, wkri.id);
+      this.handle = createInstanceWrapperForModel(model.modelId, wkri.id);
       recordNativeTiming("createInstanceWrapperForModel", performance.now() - t0);
     }
 
@@ -116,18 +116,18 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     this.scopes = resource ? resource.handle.__scopes : undefined;
 
     // Set lazy mode (NAPI instance wrapper manages tiles internally)
-    if (typeof this.wasmWrapper.setLazy === 'function') {
+    if (typeof this.handle.setLazy === 'function') {
       t0 = performance.now();
-      this.wasmWrapper.setLazy(lazy);
+      this.handle.setLazy(lazy);
       recordNativeTiming("setLazy", performance.now() - t0);
     }
 
     // Set up tile loader callback
-    if (resource && typeof this.wasmWrapper.setTileLoader === 'function') {
+    if (resource && typeof this.handle.setTileLoader === 'function') {
       // Create a tile loader that loads from staticStore API
       const resourceId = resource.resourceInstance.resourceInstanceId;
       t0 = performance.now();
-      this.wasmWrapper.setTileLoader(async (nodegroupId: string) => {
+      this.handle.setTileLoader(async (nodegroupId: string) => {
         // If nodegroupId is null/undefined, load all tiles
         // Otherwise load tiles for specific nodegroup. The backend takes
         // the tiles' handles.
@@ -140,16 +140,16 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     // Load tiles into Rust if we have any - regardless of lazy mode,
     // if tiles are already present we should use them
     let tilesLoaded = false;
-    if (typeof this.wasmWrapper.tilesLoaded === 'function') {
+    if (typeof this.handle.tilesLoaded === 'function') {
       t0 = performance.now();
-      tilesLoaded = this.wasmWrapper.tilesLoaded();
+      tilesLoaded = this.handle.tilesLoaded();
       recordNativeTiming("tilesLoaded (constructor)", performance.now() - t0);
     }
 
     // Use loadTilesFromResource to avoid expensive tiles getter (which creates N WASM wrappers)
-    if (!tilesLoaded && resource && resource.tilesLoaded && typeof this.wasmWrapper.loadTilesFromResource === 'function') {
+    if (!tilesLoaded && resource && resource.tilesLoaded && typeof this.handle.loadTilesFromResource === 'function') {
       t0 = performance.now();
-      loadTilesFromResource(this.wasmWrapper, resource.handle, assumeTilesComprehensiveForNodegroup);
+      loadTilesFromResource(this.handle, resource.handle, assumeTilesComprehensiveForNodegroup);
       recordNativeTiming("loadTilesFromResource", performance.now() - t0);
     }
 
@@ -162,31 +162,31 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   }
 
   async ensureTilesLoaded(): Promise<void> {
-    if (!this.wasmWrapper.tilesLoaded()) {
+    if (!this.handle.tilesLoaded()) {
       // Use in-memory resource if available (avoids registry/disk lookup)
       if (this.resource && this.resource.handle.tiles?.length > 0) {
-        loadTilesFromResource(this.wasmWrapper, this.resource.handle, true);
+        loadTilesFromResource(this.handle, this.resource.handle, true);
         return;
       }
 
       // If a tile loader callback is set, use ONLY that — no HTTP fallback.
       // This prevents silent degradation from tile source to archesClient.
-      const tileLoader = typeof this.wasmWrapper.getTileLoader === 'function'
-        ? this.wasmWrapper.getTileLoader()
+      const tileLoader = typeof this.handle.getTileLoader === 'function'
+        ? this.handle.getTileLoader()
         : null;
       if (tileLoader) {
         const tiles = await tileLoader(null);
         if (tiles && tiles.length > 0) {
-          this.wasmWrapper.appendTiles(tiles);
+          this.handle.appendTiles(tiles);
         }
         return;
       }
 
       // No tile loader — fetch from staticStore registry via archesClient
-      const resourceId = this.wasmWrapper.getResourceId();
+      const resourceId = this.handle.getResourceId();
       const fullResource = await this.model.staticStore.ensureFullResource(resourceId);
       if (fullResource && fullResource.tilesLoaded) {
-        loadTilesFromResource(this.wasmWrapper, fullResource.handle, true);
+        loadTilesFromResource(this.handle, fullResource.handle, true);
       }
     }
   }
@@ -199,20 +199,20 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
    * either backend.
    */
   async fetchNodegroupTiles(nodegroupId: string | null): Promise<void> {
-    const tileLoader = typeof this.wasmWrapper.getTileLoader === 'function'
-      ? this.wasmWrapper.getTileLoader()
+    const tileLoader = typeof this.handle.getTileLoader === 'function'
+      ? this.handle.getTileLoader()
       : null;
     let tiles;
     if (tileLoader) {
       tiles = await tileLoader(nodegroupId);
     } else {
-      const resourceId = this.wasmWrapper.getResourceId();
+      const resourceId = this.handle.getResourceId();
       if (!resourceId) {
         return;
       }
       tiles = (await this.model.staticStore.loadTiles(resourceId, nodegroupId)).map((tile) => tile.handle);
     }
-    this.wasmWrapper.appendFetchedTiles(tiles ?? [], nodegroupId);
+    this.handle.appendFetchedTiles(tiles ?? [], nodegroupId);
   }
 
   /**
@@ -226,7 +226,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     if (nodegroupIds.length === 0) {
       return;
     }
-    const remaining: string[] = this.wasmWrapper.fetchFromTileSource(nodegroupIds);
+    const remaining: string[] = this.handle.fetchFromTileSource(nodegroupIds);
     for (const nodegroupId of remaining) {
       await this.fetchNodegroupTiles(nodegroupId);
     }
@@ -292,7 +292,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   recordEdit(op: any): number {
     const aliases = op.op === 'set' ? [op.alias] : op.op === 'add' ? Object.keys(op.values ?? {}) : [];
     for (const alias of aliases) {
-      this.wasmWrapper.checkEditable(alias);
+      this.handle.checkEditable(alias);
     }
     this._pendingEdits.push(op);
     return this._pendingEdits.length - 1;
@@ -315,7 +315,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     if (ops.length === 0) {
       return { upserted: [], removed: [] };
     }
-    return this.wasmWrapper.applyEdits(ops);
+    return this.handle.applyEdits(ops);
   }
 
   /** Drop every pending edit; reads see the resource as committed. */
@@ -326,7 +326,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   }
 
   pruneResourceTiles(): undefined {
-    this.wasmWrapper.pruneResourceTiles();
+    this.handle.pruneResourceTiles();
   }
 
   // Direct Rust delegation methods (replaces ValueList)
@@ -346,7 +346,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     }
 
     // Query Rust's pseudo_cache
-    const rustValue = this.wasmWrapper.getCachedPseudo(key);
+    const rustValue = this.handle.getCachedPseudo(key);
 
     if (rustValue) {
       // Wrap the Rust value and cache locally
@@ -392,15 +392,15 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   getName(update: boolean = false): string {
     // Always ensure descriptors are computed (getDescriptors(false) computes if cache is empty)
     this.getDescriptors(update);
-    return this.wasmWrapper.getName();
+    return this.handle.getName();
   }
 
   getDescriptors(update: boolean = false) {
-    return this.wasmWrapper.getDescriptors(update);
+    return this.handle.getDescriptors(update);
   }
 
   getValuesAtPath(path: string, filterTileId?: string) {
-    const rustValue = this.wasmWrapper.getValuesAtPath(path, filterTileId);
+    const rustValue = this.handle.getValuesAtPath(path, filterTileId);
     return wrapRustPseudo(rustValue, this.wkri, this.model);
   }
 
@@ -415,16 +415,16 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
    */
   async getViewModelsAtPath(path: string, filterTileId?: string): Promise<IViewModel | IPseudo | null> {
     // Step 1: Resolve path to nodegroup (no tiles needed — only uses graph model)
-    const pathInfo = this.wasmWrapper.resolvePath(path);
+    const pathInfo = this.handle.resolvePath(path);
     const { nodegroupId } = pathInfo;
 
     // Step 2: Ensure tiles for target nodegroup are loaded, with the sources
     // of an on-load derived target
-    if (!this.wasmWrapper.isNodegroupLoaded(nodegroupId)) {
-      if (!this.wasmWrapper.getResourceId()) {
+    if (!this.handle.isNodegroupLoaded(nodegroupId)) {
+      if (!this.handle.getResourceId()) {
         return null;
       }
-      const toFetch: string[] = this.wasmWrapper.nodegroupsToFetch(nodegroupId);
+      const toFetch: string[] = this.handle.nodegroupsToFetch(nodegroupId);
       await this.fetchNodegroups(toFetch.length ? toFetch : [nodegroupId]);
     }
 
@@ -460,11 +460,11 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   async getRootViewModel(): Promise<SemanticViewModel | RootCardViewModel> {
     if (this._traversalMode === 'card') {
       // Every card's nodegroup loaded first (card traversal reads them all).
-      const unloaded = this.model.getNodegroupIds().filter((id) => !this.wasmWrapper.isNodegroupLoaded(id));
-      if (unloaded.length && this.wasmWrapper.getResourceId()) {
+      const unloaded = this.model.getNodegroupIds().filter((id) => !this.handle.isNodegroupLoaded(id));
+      if (unloaded.length && this.handle.getResourceId()) {
         await this.fetchNodegroups(unloaded);
       }
-      return new RootCardViewModel(this, this.wasmWrapper.serializeRootCards() ?? []);
+      return new RootCardViewModel(this, this.handle.serializeRootCards() ?? []);
     }
     const root = await this.getRoot();
     let value: IViewModel | null = null;
@@ -508,14 +508,14 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     }
 
     // Try to get root pseudo directly from cache (returns WasmPseudoValue, not list)
-    const rootPseudo = this.wasmWrapper.getRootPseudo();
+    const rootPseudo = this.handle.getRootPseudo();
     if (rootPseudo) {
       // Wrap as PseudoValue directly (not via wrapRustPseudo which creates lists)
       return PseudoValue.fromWasm(rootPseudo, this.wkri);
     }
 
     // Not in cache - create a new pseudo value for empty resource
-    const rustValue = this.wasmWrapper.makePseudoValue(
+    const rustValue = this.handle.makePseudoValue(
       alias,
       null,  // tile_id
       true,  // is_permitted
@@ -554,7 +554,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
         // Ensure tiles are loaded in Rust if we need them for non-lazy population.
         // Use tilesLoaded() to check Rust state, not this.resource.tiles (JS state).
         let t0 = performance.now();
-        const loaded = this.wasmWrapper.tilesLoaded();
+        const loaded = this.handle.tilesLoaded();
         recordNativeTiming("tilesLoaded (populate)", performance.now() - t0);
         if (!loaded) {
           t0 = performance.now();
@@ -569,7 +569,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
       // Call Rust implementation - Rust stores values in its pseudo_cache
       // Permissions are read directly from the model in Rust (set via setPermittedNodegroups)
       const t0 = performance.now();
-      const result = this.wasmWrapper.populate(
+      const result = this.handle.populate(
         lazy,
         nodegroupIds,
         rootNode.alias
@@ -602,7 +602,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
 
       recordNativeTiming("populate total", performance.now() - populateStart);
     } catch (error) {
-      const resourceId = this.wasmWrapper.getResourceId?.() || 'unknown';
+      const resourceId = this.handle.getResourceId?.() || 'unknown';
       console.error(`[populate] Rust implementation failed for resource ${resourceId}:`, error);
       throw new Error(`populate failed for resource ${resourceId}: ${error}`);
     }
@@ -659,7 +659,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     this.scopes = undefined;
 
     // Release WASM-side memory
-    this.wasmWrapper.release();
+    this.handle.release();
 
     // Clear resource reference to allow GC
     this.resource = undefined;
@@ -1109,7 +1109,8 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   }
 
   async all(params: { limit?: number; lazy?: boolean; pruneTiles?: boolean } | undefined = undefined): Promise<Array<RIVM>> {
-    const paramObj = params || { limit: undefined, lazy: undefined, pruneTiles: this.getPruneTiles(params?.pruneTiles) };
+    // makeInstance applies the model's pruneTiles default when it is unset.
+    const paramObj = params ?? {};
     const promises = [];
     for await (const resource of this.iterAll(paramObj)) {
       promises.push(resource);

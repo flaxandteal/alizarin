@@ -66,7 +66,7 @@ abstract class BaseRenderer {
           return extensionRendered;
         }
       }
-      if (value instanceof String && typeof value?.forJson === 'function') {
+      if (value instanceof String && typeof (value as { forJson?: unknown }).forJson === 'function') {
         // Extension ViewModel that extends String (e.g., ReferenceValueViewModel)
         // Use toString() for display, not forJson() which returns raw data
         newValue = value.toString();

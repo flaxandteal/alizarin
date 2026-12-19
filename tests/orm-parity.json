@@ -2204,6 +2204,13 @@
           "python": "get_view_models_at_path"
         },
         {
+          "ts": "handle",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS's backend wrapper; Python's is private (_rust_core)"
+          }
+        },
+        {
           "ts": "hasPendingEdits",
           "python": "has_pending_edits"
         },
@@ -2275,13 +2282,6 @@
           "python": "traversal_mode"
         },
         {
-          "ts": "wasmWrapper",
-          "python": null,
-          "why": {
-            "python": "ecosystem: TS's backend wrapper; Python's is private (_rust_core)"
-          }
-        },
-        {
           "ts": "wkri",
           "python": "wkri"
         },
@@ -2303,7 +2303,7 @@
           "ts": null,
           "python": "is_lazy",
           "why": {
-            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
           }
         },
         {
@@ -2317,21 +2317,21 @@
           "ts": null,
           "python": "semantic_child",
           "why": {
-            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
           }
         },
         {
           "ts": null,
           "python": "set_tile_loader",
           "why": {
-            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
           }
         },
         {
           "ts": null,
           "python": "to_display_json",
           "why": {
-            "ts": "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
           }
         },
         {

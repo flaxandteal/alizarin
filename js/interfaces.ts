@@ -57,6 +57,10 @@ interface IViewModel {
 interface IInstanceWrapper<T extends IRIVM<T>> {
   resource?: Resource | null | false;
   model: IModelWrapper<T>;
+  /** The backend's instance wrapper (WASM's or NAPI's), which holds the
+   *  resource's tiles and pseudos in core. */
+  handle: any;
+  getDescriptors(update?: boolean): any;
   loadNodes(aliases: Array<string>): Promise<void>;
   fetchNodegroupTiles(nodegroupId: string | null): Promise<void>;
   ensureTilesLoaded(): Promise<void>;

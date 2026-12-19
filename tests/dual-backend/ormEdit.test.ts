@@ -270,7 +270,7 @@ describe(`ORM editing nested lists [${getBackend()} backend]`, () => {
 
   test("tiles without ids load the same way on every backend", async () => {
     const town = await placeWithEvents(false);
-    const tiles = JSON.parse(town.$.wasmWrapper.exportTilesJson());
+    const tiles = JSON.parse(town.$.handle.exportTilesJson());
     expect(tiles).toHaveLength(3);
     expect(tiles.map((t: any) => t.tileid ?? null)).toEqual([null, null, null]);
   });

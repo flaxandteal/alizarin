@@ -129,6 +129,34 @@ describe('buildResourceDescriptors', () => {
       expect(result.name).toBe('Test Resource');
     });
 
+    it('falls back to each node when the semantic node has no value', async () => {
+      const nodeId = 'node-1';
+      mockNodes.set(nodeId, {
+        nodeid: nodeId, nodegroup_id: nodeId, alias: 'semantic_node', name: 'Semantic Node', datatype: 'semantic',
+      } as StaticNode);
+      mockNodes.set('child-1', {
+        nodeid: 'child-1', nodegroup_id: nodeId, alias: 'title', name: 'Title', datatype: 'string',
+      } as StaticNode);
+
+      // The semantic node's tile is absent (e.g. not permitted); its child is read alone.
+      mockWrapper.retrievePseudo = vi.fn(async (alias: string) =>
+        alias === 'title' ? [{ getValue: vi.fn().mockResolvedValue('Test Resource') }] : null
+      );
+
+      mockGraph = {
+        functions_x_graphs: [
+          {
+            function_id: DESCRIPTOR_FUNCTION_ID,
+            config: { descriptor_types: { name: { nodegroup_id: nodeId, string_template: '<Title>' } } },
+          } as StaticFunctionsXGraphs
+        ]
+      } as any;
+
+      const result = await buildResourceDescriptors(asGraph(mockGraph), asNodes(mockNodes), mockWrapper);
+
+      expect(result.name).toBe('Test Resource');
+    });
+
     it('should replace multiple placeholders in template', async () => {
       const nodeId = 'node-1';
       const semanticNode: StaticNode = {

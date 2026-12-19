@@ -81,7 +81,7 @@ ECO_STATIC = (
 )
 ECO_PROTOCOL = "ecosystem: an interface in TS (js/interfaces.ts), a Protocol in Python"
 ECO_BACKEND = (
-    "ecosystem: TS calls its backend wrapper (`wasmWrapper`) for this; Python's is private (`_rust_core`), "
+    "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), "
     "so the ORM wraps the call"
 )
 ECO_FROM_DICT = "ecosystem: Python's dataclass from a dict; TS builds from the backend's object"
@@ -178,8 +178,8 @@ REASONS = [
     ("op:ResourceInstanceViewModel.$", {"python": "ecosystem: TS's instance wrapper is `$`; Python's is `_i`"}),
     ("op:ResourceInstanceWrapper.*OrmAttribute", {"python": "ecosystem: Python's view model's __getattr__ and "
                                                             "__setattr__ (A-2)"}),
-    ("op:ResourceInstanceWrapper.wasmWrapper", {"python": "ecosystem: TS's backend wrapper; Python's is private "
-                                                          "(_rust_core)"}),
+    ("op:ResourceInstanceWrapper.handle", {"python": "ecosystem: TS's backend wrapper; Python's is private "
+                                                     "(_rust_core)"}),
     ("op:ResourceInstanceWrapper.clear_caches", {"ts": "ecosystem: Python's own wrapped-object and JSON caches; "
                                                        "TS clears its own in release"}),
     ("op:ResourceInstanceWrapper.graph_id", {"ts": "ecosystem: TS reads it from its backend wrapper"}),
