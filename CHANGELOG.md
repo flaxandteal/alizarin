@@ -12,6 +12,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `$.wasmWrapper`) is renamed `handle`, as on `Graph`, `Tile` and `Resource`:
   it holds NAPI's instance wrapper on NAPI. `IInstanceWrapper` declares it
   and `getDescriptors`. Use `$.handle`.
+- Python: the native module `alizarin.alizarin` has a type stub listing its
+  classes, methods and parameters (types are `Any`). It is in the wheel, but
+  the package has no `py.typed` marker yet, so consumers' type checkers don't
+  read it. `alizarin.pseudos.HAS_RUST_PSEUDOS` is gone: the package has never
+  loaded without the native module.
 
 ### Fixed
 - `utils.buildResourceDescriptors` no longer throws when a descriptor's

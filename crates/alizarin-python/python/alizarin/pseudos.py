@@ -33,13 +33,8 @@ if TYPE_CHECKING:
     from .static_types import StaticNode, StaticTile
     from .view_models import IViewModel
 
-# Import Rust-backed types (from alizarin.alizarin - the compiled Rust module)
-try:
-    from alizarin.alizarin import RustPseudoValue
-    HAS_RUST_PSEUDOS = True
-except ImportError:
-    HAS_RUST_PSEUDOS = False
-    RustPseudoValue = None
+# Rust-backed types, from the compiled module (the package can't load without it)
+from alizarin.alizarin import RustPseudoValue
 
 
 # =============================================================================
@@ -648,38 +643,37 @@ def create_pseudo_value(
     Returns:
         New PseudoValue instance
     """
-    # Try to create Rust-backed value if available
+    # Try to create the Rust-backed value
     rust_value = None
-    if HAS_RUST_PSEUDOS and RustPseudoValue is not None:
-        try:
-            # Use to_dict() if available (for dataclasses), otherwise __dict__
-            if hasattr(node, 'to_dict'):
-                node_dict = node.to_dict()
-            elif hasattr(node, '__dict__'):
-                node_dict = node.__dict__
+    try:
+        # Use to_dict() if available (for dataclasses), otherwise __dict__
+        if hasattr(node, 'to_dict'):
+            node_dict = node.to_dict()
+        elif hasattr(node, '__dict__'):
+            node_dict = node.__dict__
+        else:
+            node_dict = {}
+        node_json = json.dumps(node_dict)
+
+        tile_json = None
+        if tile is not None:
+            if hasattr(tile, 'to_dict'):
+                tile_dict = tile.to_dict()
+            elif hasattr(tile, '__dict__'):
+                tile_dict = tile.__dict__
             else:
-                node_dict = {}
-            node_json = json.dumps(node_dict)
+                tile_dict = {}
+            tile_json = json.dumps(tile_dict)
 
-            tile_json = None
-            if tile is not None:
-                if hasattr(tile, 'to_dict'):
-                    tile_dict = tile.to_dict()
-                elif hasattr(tile, '__dict__'):
-                    tile_dict = tile.__dict__
-                else:
-                    tile_dict = {}
-                tile_json = json.dumps(tile_dict)
-
-            tile_data_json = json.dumps(value) if value is not None else None
-            rust_value = RustPseudoValue(
-                node_json=node_json,
-                tile_json=tile_json,
-                tile_data_json=tile_data_json,
-            )
-        except Exception:
-            # Fall back to pure Python if Rust creation fails
-            pass
+        tile_data_json = json.dumps(value) if value is not None else None
+        rust_value = RustPseudoValue(
+            node_json=node_json,
+            tile_json=tile_json,
+            tile_data_json=tile_data_json,
+        )
+    except Exception:
+        # Fall back to pure Python if Rust creation fails
+        pass
 
     return PseudoValue(
         node=node,
