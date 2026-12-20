@@ -163,11 +163,13 @@ Decided 1 Dec 2026:
 
 ## 7. Release and infrastructure
 
-- [ ] J-2 (Python extension sdists), J-3 (release-time check of docs' pins).
-- [ ] Dependabot: 122 open alerts on `main` (3 critical, 57 high). Urgent;
-      can run alongside.
-- [ ] Delete the `CARGO_REGISTRY_TOKEN` secret, revoke the old token.
-- [ ] Local: `target/` 13G, F-8 (stale venv), the untracked handoffs.
+- [x] J-2 (Python extension sdists), J-3 (docs' pins checked in CI,
+      rewritten by `sync-version.sh`). Done 20 Dec 2026.
+- [ ] Dependabot: open alerts on `main`. Fixed on `release/2.0` (npm, and
+      pyo3 0.29 in d1b6630e); they close when 2.0 merges to `main`.
+- [x] Delete the `CARGO_REGISTRY_TOKEN` secret (gone; crates.io publishes
+      by OIDC). Revoking the old token on crates.io is the owner's.
+- [ ] Local: `target/` (37G), the untracked handoffs. F-8's venv is gone.
 
 ## 8. Rós Madair
 

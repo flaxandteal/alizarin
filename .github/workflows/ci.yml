@@ -110,6 +110,9 @@ jobs:
       - name: Guard - extension rows of the support matrix
         run: python3 scripts/guards/extension_matrix.py --check
 
+      - name: Guard - the docs' install pins are VERSION's
+        run: python3 scripts/guards/docs_pins.py --check
+
       - name: Guard - mypy baseline
         run: |
           pip install mypy==2.4.1

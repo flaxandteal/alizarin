@@ -218,5 +218,16 @@ for pkg_json in \
     echo "  ✓ ${pkg_json#$ROOT_DIR/} (version + @alizarin beta pins)"
 done
 
+# The docs' install pins (pip and cargo need the exact alpha: the paused betas
+# sort above it). Every prerelease version in README.md and docs/, in either
+# spelling, becomes this one; scripts/guards/docs_pins.py checks it in CI.
+git -C "$ROOT_DIR" ls-files README.md docs | grep -E '\.mdx?$' | while read -r doc; do
+    sed -i -E \
+        -e "s/\b2\.0\.0(a|b|rc)[0-9]+\b/$PEP440_VERSION/g" \
+        -e "s/\b2\.0\.0-(alpha|beta|rc)\.[0-9]+\b/$VERSION/g" \
+        "$ROOT_DIR/$doc"
+done
+echo "  ✓ README.md and docs/ (install pins)"
+
 echo ""
 echo "Version synced to $VERSION"

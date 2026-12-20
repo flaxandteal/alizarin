@@ -27,7 +27,13 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `ResourceInstanceWrapper.semantic_child` returns
   `PseudoValue | PseudoList | None`; `CUSTOM_DATATYPES` holds a datatype's
   name or a `CustomDatatype` (an extension's class with a static `_create`).
-
+- Python extensions: `alizarin-clm`, `-filelist`, `-geo` and `-pg` publish
+  an sdist alongside their wheels, as `alizarin` does, so they install
+  (building with a Rust toolchain) where there is no prebuilt wheel, such
+  as Linux aarch64 or musl.
+- Docs: the install pins are the current alpha (they had stayed at a147),
+  and the LLM reference's `cargo add` pins exactly (`@=`): without the `=`,
+  cargo picked the paused beta.9.
 - Python: the native module and the four Python extensions are built on
   pyo3 0.29 (from 0.21) and pythonize 0.29, clearing pyo3's security
   advisories (an out-of-bounds read in `PyList`/`PyTuple` iterators, fixed
