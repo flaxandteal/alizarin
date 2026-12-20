@@ -42,6 +42,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   (`gil_used = true`).
 
 ### Fixed
+- JS: WASM initialises inside Electron (e.g. Cypress's runner). Electron's
+  renderer has `process.versions.node`, so it took the Node path and its
+  synchronous `WebAssembly.Module` compile, which Chromium refuses on the
+  main thread; the Node path now also requires no `window`. (From `main`,
+  #6.)
 - Python extensions: clm's reference-handler capsule and filelist's handler
   capsule named themselves with a `CString` freed on return, which the
   capsule kept (CPython doesn't copy the name) and alizarin read when
