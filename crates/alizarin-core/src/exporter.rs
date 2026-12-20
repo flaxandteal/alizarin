@@ -375,8 +375,8 @@ mod tests {
     fn test_export_graphs_classification() {
         let rm = test_graph("exporter-rm-1", true);
         let branch = test_graph("exporter-branch-1", false);
-        register_graph_owned(rm);
-        register_graph_owned(branch);
+        register_graph_owned(rm).unwrap();
+        register_graph_owned(branch).unwrap();
 
         let files = export_graphs(&["exporter-rm-1".into(), "exporter-branch-1".into()]).unwrap();
         assert_eq!(files.len(), 2);
@@ -406,7 +406,7 @@ mod tests {
     #[test]
     fn test_deterministic_output() {
         let g = test_graph("exporter-det-1", true);
-        register_graph_owned(g);
+        register_graph_owned(g).unwrap();
 
         let files1 = export_graphs(&["exporter-det-1".into()]).unwrap();
         let files2 = export_graphs(&["exporter-det-1".into()]).unwrap();
@@ -546,7 +546,7 @@ mod tests {
     #[test]
     fn test_build_prebuild_export() {
         let g = test_graph("exporter-full-1", true);
-        register_graph_owned(g);
+        register_graph_owned(g).unwrap();
 
         let mut cache = RdmCache::new();
         cache
@@ -576,7 +576,7 @@ mod tests {
     fn test_graph_round_trip() {
         // Verify the exported format can be parsed back by from_json_string
         let g = test_graph("exporter-roundtrip-1", true);
-        register_graph_owned(g);
+        register_graph_owned(g).unwrap();
 
         let files = export_graphs(&["exporter-roundtrip-1".into()]).unwrap();
         let parsed = StaticGraph::from_json_string(&files[0].content).unwrap();

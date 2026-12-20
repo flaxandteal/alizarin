@@ -566,10 +566,11 @@ impl GraphHandle {
         crate::js::Value(self.inner.config.clone())
     }
 
-    /// Register this graph in the global registry so NapiResourceInstanceWrapper can use it.
+    /// Register this graph in the global registry so NapiResourceInstanceWrapper
+    /// can use it: an error if a node but the root has no alias.
     #[napi]
-    pub fn register(&self) {
-        alizarin_core::register_graph_owned(self.inner.clone());
+    pub fn register(&self) -> napi::Result<()> {
+        alizarin_core::register_graph_owned(self.inner.clone()).map_err(napi::Error::from_reason)
     }
 
     /// Override this graph's descriptor template for computing resource

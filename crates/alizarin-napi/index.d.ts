@@ -1173,7 +1173,10 @@ export declare class GraphHandle {
    * parity with the WASM `config` getter (C11).
    */
   get config(): any
-  /** Register this graph in the global registry so NapiResourceInstanceWrapper can use it. */
+  /**
+   * Register this graph in the global registry so NapiResourceInstanceWrapper
+   * can use it: an error if a node but the root has no alias.
+   */
   register(): void
   /**
    * Override this graph's descriptor template for computing resource

@@ -176,7 +176,9 @@ so if you are considering doing a
 substantial piece of work, get in touch beforehand to see if a relicense is possible (which
 may depend on third-party discussions) and how we can handle it.
 
-**Please note** that there is third-party code in the `tests/` subdirectory.
+**Please note** that there is third-party code in the `tests/` subdirectory,
+including test exports from the Arches project itself (AGPL-3.0) in
+`tests/data/arches-upstream/`, whose README gives their provenance.
 
 ### Acknowledgments
 

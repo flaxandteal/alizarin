@@ -79,6 +79,50 @@ fn a_real_graphs_tiles_survive_a_round_trip_through_the_tree() {
 }
 
 #[test]
+fn arches_own_exports_survive_a_round_trip_through_the_tree() {
+    // Arches' test exports (`tests/data/arches-upstream/`, from
+    // `scripts/fixtures/arches_upstream.py`). The tree alone could come back
+    // equal and empty (as it did while their nodes had no aliases), so every
+    // tile must come back too.
+    for case in ["data_types", "jsonld", "resource_export", "spatial_views"] {
+        let graph = serde_json::from_str::<GraphWrapper>(&data(&format!(
+            "arches-upstream/{case}/graph.json"
+        )))
+        .unwrap()
+        .graph
+        .remove(0);
+        let file: Value =
+            serde_json::from_str(&data(&format!("arches-upstream/{case}/business_data.json")))
+                .unwrap();
+        // Descriptors aside (`_name` and the like): the way back computes
+        // them, where some exports stored none; output parity pins them
+        let without_descriptors = |mut tree: Value| {
+            tree.as_object_mut()
+                .unwrap()
+                .retain(|k, _| !k.starts_with('_'));
+            tree
+        };
+        for resource in file["business_data"]["resources"].as_array().unwrap() {
+            let id = &resource["resourceinstance"]["resourceinstanceid"];
+            let tree = tree_of(resource, &graph);
+            let back = round_trip(&tree, &graph);
+            let tiles = resource["tiles"].as_array().unwrap().len();
+            assert_eq!(
+                back.tiles.as_ref().map_or(0, Vec::len),
+                tiles,
+                "{case} {id}"
+            );
+            let again = tree_of(&serde_json::to_value(&back).unwrap(), &graph);
+            assert_eq!(
+                without_descriptors(tree),
+                without_descriptors(again),
+                "{case} {id}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_reference_without_clm_stays_a_list() {
     // `reference` is a list datatype only once clm registers it; a leaf that
     // holds one value keeps its array whole either way

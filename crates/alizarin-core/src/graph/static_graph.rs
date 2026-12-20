@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use super::card_index::CardIndex;
 use super::cards::{StaticCard, StaticCardsXNodesXWidgets, StaticFunctionsXGraphs};
-use super::descriptors::{DescriptorConfig, StaticResourceDescriptors, DESCRIPTOR_FUNCTION_ID};
+use super::descriptors::{
+    DescriptorConfig, DescriptorTypeConfig, StaticResourceDescriptors, DESCRIPTOR_FUNCTION_ID,
+};
 use super::graph_lookup::GraphLookup;
 use super::lifecycle::LifecycleIndex;
 use super::nodes::{StaticEdge, StaticNode, StaticNodegroup};
@@ -278,6 +280,29 @@ impl StaticGraph {
     /// Get the root node
     pub fn get_root(&self) -> &StaticNode {
         &self.root
+    }
+
+    /// Whether the graph can be registered: every node but the root has an
+    /// alias, as Arches gives every node it saves. A tree is keyed by alias,
+    /// so an unaliased node's data would be dropped without a word; the
+    /// root's alias keys nothing and Arches exports often leave it null.
+    pub fn check_aliases(&self) -> Result<(), String> {
+        let unaliased: Vec<String> = self
+            .nodes
+            .iter()
+            .filter(|node| node.nodeid != self.root.nodeid)
+            .filter(|node| node.alias.as_deref().is_none_or(str::is_empty))
+            .map(|node| format!("'{}' ({})", node.name, node.nodeid))
+            .collect();
+        if unaliased.is_empty() {
+            return Ok(());
+        }
+        Err(format!(
+            "Graph '{}' has {} node(s) with no alias, which Arches gives every node it saves: {}",
+            self.graphid,
+            unaliased.len(),
+            unaliased.join(", ")
+        ))
     }
 
     /// Get node by index
@@ -760,6 +785,12 @@ impl StaticGraph {
         };
 
         let mut descriptors = StaticResourceDescriptors::default();
+        let render = DescriptorRender {
+            language: "en",
+            cache,
+            extension_registry,
+            rdm: crate::registry::get_global_rdm_cache_arc(),
+        };
 
         for (descriptor_type, type_config) in &config.descriptor_types {
             let mut template = type_config.string_template.clone();
@@ -778,7 +809,12 @@ impl StaticGraph {
                 continue;
             }
 
-            for placeholder in &placeholders {
+            if arches_rule {
+                template =
+                    self.primary_descriptor(descriptor_type, type_config, tiles, &render, warnings);
+            }
+
+            for placeholder in placeholders.iter().filter(|_| !arches_rule) {
                 let node_name = placeholder.trim_start_matches('<').trim_end_matches('>');
 
                 if !primary {
@@ -787,7 +823,7 @@ impl StaticGraph {
                     // value is from the nodegroup's first tile by sortorder,
                     // "" with none. Failing an alias, a name (alizarin's old
                     // rule); neither keeps its placeholder.
-                    match self.alias_descriptor_value(node_name, tiles, cache, extension_registry) {
+                    match self.alias_descriptor_value(node_name, tiles, &render) {
                         Some(value) => template = template.replace(placeholder, &value),
                         None => warnings.push(format!(
                             "Descriptor '{}': No node aliased '{}' in graph",
@@ -797,6 +833,9 @@ impl StaticGraph {
                     continue;
                 }
 
+                // The slug, alizarin's own: a node of that name anywhere in
+                // the graph, valued from the first of its nodegroup's tiles
+                // (in descriptor order, not as they came) that has one
                 if let Some(node) = self.find_node_by_name(node_name) {
                     let node_ng = match node.nodegroup_id.as_ref() {
                         Some(ng) => ng,
@@ -808,10 +847,11 @@ impl StaticGraph {
                             continue;
                         }
                     };
-                    let node_tiles: Vec<&StaticTile> = tiles
+                    let mut node_tiles: Vec<&StaticTile> = tiles
                         .iter()
                         .filter(|t| &t.nodegroup_id == node_ng)
                         .collect();
+                    node_tiles.sort_by(|a, b| descriptor_tile_order(a, b));
                     if let Some(value) = Self::extract_display_value_from_tiles(
                         &node_tiles,
                         &node.nodeid,
@@ -821,13 +861,6 @@ impl StaticGraph {
                     ) {
                         template = template.replace(placeholder, &value);
                     } else {
-                        // A node with no value in a tile Arches has (it
-                        // writes every non-semantic node's key) is "", as in
-                        // Arches; a semantic node, or one whose nodegroup has
-                        // no tile, keeps its placeholder
-                        if arches_rule && !node_tiles.is_empty() && node.datatype != "semantic" {
-                            template = template.replace(placeholder, "");
-                        }
                         let available_keys: Vec<_> =
                             node_tiles.iter().flat_map(|t| t.data.keys()).collect();
                         warnings.push(format!(
@@ -948,7 +981,7 @@ impl StaticGraph {
 
     /// A multicard descriptor's value for the node aliased `alias`: its
     /// display value in its nodegroup's first tile by sortorder (unordered
-    /// last, ties by position, as Postgres orders nulls), "" if the
+    /// last, ties by tile id: [`descriptor_tile_order`]), "" if the
     /// nodegroup has no tile or the tile no value. With no node of that
     /// alias, a node of that name (as alizarin matched every function's
     /// placeholders before; Arches would leave it as written). `None` if
@@ -957,33 +990,69 @@ impl StaticGraph {
         &self,
         alias: &str,
         tiles: &[StaticTile],
-        cache: Option<&super::resources::ResourceCache>,
-        extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
+        render: &DescriptorRender,
     ) -> Option<String> {
         let node = self
             .nodes
             .iter()
             .find(|node| node.alias.as_deref() == Some(alias))
             .or_else(|| self.find_node_by_name(alias))?;
-        let first = node.nodegroup_id.as_ref().and_then(|nodegroup| {
-            tiles
-                .iter()
-                .filter(|t| &t.nodegroup_id == nodegroup)
-                .min_by_key(|t| (t.sortorder.is_none(), t.sortorder))
-        });
+        let first = node
+            .nodegroup_id
+            .as_deref()
+            .and_then(|nodegroup| first_tile_by_sortorder(tiles, nodegroup));
         Some(
             first
-                .and_then(|tile| {
-                    Self::extract_display_value_from_tiles(
-                        &[tile],
-                        &node.nodeid,
-                        &node.datatype,
-                        cache,
-                        extension_registry,
-                    )
-                })
+                .map(|tile| render.display_value(node, tile))
                 .unwrap_or_default(),
         )
+    }
+
+    /// One descriptor as Arches' primary descriptors function writes it: the
+    /// template's `<Node Name>` for each node of the configured nodegroup is
+    /// that node's display value in the nodegroup's first tile by sortorder
+    /// (unordered last, ties by tile id: [`descriptor_tile_order`]). A node
+    /// the tile has no key for, or one in another nodegroup, keeps its
+    /// placeholder, as does every node when the nodegroup has no tile
+    /// (Arches' "" for that is only on a tile's deletion; exports keep the
+    /// placeholder, B-14). The caller makes a blank result "Undefined".
+    fn primary_descriptor(
+        &self,
+        descriptor_type: &str,
+        config: &DescriptorTypeConfig,
+        tiles: &[StaticTile],
+        render: &DescriptorRender,
+        warnings: &mut Vec<String>,
+    ) -> String {
+        let mut result = config.string_template.clone();
+        let Some(nodegroup) = config.nodegroup_id.as_deref().filter(|ng| !ng.is_empty()) else {
+            warnings.push(format!(
+                "Descriptor '{descriptor_type}': no nodegroup_id, so no placeholder is filled"
+            ));
+            return result;
+        };
+        let Some(tile) = first_tile_by_sortorder(tiles, nodegroup) else {
+            warnings.push(format!(
+                "Descriptor '{descriptor_type}': no tile of nodegroup '{nodegroup}'"
+            ));
+            return result;
+        };
+        for node in self
+            .nodes
+            .iter()
+            .filter(|node| node.nodegroup_id.as_deref() == Some(nodegroup))
+        {
+            let placeholder = format!("<{}>", node.name);
+            if tile.data.contains_key(&node.nodeid) && result.contains(&placeholder) {
+                result = result.replace(&placeholder, &render.display_value(node, tile));
+            }
+        }
+        for placeholder in Self::extract_placeholders(&result) {
+            warnings.push(format!(
+                "Descriptor '{descriptor_type}': {placeholder} is no node of nodegroup '{nodegroup}' with a key in its first tile"
+            ));
+        }
+        result
     }
 
     /// Extract a display string from tiles for a given node, using cache lookup,
@@ -1084,6 +1153,130 @@ impl StaticGraph {
                 .map(|s| s.to_string()),
             _ => None,
         }
+    }
+}
+
+/// The order descriptors take a nodegroup's tiles in: by sortorder,
+/// unordered last (as Postgres orders nulls), then by tile id, id-less last.
+/// Arches leaves ties to the database; alizarin's descriptors don't depend
+/// on the order tiles come in.
+fn descriptor_tile_order(a: &StaticTile, b: &StaticTile) -> std::cmp::Ordering {
+    let key = |t: &StaticTile| (t.sortorder.is_none(), t.sortorder, t.tileid.is_none());
+    key(a).cmp(&key(b)).then_with(|| a.tileid.cmp(&b.tileid))
+}
+
+/// A nodegroup's first tile in [`descriptor_tile_order`], as Arches'
+/// descriptor functions take the first by sortorder
+fn first_tile_by_sortorder<'t>(tiles: &'t [StaticTile], nodegroup: &str) -> Option<&'t StaticTile> {
+    tiles
+        .iter()
+        .filter(|t| t.nodegroup_id == nodegroup)
+        .min_by(|a, b| descriptor_tile_order(a, b))
+}
+
+/// What a descriptor renders node values with: its language, and where
+/// labels are looked up.
+struct DescriptorRender<'a> {
+    language: &'a str,
+    cache: Option<&'a super::resources::ResourceCache>,
+    extension_registry: Option<&'a crate::extension_type_registry::ExtensionTypeRegistry>,
+    rdm: Option<Arc<crate::rdm_cache::RdmCache>>,
+}
+
+impl DescriptorRender<'_> {
+    /// A node's display value in a tile, as Arches' datatype gives it for a
+    /// descriptor: a domain value's label, in the language (comma-joined for
+    /// a list, an unknown option left out); file URLs joined by " | "; a
+    /// related resource's name from the cache (", "-joined); "" for no
+    /// value. Otherwise core's display serialisation, with the node's config
+    /// and the RDM for labels (lists comma-joined, as Arches joins them). A
+    /// url is its label, alizarin's own: Arches writes the url's JSON.
+    fn display_value(&self, node: &StaticNode, tile: &StaticTile) -> String {
+        let datatype = node.datatype.as_str();
+        if let Some(cache) = self.cache {
+            if datatype == "resource-instance" || datatype == "resource-instance-list" {
+                let entry = tile
+                    .tileid
+                    .as_ref()
+                    .and_then(|tile_id| cache.get(tile_id))
+                    .and_then(|entries| entries.get(&node.nodeid));
+                if let Some(entry) = entry {
+                    return StaticGraph::display_from_cache_entry(entry).unwrap_or_default();
+                }
+            }
+        }
+        let Some(value) = tile.data.get(&node.nodeid).filter(|v| !v.is_null()) else {
+            return String::new();
+        };
+        match datatype {
+            "domain-value" | "domain-value-list" => {
+                let domain = crate::node_config::NodeConfigDomain::from_config(&node.config);
+                let ids: Vec<&serde_json::Value> = match value {
+                    serde_json::Value::Array(ids) => ids.iter().collect(),
+                    id => vec![id],
+                };
+                return ids
+                    .into_iter()
+                    .filter_map(|id| domain.value_from_id(id.as_str()?)?.lang(self.language))
+                    .collect::<Vec<_>>()
+                    .join(",");
+            }
+            "file-list" => {
+                return value
+                    .as_array()
+                    .map(|files| {
+                        files
+                            .iter()
+                            .filter_map(|file| file.get("url")?.as_str())
+                            .collect::<Vec<_>>()
+                            .join(" | ")
+                    })
+                    .unwrap_or_default();
+            }
+            _ => {}
+        }
+        let node_config =
+            crate::node_config::NodeConfigManager::config_for_node(datatype, &node.config);
+        let ctx = crate::type_serialization::SerializationContext {
+            node_config: node_config.as_ref(),
+            external_resolver: self
+                .rdm
+                .as_deref()
+                .map(|rdm| rdm as &dyn crate::type_serialization::ExternalResolver),
+            concept_lookup: None,
+            resource_resolver: None,
+            extension_registry: self.extension_registry,
+        };
+        let result = crate::type_serialization::serialize_value(
+            datatype,
+            value,
+            &crate::type_serialization::SerializationOptions::display(self.language),
+            Some(&ctx),
+        );
+        if result.is_error() {
+            return StaticGraph::extract_string_from_json(value).unwrap_or_default();
+        }
+        let separator = if datatype == "resource-instance-list" {
+            ", "
+        } else {
+            ","
+        };
+        display_string(&result.value, separator)
+    }
+}
+
+/// A display serialisation as one string: a list's items joined by
+/// `separator`
+fn display_string(value: &serde_json::Value, separator: &str) -> String {
+    match value {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Array(items) => items
+            .iter()
+            .map(|item| display_string(item, separator))
+            .collect::<Vec<_>>()
+            .join(separator),
+        other => StaticGraph::extract_string_from_json(other).unwrap_or_default(),
     }
 }
 

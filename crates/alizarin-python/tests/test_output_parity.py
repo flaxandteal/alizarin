@@ -46,6 +46,8 @@ NESTED_RESOURCE = load("../nested-groups/resource.json")
 # every nodegroup filled, orphans, names only.
 MONUMENT_GRAPH = load("../models/Monument.json")["graph"][0]
 MONUMENT_RESOURCES = load("../monument/business_data.json")["business_data"]["resources"]
+# Arches' own test exports (scripts/fixtures/arches_upstream.py).
+UPSTREAM_CASES = ["data_types", "jsonld", "resource_export", "spatial_views"]
 # resource.json with its descriptors in Arches' per-language form: its own under
 # "en", a decoy under "de" (which sorts first). Read as "en", it must give the
 # same resource (as output_parity_test.rs checks in core).
@@ -238,6 +240,29 @@ def routes():
         return core.to_json()
 
     out.append(("instance wrapper to_json (Monument's orphans)", "monument:instance:toJson", monument_orphans_to_json))
+
+    # Arches' own test exports, by case: each resource's tree, and its
+    # descriptors as a batch merge recomputes them.
+    def upstream(route):
+        by_case = {}
+        for name in UPSTREAM_CASES:
+            graph = load(f"../arches-upstream/{name}/graph.json")["graph"][0]
+            alizarin.register_graph(json.dumps(graph))
+            with open(os.path.join(DATA_DIR, f"../arches-upstream/{name}/business_data.json"), encoding="utf-8") as f:
+                by_case[name] = route(f.read())
+        return by_case
+
+    def upstream_trees(data):
+        return [alizarin.tiles_to_tree(json.dumps(r)) for r in json.loads(data)["business_data"]["resources"]]
+
+    def upstream_descriptors(data):
+        merged = alizarin.batch_merge_resources([data], True, False)
+        return [r["resourceinstance"]["descriptors"] for r in merged["resources"]]
+
+    out.append(("tiles_to_tree (Arches' exports)", "upstream:tree", lambda: upstream(upstream_trees)))
+    out.append(
+        ("batch_merge_resources descriptors (Arches' exports)", "upstream:descriptors", lambda: upstream(upstream_descriptors))
+    )
 
     def model_lookups():
         # Through the ORM's model wrapper, which takes its rules from core.

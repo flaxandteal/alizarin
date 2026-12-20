@@ -1430,10 +1430,10 @@ pub fn import_prebuild(
         .into_iter()
         .map(|g| {
             let id = g.graphid.clone();
-            crate::register_graph_owned(g);
-            id
+            crate::register_graph_owned(g).map_err(LoaderError::Other)?;
+            Ok(id)
         })
-        .collect();
+        .collect::<Result<_, LoaderError>>()?;
 
     // 2. Load SKOS collections into global RDM cache
     let collections = loader.load_collections(base_uri)?;

@@ -426,6 +426,15 @@ impl NodeConfigManager {
         self.configs.is_empty()
     }
 
+    /// One node's config, as [`build_from_graph`](Self::build_from_graph)
+    /// builds each, without a manager to hold it
+    pub fn config_for_node(
+        datatype: &str,
+        config: &HashMap<String, serde_json::Value>,
+    ) -> Option<NodeConfig> {
+        Self::new().build_config_for_node(datatype, config)
+    }
+
     /// Build config for a single node based on its datatype
     fn build_config_for_node(
         &self,

@@ -44,6 +44,9 @@ fn dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/data/output-parity")
 }
 
+/// The cases in `tests/data/arches-upstream/` (`scripts/fixtures/arches_upstream.py`)
+const UPSTREAM_CASES: [&str; 4] = ["data_types", "jsonld", "resource_export", "spatial_views"];
+
 fn read(name: &str) -> String {
     std::fs::read_to_string(dir().join(name)).unwrap()
 }
@@ -181,7 +184,8 @@ fn outputs() -> BTreeMap<String, String> {
     let layer_json = read("resource-layer.json");
     // Batch merging unifies single-valued tiles by the registered graph, as
     // each binding has it registered.
-    alizarin_core::registry::register_graph(&graph.graphid, std::sync::Arc::new(graph.clone()));
+    alizarin_core::registry::register_graph(&graph.graphid, std::sync::Arc::new(graph.clone()))
+        .unwrap();
     put(
         "merged".into(),
         canonical(
@@ -750,6 +754,40 @@ fn outputs() -> BTreeMap<String, String> {
             "monument:instance:toJson".into(),
             canonical(&root.to_json(&ctx)),
         );
+    }
+
+    // Arches' own test exports (`../arches-upstream/`, B-6), by case: each
+    // resource's tree, and its descriptors as a batch merge recomputes them.
+    {
+        let mut trees = BTreeMap::new();
+        let mut descriptors = BTreeMap::new();
+        for case in UPSTREAM_CASES {
+            let graph_json = read(&format!("../arches-upstream/{case}/graph.json"));
+            let graph = serde_json::from_str::<GraphWrapper>(&graph_json)
+                .unwrap()
+                .graph
+                .remove(0);
+            alizarin_core::registry::register_graph_owned(graph.clone()).unwrap();
+            let data = read(&format!("../arches-upstream/{case}/business_data.json"));
+            let file: serde_json::Value = serde_json::from_str(&data).unwrap();
+            let case_trees: Vec<_> = file["business_data"]["resources"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| tiles_to_tree_from_json(&r.to_string(), &graph).unwrap())
+                .collect();
+            trees.insert(case, case_trees);
+            let merged =
+                alizarin_core::batch_merge_resources_from_json(&[data], true, false).unwrap();
+            let case_descriptors: Vec<_> = merged
+                .resources
+                .iter()
+                .map(|r| r.resourceinstance.descriptors.clone())
+                .collect();
+            descriptors.insert(case, case_descriptors);
+        }
+        put("upstream:tree".into(), canonical(&trees));
+        put("upstream:descriptors".into(), canonical(&descriptors));
     }
 
     // The model wrapper's graph lookups: every node's children (aliases, in

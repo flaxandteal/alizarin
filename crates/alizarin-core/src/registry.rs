@@ -107,17 +107,20 @@ impl RegisteredWidget {
     }
 }
 
-/// Register a graph in the registry
-pub fn register_graph(graph_id: &str, graph: Arc<StaticGraph>) {
+/// Register a graph in the registry; an error, registering nothing, if a
+/// node but the root has no alias ([`StaticGraph::check_aliases`])
+pub fn register_graph(graph_id: &str, graph: Arc<StaticGraph>) -> Result<(), String> {
+    graph.check_aliases()?;
     if let Ok(mut registry) = GRAPH_REGISTRY.write() {
         registry.insert(graph_id.to_string(), graph);
     }
+    Ok(())
 }
 
 /// Register a graph from an owned StaticGraph (wraps in Arc)
-pub fn register_graph_owned(graph: StaticGraph) {
+pub fn register_graph_owned(graph: StaticGraph) -> Result<(), String> {
     let graph_id = graph.graph_id().to_string();
-    register_graph(&graph_id, Arc::new(graph));
+    register_graph(&graph_id, Arc::new(graph))
 }
 
 /// Get a graph from the registry by graph_id
@@ -184,7 +187,7 @@ pub fn register_graph_from_json(graph_json: &str) -> Result<String, String> {
     let graph = StaticGraph::from_json_string(graph_json)
         .map_err(|e| format!("Failed to parse graph: {e}"))?;
     let graph_id = graph.graphid.clone();
-    register_graph_owned(graph);
+    register_graph_owned(graph)?;
     Ok(graph_id)
 }
 
@@ -214,8 +217,7 @@ pub fn override_registered_graph_descriptor_template(
 ) -> Result<(), String> {
     let mut graph = (*registered_graph(graph_id)?).clone();
     graph.set_descriptor_template(descriptor_type, template)?;
-    register_graph_owned(graph);
-    Ok(())
+    register_graph_owned(graph)
 }
 
 // ============================================================================
@@ -257,7 +259,7 @@ pub fn register_model_with_id(
     let mut model = GraphModelAccess::new(Arc::clone(&graph), default_allow);
     model.ensure_built()?;
     let model = Arc::new(model);
-    register_graph(&graph_id, graph);
+    register_graph(&graph_id, graph)?;
     let mut models = MODEL_REGISTRY
         .write()
         .map_err(|_| "model registry lock poisoned".to_string())?;
@@ -884,9 +886,32 @@ mod tests {
     }
 
     #[test]
+    fn a_graph_with_an_unaliased_node_but_the_root_is_not_registered() {
+        // The root's alias may be null, as Arches exports often have it
+        let mut graph = create_test_graph("test-graph-unaliased");
+        let mut child = graph.root.clone();
+        child.nodeid = "child".to_string();
+        child.name = "Child".to_string();
+        graph.nodes.push(child.clone());
+        graph.build_indices();
+        let error = register_graph_owned(graph.clone()).unwrap_err();
+        assert!(error.contains("1 node(s) with no alias"), "{error}");
+        assert!(error.contains("'Child' (child)"), "{error}");
+        assert!(!is_graph_registered("test-graph-unaliased"));
+
+        graph.nodes[1].alias = Some(String::new());
+        assert!(register_graph_owned(graph.clone()).is_err());
+
+        graph.nodes[1].alias = Some("child".to_string());
+        register_graph_owned(graph).unwrap();
+        assert!(is_graph_registered("test-graph-unaliased"));
+        unregister_graph("test-graph-unaliased");
+    }
+
+    #[test]
     fn test_register_and_get() {
         let graph = create_test_graph("test-graph-1");
-        register_graph_owned(graph);
+        register_graph_owned(graph).unwrap();
 
         let retrieved = get_graph("test-graph-1");
         assert!(retrieved.is_some());
@@ -900,7 +925,7 @@ mod tests {
         assert!(!is_graph_registered("nonexistent"));
 
         let graph = create_test_graph("test-graph-2");
-        register_graph_owned(graph);
+        register_graph_owned(graph).unwrap();
 
         assert!(is_graph_registered("test-graph-2"));
         assert!(!is_graph_registered("nonexistent"));
@@ -911,7 +936,7 @@ mod tests {
     #[test]
     fn test_unregister() {
         let graph = create_test_graph("test-graph-3");
-        register_graph_owned(graph);
+        register_graph_owned(graph).unwrap();
 
         assert!(is_graph_registered("test-graph-3"));
 

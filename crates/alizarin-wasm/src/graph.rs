@@ -1524,9 +1524,10 @@ impl StaticGraph {
     }
 
     /// Register this graph in the global registry, as the free
-    /// `registerGraph` does, and NAPI's `register`.
-    pub fn register(&self) {
-        alizarin_core::register_graph_owned(self.0.clone());
+    /// `registerGraph` does, and NAPI's `register`: an error if a node but
+    /// the root has no alias.
+    pub fn register(&self) -> Result<(), JsError> {
+        alizarin_core::register_graph_owned(self.0.clone()).map_err(|e| JsError::new(&e))
     }
 
     /// Get a simplified schema view of the graph showing node aliases and structure.

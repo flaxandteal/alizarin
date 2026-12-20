@@ -296,6 +296,156 @@ mod tests {
         assert_eq!(graph.build_descriptors(&[]).name.as_deref(), Some(" "));
     }
 
+    /// A graph whose primary descriptor config is `name` over nodegroup
+    /// `ng`, with a node named "Name" in it and another, of the same name,
+    /// in `other`, plus the domain and file nodes `nodes` (in `ng`)
+    fn arches_rule_graph(template: &str, nodes: Vec<serde_json::Value>) -> StaticGraph {
+        let node = |id: &str, name: &str, datatype: &str, ng: &str| {
+            serde_json::json!({
+                "nodeid": id, "name": name, "alias": id, "datatype": datatype,
+                "nodegroup_id": ng, "graph_id": "g"
+            })
+        };
+        let root = serde_json::json!({"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": "g"});
+        let mut all = vec![
+            root.clone(),
+            node("other-name", "Name", "string", "other"),
+            node("name", "Name", "string", "ng"),
+        ];
+        all.extend(nodes);
+        serde_json::from_value(serde_json::json!({
+            "graphid": "g", "name": {"en": "G"}, "root": root, "nodes": all,
+            "nodegroups": [{"nodegroupid": "ng", "cardinality": "n"}, {"nodegroupid": "other", "cardinality": "1"}],
+            "edges": [],
+            "functions_x_graphs": [{
+                "config": {"descriptor_types": {"name": {"nodegroup_id": "ng", "string_template": template}}},
+                "function_id": DESCRIPTOR_FUNCTION_ID, "graph_id": "g", "id": "f"
+            }]
+        }))
+        .expect("test graph JSON")
+    }
+
+    fn tile_with(
+        nodegroup_id: &str,
+        sortorder: Option<i32>,
+        data: serde_json::Value,
+    ) -> StaticTile {
+        let mut tile = StaticTile::new_empty(nodegroup_id.to_string());
+        tile.resourceinstance_id = "res-1".to_string();
+        tile.sortorder = sortorder;
+        tile.data = serde_json::from_value(data).unwrap();
+        tile
+    }
+
+    fn text(value: &str) -> serde_json::Value {
+        serde_json::json!({"en": {"value": value, "direction": "ltr"}})
+    }
+
+    #[test]
+    fn a_primary_descriptor_names_nodes_of_its_nodegroup_in_its_first_tile_by_sortorder() {
+        // As Arches' primary descriptors function: the configured
+        // nodegroup's node of that name (not the other nodegroup's), from
+        // the first tile by sortorder (unordered last) only, even when it
+        // has no value and a later tile does
+        let graph = arches_rule_graph("<Name>", vec![]);
+        let other = tile_with(
+            "other",
+            Some(0),
+            serde_json::json!({"other-name": text("Wrong")}),
+        );
+        let unordered = tile_with("ng", None, serde_json::json!({"name": text("Unordered")}));
+        let second = tile_with("ng", Some(1), serde_json::json!({"name": text("Second")}));
+        let first = tile_with("ng", Some(0), serde_json::json!({"name": text("First")}));
+        let tiles = [other.clone(), unordered.clone(), second.clone(), first];
+        assert_eq!(
+            graph.build_descriptors(&tiles).name.as_deref(),
+            Some("First")
+        );
+
+        let empty = tile_with("ng", Some(0), serde_json::json!({"name": null}));
+        let tiles = [other.clone(), unordered.clone(), second.clone(), empty];
+        assert_eq!(
+            graph.build_descriptors(&tiles).name.as_deref(),
+            Some("Undefined")
+        );
+
+        // A node the tile has no key for keeps its placeholder, as does
+        // every node when the nodegroup has no tile
+        let keyless = tile_with("ng", Some(0), serde_json::json!({}));
+        assert_eq!(
+            graph.build_descriptors(&[keyless]).name.as_deref(),
+            Some("<Name>")
+        );
+        assert_eq!(
+            graph.build_descriptors(&[other]).name.as_deref(),
+            Some("<Name>")
+        );
+    }
+
+    #[test]
+    fn descriptors_do_not_depend_on_the_order_tiles_come_in() {
+        // Ties of sortorder (and none) go by tile id, where Arches leaves
+        // them to the database; the slug's first tile with a value too
+        let graph = build_test_graph(vec![
+            ("name", "name-ng", "<Name>"),
+            ("slug", "name-ng", "<Name>"),
+        ]);
+        let tile = |id: &str, sortorder: Option<i32>, value: &str| {
+            let mut tile = make_tile("name-ng", "name-node-id", value);
+            tile.tileid = Some(id.to_string());
+            tile.sortorder = sortorder;
+            tile
+        };
+        for tiles in [
+            vec![tile("b", Some(0), "Bee"), tile("a", Some(0), "Ay")],
+            vec![tile("b", None, "Bee"), tile("a", None, "Ay")],
+        ] {
+            let mut reversed = tiles.clone();
+            reversed.reverse();
+            for order in [tiles, reversed] {
+                let descriptors = graph.build_descriptors(&order);
+                assert_eq!(descriptors.name.as_deref(), Some("Ay"));
+                assert_eq!(descriptors.slug.as_deref(), Some("ay"));
+            }
+        }
+    }
+
+    #[test]
+    fn a_primary_descriptor_renders_domain_values_and_files_as_arches_does() {
+        let options = serde_json::json!({"options": [
+            {"id": "o1", "selected": false, "text": {"en": "john", "de": "Johann"}},
+            {"id": "o2", "selected": false, "text": {"en": "Paul"}}
+        ]});
+        let mut domain = serde_json::json!({
+            "nodeid": "domain", "name": "Domain", "alias": "domain",
+            "datatype": "domain-value", "nodegroup_id": "ng", "graph_id": "g"
+        });
+        domain["config"] = options.clone();
+        let mut domains = domain.clone();
+        domains["nodeid"] = "domains".into();
+        domains["name"] = "Domains".into();
+        domains["alias"] = "domains".into();
+        domains["datatype"] = "domain-value-list".into();
+        let files = serde_json::json!({
+            "nodeid": "files", "name": "Files", "alias": "files",
+            "datatype": "file-list", "nodegroup_id": "ng", "graph_id": "g"
+        });
+        let graph = arches_rule_graph("<Domain>; <Domains>; <Files>", vec![domain, domains, files]);
+        let tile = tile_with(
+            "ng",
+            Some(0),
+            serde_json::json!({
+                "domain": "o2",
+                "domains": ["o1", "missing", "o2"],
+                "files": [{"url": "/files/a", "name": "a"}, {"url": "/files/b", "name": "b"}]
+            }),
+        );
+        assert_eq!(
+            graph.build_descriptors(&[tile]).name.as_deref(),
+            Some("Paul; john,Paul; /files/a | /files/b")
+        );
+    }
+
     #[test]
     fn test_build_descriptors_slug_absent_is_none() {
         let indexed = build_test_graph(vec![("name", "name-ng", "<Name>")]);

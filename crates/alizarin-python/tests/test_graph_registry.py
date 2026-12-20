@@ -4,6 +4,7 @@ The graph registry and builders: core's errors, as on WASM and NAPI
 graph:fromCsv, graph:fromInstructions and graph:registry.
 """
 
+import json
 import re
 
 import pytest
@@ -20,6 +21,22 @@ def test_a_graph_that_isnt_registered_is_an_error_as_core_gives_it():
         alizarin.override_descriptor_template("nope", "name", "<Name>")
     with pytest.raises(ValueError, match="Failed to parse graph"):
         alizarin.register_graph("{")
+
+
+def test_a_graph_with_an_unaliased_node_but_the_root_is_not_registered():
+    root = {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": "unaliased"}
+    child = {**root, "nodeid": "child", "name": "Child", "alias": None}
+    graph = {"graphid": "unaliased", "name": {"en": "Unaliased"}, "root": root, "nodes": [root, child]}
+    error = (
+        "Graph 'unaliased' has 1 node(s) with no alias, which Arches gives every node "
+        "it saves: 'Child' (child)"
+    )
+    with pytest.raises(ValueError, match=re.escape(error)):
+        alizarin.register_graph(json.dumps(graph))
+    with pytest.raises(ValueError, match="not registered"):
+        alizarin.get_graph_json("unaliased")
+    child["alias"] = "child"
+    assert alizarin.register_graph(json.dumps(graph)) == "unaliased"
 
 
 def test_instructions_must_start_by_creating_or_loading_the_graph():

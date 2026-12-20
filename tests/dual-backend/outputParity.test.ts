@@ -73,6 +73,8 @@ const nestedResourceFixture = JSON.parse(read("../nested-groups/resource.json"))
  * it: every nodegroup filled, orphans, names only. */
 const monumentGraphText = JSON.stringify(JSON.parse(read("../models/Monument.json")).graph[0]);
 const monumentResources: any[] = JSON.parse(read("../monument/business_data.json")).business_data.resources;
+/** Arches' own test exports (scripts/fixtures/arches_upstream.py). */
+const UPSTREAM_CASES = ["data_types", "jsonld", "resource_export", "spatial_views"];
 const layerFixture = JSON.parse(read("resource-layer.json"));
 const RESOURCE_ID = resourceFixture.resourceinstance.resourceinstanceid;
 /** Arches' Standard lifecycle, as in graph.json. */
@@ -613,6 +615,34 @@ function routes(): [string, string, () => any][] {
       return w.toJson();
     },
   ]);
+  // Arches' own test exports, by case: each resource's tree, and its
+  // descriptors as a batch merge recomputes them.
+  const upstream = (route: (data: string) => unknown) =>
+    Object.fromEntries(
+      UPSTREAM_CASES.map((name) => {
+        const graph = JSON.parse(read(`../arches-upstream/${name}/graph.json`)).graph[0];
+        native.registerGraph(JSON.stringify(graph));
+        return [name, route(read(`../arches-upstream/${name}/business_data.json`))];
+      }),
+    );
+  out.push([
+    "tilesToTree (Arches' exports)",
+    "upstream:tree",
+    () =>
+      upstream((data) =>
+        JSON.parse(data).business_data.resources.map((r: any) => tilesToTree(JSON.stringify(r))),
+      ),
+  ]);
+  out.push([
+    "batchMergeResources descriptors (Arches' exports)",
+    "upstream:descriptors",
+    () =>
+      upstream((data) =>
+        batchMergeResources(JSON.stringify([data]), true, false).resources.map(
+          (r: any) => r.resourceinstance.descriptors,
+        ),
+      ),
+  ]);
   out.push([
     "populate maps",
     "populate:maps",
@@ -819,6 +849,14 @@ function routes(): [string, string, () => any][] {
   return out;
 }
 
+/**
+ * Routes whose fixture holds a float with no fraction (Arches writes a number
+ * node's 63 as 63.0): core and Python keep the ".0", but JS has one number
+ * type, so its 63.0 is 63. These are compared with the golden as JS reads
+ * it; everything else in them is still byte for byte.
+ */
+const JS_NUMBERS = new Set(["upstream:tree"]);
+
 describe(`output parity [${backend} backend]`, () => {
   test("every route gives core's JSON, byte for byte", () => {
     const wrong: string[] = [];
@@ -829,7 +867,8 @@ describe(`output parity [${backend} backend]`, () => {
       } catch (e) {
         actual = `threw ${e}`;
       }
-      if (actual !== golden[label]) wrong.push(`${route} (${label}):\n  got      ${actual}\n  expected ${golden[label]}`);
+      const expected = JS_NUMBERS.has(label) ? JSON.stringify(JSON.parse(golden[label])) : golden[label];
+      if (actual !== expected) wrong.push(`${route} (${label}):\n  got      ${actual}\n  expected ${expected}`);
     }
     expect(wrong, wrong.join("\n")).toEqual([]);
   });

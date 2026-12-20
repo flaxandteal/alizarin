@@ -22,6 +22,18 @@ describe(`graph registry [${getBackend()} backend]`, () => {
     expect(() => module.registerGraph("{")).toThrow(/Failed to parse graph/);
   });
 
+  test("a graph with an unaliased node but the root is not registered", () => {
+    const root = { nodeid: "root", name: "Root", datatype: "semantic", graph_id: "unaliased" };
+    const child = { ...root, nodeid: "child", name: "Child", alias: null };
+    const graph = { graphid: "unaliased", name: { en: "Unaliased" }, root, nodes: [root, child] };
+    expect(() => module.registerGraph(JSON.stringify(graph))).toThrow(
+      "Graph 'unaliased' has 1 node(s) with no alias, which Arches gives every node it saves: 'Child' (child)",
+    );
+    expect(() => module.getGraphJson("unaliased")).toThrow(/not registered/);
+    child.alias = "child" as never;
+    expect(module.registerGraph(JSON.stringify(graph))).toBe("unaliased");
+  });
+
   test("instructions must start by creating or loading the graph", () => {
     const csv = "action,subject,object,params.datatype\nadd_node,monument,name,string\n";
     expect(() => module.buildGraphFromCsv(csv, null)).toThrow(/First instruction must be/);

@@ -8,6 +8,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Changed
+- **Breaking:** a graph with a node, other than its root, that has no alias
+  (null or "") is not registered: `register_graph` (and a graph's
+  `register`, a model's registration and a prebuild import) is an error
+  naming the nodes. A resource's tree is keyed by alias, so such a node's
+  data was dropped without a word; Arches gives every node an alias when it
+  saves a graph, so only hand-made or old test graphs lack them. Give the
+  nodes aliases (as Arches would: the node's name slugified, `_n1`, `_n2`…
+  for repeats). Rust: `register_graph` and `register_graph_owned` return
+  `Result<(), String>`.
 - **Breaking (JS):** `ResourceInstanceWrapper.wasmWrapper` (a resource's
   `$.wasmWrapper`) is renamed `handle`, as on `Graph`, `Tile` and `Resource`:
   it holds NAPI's instance wrapper on NAPI. `IInstanceWrapper` declares it
@@ -48,6 +57,26 @@ entries is tracked in `PARITY-RESEARCH.md`.
   and written back as `{}`; a card's widget row with no `visible` (older
   exports) is visible, Arches' default; a resource instance with no `name`
   (exports from before Arches 7) has an empty name.
+- Descriptors from Arches' primary descriptors function are computed as
+  Arches computes them (checked against its own exports; all bindings). A
+  `<Node Name>` is the node of that name in the configured nodegroup, not the
+  first of that name anywhere in the graph. Its value comes from that
+  nodegroup's first tile by sortorder only: a later tile's value no longer
+  stands in when the first has none (that gives "", so a blank descriptor is
+  "Undefined"). A node the tile has no key for keeps its placeholder, as does
+  a config with no nodegroup. Unlike Arches, descriptors never depend on the
+  order tiles come in: tiles of equal sortorder (or none) go by tile id,
+  where Arches leaves them to the database, and the slug takes the first of
+  its tiles with a value in that order, not as they came; nor do they fall
+  back to the descriptors a resource has stored. Display values follow
+  Arches' datatypes: a domain value is its option's label (it was the id),
+  a domain value list
+  its labels comma-joined (it was ""), a file list its URLs joined by " | "
+  (it was ""), a concept list's labels comma-joined, and a boolean its node's
+  label for true or false (it was "true"/"false"; Arches writes Python's
+  "True"/"False"). Unchanged and alizarin's own: a url is its label (Arches
+  writes the url's JSON), the slug, and a multicard function's aliases
+  (which now render domain values and files the same way).
 - JS: WASM initialises inside Electron (e.g. Cypress's runner). Electron's
   renderer has `process.versions.node`, so it took the Node path and its
   synchronous `WebAssembly.Module` compile, which Chromium refuses on the
