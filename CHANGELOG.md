@@ -42,6 +42,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
   (`gil_used = true`).
 
 ### Fixed
+- Graphs and business data that Arches writes but alizarin refused (found
+  with upstream Arches' own test exports; all bindings): a node with
+  `"config": null` (an unconfigured node, often the root) is read as `{}`
+  and written back as `{}`; a card's widget row with no `visible` (older
+  exports) is visible, Arches' default; a resource instance with no `name`
+  (exports from before Arches 7) has an empty name.
 - JS: WASM initialises inside Electron (e.g. Cypress's runner). Electron's
   renderer has `process.versions.node`, so it took the Node path and its
   synchronous `WebAssembly.Module` compile, which Chromium refuses on the

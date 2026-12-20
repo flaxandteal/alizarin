@@ -13,6 +13,9 @@ pub struct StaticResourceMetadata {
     #[serde(default)]
     pub descriptors: StaticResourceDescriptors,
     pub graph_id: String,
+    /// Empty when absent: exports from before Arches 7 have no name (or
+    /// descriptors); Arches computes it when it saves the resource.
+    #[serde(default)]
     pub name: String,
     pub resourceinstanceid: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2429,6 +2432,17 @@ pub fn compose_resource_layers_from_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Exports from before Arches 7 (upstream Arches' own 2019 fixtures)
+    /// have no name or descriptors on the resource instance.
+    #[test]
+    fn test_resource_metadata_without_name_reads() {
+        let meta: StaticResourceMetadata = serde_json::from_str(
+            r#"{"graph_id": "g", "legacyid": null, "resourceinstanceid": "r"}"#,
+        )
+        .unwrap();
+        assert_eq!(meta.name, "");
+    }
 
     #[test]
     fn test_static_resource_serialization() {

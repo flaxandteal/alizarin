@@ -86,6 +86,19 @@ pub mod count_or_collection {
     }
 }
 
+/// Reads `null` as the type's default, for fields Arches allows to be null
+/// but alizarin holds as a plain value (a node's `config`: Arches writes
+/// `null` for an unconfigured node). Serializes the value as it is, so a
+/// `null` comes back as the default (`{}` for a map).
+pub fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + serde::Deserialize<'de>,
+{
+    use serde::Deserialize;
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 #[cfg(test)]
 mod tests {
     use serde::{Deserialize, Serialize};

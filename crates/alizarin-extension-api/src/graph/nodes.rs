@@ -23,7 +23,12 @@ pub struct StaticNode {
     pub exportable: bool,
     #[serde(default)]
     pub sortorder: Option<i32>,
-    #[serde(default, serialize_with = "crate::sorted_serde::sorted_map")]
+    /// Arches writes `null` for an unconfigured node; it is read as empty.
+    #[serde(
+        default,
+        deserialize_with = "crate::serde_helpers::null_as_default",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
     pub config: HashMap<String, serde_json::Value>,
     #[serde(default)]
     pub parentproperty: Option<String>,
@@ -166,5 +171,18 @@ mod tests {
             is_immutable: None,
         };
         assert!(node.is_root());
+    }
+
+    /// Arches writes `"config": null` for an unconfigured node (upstream
+    /// Arches' own test graphs have it, on the root too).
+    #[test]
+    fn test_node_config_null_reads_as_empty() {
+        let node: StaticNode = serde_json::from_str(
+            r#"{"nodeid": "n", "name": "N", "datatype": "semantic",
+                "graph_id": "g", "config": null}"#,
+        )
+        .unwrap();
+        assert!(node.config.is_empty());
+        assert_eq!(node.to_json()["config"], serde_json::json!({}));
     }
 }

@@ -147,7 +147,8 @@ class StaticNode:
             isrequired=data.get("isrequired", False),
             exportable=data.get("exportable", False),
             sortorder=data.get("sortorder"),
-            config=data.get("config", {}),
+            # Arches writes null for an unconfigured node; core reads it as {}.
+            config=data.get("config") or {},
             parentproperty=data.get("parentproperty"),
             ontologyclass=data.get("ontologyclass"),
             description=data.get("description"),
