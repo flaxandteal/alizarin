@@ -188,6 +188,16 @@ export declare function getCurrentLanguage(): string
 /** Set the language a plain string is taken as, as on WASM and Python. */
 export declare function setCurrentLanguage(language: string): void
 /**
+ * The languages descriptors are computed in, as on WASM and Python: core's,
+ * process-wide, `["en"]` unless set.
+ */
+export declare function getDescriptorLanguages(): Array<string>
+/**
+ * Set the languages descriptors are computed in (Arches' `LANGUAGES`); a
+ * resource's own others are computed too.
+ */
+export declare function setDescriptorLanguages(languages: Array<string>): void
+/**
  * Prebuild export data, in memory (graphs only): core's
  * `{graphFiles, referenceDataFiles, businessDataFiles}`, as WASM's
  * `buildPrebuildExport`. `graphIds` limits it (all registered without).

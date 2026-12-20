@@ -264,6 +264,21 @@ pub fn set_current_language(language: String) {
     alizarin_core::type_coercion::set_current_language(&language);
 }
 
+/// The languages descriptors are computed in, as on WASM and Python: core's,
+/// process-wide, `["en"]` unless set.
+#[napi]
+pub fn get_descriptor_languages() -> Vec<String> {
+    alizarin_core::type_coercion::get_descriptor_languages()
+}
+
+/// Set the languages descriptors are computed in (Arches' `LANGUAGES`); a
+/// resource's own others are computed too.
+#[napi]
+pub fn set_descriptor_languages(languages: Vec<String>) -> napi::Result<()> {
+    alizarin_core::type_coercion::set_descriptor_languages(languages)
+        .map_err(napi::Error::from_reason)
+}
+
 // The exports as free functions over core, as on WASM and Python.
 
 /// Prebuild export data, in memory (graphs only): core's

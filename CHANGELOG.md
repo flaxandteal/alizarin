@@ -8,6 +8,37 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Changed
+- **Breaking:** descriptors are per language, as Arches stores them:
+  `{"en": {"name", "map_popup", "description"}, "de": {...}, "slug", "point"}`.
+  Core computes them in the process's descriptor languages
+  (`setDescriptorLanguages` / `set_descriptor_languages`, default `["en"]`;
+  `getDescriptorLanguages`) and in every language the resource already
+  holds, so none is lost on a round trip. The former flat form
+  (`{"name": ...}`) still reads, as "en". A string node's text is the
+  language's own (none is `""`, as in Arches); a domain value falls back as
+  Arches' does. The slug is rendered in "en" alone, so ids never depend on
+  the languages.
+  - JS and Python: a descriptor read (`getName`, `getDescription`,
+    `getMapPopup`, a descriptors object's `name`/`mapPopup`/`description`)
+    is a `DescriptorString`: a `String` (JS) or `str` (Python) in the
+    current language, else "en", else the lowest code held, with `get(lang)`,
+    `language`, `languages` and `translations`. In JS compare with
+    `String(...)` or `==`, not `===`. Setting one to a plain string sets the
+    current language's; a `DescriptorString` or a `{lang: text}` map sets
+    every language's; null removes it in all.
+  - JS: `getDescriptors()` returns a `ResourceDescriptors` wrapper over
+    core's JSON, adding `get`, `set` and `languages`; WASM's
+    `StaticResourceDescriptors` class is gone, and the handle's
+    `getDescriptors` returns core's JSON, as NAPI's does.
+  - Python: `StaticResourceDescriptors`' fields are `by_language`, `slug` and
+    `point`, with `name`/`map_popup`/`description` as properties;
+    `get_descriptors()` returns one (it returned a dict).
+  - Rust: `StaticResourceDescriptors` holds `languages:
+    BTreeMap<String, LanguageDescriptors>`, `slug` and `point`; read with
+    `get(DescriptorField, Option<&str>)` or `name()` / `description()` /
+    `map_popup()` (the current language), write with `set`.
+    `build_descriptors_with_diagnostics` and `build_descriptors_with_context`
+    take the languages to compute.
 - **Breaking:** a graph with a node, other than its root, that has no alias
   (null or "") is not registered: `register_graph` (and a graph's
   `register`, a model's registration and a prebuild import) is an error

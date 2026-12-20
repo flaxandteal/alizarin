@@ -23,7 +23,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
-    from .static_types import StaticTile, StaticNode, StaticResource
+    from .static_types import StaticTile, StaticNode, StaticResource, StaticResourceDescriptors
     from .model_wrapper import ResourceModelWrapper
     from .graph_manager import IRIVM
 
@@ -695,10 +695,14 @@ class ResourceInstanceWrapper(Generic[RIVM]):
     # Core's reads and lifecycle, as TypeScript's ResourceInstanceWrapper
     # =========================================================================
 
-    def get_descriptors(self, update: bool = False) -> Dict[str, Any]:
+    def get_descriptors(self, update: bool = False) -> StaticResourceDescriptors:
         """The resource's descriptors, computed from its tiles if `update` or
-        none are cached. As TypeScript's getDescriptors."""
-        return self._rust_core.get_descriptors(update)
+        none are cached, each name, description and map popup a
+        DescriptorString in the current language. As TypeScript's
+        getDescriptors."""
+        from .static_types import StaticResourceDescriptors, from_core
+
+        return from_core(StaticResourceDescriptors, self._rust_core.get_descriptors(update))
 
     def get_name(self, update: bool = False) -> str:
         """The resource's name, from its descriptors (computed if none are

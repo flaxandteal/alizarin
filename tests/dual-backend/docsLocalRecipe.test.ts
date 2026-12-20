@@ -89,7 +89,7 @@ describe("docs: local testing recipe", () => {
 
     // Organisation has no descriptor function, so getName() is the resource's
     // stored name (on either backend).
-    expect(await org.getName(true)).toBe("City Council -- Planning & GIS Division");
+    expect(String(await org.getName(true))).toBe("City Council -- Planning & GIS Division");
   });
 
   test("docs/permissions.mdx: a denied nodegroup reads null until granted", async () => {

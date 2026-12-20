@@ -534,7 +534,7 @@ fn descriptors_build_from_tiles_once_and_name_falls_back_to_them() {
         Ok::<_, String>((graph.clone(), ExtensionTypeRegistry::new()))
     };
     let built = core.descriptors(false, context).expect("built");
-    assert_eq!(built.name.as_deref(), Some("Sparse Group"));
+    assert_eq!(built.name(), Some("Sparse Group"));
     assert_eq!(core.display_name(), "Sparse Group");
 
     core.descriptors(false, context).expect("cached");

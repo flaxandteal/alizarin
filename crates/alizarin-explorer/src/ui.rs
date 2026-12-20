@@ -983,7 +983,7 @@ fn draw_bd_detail_pane(f: &mut Frame, app: &mut App, area: Rect) {
             )));
             lines.push(Line::from(""));
 
-            let desc_name = descriptors.name.as_deref().unwrap_or_default();
+            let desc_name = descriptors.name().unwrap_or_default();
             if !desc_name.is_empty() {
                 lines.push(Line::from(vec![
                     Span::styled("Display Name: ", Style::default().fg(Color::Cyan)),
@@ -991,7 +991,7 @@ fn draw_bd_detail_pane(f: &mut Frame, app: &mut App, area: Rect) {
                 ]));
             }
 
-            let desc_text = descriptors.description.as_deref().unwrap_or_default();
+            let desc_text = descriptors.description().unwrap_or_default();
             if !desc_text.is_empty() {
                 lines.push(Line::from(Span::styled(
                     "Description:",

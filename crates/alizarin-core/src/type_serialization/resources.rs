@@ -130,19 +130,15 @@ fn extract_resource_display(value: &Value, language: &str) -> Value {
             }
         }
 
-        // Try descriptors.name
-        if let Some(Value::Object(descriptors)) = obj.get("descriptors") {
-            if let Some(name) = descriptors.get("name") {
-                if let Value::Object(names) = name {
-                    if let Some(Value::String(s)) = names.get(language) {
-                        return Value::String(s.clone());
-                    }
-                    if let Some((_, Value::String(s))) = names.iter().next() {
-                        return Value::String(s.clone());
-                    }
-                } else if let Value::String(s) = name {
-                    return Value::String(s.clone());
-                }
+        // Try descriptors' name in `language`, as descriptors fall back
+        let descriptors = obj
+            .get("descriptors")
+            .cloned()
+            .map(serde_json::from_value::<crate::graph::StaticResourceDescriptors>);
+        if let Some(Ok(descriptors)) = descriptors {
+            let name = descriptors.get(crate::graph::DescriptorField::Name, Some(language));
+            if let Some(name) = name {
+                return Value::String(name.to_string());
             }
         }
 

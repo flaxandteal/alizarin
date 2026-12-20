@@ -11,6 +11,7 @@ import os
 import pytest
 
 from alizarin.graph_manager import GraphManager
+from alizarin.static_types import DescriptorString
 from alizarin.view_models import viewContext
 
 DATA = os.path.join(os.path.dirname(__file__), "../../../tests/data/output-parity")
@@ -42,7 +43,10 @@ def manager():
 async def test_the_instance_wrappers_reads_are_cores(manager):
     resource = await manager.getResource(RESOURCE_ID, lazy=False)
     wrapper = resource._i
-    assert wrapper.get_descriptors()["name"] == "Parity one"
+    descriptors = wrapper.get_descriptors()
+    assert descriptors.name == "Parity one"
+    assert isinstance(descriptors.name, DescriptorString)
+    assert descriptors.to_dict()["en"]["name"] == "Parity one"
     assert wrapper.get_name() == "Parity one"
 
     names = wrapper.get_values_at_path("name")

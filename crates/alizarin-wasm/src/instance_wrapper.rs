@@ -1,4 +1,4 @@
-use crate::graph::{StaticResource, StaticResourceDescriptors, StaticResourceRegistry};
+use crate::graph::{StaticResource, StaticResourceRegistry};
 use std::cell::RefCell;
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
@@ -503,11 +503,11 @@ impl WASMResourceInstanceWrapper {
     /// If `recompute` is false (the default), returns cached descriptors.
     /// If `recompute` is true, computes fresh descriptors from tiles using
     /// graph configuration templates, updates the cache, and returns them.
+    ///
+    /// Core's JSON, by language (`{"en": {"name": ...}, "slug": ...}`), as
+    /// NAPI and Python return it; `js/static/wrappers.ts` reads it.
     #[wasm_bindgen(js_name = getDescriptors)]
-    pub fn get_descriptors(
-        &self,
-        recompute: Option<bool>,
-    ) -> Result<StaticResourceDescriptors, JsValue> {
+    pub fn get_descriptors(&self, recompute: Option<bool>) -> Result<JsValue, JsValue> {
         // Core's, as NAPI uses; the graph and registry only when building.
         let graph_id = self.core.borrow().model_id.clone();
         self.core
@@ -518,7 +518,9 @@ impl WASMResourceInstanceWrapper {
                 })?;
                 Ok((graph, crate::extension_registry::build_extension_registry()))
             })
-            .map(StaticResourceDescriptors)
+            .and_then(|descriptors| {
+                crate::js_json::to_value(&descriptors).map_err(|e| e.to_string())
+            })
             .map_err(|e| JsValue::from_str(&e))
     }
 

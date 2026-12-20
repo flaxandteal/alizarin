@@ -48,14 +48,20 @@ MONUMENT_GRAPH = load("../models/Monument.json")["graph"][0]
 MONUMENT_RESOURCES = load("../monument/business_data.json")["business_data"]["resources"]
 # Arches' own test exports (scripts/fixtures/arches_upstream.py).
 UPSTREAM_CASES = ["data_types", "jsonld", "resource_export", "spatial_views"]
-# resource.json with its descriptors in Arches' per-language form: its own under
-# "en", a decoy under "de" (which sorts first). Read as "en", it must give the
-# same resource (as output_parity_test.rs checks in core).
+# resource.json with its descriptors in Arches' per-language form: its own
+# (flat, so "en") under "en", the slug beside, and a name under "de"; every
+# language is kept (the golden's "resource:by_language", as output_parity_test.rs
+# makes it).
+_FLAT_DESCRIPTORS = RESOURCE["resourceinstance"]["descriptors"]
 RESOURCE_BY_LANGUAGE = {
     **RESOURCE,
     "resourceinstance": {
         **RESOURCE["resourceinstance"],
-        "descriptors": {"de": {"name": "Parität eins"}, "en": RESOURCE["resourceinstance"]["descriptors"]},
+        "descriptors": {
+            "de": {"name": "Parität eins"},
+            "en": {k: v for k, v in _FLAT_DESCRIPTORS.items() if k not in ("slug", "point")},
+            **{k: v for k, v in _FLAT_DESCRIPTORS.items() if k in ("slug", "point")},
+        },
     },
 }
 
@@ -105,7 +111,7 @@ def routes():
     out.append(
         (
             "StaticResource(per-language descriptors)",
-            "resource:constructed",
+            "resource:by_language:constructed",
             lambda: StaticResource.from_dict(RESOURCE_BY_LANGUAGE).to_dict(),
         )
     )
@@ -622,6 +628,22 @@ def routes():
         return tiles["business_data"]["resources"][0]["resourceinstance"]["descriptors"]
 
     out.append(("tree_to_tiles (multicard descriptors)", "descriptors:multicard", multicard_descriptors))
+
+    def multicard_descriptors_by_language():
+        # In the languages the process asks for
+        alizarin.set_descriptor_languages(["en", "ga"])
+        try:
+            return multicard_descriptors()
+        finally:
+            alizarin.set_descriptor_languages(["en"])
+
+    out.append(
+        (
+            "tree_to_tiles (multicard descriptors, en and ga)",
+            "descriptors:multicard:languages",
+            multicard_descriptors_by_language,
+        )
+    )
     out.append(("validate_concept_values", "concepts:validation", lambda: concept_tiles()[1]))
     out.append(
         (

@@ -108,7 +108,8 @@ def test_without_a_descriptor_function_the_name_is_the_stored_one():
     assert resource["resourceinstance"]["descriptors"] == {}
     core = RustResourceInstanceWrapperCore(graph_id)
     core.load_tiles_from_resource(json.dumps(resource))
-    assert core.get_descriptors(True)["name"] == resource["resourceinstance"]["name"]
+    # Core's JSON, by language
+    assert core.get_descriptors(True)["en"]["name"] == resource["resourceinstance"]["name"]
 
 
 def test_a_template_missing_its_tile_stays_visibly_stale(loaded):
@@ -120,7 +121,7 @@ def test_a_template_missing_its_tile_stays_visibly_stale(loaded):
     unnamed["resourceinstance"] = dict(resource["resourceinstance"], name="Stored name")
     core = RustResourceInstanceWrapperCore(graph["graphid"])
     core.load_tiles_from_resource(json.dumps(unnamed))
-    assert core.get_descriptors(True)["name"] == "<Name>"
+    assert core.get_descriptors(True)["en"]["name"] == "<Name>"
 
 
 def test_descriptors_and_pseudos_come_from_core(loaded):

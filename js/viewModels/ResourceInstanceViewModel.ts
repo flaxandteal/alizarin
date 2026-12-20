@@ -9,7 +9,7 @@ import {
 } from "../interfaces";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
-import type { Node } from "../static/wrappers";
+import { ResourceDescriptors, type DescriptorString, type Node } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { recordNativeTiming } from '../wasmTiming';
 import { getGlobalWasmRdmCache } from '../_wasm';
@@ -17,7 +17,7 @@ import { getRdmCache, getBackend } from '../backend';
 import { nodeConfigManager } from '../nodeConfig';
 import { staticStore } from '../staticStore';
 import { viewContext, DEFAULT_LANGUAGE } from "./types";
-import { ResourceInstanceCacheEntry, ResourceDescriptors } from "./cacheEntries";
+import { ResourceInstanceCacheEntry } from "./cacheEntries";
 
 export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStringKeyedObject {
   [key: string | symbol]: any;
@@ -62,9 +62,10 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
   describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null);
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);
 
-  // Each is null when there is none (not retrieved, or not computed), on
-  // either backend: WASM's descriptors give null, NAPI's omit the key.
-  async getName(retrieveIfNeeded: boolean=false): Promise<string | null> {
+  // Each is null when there is none (not retrieved, or not computed). A
+  // name, description or map popup is a DescriptorString: a String in the
+  // current language, holding the others.
+  async getName(retrieveIfNeeded: boolean=false): Promise<DescriptorString | null> {
     return (await this.getDescriptors(retrieveIfNeeded))?.name ?? null;
   }
 
@@ -72,17 +73,17 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     return (await this.getDescriptors(retrieveIfNeeded))?.slug ?? null;
   }
 
-  async getDescription(retrieveIfNeeded: boolean=false): Promise<string | null> {
+  async getDescription(retrieveIfNeeded: boolean=false): Promise<DescriptorString | null> {
     return (await this.getDescriptors(retrieveIfNeeded))?.description ?? null;
   }
 
-  async getMapPopup(retrieveIfNeeded: boolean=false): Promise<string | null> {
-    return (await this.getDescriptors(retrieveIfNeeded))?.map_popup ?? null;
+  async getMapPopup(retrieveIfNeeded: boolean=false): Promise<DescriptorString | null> {
+    return (await this.getDescriptors(retrieveIfNeeded))?.mapPopup ?? null;
   }
 
   async getDescriptors(retrieveIfNeeded: boolean=false): Promise<ResourceDescriptors | undefined> {
     if (this.__cacheEntry?.descriptors) {
-      return this.__cacheEntry.descriptors;
+      return new ResourceDescriptors(this.__cacheEntry.descriptors);
     }
     if (this.$) {
       return this.$.getDescriptors();

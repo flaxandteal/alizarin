@@ -104,10 +104,12 @@ pub use graph::{
     DeriveConfig,
     DeriveMode,
     DeriveProvider,
+    DescriptorField,
     DescriptorProvider,
     FunctionsRegistry,
     GraphLookup,
     GraphWrapper,
+    LanguageDescriptors,
     LayeredGraph,
     // Resource merging
     MergeAccumulator,
@@ -215,7 +217,9 @@ pub use type_coercion::{
     coerce_value_with_registry,
     // Language configuration
     get_current_language,
+    get_descriptor_languages,
     set_current_language,
+    set_descriptor_languages,
     CoercionResult,
     DEFAULT_LANGUAGE,
 };

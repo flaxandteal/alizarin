@@ -211,14 +211,35 @@ export function setCoreLanguage(lang: string): void {
 }
 
 function applyCoreLanguage(): void {
-  if (_coreLanguage === undefined) {
-    return;
-  }
   for (const mod of [_wasmModule, getNapiModule()]) {
-    if (mod && typeof mod.setCurrentLanguage === 'function') {
+    if (_coreLanguage !== undefined && mod && typeof mod.setCurrentLanguage === 'function') {
       mod.setCurrentLanguage(_coreLanguage);
     }
+    if (_descriptorLanguages !== undefined && mod && typeof mod.setDescriptorLanguages === 'function') {
+      mod.setDescriptorLanguages(_descriptorLanguages);
+    }
   }
+}
+
+let _descriptorLanguages: string[] | undefined;
+
+/**
+ * Set the languages descriptors are computed in (Arches' `LANGUAGES`;
+ * `["en"]` unless set) on every loaded backend, and on any loaded later, as
+ * Python's `set_descriptor_languages`. A resource's descriptors in others
+ * are computed too, so none is lost.
+ */
+export function setDescriptorLanguages(languages: string[]): void {
+  if (languages.length === 0 || languages.some((l) => !l.trim() || l === 'slug' || l === 'point')) {
+    throw new Error(`Not languages descriptors can be kept in: ${JSON.stringify(languages)}`);
+  }
+  _descriptorLanguages = [...languages];
+  applyCoreLanguage();
+}
+
+/** The languages descriptors are computed in. */
+export function getDescriptorLanguages(): string[] {
+  return _descriptorLanguages ? [..._descriptorLanguages] : ['en'];
 }
 
 // ============================================================================

@@ -126,6 +126,7 @@ def chunked_merge_resources(
 from .static_types import (
     # Translatable strings
     StaticTranslatableString,
+    DescriptorString,
     # Nodes
     StaticNode,
     StaticEdge,
@@ -320,6 +321,9 @@ generate_uuid_v5 = _alizarin_rust.generate_uuid_v5
 # setCurrentLanguage / getCurrentLanguage are.
 get_current_language = _alizarin_rust.get_current_language
 set_current_language = _alizarin_rust.set_current_language
+# The languages descriptors are computed in (Arches' LANGUAGES), as TypeScript's.
+get_descriptor_languages = _alizarin_rust.get_descriptor_languages
+set_descriptor_languages = _alizarin_rust.set_descriptor_languages
 get_mutation_schema = _alizarin_rust.get_mutation_schema
 build_graph_from_instructions = _alizarin_rust.build_graph_from_instructions
 build_graph_from_csv = _alizarin_rust.build_graph_from_csv
@@ -485,6 +489,7 @@ __all__ = [
     "override_descriptor_template",
     # Static Types
     "StaticTranslatableString",
+    "DescriptorString",
     "StaticNode",
     "StaticEdge",
     "StaticNodegroup",
@@ -639,6 +644,8 @@ __all__ = [
     "generate_uuid_v5",
     "get_current_language",
     "set_current_language",
+    "get_descriptor_languages",
+    "set_descriptor_languages",
     "get_mutation_schema",
     "build_graph_from_instructions",
     "build_graph_from_csv",

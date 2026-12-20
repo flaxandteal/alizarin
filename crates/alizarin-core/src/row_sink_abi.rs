@@ -17,7 +17,7 @@ use alizarin_extension_api::{abi_fingerprint, ResourceRow, RowSinkInfo, StrRef, 
 use serde::Serialize;
 
 use crate::extension_type_registry::ExtensionTypeRegistry;
-use crate::graph::{StaticGraph, StaticResource};
+use crate::graph::{DescriptorField, StaticGraph, StaticResource};
 use crate::json_conversion::{batch_convert_trees, BatchOptions};
 
 /// What a binding's `batch_trees_to_row_sink` returns: the counts written
@@ -69,9 +69,15 @@ unsafe fn write_resource(
         resourceinstanceid: StrRef::new(&ri.resourceinstanceid),
         graph_id: StrRef::new(&ri.graph_id),
         graph_publication_id: StrRef::opt(ri.graph_publication_id.as_deref()),
-        name: StrRef::opt(ri.descriptors.name.as_deref()),
-        description: StrRef::opt(ri.descriptors.description.as_deref()),
-        map_popup: StrRef::opt(ri.descriptors.map_popup.as_deref()),
+        name: StrRef::opt(ri.descriptors.get(DescriptorField::Name, Some(language))),
+        description: StrRef::opt(
+            ri.descriptors
+                .get(DescriptorField::Description, Some(language)),
+        ),
+        map_popup: StrRef::opt(
+            ri.descriptors
+                .get(DescriptorField::MapPopup, Some(language)),
+        ),
         descriptors_empty: ri.descriptors.is_empty(),
         legacyid: StrRef::opt(ri.legacyid.as_deref()),
         createdtime: StrRef::opt(ri.createdtime.as_deref()),

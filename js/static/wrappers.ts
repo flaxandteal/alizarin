@@ -24,6 +24,7 @@ import type {
   StaticEdge,
   StaticFunctionsXGraphs,
   StaticGraphMeta,
+  StaticLanguageDescriptors,
   StaticNode,
   StaticNodegroup,
   StaticPublication,
@@ -445,7 +446,64 @@ export class GraphMeta extends JsonWrapper<StaticGraphMeta> {
   set version(value: string | null) { this.json.version = value; }
 }
 
-/** A resource's descriptors: its name, map popup, description, slug and
+/**
+ * The language a read in `lang` gives among `held`: `lang` if held, else the
+ * current language if held, else "en", else the lowest code held; `undefined`
+ * if none is. A blank language is none. As core's descriptors resolve it.
+ */
+export function resolveLanguage(held: string[], lang?: string): string | undefined {
+  const find = (l: string | undefined) => {
+    const trimmed = l?.trim();
+    return trimmed && held.includes(trimmed) ? trimmed : undefined;
+  };
+  return find(lang) ?? find(getCurrentLanguage()) ?? find('en') ?? [...held].sort()[0];
+}
+
+/**
+ * A descriptor (a name, description or map popup): a `String` in one
+ * language, chosen when made (see `resolveLanguage`), holding every
+ * language's text. Compare with `==` or `String(...)`: as any `String`
+ * object, it is not `===` a string.
+ */
+export class DescriptorString extends String {
+  /** The language this string is in. */
+  readonly language: string;
+  private readonly byLanguage: Readonly<Record<string, string>>;
+
+  constructor(byLanguage: Record<string, string>, lang?: string) {
+    const language = resolveLanguage(Object.keys(byLanguage), lang) ?? '';
+    super(byLanguage[language] ?? '');
+    this.language = language;
+    this.byLanguage = { ...byLanguage };
+  }
+
+  /** The text in `lang`, falling back as `resolveLanguage` does; "" if none. */
+  get(lang?: string): string {
+    const language = resolveLanguage(Object.keys(this.byLanguage), lang);
+    return language === undefined ? '' : this.byLanguage[language];
+  }
+
+  /** The languages this has text in. */
+  get languages(): string[] {
+    return Object.keys(this.byLanguage).sort();
+  }
+
+  /** Every language's text. */
+  get translations(): Record<string, string> {
+    return { ...this.byLanguage };
+  }
+}
+
+/** What a descriptor accepts: text in the current language, or every
+ *  language's (a `DescriptorString` or a language map). */
+export type DescriptorInput = string | DescriptorString | Record<string, string>;
+
+type DescriptorKey = 'name' | 'map_popup' | 'description';
+const DESCRIPTOR_KEYS: readonly DescriptorKey[] = ['name', 'map_popup', 'description'];
+const DESCRIPTOR_FIELD_KEYS = { name: 'name', mapPopup: 'map_popup', description: 'description' } as const;
+
+/** A resource's descriptors: its name, map popup and description in each
+ *  language computed (Arches' per-language form), and its slug and
  *  representative point, each `null` until built. */
 export class ResourceDescriptors extends JsonWrapper<StaticResourceDescriptors> {
   static create(json: Partial<StaticResourceDescriptors>): ResourceDescriptors {
@@ -460,21 +518,65 @@ export class ResourceDescriptors extends JsonWrapper<StaticResourceDescriptors> 
   /** Whether every descriptor is absent, as core reads it (an empty string
    *  is a descriptor). */
   isEmpty(): boolean {
-    return (['name', 'map_popup', 'description', 'slug', 'point'] as const).every(
-      (key) => this.json[key] === undefined || this.json[key] === null,
+    return (
+      this.entries().every(([, entry]) => DESCRIPTOR_KEYS.every((key) => entry[key] == null)) &&
+      this.json.slug == null &&
+      this.json.point == null
     );
   }
 
   copy(): ResourceDescriptors {
-    return new ResourceDescriptors({ ...this.json });
+    return new ResourceDescriptors(structuredClone(this.json));
   }
 
-  get name(): string | null { return optional(this.json.name); }
-  set name(value: string | null) { setOptional(this.json, 'name', value); }
-  get mapPopup(): string | null { return optional(this.json.map_popup); }
-  set mapPopup(value: string | null) { setOptional(this.json, 'map_popup', value); }
-  get description(): string | null { return optional(this.json.description); }
-  set description(value: string | null) { setOptional(this.json, 'description', value); }
+  /** The languages these hold descriptors in. */
+  get languages(): string[] {
+    return this.entries().map(([language]) => language).sort();
+  }
+
+  /** A descriptor in `lang`, falling back as `resolveLanguage` does among the
+   *  languages that have it; `null` if none has. */
+  get(field: keyof typeof DESCRIPTOR_FIELD_KEYS, lang?: string): DescriptorString | null {
+    const byLanguage: Record<string, string> = {};
+    for (const [language, entry] of this.entries()) {
+      const text = entry[DESCRIPTOR_FIELD_KEYS[field]];
+      if (typeof text === 'string') byLanguage[language] = text;
+    }
+    return Object.keys(byLanguage).length ? new DescriptorString(byLanguage, lang) : null;
+  }
+
+  /** Set a descriptor: a string in the current language, keeping the others';
+   *  every language's text, replacing them; `null` removes it in every one. */
+  set(field: keyof typeof DESCRIPTOR_FIELD_KEYS, value: DescriptorInput | null): void {
+    const key = DESCRIPTOR_FIELD_KEYS[field];
+    const byLanguage = typeof value === 'string' ? { [getCurrentLanguage()]: value } : value;
+    if (typeof value !== 'string') {
+      for (const [, entry] of this.entries()) delete entry[key];
+    }
+    const translations = byLanguage instanceof DescriptorString ? byLanguage.translations : byLanguage;
+    for (const [language, text] of Object.entries(translations ?? {})) {
+      const entry = this.json[language];
+      if (typeof entry === 'object') {
+        entry[key] = text;
+      } else {
+        this.json[language] = { [key]: text };
+      }
+    }
+  }
+
+  /** Each language's descriptors: the entries that are objects. */
+  private entries(): [string, StaticLanguageDescriptors][] {
+    return Object.entries(this.json).filter(
+      (pair): pair is [string, StaticLanguageDescriptors] => typeof pair[1] === 'object' && pair[1] !== null,
+    );
+  }
+
+  get name(): DescriptorString | null { return this.get('name'); }
+  set name(value: DescriptorInput | null) { this.set('name', value); }
+  get mapPopup(): DescriptorString | null { return this.get('mapPopup'); }
+  set mapPopup(value: DescriptorInput | null) { this.set('mapPopup', value); }
+  get description(): DescriptorString | null { return this.get('description'); }
+  set description(value: DescriptorInput | null) { this.set('description', value); }
   get slug(): string | null { return optional(this.json.slug); }
   set slug(value: string | null) { setOptional(this.json, 'slug', value); }
   /** A geojson Point, as a string. */

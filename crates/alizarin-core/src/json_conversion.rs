@@ -50,9 +50,8 @@ pub fn create_static_resource(
 
     // Use name from descriptors, or fallback to resourceinstanceid
     let name = descriptors
-        .name
-        .clone()
-        .unwrap_or_else(|| resourceinstanceid.clone());
+        .name()
+        .map_or_else(|| resourceinstanceid.clone(), str::to_string);
 
     StaticResource {
         resourceinstance: StaticResourceMetadata {
@@ -163,11 +162,12 @@ fn attach_tree_metadata(tree: &mut Value, metadata: &StaticResourceMetadata) {
             "graph_id".to_string(),
             Value::String(metadata.graph_id.clone()),
         );
-        if let Some(ref name) = metadata.descriptors.name {
-            obj.insert("_name".to_string(), Value::String(name.clone()));
+        // In the current language, as the bindings show them
+        if let Some(name) = metadata.descriptors.name() {
+            obj.insert("_name".to_string(), Value::String(name.to_string()));
         }
-        if let Some(ref desc) = metadata.descriptors.description {
-            obj.insert("_description".to_string(), Value::String(desc.clone()));
+        if let Some(desc) = metadata.descriptors.description() {
+            obj.insert("_description".to_string(), Value::String(desc.to_string()));
         }
         if let Some(ref slug) = metadata.descriptors.slug {
             obj.insert("_slug".to_string(), Value::String(slug.clone()));
@@ -269,13 +269,7 @@ pub fn build_tree_from_tiles(
     })?;
 
     let metadata = StaticResourceMetadata {
-        descriptors: crate::graph::StaticResourceDescriptors {
-            name: None,
-            description: None,
-            map_popup: None,
-            slug: None,
-            point: None,
-        },
+        descriptors: crate::graph::StaticResourceDescriptors::default(),
         graph_id: graph_id.to_string(),
         name: resource_id.to_string(),
         resourceinstanceid: resource_id.to_string(),
@@ -1114,8 +1108,13 @@ fn single_tree_to_resource(
         .collect();
 
     // Calculate descriptors from tiles, directly on &StaticGraph, no clone.
-    let descriptors =
-        graph.build_descriptors_with_context(&tiles, &mut Vec::new(), None, extension_registry);
+    let descriptors = graph.build_descriptors_with_context(
+        &tiles,
+        &mut Vec::new(),
+        None,
+        extension_registry,
+        &crate::type_coercion::get_descriptor_languages(),
+    );
 
     // If no explicit ID or id_key, derive resource ID from slug descriptor
     let resource_id = if needs_slug_id {
@@ -1158,9 +1157,8 @@ fn single_tree_to_resource(
 
     // Use name from descriptors, or fallback to resourceinstanceid
     let name = descriptors
-        .name
-        .clone()
-        .unwrap_or_else(|| resource_id.clone());
+        .name()
+        .map_or_else(|| resource_id.clone(), str::to_string);
 
     Ok(StaticResource {
         resourceinstance: StaticResourceMetadata {
@@ -2297,9 +2295,8 @@ mod tests {
         // Calculate descriptors
         let descriptors = graph.build_descriptors(&tiles);
         let name = descriptors
-            .name
-            .clone()
-            .unwrap_or_else(|| "test-resource-123".to_string());
+            .name()
+            .map_or_else(|| "test-resource-123".to_string(), str::to_string);
 
         BusinessDataWrapper {
             business_data: BusinessData {

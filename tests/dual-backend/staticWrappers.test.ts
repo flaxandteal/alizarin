@@ -18,6 +18,7 @@ import {
   Card,
   CardsXNodesXWidgets,
   Constraint,
+  DescriptorString,
   Edge,
   FunctionsXGraphs,
   GraphMeta,
@@ -195,7 +196,54 @@ describe(`wrappers over core's JSON [${backend} backend]`, () => {
     expect(descriptors.isEmpty()).toBe(true);
     descriptors.mapPopup = '';
     expect(descriptors.isEmpty()).toBe(false);
-    expect(descriptors.toJSON()).toEqual({ map_popup: '' });
+    // In the current language, as core keeps them: by language
+    expect(descriptors.toJSON()).toEqual({ [getCurrentLanguage()]: { map_popup: '' } });
+  });
+
+  test('descriptors are strings in the current language, holding every language', () => {
+    const before = getCurrentLanguage();
+    try {
+      const descriptors = ResourceDescriptors.create({
+        de: { name: 'Mühle' },
+        ga: { name: 'Muileann', description: 'Cur síos' },
+        slug: 'mill',
+      });
+      setCurrentLanguage('ga');
+      const name = descriptors.name!;
+      expect(name).toBeInstanceOf(DescriptorString);
+      expect(name).toBeInstanceOf(String);
+      expect(String(name)).toBe('Muileann');
+      expect(name.language).toBe('ga');
+      expect(name.get('de')).toBe('Mühle');
+      expect(name.languages).toEqual(['de', 'ga']);
+      expect(`${descriptors.description}`).toBe('Cur síos');
+      expect(JSON.stringify({ name })).toBe('{"name":"Muileann"}');
+
+      // A language it hasn't: "en", else the lowest code it has
+      setCurrentLanguage('fr');
+      expect(String(descriptors.name)).toBe('Mühle');
+      // Among the languages that have the field
+      expect(String(descriptors.description)).toBe('Cur síos');
+
+      // A plain string sets the current language's, keeping the others'
+      descriptors.name = 'Moulin';
+      expect(descriptors.toJSON()).toEqual({
+        de: { name: 'Mühle' },
+        fr: { name: 'Moulin' },
+        ga: { name: 'Muileann', description: 'Cur síos' },
+        slug: 'mill',
+      });
+      // A map replaces every language's; null removes it in all
+      descriptors.name = { en: 'Mill' };
+      expect(descriptors.get('name', 'ga')!.translations).toEqual({ en: 'Mill' });
+      descriptors.name = null;
+      expect(descriptors.name).toBeNull();
+      // The languages stay, with their other descriptors
+      expect(descriptors.languages).toEqual(['de', 'en', 'fr', 'ga']);
+      expect(String(descriptors.description)).toBe('Cur síos');
+    } finally {
+      setCurrentLanguage(before);
+    }
   });
 });
 

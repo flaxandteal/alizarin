@@ -77,20 +77,28 @@ fn fields() -> BTreeMap<&'static str, Vec<&'static str>> {
 /// has no key outside its list.
 #[test]
 fn hand_listed_fields_cover_what_core_writes() {
-    let descriptors = StaticResourceDescriptors {
-        name: Some("n".into()),
-        map_popup: Some("m".into()),
-        description: Some("d".into()),
+    let mut descriptors = StaticResourceDescriptors {
         slug: Some("s".into()),
         point: Some("p".into()),
+        ..Default::default()
     };
+    descriptors.set(DescriptorField::Name, "en", Some("n".into()));
+    descriptors.set(DescriptorField::MapPopup, "en", Some("m".into()));
+    descriptors.set(DescriptorField::Description, "en", Some("d".into()));
     let written = serde_json::to_value(&descriptors).unwrap();
     let listed = &fields()["resource_descriptors"];
-    for key in written.as_object().unwrap().keys() {
-        assert!(
-            listed.contains(&key.as_str()),
-            "resource_descriptors writes {key}, unlisted"
-        );
+    // Each key is a field, or a language whose keys are
+    for (key, value) in written.as_object().unwrap() {
+        let keys: Vec<&String> = match value.as_object() {
+            Some(by_field) => by_field.keys().collect(),
+            None => vec![key],
+        };
+        for key in keys {
+            assert!(
+                listed.contains(&key.as_str()),
+                "resource_descriptors writes {key}, unlisted"
+            );
+        }
     }
 }
 

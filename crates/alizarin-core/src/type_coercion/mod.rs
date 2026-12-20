@@ -28,7 +28,10 @@ use serde_json::Value;
 use crate::extension_type_registry::ExtensionTypeRegistry;
 
 // Re-export core types
-pub use config::{get_current_language, set_current_language, DEFAULT_LANGUAGE};
+pub use config::{
+    get_current_language, get_descriptor_languages, set_current_language, set_descriptor_languages,
+    DEFAULT_LANGUAGE,
+};
 pub use helpers::value_type_name;
 pub use result::CoercionResult;
 

@@ -7,7 +7,8 @@ use std::sync::Arc;
 use super::card_index::CardIndex;
 use super::cards::{StaticCard, StaticCardsXNodesXWidgets, StaticFunctionsXGraphs};
 use super::descriptors::{
-    DescriptorConfig, DescriptorTypeConfig, StaticResourceDescriptors, DESCRIPTOR_FUNCTION_ID,
+    DescriptorConfig, DescriptorField, DescriptorTypeConfig, StaticResourceDescriptors,
+    DESCRIPTOR_FUNCTION_ID,
 };
 use super::graph_lookup::GraphLookup;
 use super::lifecycle::LifecycleIndex;
@@ -754,9 +755,11 @@ impl StaticGraph {
 // precomputed index, so it runs on `&StaticGraph` directly, allocating nothing.
 // ---------------------------------------------------------------------------
 impl StaticGraph {
-    /// Build resource descriptors (name/description/map_popup/slug) from tiles.
+    /// Build resource descriptors (name/description/map_popup/slug) from
+    /// tiles, in the process's descriptor languages.
     pub fn build_descriptors(&self, tiles: &[StaticTile]) -> StaticResourceDescriptors {
-        self.build_descriptors_with_context(tiles, &mut Vec::new(), None, None)
+        let languages = crate::type_coercion::get_descriptor_languages();
+        self.build_descriptors_with_context(tiles, &mut Vec::new(), None, None, &languages)
     }
 
     /// Build descriptors, collecting diagnostic warnings for silent-failure cases.
@@ -765,17 +768,23 @@ impl StaticGraph {
         tiles: &[StaticTile],
         warnings: &mut Vec<String>,
         cache: Option<&super::resources::ResourceCache>,
+        languages: &[String],
     ) -> StaticResourceDescriptors {
-        self.build_descriptors_with_context(tiles, warnings, cache, None)
+        self.build_descriptors_with_context(tiles, warnings, cache, None, languages)
     }
 
-    /// Build descriptors with full context (diagnostics, cache, extension registry).
+    /// Build descriptors with full context (diagnostics, cache, extension
+    /// registry), name, description and map popup in each of `languages`
+    /// ("en" if none). Warnings are the first language's. The slug is one
+    /// for every language, rendered as "en", so a resource's id never depends
+    /// on the languages computed.
     pub fn build_descriptors_with_context(
         &self,
         tiles: &[StaticTile],
         warnings: &mut Vec<String>,
         cache: Option<&super::resources::ResourceCache>,
         extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
+        languages: &[String],
     ) -> StaticResourceDescriptors {
         let (config, primary) = match self.get_descriptor_config_with_diagnostics(warnings) {
             Some(c) => c,
@@ -784,121 +793,168 @@ impl StaticGraph {
             }
         };
 
-        let mut descriptors = StaticResourceDescriptors::default();
-        let render = DescriptorRender {
-            language: "en",
+        let default_language = [crate::type_coercion::DEFAULT_LANGUAGE.to_string()];
+        let languages = if languages.is_empty() {
+            &default_language[..]
+        } else {
+            languages
+        };
+        let rdm = crate::registry::get_global_rdm_cache_arc();
+        let render_in = |language| DescriptorRender {
+            language,
             cache,
             extension_registry,
-            rdm: crate::registry::get_global_rdm_cache_arc(),
+            rdm: rdm.clone(),
         };
 
+        let mut descriptors = StaticResourceDescriptors::default();
         for (descriptor_type, type_config) in &config.descriptor_types {
-            let mut template = type_config.string_template.clone();
-            // Arches' primary descriptors (not the slug, alizarin's own, which
-            // can make resource ids: "Undefined" would give many the same
-            // one). A multicard function has no "Undefined": a blank result,
-            // or an empty template, is "", as the export shows
-            let arches_rule = primary && descriptor_type != "slug";
-
-            let placeholders = Self::extract_placeholders(&template);
-            if placeholders.is_empty() && primary {
-                warnings.push(format!(
-                    "Descriptor '{}': No placeholders found in template '{}'",
-                    descriptor_type, template
-                ));
-                continue;
-            }
-
-            if arches_rule {
-                template =
-                    self.primary_descriptor(descriptor_type, type_config, tiles, &render, warnings);
-            }
-
-            for placeholder in placeholders.iter().filter(|_| !arches_rule) {
-                let node_name = placeholder.trim_start_matches('<').trim_end_matches('>');
-
-                if !primary {
-                    // Another descriptors function (a multicard one): the
-                    // placeholder is a node's alias, in any nodegroup; its
-                    // value is from the nodegroup's first tile by sortorder,
-                    // "" with none. Failing an alias, a name (alizarin's old
-                    // rule); neither keeps its placeholder.
-                    match self.alias_descriptor_value(node_name, tiles, &render) {
-                        Some(value) => template = template.replace(placeholder, &value),
-                        None => warnings.push(format!(
-                            "Descriptor '{}': No node aliased '{}' in graph",
-                            descriptor_type, node_name
-                        )),
-                    }
-                    continue;
-                }
-
-                // The slug, alizarin's own: a node of that name anywhere in
-                // the graph, valued from the first of its nodegroup's tiles
-                // (in descriptor order, not as they came) that has one
-                if let Some(node) = self.find_node_by_name(node_name) {
-                    let node_ng = match node.nodegroup_id.as_ref() {
-                        Some(ng) => ng,
-                        None => {
-                            warnings.push(format!(
-                                "Descriptor '{}': Node '{}' has no nodegroup_id",
-                                descriptor_type, node_name
-                            ));
-                            continue;
-                        }
-                    };
-                    let mut node_tiles: Vec<&StaticTile> = tiles
-                        .iter()
-                        .filter(|t| &t.nodegroup_id == node_ng)
-                        .collect();
-                    node_tiles.sort_by(|a, b| descriptor_tile_order(a, b));
-                    if let Some(value) = Self::extract_display_value_from_tiles(
-                        &node_tiles,
-                        &node.nodeid,
-                        &node.datatype,
-                        cache,
-                        extension_registry,
-                    ) {
-                        template = template.replace(placeholder, &value);
-                    } else {
-                        let available_keys: Vec<_> =
-                            node_tiles.iter().flat_map(|t| t.data.keys()).collect();
-                        warnings.push(format!(
-                            "Descriptor '{}': No value found for node '{}' (nodeid '{}') in tiles. Available data keys: {:?}",
-                            descriptor_type, node_name, node.nodeid, available_keys
-                        ));
-                    }
-                } else {
-                    warnings.push(format!(
-                        "Descriptor '{}': Node '{}' not found in graph",
-                        descriptor_type, node_name
-                    ));
-                }
-            }
-
-            // As Arches' primary descriptors function writes them: a blank
-            // result is "Undefined". (Its "no tile gives \"\"" applies only on
-            // a tile's deletion; exports keep the placeholder, B-14.)
-            if arches_rule && template.trim().is_empty() {
-                template = "Undefined".to_string();
-            }
-
-            match descriptor_type.as_str() {
-                "name" => descriptors.name = Some(template),
-                "description" => descriptors.description = Some(template),
-                "map_popup" => descriptors.map_popup = Some(template),
-                "slug" => {
+            if descriptor_type == "slug" {
+                let render = render_in(crate::type_coercion::DEFAULT_LANGUAGE);
+                if let Some(template) = self.render_descriptor(
+                    descriptor_type,
+                    type_config,
+                    primary,
+                    tiles,
+                    &render,
+                    warnings,
+                ) {
                     descriptors.slug = Some(if template.contains('<') {
-                        template.clone()
+                        template
                     } else {
                         crate::graph_mutator::slugify(&template).replace('_', "-")
-                    })
+                    });
                 }
-                _ => {}
+                continue;
+            }
+            let Some(field) = DescriptorField::from_type(descriptor_type) else {
+                continue;
+            };
+            for (i, language) in languages.iter().enumerate() {
+                let mut later_warnings = Vec::new();
+                let warnings = if i == 0 {
+                    &mut *warnings
+                } else {
+                    &mut later_warnings
+                };
+                let render = render_in(language);
+                if let Some(template) = self.render_descriptor(
+                    descriptor_type,
+                    type_config,
+                    primary,
+                    tiles,
+                    &render,
+                    warnings,
+                ) {
+                    descriptors.set(field, language, Some(template));
+                }
             }
         }
 
         descriptors
+    }
+
+    /// One descriptor's template rendered against tiles in `render`'s
+    /// language; `None` for a primary template with no placeholders.
+    fn render_descriptor(
+        &self,
+        descriptor_type: &str,
+        type_config: &DescriptorTypeConfig,
+        primary: bool,
+        tiles: &[StaticTile],
+        render: &DescriptorRender,
+        warnings: &mut Vec<String>,
+    ) -> Option<String> {
+        let mut template = type_config.string_template.clone();
+        // Arches' primary descriptors (not the slug, alizarin's own, which
+        // can make resource ids: "Undefined" would give many the same
+        // one). A multicard function has no "Undefined": a blank result,
+        // or an empty template, is "", as the export shows
+        let arches_rule = primary && descriptor_type != "slug";
+
+        let placeholders = Self::extract_placeholders(&template);
+        if placeholders.is_empty() && primary {
+            warnings.push(format!(
+                "Descriptor '{}': No placeholders found in template '{}'",
+                descriptor_type, template
+            ));
+            return None;
+        }
+
+        if arches_rule {
+            template =
+                self.primary_descriptor(descriptor_type, type_config, tiles, render, warnings);
+        }
+
+        for placeholder in placeholders.iter().filter(|_| !arches_rule) {
+            let node_name = placeholder.trim_start_matches('<').trim_end_matches('>');
+
+            if !primary {
+                // Another descriptors function (a multicard one): the
+                // placeholder is a node's alias, in any nodegroup; its
+                // value is from the nodegroup's first tile by sortorder,
+                // "" with none. Failing an alias, a name (alizarin's old
+                // rule); neither keeps its placeholder.
+                match self.alias_descriptor_value(node_name, tiles, render) {
+                    Some(value) => template = template.replace(placeholder, &value),
+                    None => warnings.push(format!(
+                        "Descriptor '{}': No node aliased '{}' in graph",
+                        descriptor_type, node_name
+                    )),
+                }
+                continue;
+            }
+
+            // The slug, alizarin's own: a node of that name anywhere in
+            // the graph, valued from the first of its nodegroup's tiles
+            // (in descriptor order, not as they came) that has one
+            if let Some(node) = self.find_node_by_name(node_name) {
+                let node_ng = match node.nodegroup_id.as_ref() {
+                    Some(ng) => ng,
+                    None => {
+                        warnings.push(format!(
+                            "Descriptor '{}': Node '{}' has no nodegroup_id",
+                            descriptor_type, node_name
+                        ));
+                        continue;
+                    }
+                };
+                let mut node_tiles: Vec<&StaticTile> = tiles
+                    .iter()
+                    .filter(|t| &t.nodegroup_id == node_ng)
+                    .collect();
+                node_tiles.sort_by(|a, b| descriptor_tile_order(a, b));
+                if let Some(value) = Self::extract_display_value_from_tiles(
+                    &node_tiles,
+                    &node.nodeid,
+                    &node.datatype,
+                    render.cache,
+                    render.extension_registry,
+                ) {
+                    template = template.replace(placeholder, &value);
+                } else {
+                    let available_keys: Vec<_> =
+                        node_tiles.iter().flat_map(|t| t.data.keys()).collect();
+                    warnings.push(format!(
+                        "Descriptor '{}': No value found for node '{}' (nodeid '{}') in tiles. Available data keys: {:?}",
+                        descriptor_type, node_name, node.nodeid, available_keys
+                    ));
+                }
+            } else {
+                warnings.push(format!(
+                    "Descriptor '{}': Node '{}' not found in graph",
+                    descriptor_type, node_name
+                ));
+            }
+        }
+
+        // As Arches' primary descriptors function writes them: a blank
+        // result is "Undefined". (Its "no tile gives \"\"" applies only on
+        // a tile's deletion; exports keep the placeholder, B-14.)
+        if arches_rule && template.trim().is_empty() {
+            template = "Undefined".to_string();
+        }
+        Some(template)
     }
 
     /// The descriptor function's config, and whether it is Arches' primary
@@ -1209,6 +1265,17 @@ impl DescriptorRender<'_> {
             return String::new();
         };
         match datatype {
+            // Its text in the language (`{"value": ...}`, or the bare
+            // string some data has), else "": Arches doesn't fall back
+            "string" => {
+                let text = value.get(self.language);
+                return text
+                    .and_then(|text| text.get("value"))
+                    .or(text)
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_string();
+            }
             "domain-value" | "domain-value-list" => {
                 let domain = crate::node_config::NodeConfigDomain::from_config(&node.config);
                 let ids: Vec<&serde_json::Value> = match value {

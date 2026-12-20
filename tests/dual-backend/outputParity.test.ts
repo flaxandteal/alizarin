@@ -52,6 +52,7 @@ import {
   batchMergeResources,
   buildPrebuildExport,
   summariesFromBusinessDataJson,
+  setDescriptorLanguages,
 } from "../../js/backend";
 import { ResourceModelWrapper } from "../../js/graphManager";
 import { composeResourceLayers, buildGraphFromModelCsvs, buildResourcesFromBusinessCsv, validateModelCsvs } from "../../js/csvModelLoader";
@@ -112,13 +113,15 @@ let full: any;
 let fullByLanguage: any;
 
 /** resource.json with its descriptors in Arches' per-language form: its own
- * under "en", a decoy under "de" (which sorts first). Read as "en", it must
- * give the same resource (as output_parity_test.rs checks in core). */
+ * (flat, so "en") under "en", the slug beside, and a name under "de"; every
+ * language is kept (the golden's "resource:by_language", as
+ * output_parity_test.rs makes it). */
+const { slug: fixtureSlug, ...fixtureEn } = resourceFixture.resourceinstance.descriptors;
 const resourceByLanguage = {
   ...resourceFixture,
   resourceinstance: {
     ...resourceFixture.resourceinstance,
-    descriptors: { de: { name: "Parität eins" }, en: resourceFixture.resourceinstance.descriptors },
+    descriptors: { de: { name: "Parität eins" }, en: fixtureEn, slug: fixtureSlug },
   },
 };
 
@@ -208,7 +211,7 @@ function routes(): [string, string, () => any][] {
     out.push([`graph.functions_x_graphs[${i}]`, `fxg:${f.id}`, () => graph.functions_x_graphs[i]]),
   );
   out.push(["registry.getFull", "resource", () => full]);
-  out.push(["registry.getFull(per-language descriptors)", "resource", () => fullByLanguage]);
+  out.push(["registry.getFull(per-language descriptors)", "resource:by_language", () => fullByLanguage]);
   out.push(["registry.getSummary", "resource.summary", () => (globalThis as any).__parityRegistry.getSummary(RESOURCE_ID)]);
   out.push([
     "summaryToMetadata",
@@ -453,16 +456,26 @@ function routes(): [string, string, () => any][] {
   };
   out.push(["treeToTiles (concepts)", "tree:conceptTiles", () => conceptTiles().tiles]);
   // The tree under a graph whose descriptors are a multicard function's.
+  const multicardDescriptors = () => {
+    const overlay = JSON.parse(read("multicard-function.json"));
+    const multicard = { ...graphFixture, graphid: overlay.graphid, functions_x_graphs: overlay.functions_x_graphs };
+    const id = native.registerGraph(JSON.stringify(multicard));
+    const tree = JSON.stringify(tilesToTree(resourceText));
+    const tiles = treeToTiles(tree, id, null, null, false, true, false, null, TILE_NAMESPACE);
+    return JSON.parse(JSON.stringify(tiles)).business_data.resources[0].resourceinstance.descriptors;
+  };
+  out.push(["treeToTiles (multicard descriptors)", "descriptors:multicard", multicardDescriptors]);
+  // In the languages the process asks for.
   out.push([
-    "treeToTiles (multicard descriptors)",
-    "descriptors:multicard",
+    "treeToTiles (multicard descriptors, en and ga)",
+    "descriptors:multicard:languages",
     () => {
-      const overlay = JSON.parse(read("multicard-function.json"));
-      const multicard = { ...graphFixture, graphid: overlay.graphid, functions_x_graphs: overlay.functions_x_graphs };
-      const id = native.registerGraph(JSON.stringify(multicard));
-      const tree = JSON.stringify(tilesToTree(resourceText));
-      const tiles = treeToTiles(tree, id, null, null, false, true, false, null, TILE_NAMESPACE);
-      return JSON.parse(JSON.stringify(tiles)).business_data.resources[0].resourceinstance.descriptors;
+      setDescriptorLanguages(["en", "ga"]);
+      try {
+        return multicardDescriptors();
+      } finally {
+        setDescriptorLanguages(["en"]);
+      }
     },
   ]);
   out.push(["validateConceptValues", "concepts:validation", () => conceptTiles().validation]);

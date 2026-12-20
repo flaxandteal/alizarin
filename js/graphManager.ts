@@ -4,7 +4,7 @@ import { CardComponent, Widget } from './cards';
 import {
   StaticCollection,
 } from "./static-types";
-import { GraphMeta, Node, Nodegroup, TranslatableString } from "./static/wrappers";
+import { GraphMeta, Node, Nodegroup, ResourceDescriptors, TranslatableString } from "./static/wrappers";
 import type { Edge, ResourceSummary } from "./static/wrappers";
 import type {
   StaticGraphMeta as StaticGraphMetaJson,
@@ -395,8 +395,11 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     return this.handle.getName();
   }
 
-  getDescriptors(update: boolean = false) {
-    return this.handle.getDescriptors(update);
+  /** The resource's descriptors (built from its tiles if `update` or none
+   *  are cached), each name, description and map popup a `DescriptorString`
+   *  in the current language. */
+  getDescriptors(update: boolean = false): ResourceDescriptors {
+    return new ResourceDescriptors(this.handle.getDescriptors(update));
   }
 
   getValuesAtPath(path: string, filterTileId?: string) {

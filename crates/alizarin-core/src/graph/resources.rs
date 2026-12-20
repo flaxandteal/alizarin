@@ -971,15 +971,15 @@ impl StaticResourceRegistry {
                     .cache
                     .as_ref()
                     .and_then(|v| serde_json::from_value(v.clone()).ok());
+                let languages = resource.resourceinstance.descriptors.languages_to_compute();
                 let descriptors = graph.build_descriptors_with_diagnostics(
                     tiles,
                     &mut Vec::new(),
                     cache.as_ref(),
+                    &languages,
                 );
-                if let Some(ref name) = descriptors.name {
-                    if !name.is_empty() {
-                        resource.resourceinstance.name = name.clone();
-                    }
+                if let Some(name) = descriptors.name().filter(|n| !n.is_empty()) {
+                    resource.resourceinstance.name = name.to_string();
                 }
                 resource.resourceinstance.descriptors = descriptors;
             }
@@ -1487,14 +1487,13 @@ fn extract_display_keys(value: &serde_json::Value) -> Vec<String> {
 }
 
 impl crate::type_serialization::ResourceDisplayResolver for StaticResourceRegistry {
-    fn resolve_resource_display(&self, resource_id: &str, _language: &str) -> Option<String> {
+    fn resolve_resource_display(&self, resource_id: &str, language: &str) -> Option<String> {
         let summary = self.get_summary(resource_id)?;
         // Try descriptors.name first, fall back to summary.name
         if let Some(ref descriptors) = summary.descriptors {
-            if let Some(ref name) = descriptors.name {
-                if !name.is_empty() {
-                    return Some(name.clone());
-                }
+            let name = descriptors.get(super::descriptors::DescriptorField::Name, Some(language));
+            if let Some(name) = name.filter(|n| !n.is_empty()) {
+                return Some(name.to_string());
             }
         }
         if !summary.name.is_empty() {
@@ -2096,10 +2095,13 @@ pub fn batch_merge_resources(
                             .cache
                             .as_ref()
                             .and_then(|v| serde_json::from_value(v.clone()).ok());
+                        let languages =
+                            resource.resourceinstance.descriptors.languages_to_compute();
                         let descriptors = cached_graph.build_descriptors_with_diagnostics(
                             tiles,
                             &mut descriptor_warnings,
                             cache.as_ref(),
+                            &languages,
                         );
 
                         // Add descriptor warnings with resource context
@@ -2107,15 +2109,13 @@ pub fn batch_merge_resources(
                             all_warnings.push(format!("[{}] Descriptor: {}", resource_id, warning));
                         }
 
-                        // Update resource with computed descriptors
-                        resource.resourceinstance.descriptors = descriptors.clone();
-
                         // Update name from descriptors if available
-                        if let Some(ref name) = descriptors.name {
-                            if !name.is_empty() {
-                                resource.resourceinstance.name = name.clone();
-                            }
+                        if let Some(name) = descriptors.name().filter(|n| !n.is_empty()) {
+                            resource.resourceinstance.name = name.to_string();
                         }
+
+                        // Update resource with computed descriptors
+                        resource.resourceinstance.descriptors = descriptors;
                     } else {
                         all_warnings.push(format!(
                             "[{}] Graph not found in registry for descriptor computation: {}",

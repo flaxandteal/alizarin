@@ -24,7 +24,7 @@
 //! is behind the default `core` feature, for callers that link alizarin-core.
 
 #[cfg(feature = "core")]
-use alizarin_core::{get_current_language, StaticResource, StaticTile};
+use alizarin_core::{get_current_language, DescriptorField, StaticResource, StaticTile};
 use std::io;
 
 const TAB: &[u8] = b"\t";
@@ -173,9 +173,11 @@ pub fn write_resource_instance_row<W: io::Write>(
             resourceinstanceid: &ri.resourceinstanceid,
             graph_id: &ri.graph_id,
             graph_publication_id: ri.graph_publication_id.as_deref(),
-            name: ri.descriptors.name.as_deref(),
-            description: ri.descriptors.description.as_deref(),
-            map_popup: ri.descriptors.map_popup.as_deref(),
+            name: ri.descriptors.get(DescriptorField::Name, Some(&lang)),
+            description: ri
+                .descriptors
+                .get(DescriptorField::Description, Some(&lang)),
+            map_popup: ri.descriptors.get(DescriptorField::MapPopup, Some(&lang)),
             descriptors_empty: ri.descriptors.is_empty(),
             legacyid: ri.legacyid.as_deref(),
             createdtime: ri.createdtime.as_deref(),
@@ -323,12 +325,11 @@ mod tests {
                 resourceinstanceid: id.to_string(),
                 graph_id: graph_id.to_string(),
                 name: "Test Resource".to_string(),
-                descriptors: StaticResourceDescriptors {
-                    name: Some("Test Resource".to_string()),
-                    description: None,
-                    map_popup: None,
-                    slug: None,
-                    point: None,
+                descriptors: {
+                    let mut descriptors = StaticResourceDescriptors::default();
+                    let name = Some("Test Resource".to_string());
+                    descriptors.set(DescriptorField::Name, "en", name);
+                    descriptors
                 },
                 publication_id: None,
                 principaluser_id: None,

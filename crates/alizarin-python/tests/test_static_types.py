@@ -616,5 +616,65 @@ class TestStaticResourceReference:
         assert ref.type == "Place"
 
 
+@pytest.fixture
+def language():
+    before = alizarin.get_current_language()
+    yield alizarin.set_current_language
+    alizarin.set_current_language(before)
+
+
+def test_descriptors_are_strs_in_the_current_language_holding_every_language(language):
+    # As TypeScript's (tests/dual-backend/staticWrappers.test.ts)
+    from alizarin.static_types import DescriptorString, StaticResourceDescriptors
+
+    descriptors = StaticResourceDescriptors.from_dict(
+        {"de": {"name": "Mühle"}, "ga": {"name": "Muileann", "description": "Cur síos"}, "slug": "mill"}
+    )
+    language("ga")
+    name = descriptors.name
+    assert isinstance(name, DescriptorString) and isinstance(name, str)
+    assert name == "Muileann" and name.language == "ga"
+    assert name.get("de") == "Mühle"
+    assert name.languages == ["de", "ga"]
+    assert json.dumps({"name": name}) == '{"name": "Muileann"}'
+
+    # A language it hasn't: "en", else the lowest code it has
+    language("fr")
+    assert descriptors.name == "Mühle"
+    assert descriptors.description == "Cur síos"
+
+    # A plain str sets the current language's, keeping the others'
+    descriptors.name = "Moulin"
+    assert descriptors.to_dict() == {
+        "de": {"name": "Mühle"},
+        "fr": {"name": "Moulin"},
+        "ga": {"name": "Muileann", "description": "Cur síos"},
+        "slug": "mill",
+    }
+    descriptors.name = {"en": "Mill"}
+    assert descriptors.get("name", "ga").translations == {"en": "Mill"}
+    descriptors.name = None
+    assert descriptors.name is None
+    assert descriptors.languages == ["de", "en", "fr", "ga"]
+
+
+def test_a_blank_current_language_reads_an_existing_one(language):
+    from alizarin.static_types import StaticResourceDescriptors
+
+    language("")
+    descriptors = StaticResourceDescriptors.from_dict({"de": {"name": "Mühle"}, "ga": {"name": "Muileann"}})
+    assert descriptors.name == "Mühle" and descriptors.name.language == "de"
+    descriptors = StaticResourceDescriptors.from_dict({"ga": {"name": "Muileann"}, "en": {"name": "Mill"}})
+    assert descriptors.name == "Mill"
+
+
+def test_descriptor_languages_are_the_processs(language):
+    assert alizarin.get_descriptor_languages() == ["en"]
+    with pytest.raises(ValueError):
+        alizarin.set_descriptor_languages([])
+    with pytest.raises(ValueError):
+        alizarin.set_descriptor_languages(["en", "slug"])
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

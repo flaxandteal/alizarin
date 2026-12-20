@@ -33,6 +33,8 @@ import json
 
 if TYPE_CHECKING:
     from .static_types import (
+        DescriptorString,
+        StaticResourceDescriptors,
         StaticNode,
         StaticEdge,
         StaticTile,
@@ -114,7 +116,8 @@ class ResourceInstanceCacheEntry:
     type: str = ''
     graphId: str = ''
     title: Optional[str] = None
-    descriptors: Optional[Dict[str, Optional[str]]] = None
+    # Core's descriptors JSON, by language
+    descriptors: Optional[Dict[str, Any]] = None
     meta: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
@@ -865,32 +868,41 @@ class ResourceInstanceViewModel:
     # Each is None when there is none (not retrieved, or not computed), as
     # TypeScript's.
 
-    async def get_descriptors(self, retrieve_if_needed: bool = False) -> Optional[Dict[str, Any]]:
+    async def get_descriptors(self, retrieve_if_needed: bool = False) -> Optional[StaticResourceDescriptors]:
         """The resource's descriptors: its cache entry's, else core's, retrieving
         the resource first if `retrieve_if_needed`. As TypeScript's getDescriptors."""
+        from .static_types import StaticResourceDescriptors, from_core
+
         if self.__cacheEntry and self.__cacheEntry.descriptors:
-            return self.__cacheEntry.descriptors
+            return from_core(StaticResourceDescriptors, self.__cacheEntry.descriptors)
         if not self._i and retrieve_if_needed:
             await self.retrieve()
         if self._i:
             return self._i.get_descriptors()
         return None
 
-    async def get_name(self, retrieve_if_needed: bool = False) -> Optional[str]:
+    # A name, description or map popup is a DescriptorString: a str in the
+    # current language, holding the others.
+
+    async def get_name(self, retrieve_if_needed: bool = False) -> Optional[DescriptorString]:
         """As TypeScript's getName."""
-        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("name")
+        descriptors = await self.get_descriptors(retrieve_if_needed)
+        return descriptors.name if descriptors else None
 
     async def get_slug(self, retrieve_if_needed: bool = False) -> Optional[str]:
         """As TypeScript's getSlug."""
-        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("slug")
+        descriptors = await self.get_descriptors(retrieve_if_needed)
+        return descriptors.slug if descriptors else None
 
-    async def get_description(self, retrieve_if_needed: bool = False) -> Optional[str]:
+    async def get_description(self, retrieve_if_needed: bool = False) -> Optional[DescriptorString]:
         """As TypeScript's getDescription."""
-        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("description")
+        descriptors = await self.get_descriptors(retrieve_if_needed)
+        return descriptors.description if descriptors else None
 
-    async def get_map_popup(self, retrieve_if_needed: bool = False) -> Optional[str]:
+    async def get_map_popup(self, retrieve_if_needed: bool = False) -> Optional[DescriptorString]:
         """As TypeScript's getMapPopup."""
-        return ((await self.get_descriptors(retrieve_if_needed)) or {}).get("map_popup")
+        descriptors = await self.get_descriptors(retrieve_if_needed)
+        return descriptors.map_popup if descriptors else None
 
     async def for_display_json(self, cascade: bool = False, language: Optional[str] = None) -> Any:
         """

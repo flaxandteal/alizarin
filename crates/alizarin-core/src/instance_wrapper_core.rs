@@ -17,8 +17,8 @@ use crate::path_resolution::{resolve_path_segments, PathError, PathResolutionInf
 use crate::permissions::PermissionRule;
 use crate::pseudo_value_core::{sortorder_key, PseudoListCore, PseudoValueCore};
 use crate::{
-    ExtensionTypeRegistry, StaticGraph, StaticNode, StaticNodegroup, StaticResourceDescriptors,
-    StaticResourceMetadata, StaticTile,
+    DescriptorField, ExtensionTypeRegistry, StaticGraph, StaticNode, StaticNodegroup,
+    StaticResourceDescriptors, StaticResourceMetadata, StaticTile,
 };
 
 // =============================================================================
@@ -1458,14 +1458,19 @@ impl ResourceInstanceWrapperCore {
         // Arches keeps as the computed name. Only in what is returned; the
         // resource's own descriptors stay as computed. A template missing its
         // tile gives its placeholder (`<Name>`), which is kept: visibly stale.
-        if descriptors.name.as_deref().is_none_or(str::is_empty) {
+        if descriptors.name().is_none_or(str::is_empty) {
             if let Some(name) = self
                 .resource_instance
                 .as_ref()
                 .map(|r| &r.name)
                 .filter(|n| !n.is_empty())
             {
-                descriptors.name = Some(name.clone());
+                // In the language a read of the name would give
+                let language = descriptors
+                    .resolve_language(None)
+                    .unwrap_or(crate::type_coercion::DEFAULT_LANGUAGE)
+                    .to_string();
+                descriptors.set(DescriptorField::Name, &language, Some(name.clone()));
             }
         }
         Ok(descriptors)
@@ -1491,11 +1496,16 @@ impl ResourceInstanceWrapperCore {
             .map(|t| (**t).clone())
             .collect();
         let (graph, extension_registry) = context()?;
+        let languages = match self.resource_instance.as_ref() {
+            Some(r) => r.descriptors.languages_to_compute(),
+            None => crate::type_coercion::get_descriptor_languages(),
+        };
         let descriptors = graph.build_descriptors_with_context(
             &tiles,
             &mut Vec::new(),
             None,
             Some(&extension_registry),
+            &languages,
         );
         if let Some(resource) = self.resource_instance.as_mut() {
             resource.descriptors = descriptors.clone();
@@ -1510,7 +1520,7 @@ impl ResourceInstanceWrapperCore {
             .as_ref()
             .and_then(|r| {
                 if r.name.is_empty() {
-                    r.descriptors.name.clone()
+                    r.descriptors.name().map(str::to_string)
                 } else {
                     Some(r.name.clone())
                 }

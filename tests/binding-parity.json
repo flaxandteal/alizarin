@@ -3797,59 +3797,6 @@
         }
       ]
     },
-    "staticResourceDescriptors": {
-      "wasm": "StaticResourceDescriptors",
-      "napi": null,
-      "python": null,
-      "why": {
-        "napi": "ecosystem: core's JSON as plain objects (constructStatic); the ORM reads it through js/static/wrappers.ts on both backends",
-        "python": "ecosystem: Python dataclasses in python/alizarin/static_types.py, read and written through core"
-      },
-      "operations": [
-        {
-          "wasm": "copy",
-          "napi": null,
-          "python": null,
-          "params": []
-        },
-        {
-          "wasm": "description",
-          "napi": null,
-          "python": null,
-          "settable": true
-        },
-        {
-          "wasm": "empty",
-          "napi": null,
-          "python": null,
-          "params": []
-        },
-        {
-          "wasm": "isEmpty",
-          "napi": null,
-          "python": null,
-          "params": []
-        },
-        {
-          "wasm": "mapPopup",
-          "napi": null,
-          "python": null,
-          "settable": true
-        },
-        {
-          "wasm": "name",
-          "napi": null,
-          "python": null,
-          "settable": true
-        },
-        {
-          "wasm": "slug",
-          "napi": null,
-          "python": null,
-          "settable": true
-        }
-      ]
-    },
     "staticResourceMetadata": {
       "wasm": "StaticResourceMetadata",
       "napi": null,
@@ -5175,6 +5122,12 @@
       "python": "get_default_resolvable_datatypes",
       "params": []
     },
+    "get_descriptor_languages": {
+      "wasm": "getDescriptorLanguages",
+      "napi": "getDescriptorLanguages",
+      "python": "get_descriptor_languages",
+      "params": []
+    },
     "get_global_rdm_cache": {
       "wasm": "getGlobalRdmCache",
       "napi": "getGlobalRdmCache",
@@ -5897,6 +5850,17 @@
       "params": [
         [
           "language",
+          false
+        ]
+      ]
+    },
+    "set_descriptor_languages": {
+      "wasm": "setDescriptorLanguages",
+      "napi": "setDescriptorLanguages",
+      "python": "set_descriptor_languages",
+      "params": [
+        [
+          "languages",
           false
         ]
       ]

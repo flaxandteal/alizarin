@@ -291,8 +291,15 @@ async function buildResourceDescriptors(
       }
     }
 
-    // Assign to descriptor
-    fields[descriptor] = description;
+    // Assign to descriptor: values render in the current language, so the
+    // per-language ones are set in it; the slug has none
+    if (descriptor === 'name' || descriptor === 'description') {
+      descriptors.set(descriptor, description);
+    } else if (descriptor === 'map_popup') {
+      descriptors.set('mapPopup', description);
+    } else {
+      fields[descriptor] = description;
+    }
   }
 
   return descriptors;

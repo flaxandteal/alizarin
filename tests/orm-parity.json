@@ -503,6 +503,28 @@
         }
       ]
     },
+    "DescriptorString": {
+      "ts": "DescriptorString",
+      "python": "DescriptorString",
+      "members": [
+        {
+          "ts": "get",
+          "python": "get"
+        },
+        {
+          "ts": "language",
+          "python": "language"
+        },
+        {
+          "ts": "languages",
+          "python": "languages"
+        },
+        {
+          "ts": "translations",
+          "python": "translations"
+        }
+      ]
+    },
     "DomainValueListViewModel": {
       "ts": "DomainValueListViewModel",
       "python": "DomainValueListViewModel",
@@ -1960,8 +1982,16 @@
           "python": "empty"
         },
         {
+          "ts": "get",
+          "python": "get"
+        },
+        {
           "ts": "isEmpty",
           "python": "is_empty"
+        },
+        {
+          "ts": "languages",
+          "python": "languages"
         },
         {
           "ts": "mapPopup",
@@ -1976,8 +2006,19 @@
           "python": "point"
         },
         {
+          "ts": "set",
+          "python": "set"
+        },
+        {
           "ts": "slug",
           "python": "slug"
+        },
+        {
+          "ts": null,
+          "python": "by_language",
+          "why": {
+            "ts": "ecosystem: Python's dataclass field of core's languages; TS's wrapper reads them from its JSON (toJSON)"
+          }
         },
         {
           "ts": null,

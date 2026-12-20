@@ -891,35 +891,95 @@ _MODELLED_GRAPH_FIELDS = frozenset({
 # Resource Types
 # =============================================================================
 
+def resolve_language(held: List[str], language: Optional[str] = None) -> Optional[str]:
+    """The language a read in `language` gives among `held`: `language` if
+    held, else the current language if held, else "en", else the lowest code
+    held; None if none is. A blank language is none. As core's descriptors
+    resolve it, and the TS wrapper's."""
+
+    def find(lang: Optional[str]) -> Optional[str]:
+        lang = (lang or "").strip()
+        return lang if lang and lang in held else None
+
+    return find(language) or find(get_current_language()) or find("en") or (min(held) if held else None)
+
+
+class DescriptorString(str):
+    """
+    A descriptor (a name, description or map popup): a str in one language,
+    chosen when made (see `resolve_language`), holding every language's text.
+
+    Matches TypeScript's DescriptorString.
+    """
+
+    language: str
+    _by_language: Dict[str, str]
+
+    def __new__(cls, by_language: Dict[str, str], language: Optional[str] = None) -> DescriptorString:
+        chosen = resolve_language(list(by_language), language) or ""
+        instance = str.__new__(cls, by_language.get(chosen, ""))
+        instance.language = chosen
+        instance._by_language = dict(by_language)
+        return instance
+
+    def get(self, language: Optional[str] = None) -> str:
+        """The text in `language`, falling back as `resolve_language` does;
+        "" if none."""
+        chosen = resolve_language(list(self._by_language), language)
+        return "" if chosen is None else self._by_language[chosen]
+
+    @property
+    def languages(self) -> List[str]:
+        """The languages this has text in."""
+        return sorted(self._by_language)
+
+    @property
+    def translations(self) -> Dict[str, str]:
+        """Every language's text."""
+        return dict(self._by_language)
+
+
+_DESCRIPTOR_FIELDS = ("name", "map_popup", "description")
+
+
 @dataclass
 class StaticResourceDescriptors:
     """
-    Resource descriptors for display purposes.
+    Resource descriptors for display purposes: name, map popup and
+    description by language, as Arches keeps them, and alizarin's slug and
+    representative point, which have none.
 
-    Matches TypeScript/Rust StaticResourceDescriptors.
+    Matches TypeScript's ResourceDescriptors and Rust's
+    StaticResourceDescriptors. `name`, `map_popup` and `description` read as
+    `DescriptorString`s in the current language.
     """
-    name: Optional[str] = None
-    description: Optional[str] = None
-    map_popup: Optional[str] = None
+    # Language code -> {"name": ..., "map_popup": ..., "description": ...}
+    by_language: Dict[str, Dict[str, str]] = field(default_factory=dict)
     slug: Optional[str] = None
     # Representative display point, a geojson Point as a string (core's).
     point: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Core's JSON: each descriptor left out when unset, as core does."""
-        data = {
-            "name": self.name,
-            "description": self.description,
-            "map_popup": self.map_popup,
-            "slug": self.slug,
-            "point": self.point,
+        """Core's JSON: by language, with the slug and point beside; each
+        descriptor left out when unset, as core does."""
+        data: Dict[str, Any] = {
+            language: {key: value for key, value in entry.items() if value is not None}
+            for language, entry in self.by_language.items()
         }
-        return {key: value for key, value in data.items() if value is not None}
+        for key, value in (("slug", self.slug), ("point", self.point)):
+            if value is not None:
+                data[key] = value
+        return data
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StaticResourceDescriptors:
-        """Flat, or Arches' per-language form ({"en": {...}}), read by core."""
-        return cls(**canonical_static("resource_descriptors", data))
+        """Arches' per-language form, or alizarin's former flat one (as "en"),
+        read by core."""
+        return cls(
+            by_language={key: dict(value) for key, value in data.items() if isinstance(value, dict)},
+            slug=data.get("slug"),
+            point=data.get("point"),
+        )
 
     @classmethod
     def empty(cls) -> StaticResourceDescriptors:
@@ -929,9 +989,69 @@ class StaticResourceDescriptors:
     def is_empty(self) -> bool:
         """Whether every descriptor is absent, as core reads it (an empty
         string is a descriptor)."""
-        return all(
-            value is None for value in (self.name, self.map_popup, self.description, self.slug, self.point)
+        return (
+            all(entry.get(key) is None for entry in self.by_language.values() for key in _DESCRIPTOR_FIELDS)
+            and self.slug is None
+            and self.point is None
         )
+
+    @property
+    def languages(self) -> List[str]:
+        """The languages these hold descriptors in."""
+        return sorted(self.by_language)
+
+    def get(self, field_name: str, language: Optional[str] = None) -> Optional[DescriptorString]:
+        """A descriptor ("name", "map_popup" or "description") in `language`,
+        falling back as `resolve_language` does among the languages that have
+        it; None if none has."""
+        texts = {
+            lang: entry[field_name]
+            for lang, entry in self.by_language.items()
+            if isinstance(entry.get(field_name), str)
+        }
+        return DescriptorString(texts, language) if texts else None
+
+    def set(self, field_name: str, value: Union[str, Dict[str, str], None]) -> None:
+        """Set a descriptor: a str in the current language, keeping the
+        others'; every language's text (a DescriptorString or a dict),
+        replacing them; None removes it in every one."""
+        if field_name not in _DESCRIPTOR_FIELDS:
+            raise KeyError(f"'{field_name}' is not a per-language descriptor")
+        if isinstance(value, DescriptorString):
+            texts: Dict[str, str] = value.translations
+        elif isinstance(value, str):
+            texts = {get_current_language(): value}
+        else:
+            texts = dict(value or {})
+        if not isinstance(value, str) or isinstance(value, DescriptorString):
+            for entry in self.by_language.values():
+                entry.pop(field_name, None)
+        for language, text in texts.items():
+            self.by_language.setdefault(language, {})[field_name] = text
+
+    @property
+    def name(self) -> Optional[DescriptorString]:
+        return self.get("name")
+
+    @name.setter
+    def name(self, value: Union[str, Dict[str, str], None]) -> None:
+        self.set("name", value)
+
+    @property
+    def map_popup(self) -> Optional[DescriptorString]:
+        return self.get("map_popup")
+
+    @map_popup.setter
+    def map_popup(self, value: Union[str, Dict[str, str], None]) -> None:
+        self.set("map_popup", value)
+
+    @property
+    def description(self) -> Optional[DescriptorString]:
+        return self.get("description")
+
+    @description.setter
+    def description(self, value: Union[str, Dict[str, str], None]) -> None:
+        self.set("description", value)
 
 
 @dataclass

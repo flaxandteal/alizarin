@@ -55,8 +55,9 @@ pub use computed_tiles::{
     derive_functions, resolve_derive_nodes, DeriveConfig, DeriveMode, ResolvedNode,
 };
 pub use descriptors::{
-    DescriptorConfig, DescriptorTypeConfig, StaticResourceDescriptors, AGGREGATE_FUNCTION_ID,
-    COMPUTE_TILES_FUNCTION_ID, DESCRIPTOR_FUNCTION_ID,
+    DescriptorConfig, DescriptorField, DescriptorTypeConfig, LanguageDescriptors,
+    StaticResourceDescriptors, AGGREGATE_FUNCTION_ID, COMPUTE_TILES_FUNCTION_ID,
+    DESCRIPTOR_FUNCTION_ID,
 };
 pub use functions::{
     aggregate_functions, apply_aggregate_additions, apply_aggregate_additions_in_registry,

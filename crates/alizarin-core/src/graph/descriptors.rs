@@ -1,7 +1,7 @@
 //! Resource descriptor types and configuration.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Descriptor function UUID (from Arches)
 pub const DESCRIPTOR_FUNCTION_ID: &str = "60000000-0000-0000-0000-000000000001";
@@ -17,23 +17,75 @@ pub const COMPUTE_TILES_FUNCTION_ID: &str = "60000000-0000-0000-0000-00000000000
 /// members). See `functions::apply_aggregate_functions`.
 pub const AGGREGATE_FUNCTION_ID: &str = "60000000-0000-0000-0000-000000000003";
 
+/// One language's descriptors, as Arches keeps them under
+/// `descriptors[language]`
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LanguageDescriptors {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map_popup: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+impl LanguageDescriptors {
+    fn is_empty(&self) -> bool {
+        self.name.is_none() && self.map_popup.is_none() && self.description.is_none()
+    }
+}
+
+/// A per-language descriptor: name, description or map popup
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DescriptorField {
+    Name,
+    MapPopup,
+    Description,
+}
+
+impl DescriptorField {
+    /// The field a descriptor type configures, if it is a per-language one
+    pub fn from_type(descriptor_type: &str) -> Option<Self> {
+        match descriptor_type {
+            "name" => Some(Self::Name),
+            "map_popup" => Some(Self::MapPopup),
+            "description" => Some(Self::Description),
+            _ => None,
+        }
+    }
+
+    fn of(self, entry: &LanguageDescriptors) -> Option<&String> {
+        match self {
+            Self::Name => entry.name.as_ref(),
+            Self::MapPopup => entry.map_popup.as_ref(),
+            Self::Description => entry.description.as_ref(),
+        }
+    }
+
+    fn of_mut(self, entry: &mut LanguageDescriptors) -> &mut Option<String> {
+        match self {
+            Self::Name => &mut entry.name,
+            Self::MapPopup => &mut entry.map_popup,
+            Self::Description => &mut entry.description,
+        }
+    }
+}
+
 /// Descriptors for resource display
 ///
-/// Deserializes from either form:
-/// - Flat (alizarin's own output): `{"name": "...", "slug": "..."}`
-/// - Language-nested (Arches export): `{"en": {"name": "...", ...}}`, resolved
-///   to "en", else the lowest language key.
+/// As Arches keeps them: by language, then descriptor,
+/// `{"en": {"name": "...", "description": "...", "map_popup": "..."}, "de": {...}}`.
+/// Alizarin's `slug` and `point` have no language and sit beside them:
+/// `{"en": {...}, "slug": "...", "point": "..."}`.
 ///
-/// Always serializes flat.
-#[derive(Clone, Debug, Serialize, Default)]
+/// Also deserializes alizarin's former flat form, `{"name": "...", "slug": "..."}`,
+/// taking its strings as "en". Every language read is kept.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct StaticResourceDescriptors {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub map_popup: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Name, description and map popup by language code
+    pub languages: BTreeMap<String, LanguageDescriptors>,
+    /// Alizarin's own; one per resource whatever the language, as it can make
+    /// the resource's id
     pub slug: Option<String>,
     /// Representative display point as a geojson `Point`
     /// (`{"type":"Point","coordinates":[lng,lat]}`), computed from the resource's
@@ -41,16 +93,13 @@ pub struct StaticResourceDescriptors {
     /// a sibling of `name`/`map_popup`. Consumers (e.g. ros-madair-emit's grid edge)
     /// use it to place a pin without reading the full geometry. `None` until a
     /// descriptor template / builder populates it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub point: Option<String>,
 }
 
 impl StaticResourceDescriptors {
     /// Check if all descriptors are empty
     pub fn is_empty(&self) -> bool {
-        self.name.is_none()
-            && self.map_popup.is_none()
-            && self.description.is_none()
+        self.languages.values().all(LanguageDescriptors::is_empty)
             && self.slug.is_none()
             && self.point.is_none()
     }
@@ -59,34 +108,104 @@ impl StaticResourceDescriptors {
     pub fn empty() -> Self {
         Self::default()
     }
-}
 
-/// The flat form, field for field; what both forms deserialize through.
-#[derive(Clone, Deserialize)]
-struct FlatDescriptors {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    map_popup: Option<String>,
-    #[serde(default)]
-    description: Option<String>,
-    #[serde(default)]
-    slug: Option<String>,
-    #[serde(default)]
-    point: Option<String>,
-}
+    /// The language a read in `language` gives: that language if held, else
+    /// the current language if it is set and held, else "en", else the lowest
+    /// code held. `None` when no language is held.
+    pub fn resolve_language(&self, language: Option<&str>) -> Option<&str> {
+        Self::resolve_among(self.languages.keys().map(String::as_str), language)
+    }
 
-const DESCRIPTOR_FIELDS: [&str; 5] = ["name", "map_popup", "description", "slug", "point"];
+    /// `language`, the current language or "en" if among `held` (in that
+    /// order; blank is none), else the lowest of `held`
+    fn resolve_among<'a>(
+        held: impl Iterator<Item = &'a str> + Clone,
+        language: Option<&str>,
+    ) -> Option<&'a str> {
+        let find = |l: &str| {
+            let l = l.trim();
+            held.clone().find(|h| !l.is_empty() && *h == l)
+        };
+        language
+            .and_then(find)
+            .or_else(|| find(&crate::type_coercion::get_current_language()))
+            .or_else(|| find(crate::type_coercion::DEFAULT_LANGUAGE))
+            .or_else(|| held.clone().min())
+    }
 
-impl From<FlatDescriptors> for StaticResourceDescriptors {
-    fn from(flat: FlatDescriptors) -> Self {
-        StaticResourceDescriptors {
-            name: flat.name,
-            map_popup: flat.map_popup,
-            description: flat.description,
-            slug: flat.slug,
-            point: flat.point,
+    /// A descriptor in `language`, falling back as `resolve_language` does
+    /// among the languages that have it
+    pub fn get(&self, field: DescriptorField, language: Option<&str>) -> Option<&str> {
+        let held = self
+            .languages
+            .iter()
+            .filter(|(_, entry)| field.of(entry).is_some())
+            .map(|(language, _)| language.as_str());
+        let language = Self::resolve_among(held, language)?;
+        field.of(&self.languages[language]).map(String::as_str)
+    }
+
+    /// Set a descriptor in one language
+    pub fn set(&mut self, field: DescriptorField, language: &str, value: Option<String>) {
+        *field.of_mut(self.languages.entry(language.to_string()).or_default()) = value;
+    }
+
+    /// The name in the current language (see `resolve_language`)
+    pub fn name(&self) -> Option<&str> {
+        self.get(DescriptorField::Name, None)
+    }
+
+    /// The description in the current language (see `resolve_language`)
+    pub fn description(&self) -> Option<&str> {
+        self.get(DescriptorField::Description, None)
+    }
+
+    /// The map popup in the current language (see `resolve_language`)
+    pub fn map_popup(&self) -> Option<&str> {
+        self.get(DescriptorField::MapPopup, None)
+    }
+
+    /// The languages to compute these descriptors in: the process's
+    /// (`get_descriptor_languages`), then any others these hold, so that a
+    /// recompute loses none.
+    pub fn languages_to_compute(&self) -> Vec<String> {
+        let mut languages = crate::type_coercion::get_descriptor_languages();
+        for held in self.languages.keys() {
+            if !languages.contains(held) {
+                languages.push(held.clone());
+            }
         }
+        languages
+    }
+}
+
+impl Serialize for StaticResourceDescriptors {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        // One sorted key order across languages, "slug" and "point"
+        enum Entry<'a> {
+            Language(&'a LanguageDescriptors),
+            Text(&'a str),
+        }
+        let mut entries: BTreeMap<&str, Entry> = self
+            .languages
+            .iter()
+            .map(|(lang, entry)| (lang.as_str(), Entry::Language(entry)))
+            .collect();
+        if let Some(slug) = &self.slug {
+            entries.insert("slug", Entry::Text(slug));
+        }
+        if let Some(point) = &self.point {
+            entries.insert("point", Entry::Text(point));
+        }
+        let mut map = serializer.serialize_map(Some(entries.len()))?;
+        for (key, entry) in entries {
+            match entry {
+                Entry::Language(e) => map.serialize_entry(key, e)?,
+                Entry::Text(t) => map.serialize_entry(key, t)?,
+            }
+        }
+        map.end()
     }
 }
 
@@ -95,30 +214,55 @@ impl<'de> Deserialize<'de> for StaticResourceDescriptors {
     where
         D: serde::Deserializer<'de>,
     {
-        let value = serde_json::Value::deserialize(deserializer)?;
-        // Language-nested: a non-empty object of objects, none keyed by a
-        // descriptor field.
-        let nested = match &value {
-            serde_json::Value::Object(map) => {
-                !map.is_empty()
-                    && map.values().all(serde_json::Value::is_object)
-                    && !map.keys().any(|k| DESCRIPTOR_FIELDS.contains(&k.as_str()))
+        use serde::de::Error;
+        use serde_json::Value;
+        let map = match Value::deserialize(deserializer)? {
+            Value::Object(map) => map,
+            Value::Null => return Ok(Self::default()),
+            other => {
+                return Err(D::Error::custom(format!(
+                    "descriptors must be an object, not {other}"
+                )))
             }
-            _ => false,
         };
-        if nested {
-            let by_lang: HashMap<String, FlatDescriptors> =
-                serde_json::from_value(value).map_err(serde::de::Error::custom)?;
-            return Ok(by_lang
-                .get("en")
-                .or_else(|| crate::sorted_serde::lowest_key_value(&by_lang))
-                .cloned()
-                .map(Into::into)
-                .unwrap_or_default());
+        let text = |key: &str, value: Value| match value {
+            Value::String(s) => Ok(Some(s)),
+            Value::Null => Ok(None),
+            other => Err(D::Error::custom(format!(
+                "descriptor '{key}' must be a string, not {other}"
+            ))),
+        };
+        let mut descriptors = Self::default();
+        for (key, value) in map {
+            match key.as_str() {
+                "slug" => descriptors.slug = text(&key, value)?,
+                "point" => descriptors.point = text(&key, value)?,
+                _ => match (DescriptorField::from_type(&key), value) {
+                    // A field by language, `{"name": {"en": "..."}}`
+                    (Some(field), Value::Object(by_language)) => {
+                        for (language, value) in by_language {
+                            let value = text(&key, value)?;
+                            descriptors.set(field, &language, value);
+                        }
+                    }
+                    // The former flat form's, which were "en"
+                    (Some(field), value) => {
+                        if let Some(value) = text(&key, value)? {
+                            let language = crate::type_coercion::DEFAULT_LANGUAGE;
+                            descriptors.set(field, language, Some(value));
+                        }
+                    }
+                    // A language's descriptors
+                    (None, value @ Value::Object(_)) => {
+                        let entry: LanguageDescriptors =
+                            serde_json::from_value(value).map_err(D::Error::custom)?;
+                        descriptors.languages.insert(key, entry);
+                    }
+                    (None, _) => {}
+                },
+            }
         }
-        serde_json::from_value::<FlatDescriptors>(value)
-            .map(Into::into)
-            .map_err(serde::de::Error::custom)
+        Ok(descriptors)
     }
 }
 
@@ -264,10 +408,10 @@ mod tests {
 
         let descriptors = indexed.build_descriptors(&tiles);
 
-        assert_eq!(descriptors.name.as_deref(), Some("My Resource"));
+        assert_eq!(descriptors.name(), Some("My Resource"));
         assert_eq!(descriptors.slug.as_deref(), Some("my-resource"));
-        assert_eq!(descriptors.description, None);
-        assert_eq!(descriptors.map_popup, None);
+        assert_eq!(descriptors.description(), None);
+        assert_eq!(descriptors.map_popup(), None);
     }
 
     #[test]
@@ -290,10 +434,10 @@ mod tests {
         first.sortorder = Some(0);
 
         let descriptors = graph.build_descriptors(&[unordered, later, first]);
-        assert_eq!(descriptors.name.as_deref(), Some("First "));
-        assert_eq!(descriptors.description.as_deref(), Some(""));
-        assert_eq!(descriptors.map_popup.as_deref(), Some("<nope>"));
-        assert_eq!(graph.build_descriptors(&[]).name.as_deref(), Some(" "));
+        assert_eq!(descriptors.name(), Some("First "));
+        assert_eq!(descriptors.description(), Some(""));
+        assert_eq!(descriptors.map_popup(), Some("<nope>"));
+        assert_eq!(graph.build_descriptors(&[]).name(), Some(" "));
     }
 
     /// A graph whose primary descriptor config is `name` over nodegroup
@@ -357,29 +501,17 @@ mod tests {
         let second = tile_with("ng", Some(1), serde_json::json!({"name": text("Second")}));
         let first = tile_with("ng", Some(0), serde_json::json!({"name": text("First")}));
         let tiles = [other.clone(), unordered.clone(), second.clone(), first];
-        assert_eq!(
-            graph.build_descriptors(&tiles).name.as_deref(),
-            Some("First")
-        );
+        assert_eq!(graph.build_descriptors(&tiles).name(), Some("First"));
 
         let empty = tile_with("ng", Some(0), serde_json::json!({"name": null}));
         let tiles = [other.clone(), unordered.clone(), second.clone(), empty];
-        assert_eq!(
-            graph.build_descriptors(&tiles).name.as_deref(),
-            Some("Undefined")
-        );
+        assert_eq!(graph.build_descriptors(&tiles).name(), Some("Undefined"));
 
         // A node the tile has no key for keeps its placeholder, as does
         // every node when the nodegroup has no tile
         let keyless = tile_with("ng", Some(0), serde_json::json!({}));
-        assert_eq!(
-            graph.build_descriptors(&[keyless]).name.as_deref(),
-            Some("<Name>")
-        );
-        assert_eq!(
-            graph.build_descriptors(&[other]).name.as_deref(),
-            Some("<Name>")
-        );
+        assert_eq!(graph.build_descriptors(&[keyless]).name(), Some("<Name>"));
+        assert_eq!(graph.build_descriptors(&[other]).name(), Some("<Name>"));
     }
 
     #[test]
@@ -404,7 +536,7 @@ mod tests {
             reversed.reverse();
             for order in [tiles, reversed] {
                 let descriptors = graph.build_descriptors(&order);
-                assert_eq!(descriptors.name.as_deref(), Some("Ay"));
+                assert_eq!(descriptors.name(), Some("Ay"));
                 assert_eq!(descriptors.slug.as_deref(), Some("ay"));
             }
         }
@@ -441,9 +573,77 @@ mod tests {
             }),
         );
         assert_eq!(
-            graph.build_descriptors(&[tile]).name.as_deref(),
+            graph.build_descriptors(std::slice::from_ref(&tile)).name(),
             Some("Paul; john,Paul; /files/a | /files/b")
         );
+
+        // In each language asked for: the domain labels in theirs, else
+        // another's, as Arches' get_localized_value falls back
+        let de = graph.build_descriptors_with_context(
+            &[tile],
+            &mut Vec::new(),
+            None,
+            None,
+            &["en".to_string(), "de".to_string()],
+        );
+        let in_language = |l| de.get(DescriptorField::Name, Some(l));
+        assert_eq!(
+            in_language("en"),
+            Some("Paul; john,Paul; /files/a | /files/b")
+        );
+        assert_eq!(
+            in_language("de"),
+            Some("Paul; Johann,Paul; /files/a | /files/b")
+        );
+    }
+
+    #[test]
+    fn a_descriptor_in_every_language_asked_for_with_undefined_where_blank() {
+        let graph = arches_rule_graph("<Name>", vec![]);
+        let tile = tile_with(
+            "ng",
+            Some(0),
+            serde_json::json!({"name": {"en": {"value": "Mill", "direction": "ltr"},
+                                        "ga": {"value": "Muileann", "direction": "ltr"}}}),
+        );
+        let languages = ["ga".to_string(), "de".to_string()];
+        let descriptors =
+            graph.build_descriptors_with_context(&[tile], &mut Vec::new(), None, None, &languages);
+        assert_eq!(
+            serde_json::to_value(&descriptors).unwrap(),
+            serde_json::json!({"de": {"name": "Undefined"}, "ga": {"name": "Muileann"}})
+        );
+    }
+
+    #[test]
+    fn a_read_falls_back_from_the_language_asked_for() {
+        let parsed: StaticResourceDescriptors =
+            serde_json::from_str(r#"{"de": {"name": "Gruppe"}, "ga": {"name": "Grúpa"}}"#).unwrap();
+        assert_eq!(parsed.get(DescriptorField::Name, Some("ga")), Some("Grúpa"));
+        // Not held, nor is "en": the lowest code held
+        assert_eq!(
+            parsed.get(DescriptorField::Name, Some("fr")),
+            Some("Gruppe")
+        );
+        assert_eq!(parsed.get(DescriptorField::Name, Some("")), Some("Gruppe"));
+        assert_eq!(parsed.resolve_language(Some(" ga ")), Some("ga"));
+        assert_eq!(
+            StaticResourceDescriptors::default().resolve_language(Some("en")),
+            None
+        );
+        // "en" before the lowest code
+        let parsed: StaticResourceDescriptors =
+            serde_json::from_str(r#"{"de": {"name": "Gruppe"}, "en": {"name": "Group"}}"#).unwrap();
+        assert_eq!(parsed.get(DescriptorField::Name, Some("fr")), Some("Group"));
+    }
+
+    #[test]
+    fn a_recompute_keeps_every_language_read() {
+        let parsed: StaticResourceDescriptors =
+            serde_json::from_str(r#"{"zu": {"name": "x"}, "en": {"name": "y"}}"#).unwrap();
+        let languages = parsed.languages_to_compute();
+        assert!(languages.contains(&"zu".to_string()));
+        assert!(languages.contains(&"en".to_string()));
     }
 
     #[test]
@@ -454,7 +654,7 @@ mod tests {
 
         let descriptors = indexed.build_descriptors(&tiles);
 
-        assert_eq!(descriptors.name.as_deref(), Some("My Resource"));
+        assert_eq!(descriptors.name(), Some("My Resource"));
         assert!(descriptors.slug.is_none());
     }
 
@@ -472,42 +672,59 @@ mod tests {
 
     #[test]
     fn test_descriptors_serde_roundtrip_with_slug() {
-        let d = StaticResourceDescriptors {
-            name: Some("Test".to_string()),
+        let mut d = StaticResourceDescriptors {
             slug: Some("test-slug".to_string()),
-            description: None,
-            map_popup: None,
-            point: None,
+            ..Default::default()
         };
-        let json = serde_json::to_string(&d).unwrap();
-        let parsed: StaticResourceDescriptors = serde_json::from_str(&json).unwrap();
-        assert_eq!(parsed.slug.as_deref(), Some("test-slug"));
-        assert_eq!(parsed.name.as_deref(), Some("Test"));
+        d.set(DescriptorField::Name, "en", Some("Test".to_string()));
+        d.set(DescriptorField::Name, "ga", Some("Tástáil".to_string()));
+        let json = serde_json::to_value(&d).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"en": {"name": "Test"}, "ga": {"name": "Tástáil"}, "slug": "test-slug"})
+        );
+        let parsed: StaticResourceDescriptors = serde_json::from_value(json).unwrap();
+        assert_eq!(parsed, d);
     }
 
     #[test]
     fn test_descriptors_deserialize_without_slug_is_backwards_compatible() {
-        let json = r#"{"name": "Test"}"#;
+        // The former flat form, whose strings were "en"
+        let json = r#"{"name": "Test", "map_popup": null}"#;
         let parsed: StaticResourceDescriptors = serde_json::from_str(json).unwrap();
-        assert_eq!(parsed.name.as_deref(), Some("Test"));
+        assert_eq!(parsed.name(), Some("Test"));
         assert!(parsed.slug.is_none());
+        assert_eq!(
+            serde_json::to_value(&parsed).unwrap(),
+            serde_json::json!({"en": {"name": "Test"}})
+        );
+        // A field by language
+        let json = r#"{"name": {"de": "Gruppe"}}"#;
+        let parsed: StaticResourceDescriptors = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            parsed.get(DescriptorField::Name, Some("de")),
+            Some("Gruppe")
+        );
     }
 
     #[test]
     fn test_descriptors_deserialize_language_nested() {
-        let json = r#"{"de": {"name": "Gruppe"}, "en": {"name": "Group", "map_popup": "A group"}}"#;
+        // As Arches exports them: every language kept, as it came
+        let json = r#"{"de": {"name": "Gruppe", "description": null}, "en": {"name": "Group", "map_popup": "A group"}}"#;
         let parsed: StaticResourceDescriptors = serde_json::from_str(json).unwrap();
-        assert_eq!(parsed.name.as_deref(), Some("Group"));
-        assert_eq!(parsed.map_popup.as_deref(), Some("A group"));
-
-        // No "en": the lowest language key
-        let json = r#"{"ga": {"name": "Grúpa"}, "de": {"name": "Gruppe"}}"#;
-        let parsed: StaticResourceDescriptors = serde_json::from_str(json).unwrap();
-        assert_eq!(parsed.name.as_deref(), Some("Gruppe"));
-
-        // Serializes flat
-        let out = serde_json::to_value(&parsed).unwrap();
-        assert_eq!(out, serde_json::json!({"name": "Gruppe"}));
+        assert_eq!(parsed.get(DescriptorField::Name, Some("en")), Some("Group"));
+        assert_eq!(
+            parsed.get(DescriptorField::MapPopup, Some("en")),
+            Some("A group")
+        );
+        assert_eq!(
+            parsed.get(DescriptorField::Name, Some("de")),
+            Some("Gruppe")
+        );
+        assert_eq!(
+            serde_json::to_value(&parsed).unwrap(),
+            serde_json::json!({"de": {"name": "Gruppe"}, "en": {"name": "Group", "map_popup": "A group"}})
+        );
     }
 
     #[test]
@@ -592,7 +809,7 @@ mod tests {
 
         let descriptors = indexed.build_descriptors(&tiles);
         assert_eq!(
-            descriptors.name.as_deref(),
+            descriptors.name(),
             Some("Heritage Item 42 - A fine building")
         );
     }

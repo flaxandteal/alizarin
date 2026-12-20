@@ -111,6 +111,9 @@ fn outputs() -> BTreeMap<String, String> {
 
     let resource: StaticResource = serde_json::from_str(&read("resource.json")).unwrap();
     put("resource".into(), canonical(&resource));
+    let by_language: StaticResource =
+        serde_json::from_str(&resource_descriptors_by_language()).unwrap();
+    put("resource:by_language".into(), canonical(&by_language));
     put("resource.summary".into(), canonical(&resource.to_summary()));
     put(
         "resource.summary.metadata".into(),
@@ -162,6 +165,19 @@ fn outputs() -> BTreeMap<String, String> {
     let tiles = alizarin_core::tree_to_tiles_from_json(&tree, &multicard, &single, None, None);
     put(
         "descriptors:multicard".into(),
+        canonical(
+            &tiles.unwrap().business_data.resources[0]
+                .resourceinstance
+                .descriptors,
+        ),
+    );
+    // In the languages the process asks for: "ga" has the name's Irish and
+    // no text for nodes without one
+    alizarin_core::set_descriptor_languages(vec!["en".into(), "ga".into()]).unwrap();
+    let tiles = alizarin_core::tree_to_tiles_from_json(&tree, &multicard, &single, None, None);
+    alizarin_core::set_descriptor_languages(vec!["en".into()]).unwrap();
+    put(
+        "descriptors:multicard:languages".into(),
         canonical(
             &tiles.unwrap().business_data.resources[0]
                 .resourceinstance
@@ -883,6 +899,15 @@ fn outputs() -> BTreeMap<String, String> {
         ),
     );
     put(
+        "resource:by_language:constructed".into(),
+        canonical(
+            &alizarin_core::construct_static_resource(
+                serde_json::from_str(&resource_descriptors_by_language()).unwrap(),
+            )
+            .unwrap(),
+        ),
+    );
+    put(
         "business_data:resources".into(),
         canonical(
             &alizarin_core::resources_from_business_data_json(&read("business-data.json")).unwrap(),
@@ -1136,24 +1161,33 @@ fn multicard_graph_json() -> String {
 }
 
 /// `resource.json` with its descriptors in Arches' per-language form: the
-/// fixture's own under "en", and a decoy under "de", which sorts first. The
-/// bindings read it through the same routes as `resource.json`.
+/// fixture's own (flat, so "en") under "en", and a name under "de". The
+/// bindings read it through the same routes as `resource.json`
+/// (the golden's "resource:by_language").
 fn resource_descriptors_by_language() -> String {
     let mut resource: serde_json::Value = serde_json::from_str(&read("resource.json")).unwrap();
     let flat = resource["resourceinstance"]["descriptors"].take();
-    resource["resourceinstance"]["descriptors"] =
-        serde_json::json!({"de": {"name": "Parität eins"}, "en": flat});
+    let mut by_language = serde_json::json!({"de": {"name": "Parität eins"}, "en": {}});
+    for (key, value) in flat.as_object().unwrap() {
+        match key.as_str() {
+            "slug" | "point" => by_language[key] = value.clone(),
+            _ => by_language["en"][key] = value.clone(),
+        }
+    }
+    resource["resourceinstance"]["descriptors"] = by_language;
     resource.to_string()
 }
 
-/// Per-language descriptors are read as "en", so the resource serialises
-/// exactly as `resource.json` does (the golden's "resource").
+/// The former flat descriptors are read as "en", so the per-language
+/// resource is the flat one with "de" added: no language read is lost.
 #[test]
-fn per_language_descriptors_give_the_flat_resource() {
+fn per_language_descriptors_keep_every_language() {
     let by_language: StaticResource =
         serde_json::from_str(&resource_descriptors_by_language()).unwrap();
     let flat: StaticResource = serde_json::from_str(&read("resource.json")).unwrap();
-    assert_eq!(canonical(&by_language), canonical(&flat));
+    let mut expected = serde_json::to_value(&flat).unwrap();
+    expected["resourceinstance"]["descriptors"]["de"] = serde_json::json!({"name": "Parität eins"});
+    assert_eq!(serde_json::to_value(&by_language).unwrap(), expected);
 }
 
 /// A struct serialised straight to a string (as `exportTilesJson` and the

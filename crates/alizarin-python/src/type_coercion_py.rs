@@ -12,6 +12,8 @@ use pyo3::types::PyModule;
 pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(pyo3::wrap_pyfunction!(py_get_current_language, m)?)?;
     m.add_function(pyo3::wrap_pyfunction!(py_set_current_language, m)?)?;
+    m.add_function(pyo3::wrap_pyfunction!(py_get_descriptor_languages, m)?)?;
+    m.add_function(pyo3::wrap_pyfunction!(py_set_descriptor_languages, m)?)?;
     Ok(())
 }
 
@@ -31,4 +33,21 @@ pub fn py_get_current_language() -> String {
 #[pyo3(name = "set_current_language")]
 pub fn py_set_current_language(language: &str) {
     set_current_language(language);
+}
+
+/// The languages descriptors are computed in, as on WASM and NAPI: core's,
+/// process-wide, `["en"]` unless set.
+#[pyfunction]
+#[pyo3(name = "get_descriptor_languages")]
+pub fn py_get_descriptor_languages() -> Vec<String> {
+    alizarin_core::type_coercion::get_descriptor_languages()
+}
+
+/// Set the languages descriptors are computed in (Arches' `LANGUAGES`); a
+/// resource's own others are computed too.
+#[pyfunction]
+#[pyo3(name = "set_descriptor_languages")]
+pub fn py_set_descriptor_languages(languages: Vec<String>) -> PyResult<()> {
+    alizarin_core::type_coercion::set_descriptor_languages(languages)
+        .map_err(pyo3::exceptions::PyValueError::new_err)
 }

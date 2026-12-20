@@ -139,6 +139,8 @@ REASONS = [
                                       "builds each on first use"}),
     ("op:Graph.extra", {"ts": "ecosystem: Python keeps the graph fields it doesn't model; TS's Graph reads "
                               "every core field by name, and toJSON gives the whole"}),
+    ("op:ResourceDescriptors.by_language", {"ts": "ecosystem: Python's dataclass field of core's languages; "
+                                                  "TS's wrapper reads them from its JSON (toJSON)"}),
     ("op:Resource.cache", {"ts": ECO_CORE_INTERNALS}),
     ("op:Resource.scopes", {"ts": ECO_CORE_INTERNALS}),
     # GraphManager: TS's loads through its client; Python's is a store (A-3).

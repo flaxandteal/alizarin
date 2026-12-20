@@ -1815,38 +1815,6 @@ impl WKRM {
     }
 }
 
-// StaticResourceDescriptors - Descriptors for resource display
-wasm_wrapper! {
-    pub struct StaticResourceDescriptors wraps alizarin_core::StaticResourceDescriptors {
-        get set name,
-        get set description,
-        get set slug,
-    }
-}
-
-#[wasm_bindgen]
-impl StaticResourceDescriptors {
-    #[wasm_bindgen(js_name = isEmpty)]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    #[wasm_bindgen(js_name = empty)]
-    pub fn empty() -> StaticResourceDescriptors {
-        StaticResourceDescriptors(alizarin_core::StaticResourceDescriptors::empty())
-    }
-
-    #[wasm_bindgen(getter = mapPopup, unchecked_return_type = "string | null")]
-    pub fn map_popup(&self) -> JsValue {
-        crate::js_json::or_null(self.0.map_popup.clone())
-    }
-
-    #[wasm_bindgen(setter = mapPopup)]
-    pub fn set_map_popup(&mut self, value: Option<String>) {
-        self.0.map_popup = value;
-    }
-}
-
 // StaticResourceMetadata - Metadata about a resource instance
 wasm_wrapper! {
     pub struct StaticResourceMetadata wraps alizarin_core::StaticResourceMetadata {

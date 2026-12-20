@@ -12,6 +12,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Registry calls behind `StaticStore` (`getAllFullForGraph`/`mergeFromResources`/`insert`) | ✓ | ✓ | ✓ |
 | Graph / prebuild export | ✓ | ✓ | ✓ |
 | Graph registry and builders (`registerGraph`, `getGraphJson`, `getGraphSchema`, `overrideDescriptorTemplate`, `buildGraphFromCsv`, `buildGraphFromInstructions`, `validateModelCsvs`) | ✓ | ✓ | ✓ |
+| Per-language descriptors (`setDescriptorLanguages`/`getDescriptorLanguages`; a descriptor read is a `DescriptorString`, a String/`str` in the current language holding every language) | ✓ | ✓ | ✓ |
 | SKOS / RDM parse | ✓ | ✓ | ✓ |
 | RDM cache lookups, global RDM cache | ✓ | ✓ | ✓ |
 | RDM collection editing / label search, on a cache and the global cache (`updateCollection(Nested)`, `lookupByLabel`, `searchAll`, `addCollection`/`getCollection`, compositions) | ✓ | ✓ | ✓ |

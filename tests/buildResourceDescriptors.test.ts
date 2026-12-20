@@ -126,7 +126,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
-      expect(result.name).toBe('Test Resource');
+      expect(String(result.name)).toBe('Test Resource');
     });
 
     it('falls back to each node when the semantic node has no value', async () => {
@@ -154,7 +154,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph), asNodes(mockNodes), mockWrapper);
 
-      expect(result.name).toBe('Test Resource');
+      expect(String(result.name)).toBe('Test Resource');
     });
 
     it('should replace multiple placeholders in template', async () => {
@@ -215,7 +215,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
-      expect(result.description).toBe('The Rome from 100 AD');
+      expect(String(result.description)).toBe('The Rome from 100 AD');
     });
   });
 
@@ -268,7 +268,7 @@ describe('buildResourceDescriptors', () => {
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
       // Placeholder should remain when value is missing
-      expect(result.name).toBe('<Title> Resource');
+      expect(String(result.name)).toBe('<Title> Resource');
     });
 
     it('should replace available values and leave missing ones as placeholders', async () => {
@@ -329,7 +329,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
-      expect(result.name).toBe('Rome from <Year>');
+      expect(String(result.name)).toBe('Rome from <Year>');
     });
   });
 
@@ -441,9 +441,9 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
-      expect(result.name).toBe('Ancient Rome');
-      expect(result.description).toBe('Description of Ancient Rome');
-      expect(result.mapPopup).toBe('Location: Ancient Rome');
+      expect(String(result.name)).toBe('Ancient Rome');
+      expect(String(result.description)).toBe('Description of Ancient Rome');
+      expect(String(result.mapPopup)).toBe('Location: Ancient Rome');
     });
   });
 
@@ -506,7 +506,7 @@ describe('buildResourceDescriptors', () => {
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
       // Should handle PseudoList and extract value
-      expect(result.name).toBe('From PseudoList');
+      expect(String(result.name)).toBe('From PseudoList');
     });
   });
 
@@ -596,7 +596,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
-      expect(result.name).toBe('Individual Value');
+      expect(String(result.name)).toBe('Individual Value');
       expect(mockWrapper.retrievePseudo).toHaveBeenCalledTimes(1);
     });
   });
@@ -621,7 +621,7 @@ describe('buildResourceDescriptors', () => {
 
       const result = await buildResourceDescriptors(asGraph(mockGraph),asNodes(mockNodes), mockWrapper);
 
-      expect(result.name).toBe('Static Name');
+      expect(String(result.name)).toBe('Static Name');
     });
   });
 });
