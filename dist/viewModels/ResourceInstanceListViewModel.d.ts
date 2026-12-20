@@ -15,7 +15,7 @@ export declare class ResourceInstanceListViewModel extends Array implements IVie
         graphId: string;
         id: string;
         title: string;
-        descriptors: import("./cacheEntries").ResourceDescriptors;
+        descriptors: import("../static-types").StaticResourceDescriptors;
         meta: {
             [key: string]: any;
         };

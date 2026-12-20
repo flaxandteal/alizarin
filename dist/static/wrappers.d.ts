@@ -280,7 +280,40 @@ export declare class GraphMeta extends JsonWrapper<StaticGraphMeta> {
     get version(): string | null;
     set version(value: string | null);
 }
-/** A resource's descriptors: its name, map popup, description, slug and
+/**
+ * The language a read in `lang` gives among `held`: `lang` if held, else the
+ * current language if held, else "en", else the lowest code held; `undefined`
+ * if none is. A blank language is none. As core's descriptors resolve it.
+ */
+export declare function resolveLanguage(held: string[], lang?: string): string | undefined;
+/**
+ * A descriptor (a name, description or map popup): a `String` in one
+ * language, chosen when made (see `resolveLanguage`), holding every
+ * language's text. Compare with `==` or `String(...)`: as any `String`
+ * object, it is not `===` a string.
+ */
+export declare class DescriptorString extends String {
+    /** The language this string is in. */
+    readonly language: string;
+    private readonly byLanguage;
+    constructor(byLanguage: Record<string, string>, lang?: string);
+    /** The text in `lang`, falling back as `resolveLanguage` does; "" if none. */
+    get(lang?: string): string;
+    /** The languages this has text in. */
+    get languages(): string[];
+    /** Every language's text. */
+    get translations(): Record<string, string>;
+}
+/** What a descriptor accepts: text in the current language, or every
+ *  language's (a `DescriptorString` or a language map). */
+export type DescriptorInput = string | DescriptorString | Record<string, string>;
+declare const DESCRIPTOR_FIELD_KEYS: {
+    readonly name: "name";
+    readonly mapPopup: "map_popup";
+    readonly description: "description";
+};
+/** A resource's descriptors: its name, map popup and description in each
+ *  language computed (Arches' per-language form), and its slug and
  *  representative point, each `null` until built. */
 export declare class ResourceDescriptors extends JsonWrapper<StaticResourceDescriptors> {
     static create(json: Partial<StaticResourceDescriptors>): ResourceDescriptors;
@@ -290,12 +323,22 @@ export declare class ResourceDescriptors extends JsonWrapper<StaticResourceDescr
      *  is a descriptor). */
     isEmpty(): boolean;
     copy(): ResourceDescriptors;
-    get name(): string | null;
-    set name(value: string | null);
-    get mapPopup(): string | null;
-    set mapPopup(value: string | null);
-    get description(): string | null;
-    set description(value: string | null);
+    /** The languages these hold descriptors in. */
+    get languages(): string[];
+    /** A descriptor in `lang`, falling back as `resolveLanguage` does among the
+     *  languages that have it; `null` if none has. */
+    get(field: keyof typeof DESCRIPTOR_FIELD_KEYS, lang?: string): DescriptorString | null;
+    /** Set a descriptor: a string in the current language, keeping the others';
+     *  every language's text, replacing them; `null` removes it in every one. */
+    set(field: keyof typeof DESCRIPTOR_FIELD_KEYS, value: DescriptorInput | null): void;
+    /** Each language's descriptors: the entries that are objects. */
+    private entries;
+    get name(): DescriptorString | null;
+    set name(value: DescriptorInput | null);
+    get mapPopup(): DescriptorString | null;
+    set mapPopup(value: DescriptorInput | null);
+    get description(): DescriptorString | null;
+    set description(value: DescriptorInput | null);
     get slug(): string | null;
     set slug(value: string | null);
     /** A geojson Point, as a string. */
@@ -393,3 +436,4 @@ export declare class ResourceReference extends JsonWrapper<StaticResourceReferen
         [key: string]: unknown;
     } | null);
 }
+export {};

@@ -130,13 +130,20 @@ export interface StaticGraphMeta {
     /** Arches' other graph fields, kept as they came. */
     [extra: string]: unknown;
 }
-export interface StaticResourceDescriptors {
+/** One language's descriptors, as Arches keeps them. */
+export interface StaticLanguageDescriptors {
     name?: string;
     map_popup?: string;
     description?: string;
+}
+/** A resource's descriptors as core writes them: by language, then
+ *  descriptor (`{"en": {"name": ...}, "de": {...}}`), with alizarin's slug
+ *  and point, which have no language, beside them. */
+export interface StaticResourceDescriptors {
     slug?: string;
     /** A geojson Point, as a string. */
     point?: string;
+    [language: string]: StaticLanguageDescriptors | string | undefined;
 }
 export interface StaticResourceSummary {
     resourceinstanceid: string;

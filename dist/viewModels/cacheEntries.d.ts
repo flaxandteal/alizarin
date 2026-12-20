@@ -1,4 +1,5 @@
 import { IStringKeyedObject } from "../interfaces";
+import type { StaticResourceDescriptors } from "../static/data";
 export declare class ConceptListCacheEntry implements IStringKeyedObject {
     [key: string]: any;
     datatype: string;
@@ -45,12 +46,8 @@ export declare class ResourceInstanceListCacheEntry implements IStringKeyedObjec
         meta?: IStringKeyedObject;
     });
 }
-export interface ResourceDescriptors {
-    name?: string | null;
-    description?: string | null;
-    map_popup?: string | null;
-    slug?: string | null;
-}
+/** Core's descriptors JSON, by language (`js/static/data.ts`). */
+export type ResourceDescriptors = StaticResourceDescriptors;
 export declare class ResourceInstanceCacheEntry implements IStringKeyedObject {
     [key: string]: any;
     datatype: string;

@@ -2,7 +2,7 @@ import { ArchesClient, ArchesClientRemote } from './client';
 import { staticStore, StaticStore } from './staticStore';
 import { CardComponent, Widget } from './cards';
 import { StaticCollection } from "./static-types";
-import { Node, Nodegroup, TranslatableString } from "./static/wrappers";
+import { Node, Nodegroup, ResourceDescriptors, TranslatableString } from "./static/wrappers";
 import type { Edge, ResourceSummary } from "./static/wrappers";
 import type { StaticTile as StaticTileJson } from "./static/data";
 import { Graph, Resource } from "./static/handles";
@@ -35,7 +35,7 @@ type InitializeOptions = Partial<ConfigurationOptions> & {
 export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInstanceWrapper<RIVM> {
     wkri: RIVM;
     model: ResourceModelWrapper<RIVM>;
-    wasmWrapper: any;
+    handle: any;
     resource?: Resource;
     private _pseudoCache;
     cache: {
@@ -115,7 +115,10 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
     setDefaultPseudo(key: string, value: any): Promise<any>;
     loadNodes(aliases: Array<string>): Promise<void>;
     getName(update?: boolean): string;
-    getDescriptors(update?: boolean): any;
+    /** The resource's descriptors (built from its tiles if `update` or none
+     *  are cached), each name, description and map popup a `DescriptorString`
+     *  in the current language. */
+    getDescriptors(update?: boolean): ResourceDescriptors;
     getValuesAtPath(path: string, filterTileId?: string): PseudoValue<any> | import("./pseudos.ts").PseudoUnavailable | import("./pseudos.ts").PseudoList;
     /**
      * Resolve a dot-separated path and return ViewModels, loading tiles lazily if needed.

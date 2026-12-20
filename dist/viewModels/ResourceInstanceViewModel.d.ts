@@ -1,9 +1,9 @@
 import { IStringKeyedObject, IInstanceWrapper, IModelWrapper, IViewModel, IPseudo, IRIVM, GetMeta } from "../interfaces";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
-import type { Node } from "../static/wrappers";
+import { ResourceDescriptors, type DescriptorString, type Node } from "../static/wrappers";
 import { viewContext } from "./types";
-import { ResourceInstanceCacheEntry, ResourceDescriptors } from "./cacheEntries";
+import { ResourceInstanceCacheEntry } from "./cacheEntries";
 export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStringKeyedObject {
     [key: string | symbol]: any;
     _: IViewModel | Promise<IViewModel> | undefined;
@@ -31,10 +31,10 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
     $discard(): void;
     describeField: () => string;
     describeFieldGroup: () => string;
-    getName(retrieveIfNeeded?: boolean): Promise<string | null>;
+    getName(retrieveIfNeeded?: boolean): Promise<DescriptorString | null>;
     getSlug(retrieveIfNeeded?: boolean): Promise<string | null>;
-    getDescription(retrieveIfNeeded?: boolean): Promise<string | null>;
-    getMapPopup(retrieveIfNeeded?: boolean): Promise<string | null>;
+    getDescription(retrieveIfNeeded?: boolean): Promise<DescriptorString | null>;
+    getMapPopup(retrieveIfNeeded?: boolean): Promise<DescriptorString | null>;
     getDescriptors(retrieveIfNeeded?: boolean): Promise<ResourceDescriptors | undefined>;
     __has(key: string): Promise<boolean | undefined>;
     __asTileData(): Promise<IStringKeyedObject>;
@@ -44,7 +44,7 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
         graphId: string;
         id: string;
         title: string;
-        descriptors: ResourceDescriptors;
+        descriptors: import("../static-types").StaticResourceDescriptors;
         meta: {
             [key: string]: any;
         };
@@ -67,7 +67,7 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
         graphId: string;
         id: string;
         title: string;
-        descriptors: ResourceDescriptors;
+        descriptors: import("../static-types").StaticResourceDescriptors;
         meta: {
             [key: string]: any;
         };

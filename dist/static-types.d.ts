@@ -138,6 +138,6 @@ declare class StaticDomainValue {
     }>;
 }
 export { StaticValue, StaticCollection, StaticConcept, StaticDomainValue, type IStaticDescriptorConfig, type SkosNodeType };
-export type { StaticTranslatableString, StaticNode, StaticNodegroup, StaticEdge, StaticConstraint, StaticCard, StaticCardsXNodesXWidgets, StaticFunctionsXGraphs, StaticPublication, StaticGraphMeta, StaticResourceDescriptors, StaticResourceSummary, StaticResourceMetadata, StaticResourceReference, StaticGraph, StaticTile, StaticResource, } from './static/data';
-export { TranslatableString, Node, Nodegroup, Edge, Constraint, Card, CardsXNodesXWidgets, FunctionsXGraphs, Publication, GraphMeta, ResourceDescriptors, ResourceSummary, ResourceMetadata, ResourceReference, } from './static/wrappers';
+export type { StaticTranslatableString, StaticNode, StaticNodegroup, StaticEdge, StaticConstraint, StaticCard, StaticCardsXNodesXWidgets, StaticFunctionsXGraphs, StaticPublication, StaticGraphMeta, StaticLanguageDescriptors, StaticResourceDescriptors, StaticResourceSummary, StaticResourceMetadata, StaticResourceReference, StaticGraph, StaticTile, StaticResource, } from './static/data';
+export { TranslatableString, Node, Nodegroup, Edge, Constraint, Card, CardsXNodesXWidgets, FunctionsXGraphs, Publication, GraphMeta, DescriptorString, type DescriptorInput, ResourceDescriptors, ResourceSummary, ResourceMetadata, ResourceReference, } from './static/wrappers';
 export { Graph, Tile, Resource, ResourceRegistry } from './static/handles';

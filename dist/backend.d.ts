@@ -39,6 +39,15 @@ export declare function setNapiModule(mod: any): void;
  */
 export declare function setCoreLanguage(lang: string): void;
 /**
+ * Set the languages descriptors are computed in (Arches' `LANGUAGES`;
+ * `["en"]` unless set) on every loaded backend, and on any loaded later, as
+ * Python's `set_descriptor_languages`. A resource's descriptors in others
+ * are computed too, so none is lost.
+ */
+export declare function setDescriptorLanguages(languages: string[]): void;
+/** The languages descriptors are computed in. */
+export declare function getDescriptorLanguages(): string[];
+/**
  * Safely serialize a value to JSON. NAPI class instances (e.g. GraphHandle)
  * have getter-only properties that are not enumerable, so JSON.stringify produces
  * "{}". This helper detects that case and uses the NAPI object's own toJson/
