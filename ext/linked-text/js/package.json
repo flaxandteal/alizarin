@@ -1,6 +1,6 @@
 {
   "name": "@alizarin/linked-text",
-  "version": "2.0.0-alpha.159",
+  "version": "2.0.0-alpha.160",
   "description": "Alizarin linked-text extension: text with links to resources and embedded node values (WASM)",
   "license": "AGPL-3.0",
   "repository": {
@@ -22,9 +22,9 @@
     "preview": "vite preview"
   },
   "peerDependencies": {
-    "alizarin": "2.0.0-alpha.159",
-    "@alizarin/napi": "2.0.0-alpha.159",
-    "@alizarin/linked-text-napi": "2.0.0-alpha.159"
+    "alizarin": "2.0.0-alpha.160",
+    "@alizarin/napi": "2.0.0-alpha.160",
+    "@alizarin/linked-text-napi": "2.0.0-alpha.160"
   },
   "peerDependenciesMeta": {
     "@alizarin/napi": {
