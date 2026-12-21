@@ -18,7 +18,8 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `alizarin_extension_api::host::extension_cache_entry`. A handler without
   `cacheEntries` has its `indexSpec` keys cached: `Link` keys as related
   resources, concept keys as concepts. JS handlers can now give `indexSpec`
-  on WASM (clm's does).
+  on WASM (clm's does), and a handler with only `indexSpec` or `cacheEntries`
+  registers.
 - `cachedConceptValue(collectionId, valueId)` / `cached_concept_value`: a
   concept value as loaded caches hold it. It is a renderer's fallback for a
   collection the RDM lacks; a cache holds only the concepts its resource

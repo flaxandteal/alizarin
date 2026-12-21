@@ -12,6 +12,9 @@ const NAPI_EXCLUDED = [
   // A JS-registered derive provider: NAPI's come from an extension's native
   // module, tested with the geo extension.
   "tests/deriveProvider.test.ts",
+  // A JS-registered handler's cache hooks: NAPI's come from an extension's
+  // native module (core's cache_entry_abi_test covers that ABI).
+  "tests/jsCacheEntries.test.ts",
 ];
 
 export default defineConfig({

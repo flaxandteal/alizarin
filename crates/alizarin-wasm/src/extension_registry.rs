@@ -284,9 +284,11 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
         && validate_fn.is_none()
         && node_config_fn.is_none()
         && fold_identity_fn.is_none()
+        && index_spec_fn.is_none()
+        && cache_entries_fn.is_none()
     {
         return Err(JsValue::from_str(
-            "At least one callback (coerce, renderDisplay, resolveMarkers, validate, nodeConfig, foldIdentity) is required",
+            "At least one callback (coerce, renderDisplay, resolveMarkers, validate, nodeConfig, foldIdentity, indexSpec, cacheEntries) is required",
         ));
     }
 
