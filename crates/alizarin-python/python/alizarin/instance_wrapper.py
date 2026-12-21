@@ -7,6 +7,7 @@ Matches TypeScript ResourceInstanceWrapper in graphManager.ts
 from __future__ import annotations
 
 import json
+import logging
 from typing import (
     Any,
     Awaitable,
@@ -41,8 +42,11 @@ TILES_NOT_LOADED = "TILES_NOT_LOADED:"
 RIVM = TypeVar("RIVM", bound="IRIVM")
 T = TypeVar("T")
 
-# Type alias for GetMeta callback
-GetMeta = Optional[Callable[[Any], Awaitable[Optional[Dict[str, Any]]]]]
+logger = logging.getLogger(__name__)
+
+# The `meta` a caller keeps with a related resource in a value cache, given
+# the resource's cache entry (a dict): None for none. As TypeScript's GetMeta.
+GetMeta = Optional[Callable[[Dict[str, Any]], Awaitable[Optional[Dict[str, Any]]]]]
 
 
 class ResourceInstanceWrapper(Generic[RIVM]):
@@ -52,7 +56,8 @@ class ResourceInstanceWrapper(Generic[RIVM]):
     Cache Layer Architecture:
     1. Rust pseudo_cache - Authoritative data (HashMap<String, RustPseudoList>)
     2. Python _pseudo_cache - Wrapped Python objects (Dict[str, PseudoList])
-    3. Python value_cache - JSON-serializable cache (Dict[str, Dict[str, Any]])
+    3. Python value_cache - the resource's value cache (`__cache`), core's
+       `{resources, concepts, extensions}`
 
     Matches TypeScript ResourceInstanceWrapper<RIVM>.
     """
@@ -97,7 +102,7 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         self._pseudo_cache: Dict[str, PseudoList[Any]] = {}
 
         # Layer 3: JSON value cache
-        self.value_cache: Optional[Dict[str, Dict[str, Any]]] = None
+        self.value_cache: Optional[Dict[str, Any]] = None
 
         # Resource data
         self.resource_id: Optional[str] = None
@@ -474,7 +479,7 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         1. Load tiles into Rust core
         2. Call Rust populate to build Layer 1 (pseudo_cache)
         3. Clear Python Layer 2 cache (Rust is now source of truth)
-        4. Layer 3 (value_cache) remains unpopulated until buildValueCache
+        4. Layer 3 (value_cache) remains unpopulated until build_value_cache
 
         Args:
             tiles: List of tiles to populate with (optional)
@@ -540,99 +545,57 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         self,
         build: bool = True,
         get_meta: GetMeta = None,
-    ) -> Optional[Dict[str, Dict[str, Any]]]:
+    ) -> Optional[Dict[str, Any]]:
         """
-        Get the JSON value cache (Layer 3).
+        This resource's value cache (`__cache`): with `build`, built afresh
+        (see `build_value_cache`), otherwise as it was loaded.
 
         Matches TypeScript ResourceInstanceWrapper.getValueCache
-
-        Args:
-            build: Whether to build the cache if not present
-            get_meta: Optional callback for getting metadata
-
-        Returns:
-            Value cache dictionary or None
         """
         if build:
             self.value_cache = await self.build_value_cache(get_meta)
+        elif self.value_cache is None and self.resource is not None:
+            self.value_cache = self.resource.cache
         return self.value_cache
 
     async def build_value_cache(
         self,
         get_meta: GetMeta = None,
-    ) -> Dict[str, Dict[str, Any]]:
+    ) -> Dict[str, Any]:
         """
-        Build the JSON-serializable value cache (Layer 3) from Layer 2.
+        Build this resource's value cache in core, from all its tiles, over
+        the cache it had: `{resources, concepts, extensions}`, related
+        resources from the registry, concepts from the RDM, extensions'
+        entries from their handlers, each kept once. `get_meta` gives each
+        related resource (its cache entry) its `meta`. Warnings (an extension
+        failing for a value) are logged.
 
-        Matches TypeScript ResourceInstanceWrapper.buildValueCache
-
-        Flow:
-        1. Iterate over _pseudo_cache (Layer 2)
-        2. Call __forJsonCache on each pseudo value
-        3. Organize by tile ID and node ID
-        4. Return structured cache
-
-        Args:
-            get_meta: Optional callback for getting metadata
-
-        Returns:
-            Cache organized by tile ID and node ID
+        Matches TypeScript ResourceInstanceWrapper.buildValueCache, which
+        also loads related resources the store doesn't know, through its
+        client; Python has no client, so they are left out.
         """
-        cache_by_tile: Dict[str, Dict[str, Any]] = {}
+        from .alizarin import RegistryHandle as ResourceRegistry
+        from .view_models import viewContext
 
-        for alias, pseudo_list in self._pseudo_cache.items():
-            if not pseudo_list:
-                continue
-
-            for pseudo in pseudo_list:
-                if not isinstance(pseudo, PseudoValue):
-                    continue
-
-                value = await pseudo.get_value()
-
-                # Only cache single values (not lists)
-                if pseudo.tile and value is not None:
-                    # Get cacheable JSON
-                    cache_json = await self._for_json_cache(value, get_meta)
-
-                    if cache_json is not None:
-                        tile_id = pseudo.tile.tileid
-                        node_id = pseudo.node.nodeid
-
-                        if tile_id and tile_id not in cache_by_tile:
-                            cache_by_tile[tile_id] = {}
-
-                        if tile_id:
-                            cache_by_tile[tile_id][node_id] = cache_json
-
-        return cache_by_tile
-
-    async def _for_json_cache(
-        self,
-        value: Any,
-        get_meta: GetMeta,
-    ) -> Any:
-        """
-        Helper to get JSON cache representation of a value.
-
-        Args:
-            value: The value to convert
-            get_meta: Optional metadata callback
-
-        Returns:
-            JSON-serializable cache representation
-        """
-        if hasattr(value, "__for_json_cache"):
-            result = value.__for_json_cache(get_meta)
-            if hasattr(result, "__await__"):
-                return await result
-            return result
-        elif hasattr(value, "for_json"):
-            result = value.for_json()
-            if hasattr(result, "__await__"):
-                return await result
-            return result
-        return value
+        await self.ensure_tiles_loaded()
+        registry = self._registry
+        if registry is None and viewContext.graphManager is not None:
+            registry = viewContext.graphManager.registry
+        if registry is None:
+            registry = ResourceRegistry()
+        existing = self.value_cache
+        if existing is None and self.resource is not None:
+            existing = self.resource.cache
+        built = self._rust_core.value_cache(registry, existing)
+        for warning in built["warnings"]:
+            logger.warning(warning)
+        cache = built["cache"]
+        if get_meta:
+            for entry in cache["resources"].values():
+                meta = await get_meta(entry)
+                if meta:
+                    entry["meta"] = meta
+        return cache
 
     async def get_root(self) -> Optional[PseudoValue[Any]]:
         """

@@ -807,6 +807,31 @@ impl PyResourceInstanceWrapperCore {
         )
     }
 
+    /// This resource's value cache from its loaded tiles, as core builds it
+    /// for every route, over `existing` (its `__cache` as it was, or None):
+    /// `{cache, unknownReferences, warnings}`. Related resources come from
+    /// `resource_registry`, concepts from the global RDM cache, an extension
+    /// datatype's entries from its handler.
+    #[pyo3(signature = (resource_registry, existing=None))]
+    fn value_cache(
+        &self,
+        py: Python,
+        resource_registry: &crate::ResourceRegistry,
+        existing: Option<&Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let existing = existing
+            .map(|e| crate::python_json::python_to_json(py, e))
+            .transpose()?
+            .filter(|v| !v.is_null());
+        let build = self
+            .inner
+            .value_cache(resource_registry.inner(), existing.as_ref())
+            .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
+        pythonize::pythonize(py, &build)
+            .map(Bound::unbind)
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+    }
+
     /// Serialize all root cards in display mode.
     ///
     /// Args:

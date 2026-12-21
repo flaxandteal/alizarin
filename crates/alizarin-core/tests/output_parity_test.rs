@@ -470,6 +470,43 @@ fn outputs() -> BTreeMap<String, String> {
             None,
         )
         .unwrap();
+        // The value cache of a resource with concepts and related resources
+        // (the fixture resource, held, and one not): what every route builds,
+        // populate_caches and the ORM's getValueCache alike.
+        let cached_tree = serde_json::json!({
+            "resourceinstanceid": "0c0c0c0c-0000-4000-8000-000000000002",
+            "person_type": "Historical Figure",
+            "occupations": ["Fictional Character", "Historical Figure"],
+            "related_place": [{"resourceId": "0b0b0b0b-0000-4000-8000-000000000001"}],
+            "related_people": [
+                {"resourceId": "0b0b0b0b-0000-4000-8000-000000000001"},
+                {"resourceId": "0d0d0d0d-0000-4000-8000-000000000009"},
+            ],
+        });
+        let cached_tiles = alizarin_core::json_conversion::tree_to_tiles_from_json(
+            &cached_tree.to_string(),
+            &registered,
+            &opts,
+            None,
+            None,
+        )
+        .unwrap();
+        let mut held = alizarin_core::StaticResourceRegistry::new();
+        held.merge_from_resources(std::slice::from_ref(&resource), true, true);
+        let populated = held
+            .populate_caches_from_json(
+                &serde_json::to_string(&cached_tiles.business_data.resources).unwrap(),
+                &registered,
+                false,
+                false,
+                false,
+            )
+            .unwrap();
+        put(
+            "cache:value".into(),
+            canonical(&populated.resources[0].cache),
+        );
+        put("cache:populated".into(), canonical(&populated));
         alizarin_core::clear_global_rdm_cache();
         put(
             "concepts:validation".into(),

@@ -47,6 +47,8 @@ struct JsHandlerCallbacks {
     fold_remove_fn: Option<js_sys::Function>,
     fold_may_match_fn: Option<js_sys::Function>,
     rewrite_concepts_fn: Option<js_sys::Function>,
+    index_spec_fn: Option<js_sys::Function>,
+    cache_entries_fn: Option<js_sys::Function>,
 }
 
 /// Call one of a datatype's JS callbacks with JSON arguments, returning its
@@ -202,6 +204,22 @@ fn callback_error(thrown: &JsValue, callback: &str) -> ExtensionError {
 ///   with the concepts a realignment changed rewritten (`rewrite` is
 ///   `{replace, concepts}`, as core's `ExtensionTypeHandler::rewrite_concepts`
 ///   takes it): `null` if dropped, the value as it was if it holds none
+/// - `indexSpec(value, config) => { class, keys } | null` - optional: what the
+///   value points to, as core's `IndexSpec` (`class` is `"Link"`,
+///   `{"ConceptHierarchical": {collection}}`, `"Ordered"`, `"SpatialBbox"` or
+///   `"DetailOnly"`). `Link` keys are cached as related resources and
+///   `ConceptHierarchical` keys as concepts when there is no `cacheEntries`
+///   (or it gives null)
+/// - `cacheEntries(value, config, lookups) => {store: {key: entry}} | null` -
+///   optional: what the value needs kept in a resource's value cache
+///   (`__cache`) to be rendered without fetching, by a store the extension
+///   names (`"geo.styles"`) and the key the value holds, so each is kept
+///   once. Loaded, an entry is found with `extensionCacheEntry(store, key)`.
+///   `lookups.resource(id)` is a related resource's cache entry (`{datatype,
+///   id, type, graphId, title, ...}`), cached with the resource, or null,
+///   when the id is reported as an unknown reference; `lookups.byId` and
+///   `lookups.byLabel` are `resolveMarkers`'. Throwing is a warning and no
+///   entries.
 ///
 /// @param datatype - The datatype name (e.g., "reference")
 /// @param options - Object with callback functions
@@ -251,6 +269,8 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
     let fold_remove_fn = optional_callback(&options, "foldRemove")?;
     let fold_may_match_fn = optional_callback(&options, "foldMayMatch")?;
     let rewrite_concepts_fn = optional_callback(&options, "rewriteConcepts")?;
+    let index_spec_fn = optional_callback(&options, "indexSpec")?;
+    let cache_entries_fn = optional_callback(&options, "cacheEntries")?;
 
     if fold_identity_fn.is_some() && (fold_fn.is_none() || fold_merge_fn.is_none()) {
         return Err(JsValue::from_str(
@@ -299,6 +319,8 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
                 fold_remove_fn,
                 fold_may_match_fn,
                 rewrite_concepts_fn,
+                index_spec_fn,
+                cache_entries_fn,
             },
         );
     });
@@ -536,7 +558,7 @@ impl JsExtensionTypeHandler {
                     can_render_display: cbs.render_display_fn.is_some(),
                     can_render_search: false,
                     can_resolve_markers: cbs.resolve_markers_fn.is_some(),
-                    can_index: false,
+                    can_index: cbs.index_spec_fn.is_some(),
                     can_validate: cbs.validate_fn.is_some(),
                 }
             } else {
@@ -848,6 +870,104 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             callback
                 .call1(&JsValue::NULL, &js_config)
                 .is_ok_and(|result| result.is_truthy())
+        })
+    }
+
+    fn index_spec(
+        &self,
+        tile_data: &Value,
+        config: Option<&Value>,
+    ) -> Result<Option<alizarin_core::IndexSpec>, ExtensionError> {
+        let result = call_js(
+            &self.datatype,
+            "indexSpec",
+            |cbs| cbs.index_spec_fn.as_ref(),
+            &[Some(tile_data), config],
+        )?;
+        let Some(spec) = result
+            .filter(|r| !r.is_null() && !r.is_undefined())
+            .as_ref()
+            .and_then(js_to_json)
+        else {
+            return Ok(None);
+        };
+        serde_json::from_value(spec).map(Some).map_err(|e| {
+            ExtensionError::new(format!(
+                "{}: indexSpec: not an index spec: {e}",
+                self.datatype
+            ))
+        })
+    }
+
+    /// A JS handler's `cacheEntries(value, config, lookups)` gets
+    /// `lookups.resource(id)`, a related resource's cache entry or null, and
+    /// `resolveMarkers`' `byId`/`byLabel`. They work only during the call. It
+    /// returns entries by store and key, `{"<store>": {"<key>": value}}`, or
+    /// null.
+    fn cache_entries(
+        &self,
+        tile_data: &Value,
+        config: Option<&Value>,
+        lookups: &alizarin_core::CacheLookups,
+    ) -> Result<Option<alizarin_core::value_cache::ExtensionEntries>, ExtensionError> {
+        JS_TYPE_HANDLERS.with(|handlers| {
+            let handlers = handlers.borrow();
+            let Some(cache_entries_fn) = handlers
+                .get(&self.datatype)
+                .and_then(|cbs| cbs.cache_entries_fn.as_ref())
+            else {
+                return Ok(None);
+            };
+            let to_js = |value: &Value| {
+                json_to_js(value).ok_or_else(|| {
+                    ExtensionError::new(format!(
+                        "{}: cacheEntries: argument is not JSON",
+                        self.datatype
+                    ))
+                })
+            };
+            let concept_lookups = ConceptLookups::new(lookups.concepts());
+            // SAFETY: as `ConceptLookups`': the closure is dropped at the end
+            // of this call, before `lookups` (which it points to) can be.
+            let resources = (lookups as *const alizarin_core::CacheLookups<'_>)
+                .cast::<alizarin_core::CacheLookups<'static>>();
+            let resource = Closure::wrap(Box::new(move |id: String| {
+                unsafe { &*resources }
+                    .resource(&id)
+                    .and_then(|entry| crate::js_json::to_value(&entry).ok())
+                    .unwrap_or(JsValue::NULL)
+            }) as Box<dyn FnMut(String) -> JsValue>);
+            let _ = js_sys::Reflect::set(
+                &concept_lookups.object,
+                &"resource".into(),
+                resource.as_ref(),
+            );
+            let js_config = match config {
+                Some(c) => to_js(c)?,
+                None => JsValue::NULL,
+            };
+            let result = cache_entries_fn
+                .call3(
+                    &JsValue::NULL,
+                    &to_js(tile_data)?,
+                    &js_config,
+                    &concept_lookups.object,
+                )
+                .map_err(|e| callback_error(&e, "cacheEntries"))?;
+            drop(resource);
+            if result.is_null() || result.is_undefined() {
+                return Ok(None);
+            }
+            let not_entries = |why: String| {
+                ExtensionError::new(format!(
+                    "{}: cacheEntries: not entries by store and key: {why}",
+                    self.datatype
+                ))
+            };
+            let entries = js_to_json(&result).ok_or_else(|| not_entries("not JSON".into()))?;
+            serde_json::from_value(entries)
+                .map(Some)
+                .map_err(|e| not_entries(e.to_string()))
         })
     }
 

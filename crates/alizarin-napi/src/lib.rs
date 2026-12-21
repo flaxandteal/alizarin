@@ -966,6 +966,15 @@ impl RegistryHandle {
         }
     }
 
+    /// Related resource `resource_id` as a value cache holds one, `{datatype,
+    /// id, type, graphId, title, descriptors, meta}`, or null if not known.
+    #[napi]
+    pub fn related_entry(&self, resource_id: String) -> Result<crate::js::Value> {
+        serde_json::to_value(self.inner.related_entry(&resource_id))
+            .map(crate::js::Value)
+            .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+    }
+
     /// Get diagnostic stats about registry contents (entry counts, tile counts, etc.)
     #[napi]
     pub fn memory_stats(&self) -> Result<crate::js::Value> {

@@ -57,6 +57,8 @@ pub mod tile_positions;
 pub mod tile_source;
 pub mod type_coercion;
 pub mod type_serialization;
+pub mod value_cache;
+pub use value_cache::{CacheLookups, ResourceLookup, ValueCache, ValueCacheBuild};
 
 // Graph types
 pub use graph::{
@@ -124,7 +126,6 @@ pub use graph::{
     RegisteredFunction,
     RelatedResourceEntry,
     ResolvedNode,
-    ResourceCache,
     ResourceEntry,
     StaticCard,
     StaticCardsXNodesXWidgets,

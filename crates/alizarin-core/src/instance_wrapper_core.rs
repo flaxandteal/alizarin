@@ -1513,6 +1513,48 @@ impl ResourceInstanceWrapperCore {
         Ok(descriptors)
     }
 
+    /// This resource's value cache ([`crate::value_cache`]) from its loaded
+    /// tiles, as `populate_caches` builds it, over `existing` (its `__cache`
+    /// as it was): related resources from `resources`, concepts from the
+    /// global RDM cache, an extension datatype's entries from its handler. An
+    /// entry built replaces the one with its key; every other entry stays.
+    /// The result's concepts and extension entries are loaded into the
+    /// loader's stores ([`crate::value_cache::load_value_cache`]). Errors if
+    /// no tiles are loaded or its model isn't registered.
+    pub fn value_cache(
+        &self,
+        resources: &dyn crate::value_cache::ResourceLookup,
+        existing: Option<&serde_json::Value>,
+    ) -> Result<crate::value_cache::ValueCacheBuild, String> {
+        let tiles = self
+            .tiles
+            .as_ref()
+            .ok_or_else(|| "No tiles loaded".to_string())?;
+        let graph = crate::get_model(&self.model_id)
+            .ok_or_else(|| format!("No model registered for graph '{}'", self.model_id))?
+            .get_graph_arc();
+        let resource_id = self
+            .resource_instance
+            .as_ref()
+            .map(|r| r.resourceinstanceid.as_str())
+            .unwrap_or_default();
+        let concepts = crate::label_resolution::ConceptSources::new(None, None);
+        let mut build = crate::value_cache::build_value_cache(
+            resource_id,
+            tiles.values().map(|tile| &**tile),
+            &graph,
+            resources,
+            &concepts,
+            crate::get_global_extension_registry().as_ref(),
+        );
+        let mut cache = crate::value_cache::ValueCache::of(existing);
+        cache.absorb(std::mem::take(&mut build.cache), true);
+        // What it found is the loader's now, as a loaded cache's is
+        crate::value_cache::load_value_cache(&cache);
+        build.cache = cache;
+        Ok(build)
+    }
+
     /// This resource's name: its metadata's, else its descriptors', else
     /// `<Unnamed>`.
     pub fn display_name(&self) -> String {

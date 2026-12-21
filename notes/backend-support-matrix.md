@@ -18,6 +18,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | RDM collection editing / label search, on a cache and the global cache (`updateCollection(Nested)`, `lookupByLabel`, `searchAll`, `addCollection`/`getCollection`, compositions) | ✓ | ✓ | ✓ |
 | Extension coerce / render / resolve | ✓ | ✓ | ✓ |
 | Extension derive providers (geo's `utm`), derived values coerced by the host | ✓ | ✓ | ✓ |
+| Value cache (`__cache`: related resources, used concepts, extensions' entries by store and key; an instance wrapper's `valueCache`, `populateCaches`, a registry's `relatedEntry`, `cachedConceptValue`, `extensionCacheEntry`, `clearLoadedValueCaches`; a handler's `indexSpec` / `cacheEntries`) | ✓ | ✓ | ✓ |
 | Extension graph mutations (`registerExtensionMutation`, `applyMutationsWithExtensions`; clm's `reference_change_collection`) | ✓ | ✓ | ✓ |
 | Ontology-validated mutation and realignment (JS: `applyMutationsWithOntology`, `planRealignmentWithOntology`; Python: an `ontology_validator` keyword on `apply_mutations_with_extensions` and `plan_realignment`, as wasm-bindgen can't take an optional object) | ✓ | ✓ | ✓ |
 | Realignment (`planRealignment`, `applyTileTransform`, `undecidedValues`) | ✓ | ✓ | ✓ |
@@ -88,6 +89,8 @@ with the host (the same on every binding). Generated: regenerate with
   checked at 0.2.104). NAPI takes the caches required; Python reads the global
   RDM cache. The ORM passes the global caches on every backend, so only a
   caller of the raw WASM classes meets the difference (decided 13 Dec 2026).
+  An instance wrapper's `valueCache` is the same: WASM's existing cache is
+  required (null for none), NAPI's and Python's optional.
 
 ## The shared-layer guarantee
 

@@ -10,10 +10,6 @@ export class NonLocalizedStringViewModel extends String implements IViewModel {
   describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null)
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null)
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   forJson(): string {
     return this.toString();
   }

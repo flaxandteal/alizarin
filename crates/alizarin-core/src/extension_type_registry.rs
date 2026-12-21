@@ -445,6 +445,27 @@ pub trait ExtensionTypeHandler: Send + Sync {
         Ok(None)
     }
 
+    /// What `tile_data` needs kept in a resource's value cache (`__cache`)
+    /// for a reader to render it without fetching: entries by store and key
+    /// (`{"geo.styles": {"<styleId>": {...}}}`), the key being what the tile
+    /// data holds, so an entry is kept once however many values use it. A
+    /// loader takes them into its store, where a renderer finds them with
+    /// [`extension_cache_entry`](crate::value_cache::extension_cache_entry).
+    /// Related resources and concepts looked up through `lookups` are cached
+    /// with core's own (an id not held is reported as an unknown reference).
+    ///
+    /// `None` (the default): what [`index_spec`](Self::index_spec) names is
+    /// cached instead, `Link` keys as related resources and concept keys as
+    /// concepts.
+    fn cache_entries(
+        &self,
+        _tile_data: &Value,
+        _config: Option<&Value>,
+        _lookups: &crate::value_cache::CacheLookups,
+    ) -> Result<Option<crate::value_cache::ExtensionEntries>, ExtensionError> {
+        Ok(None)
+    }
+
     /// Get a description of this handler (for debugging/documentation).
     fn description(&self) -> &str {
         "Extension type handler"
@@ -669,6 +690,21 @@ impl ExtensionTypeRegistry {
                 handler.resolve_markers(tile_data, language, config, concepts)
             }
             _ => Ok(None),
+        }
+    }
+
+    /// `datatype`'s value cache entries for `tile_data`, from its handler's
+    /// [`ExtensionTypeHandler::cache_entries`]; `Ok(None)` without one.
+    pub fn cache_entries(
+        &self,
+        datatype: &str,
+        tile_data: &Value,
+        config: Option<&Value>,
+        lookups: &crate::value_cache::CacheLookups,
+    ) -> Result<Option<crate::value_cache::ExtensionEntries>, ExtensionError> {
+        match self.handlers.get(datatype) {
+            Some(handler) => handler.cache_entries(tile_data, config, lookups),
+            None => Ok(None),
         }
     }
 }

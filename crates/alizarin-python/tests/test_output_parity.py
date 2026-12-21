@@ -619,6 +619,49 @@ def routes():
 
     out.append(("tree_to_tiles (concepts)", "tree:conceptTiles", lambda: concept_tiles()[0]))
 
+    # The value cache of a resource with concepts and related resources (the
+    # fixture resource, held, and one not): populate_caches' and an instance
+    # wrapper's (the ORM's get_value_cache), one table, as core's.
+    def cached_resource():
+        from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
+
+        built = csv_graph()
+        graph_id = alizarin.register_graph(json.dumps(built["graph"]))
+        alizarin.clear_global_rdm_cache()
+        alizarin.add_to_global_rdm_cache_from_skos_json(json.dumps(built["collections"]))
+        try:
+            tree = {
+                "resourceinstanceid": "0c0c0c0c-0000-4000-8000-000000000002",
+                "person_type": "Historical Figure",
+                "occupations": ["Fictional Character", "Historical Figure"],
+                "related_place": [{"resourceId": "0b0b0b0b-0000-4000-8000-000000000001"}],
+                "related_people": [
+                    {"resourceId": "0b0b0b0b-0000-4000-8000-000000000001"},
+                    {"resourceId": "0d0d0d0d-0000-4000-8000-000000000009"},
+                ],
+            }
+            tiles = alizarin.tree_to_tiles(
+                json.dumps(tree),
+                graph_id,
+                tree["resourceinstanceid"],
+                strict=True,
+                tile_namespace=tile_namespace,
+            )
+            resources = json.loads(json.dumps(tiles))["business_data"]["resources"]
+            registry = alizarin.ResourceRegistry()
+            registry.merge_from_resources(json.dumps([RESOURCE]), True, True)
+            populated = registry.populate_caches(json.dumps(resources), graph_id, False, False, False)
+            # The instance wrapper reads through the graph's model.
+            alizarin.PyResourceModelWrapper(graph_id, True)
+            core = RustResourceInstanceWrapperCore(graph_id)
+            core.load_tiles_from_resource(json.dumps(resources[0]))
+            return populated, core.value_cache(registry, None)["cache"]
+        finally:
+            alizarin.clear_global_rdm_cache()
+
+    out.append(("ResourceRegistry.populate_caches (value cache)", "cache:populated", lambda: cached_resource()[0]))
+    out.append(("RustResourceInstanceWrapperCore.value_cache", "cache:value", lambda: cached_resource()[1]))
+
     def multicard_descriptors():
         # The tree under a graph whose descriptors are a multicard function's.
         overlay = load("multicard-function.json")

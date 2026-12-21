@@ -411,6 +411,35 @@ pub fn clear_global_rdm_cache() {
     alizarin_core::clear_global_rdm_cache();
 }
 
+/// Value `value_id` of collection `collection_id` as loaded value caches
+/// (`__cache`) hold it, `{id, value, conceptId, language}`, or null: not
+/// cached, which is not "not in the collection".
+#[napi]
+pub fn cached_concept_value(collection_id: String, value_id: String) -> Result<crate::js::Value> {
+    serde_json::to_value(alizarin_core::value_cache::cached_concept_value(
+        &collection_id,
+        &value_id,
+    ))
+    .map_err(|e| napi::Error::from_reason(format!("Failed to serialize result: {e}")))
+    .map(crate::js::Value)
+}
+
+/// Entry `key` of extension store `store` as loaded value caches hold it
+/// (what a handler's `cache_entries` gave for that key), or null.
+#[napi]
+pub fn extension_cache_entry(store: String, key: String) -> crate::js::Value {
+    crate::js::Value(
+        alizarin_core::value_cache::extension_cache_entry(&store, &key)
+            .unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// Forget the concepts and extension entries value caches loaded.
+#[napi]
+pub fn clear_loaded_value_caches() {
+    alizarin_core::value_cache::clear_loaded_value_caches();
+}
+
 /// Add SKOS XML collections to the global RDM cache: their ids.
 #[napi]
 pub fn add_to_global_rdm_cache_from_skos_xml(
@@ -1735,6 +1764,27 @@ impl NapiResourceInstanceWrapper {
             }),
         )
         .map(crate::js::Value)
+    }
+
+    /// This resource's value cache from its loaded tiles, as core builds it
+    /// for every route, over `existing` (its `__cache` as it was, or null):
+    /// `{cache, unknownReferences, warnings}`. Related resources come from
+    /// `resource_registry`, concepts from the global RDM cache, an extension
+    /// datatype's entries from its handler.
+    #[napi]
+    pub fn value_cache(
+        &self,
+        resource_registry: &crate::RegistryHandle,
+        existing: Option<crate::json_arg::JsonArg>,
+    ) -> Result<crate::js::Value> {
+        let existing = existing.map(|arg| arg.0).filter(|v| !v.is_null());
+        let build = self
+            .inner
+            .value_cache(&resource_registry.inner, existing.as_ref())
+            .map_err(napi::Error::from_reason)?;
+        serde_json::to_value(&build)
+            .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+            .map(crate::js::Value)
     }
 
     /// Serialize every root card in display mode.

@@ -27,10 +27,6 @@ export class BooleanViewModel extends Boolean implements IViewModel {
     );
   }
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   forJson(): boolean {
     return this.valueOf();
   }

@@ -5,7 +5,6 @@ import {
   IViewModel,
   IPseudo,
   IRIVM,
-  GetMeta,
 } from "../interfaces";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
@@ -82,11 +81,12 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
   }
 
   async getDescriptors(retrieveIfNeeded: boolean=false): Promise<ResourceDescriptors | undefined> {
-    if (this.__cacheEntry?.descriptors) {
-      return new ResourceDescriptors(this.__cacheEntry.descriptors);
-    }
+    // The resource itself, once retrieved; until then its cache entry's.
     if (this.$) {
       return this.$.getDescriptors();
+    }
+    if (this.__cacheEntry?.descriptors) {
+      return new ResourceDescriptors(this.__cacheEntry.descriptors);
     }
     if (retrieveIfNeeded) {
       const [iw] = await this.retrieve();
@@ -108,27 +108,6 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     return {
       resourceId: this.id
     };
-  }
-
-  async __forJsonCache(getMeta: GetMeta): Promise<ResourceInstanceCacheEntry> {
-    let wrapper: IModelWrapper<RIVM>;
-    if (!this.__) {
-      if (this.__cacheEntry) {
-        return this.__cacheEntry;
-      } else {
-        [, wrapper] = await this.retrieve();
-      }
-    } else {
-      wrapper = this.__;
-    }
-    this.__cacheEntry = new ResourceInstanceCacheEntry({
-      meta: getMeta ? await getMeta(this) : undefined,
-      id: this.id,
-      type: wrapper.wkrm.modelClassName,
-      graphId: wrapper.wkrm.graphId,
-      title: null,
-    });
-    return this.__cacheEntry;
   }
 
   async forJson(cascade: boolean=false) {
@@ -386,7 +365,18 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     if (!tile || !val) {
       return null;
     }
-    const str = new ResourceInstanceViewModel(val, null, null, cacheEntry);
+    // Without an entry given, the store's, if it knows the resource (as a
+    // value cache loaded it, or loaded itself): rendered without fetching.
+    const related = cacheEntry ? null : staticStore.registry.relatedEntry(val);
+    const entry = cacheEntry ?? (related ? new ResourceInstanceCacheEntry({
+      meta: related.meta ?? undefined,
+      id: related.id,
+      type: related.type,
+      graphId: related.graphId,
+      title: related.title ?? null,
+      descriptors: related.descriptors ?? null,
+    }) : null);
+    const str = new ResourceInstanceViewModel(val, null, null, entry);
     return str;
   }
 }

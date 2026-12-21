@@ -5,7 +5,6 @@ ViewModels wrap tile data and provide typed, navigable interfaces.
 Each ViewModel has:
 - _create() static factory method
 - for_json() for JSON serialization
-- __forJsonCache() for cache entries (optional)
 - __asTileData() to convert back to tile data format
 """
 
@@ -152,9 +151,6 @@ class ResourceInstanceListCacheEntry:
             for e in self._
         ]
 
-
-# Type alias for GetMeta callback
-GetMeta = Optional[Callable[[Any], Awaitable[Optional[Dict[str, Any]]]]]
 
 
 # ============================================================================
@@ -331,18 +327,6 @@ class ConceptListViewModel(list):
         """Convert to JSON array: each item's, as TypeScript's."""
         return [await v.for_json() if v else None for v in self]
 
-    async def __forJsonCache(self, getMeta: GetMeta) -> ConceptListCacheEntry:
-        """Build cache entry for this list"""
-        entries = []
-        for item_promise in self:
-            item = await item_promise if hasattr(item_promise, '__await__') else item_promise
-            if item:
-                entry = await item.__forJsonCache(getMeta)
-                entries.append(entry)
-
-        meta = await getMeta(self) if getMeta else None
-        return ConceptListCacheEntry(_=entries, meta=meta or {})
-
     @staticmethod
     async def _create(
         tile: Optional['StaticTile'],
@@ -403,18 +387,6 @@ class ResourceInstanceListViewModel(list):
     async def for_json(self) -> Optional[List[Any]]:
         """Convert to JSON array: each item's, as TypeScript's."""
         return [await v.for_json() if v else None for v in self]
-
-    async def __forJsonCache(self, getMeta: GetMeta) -> ResourceInstanceListCacheEntry:
-        """Build cache entry for this list"""
-        entries = []
-        for item_promise in self:
-            item = await item_promise if hasattr(item_promise, '__await__') else item_promise
-            if item:
-                entry = await item.__forJsonCache(getMeta)
-                entries.append(entry)
-
-        meta = await getMeta(self) if getMeta else None
-        return ResourceInstanceListCacheEntry(_=entries, meta=meta or {})
 
     @staticmethod
     async def _create(
@@ -477,10 +449,6 @@ class DomainValueListViewModel(list):
     async def for_json(self) -> Optional[List[Any]]:
         """Convert to JSON array: each item's, as TypeScript's."""
         return [await v.for_json() if v else None for v in self]
-
-    def __forJsonCache(self) -> None:
-        """Domain values are on the graph, no caching needed"""
-        return None
 
     @staticmethod
     async def _create(
@@ -550,16 +518,6 @@ class ConceptValueViewModel(str):
         value = await self._value if hasattr(self._value, '__await__') else self._value
         return value.to_dict() if value is not None else None
 
-    async def __forJsonCache(self, getMeta: GetMeta) -> ConceptValueCacheEntry:
-        """Build cache entry"""
-        value = await self._value if hasattr(self._value, '__await__') else self._value
-        meta = await getMeta(self) if getMeta else None
-        return ConceptValueCacheEntry(
-            id=value.id,
-            value=value.value,
-            conceptId=getattr(value, '_concept_id', None),
-            meta=meta or {}
-        )
 
     def getValue(self) -> Union['StaticValue', Awaitable['StaticValue']]:
         """Get the underlying StaticValue"""
@@ -658,6 +616,19 @@ class ConceptValueViewModel(str):
                     # UUID string - need to look up in RDM
                     import re
                     if re.match(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', value, re.I):
+                        # Without an entry given, and the RDM lacking the
+                        # collection, the concepts value caches loaded: what
+                        # a resource used, rendered without fetching the
+                        # whole collection. As TypeScript's.
+                        if cacheEntry is None and not RDM.has_collection(collection_id):
+                            from .alizarin import cached_concept_value
+                            cached = cached_concept_value(collection_id, value)
+                            if cached:
+                                cacheEntry = ConceptValueCacheEntry(
+                                    id=cached['id'],
+                                    value=cached['value'],
+                                    conceptId=cached['conceptId'],
+                                )
                         if cacheEntry:
                             # Use cache entry
                             val = StaticValue(
@@ -728,10 +699,6 @@ class DomainValueViewModel(str):
         """Convert to JSON: {id, selected, text}, as TypeScript's serialises."""
         value = await self._value if hasattr(self._value, '__await__') else self._value
         return value.to_dict() if value is not None else None
-
-    def __forJsonCache(self) -> None:
-        """Domain values are on the graph, no caching needed"""
-        return None
 
     def getValue(self) -> Union['StaticDomainValue', Awaitable['StaticDomainValue']]:
         """Get the underlying StaticDomainValue"""
@@ -869,13 +836,16 @@ class ResourceInstanceViewModel:
     # TypeScript's.
 
     async def get_descriptors(self, retrieve_if_needed: bool = False) -> Optional[StaticResourceDescriptors]:
-        """The resource's descriptors: its cache entry's, else core's, retrieving
-        the resource first if `retrieve_if_needed`. As TypeScript's getDescriptors."""
+        """The resource's descriptors: core's once retrieved, until then its
+        cache entry's, retrieving the resource first if `retrieve_if_needed`
+        and it has no entry. As TypeScript's getDescriptors."""
         from .static_types import StaticResourceDescriptors, from_core
 
+        if self._i:
+            return self._i.get_descriptors()
         if self.__cacheEntry and self.__cacheEntry.descriptors:
             return from_core(StaticResourceDescriptors, self.__cacheEntry.descriptors)
-        if not self._i and retrieve_if_needed:
+        if retrieve_if_needed:
             await self.retrieve()
         if self._i:
             return self._i.get_descriptors()
@@ -975,26 +945,6 @@ class ResourceInstanceViewModel:
     async def __asTileData(self) -> Dict[str, str]:
         """Convert to tile data format"""
         return {'resourceId': self.id}
-
-    async def __forJsonCache(self, getMeta: GetMeta) -> ResourceInstanceCacheEntry:
-        """Build cache entry"""
-        if not self.__:
-            if self.__cacheEntry:
-                return self.__cacheEntry
-            else:
-                _, wrapper = await self.retrieve()
-        else:
-            wrapper = self.__
-
-        meta = await getMeta(self) if getMeta else None
-        self.__cacheEntry = ResourceInstanceCacheEntry(
-            id=self.id,
-            type=wrapper.wkrm.model_class_name,
-            graphId=wrapper.wkrm.graph_id,
-            title=None,
-            meta=meta or {}
-        )
-        return self.__cacheEntry
 
     async def for_json(self, cascade: bool = False) -> Any:
         """
@@ -1124,6 +1074,21 @@ class ResourceInstanceViewModel:
         if not tile or not val:
             return None
 
+        # Without an entry given, the registry's, if it knows the resource (as
+        # a value cache loaded it, or loaded itself): rendered without
+        # fetching. As TypeScript's.
+        if cacheEntry is None and viewContext.graphManager is not None:
+            related = viewContext.graphManager.registry.related_entry(val)
+            if related:
+                cacheEntry = ResourceInstanceCacheEntry(
+                    id=related['id'],
+                    type=related['type'],
+                    graphId=related['graphId'],
+                    title=related.get('title'),
+                    descriptors=related.get('descriptors'),
+                    meta=related.get('meta') or {},
+                )
+
         return ResourceInstanceViewModel(val, None, None, cacheEntry)
 
 
@@ -1161,9 +1126,6 @@ class DateViewModel(datetime):
 
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
-
-    def __forJsonCache(self) -> None:
-        return None
 
     async def for_json(self) -> str:
         """Convert to ISO string, as JavaScript's toISOString gives it: UTC,
@@ -1240,9 +1202,6 @@ class GeoJSONViewModel:
 
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
-
-    def __forJsonCache(self) -> None:
-        return None
 
     def __getitem__(self, key: str) -> Any:
         """Dict-like access"""
@@ -1329,9 +1288,6 @@ class EDTFViewModel(str):
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
-    def __forJsonCache(self) -> None:
-        return None
-
     async def for_json(self) -> str:
         """Convert to JSON string"""
         return str(self)
@@ -1386,9 +1342,6 @@ class NonLocalizedStringViewModel(str):
 
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
-
-    def __forJsonCache(self) -> None:
-        return None
 
     async def for_json(self) -> str:
         """Convert to JSON string"""
@@ -1448,9 +1401,6 @@ class NumberViewModel(float):
 
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
-
-    def __forJsonCache(self) -> None:
-        return None
 
     async def for_json(self) -> float:
         """Convert to JSON number"""
@@ -1524,9 +1474,6 @@ class BooleanViewModel:
 
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
-
-    def __forJsonCache(self) -> None:
-        return None
 
     async def for_json(self) -> bool:
         """Convert to JSON boolean"""
@@ -1604,9 +1551,6 @@ class UrlViewModel(str):
 
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
-
-    def __forJsonCache(self) -> None:
-        return None
 
     async def for_json(self) -> Dict[str, str]:
         """Convert to JSON object"""
@@ -1736,9 +1680,6 @@ class StringViewModel(str):
     def describe_field_group(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field_group() if self.__parentPseudo else None
 
-    def __forJsonCache(self) -> None:
-        return None
-
     async def for_json(self) -> str:
         """Convert to JSON string (default language)"""
         return str(self)
@@ -1815,9 +1756,6 @@ class NodeViewModel:
         self.__parentPseudo: 'PseudoNode' = parentPseudo
         self.__parentWkrm: Optional[Any] = parentWkrm
         self.then = None  # Not thenable
-
-    def __forJsonCache(self) -> None:
-        return None
 
     def __str__(self) -> str:
         if not self.__parentPseudo:
@@ -1936,23 +1874,17 @@ async def get_view_model(
 
     Matches TypeScript getViewModel().
     """
-    # Get cache entries if available
-    cacheEntries: Optional[Dict[str, Dict[str, Any]]] = None
-    parent_wkri = getattr(parentPseudo, "_parent_wkri", None)
-    if parent_wkri is not None and getattr(parent_wkri, "_i", None):
-        cacheEntries = await parent_wkri._i.get_value_cache(False, None)
-
-    cacheEntry: Optional[Any] = None
-    if cacheEntries and tile is not None and tile.tileid:
-        cacheEntry = cacheEntries.get(tile.tileid, {}).get(node.nodeid)
-
+    # What a value is rendered from without fetching is in the loader's
+    # stores, as value caches loaded them: related resources in the resource
+    # registry, concepts and extension entries beside the RDM. The view
+    # models look there themselves, so no entry is passed in here (as TS).
     datatype = "semantic" if isInner else CUSTOM_DATATYPES.get(node.datatype, node.datatype)
 
     vm = None
 
     # Handle custom datatypes (classes with _create method)
     if not isinstance(datatype, str):
-        vm = await datatype._create(tile, node, data, cacheEntry)
+        vm = await datatype._create(tile, node, data, None)
     else:
         # Built-in datatypes
         if datatype == "semantic":
@@ -1963,37 +1895,13 @@ async def get_view_model(
         elif datatype == "domain-value-list":
             vm = await DomainValueListViewModel._create(tile, node, data)
         elif datatype == "concept":
-            # Ensure cache entry is correct type
-            conceptValueCacheEntry = None
-            if cacheEntry and isinstance(cacheEntry, dict) and not isinstance(cacheEntry, ConceptValueCacheEntry):
-                conceptValueCacheEntry = ConceptValueCacheEntry(**cacheEntry)
-            elif isinstance(cacheEntry, ConceptValueCacheEntry):
-                conceptValueCacheEntry = cacheEntry
-            vm = await ConceptValueViewModel._create(tile, node, data, conceptValueCacheEntry)
+            vm = await ConceptValueViewModel._create(tile, node, data, None)
         elif datatype == "resource-instance":
-            # Ensure cache entry is correct type
-            resourceInstanceCacheEntry = None
-            if cacheEntry and isinstance(cacheEntry, dict) and not isinstance(cacheEntry, ResourceInstanceCacheEntry):
-                resourceInstanceCacheEntry = ResourceInstanceCacheEntry(**cacheEntry)
-            elif isinstance(cacheEntry, ResourceInstanceCacheEntry):
-                resourceInstanceCacheEntry = cacheEntry
-            vm = await ResourceInstanceViewModel._create(tile, node, data, resourceInstanceCacheEntry)
+            vm = await ResourceInstanceViewModel._create(tile, node, data, None)
         elif datatype == "resource-instance-list":
-            # Ensure cache entry is correct type
-            resourceInstanceListCacheEntry = None
-            if cacheEntry and isinstance(cacheEntry, dict) and not isinstance(cacheEntry, ResourceInstanceListCacheEntry):
-                resourceInstanceListCacheEntry = ResourceInstanceListCacheEntry(**cacheEntry)
-            elif isinstance(cacheEntry, ResourceInstanceListCacheEntry):
-                resourceInstanceListCacheEntry = cacheEntry
-            vm = await ResourceInstanceListViewModel._create(tile, node, data, resourceInstanceListCacheEntry)
+            vm = await ResourceInstanceListViewModel._create(tile, node, data, None)
         elif datatype == "concept-list":
-            # Ensure cache entry is correct type
-            conceptCacheEntry = None
-            if cacheEntry and isinstance(cacheEntry, dict) and not isinstance(cacheEntry, ConceptListCacheEntry):
-                conceptCacheEntry = ConceptListCacheEntry(**cacheEntry)
-            elif isinstance(cacheEntry, ConceptListCacheEntry):
-                conceptCacheEntry = cacheEntry
-            vm = await ConceptListViewModel._create(tile, node, data, conceptCacheEntry)
+            vm = await ConceptListViewModel._create(tile, node, data, None)
         elif datatype == "date":
             vm = await DateViewModel._create(tile, node, data)
         elif datatype == "geojson-feature-collection":

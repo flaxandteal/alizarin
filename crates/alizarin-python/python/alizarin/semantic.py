@@ -93,10 +93,6 @@ class SemanticViewModel:
         those."""
         return f"[{self.__node.alias or self.__node.nodeid}]"
 
-    def __for_json_cache(self) -> None:
-        """Semantic nodes don't have cache entries."""
-        return None
-
     def describe_field(self) -> Optional[str]:
         """Get field description from parent pseudo."""
         if self.__parent_pseudo:

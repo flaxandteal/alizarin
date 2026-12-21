@@ -13,10 +13,6 @@ export class UrlViewModel extends String implements IViewModel {
 
   _value: Url;
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   constructor(value: Url) {
     const displayValue = value.url_label || value.url;
     super(displayValue);

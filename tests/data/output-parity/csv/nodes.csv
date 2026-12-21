@@ -4,3 +4,6 @@ names,name_value,Name Value,string,1,http://www.cidoc-crm.org/cidoc-crm/E33_Ling
 names,name_type,Name Type,concept,1,http://www.cidoc-crm.org/cidoc-crm/E55_Type,http://www.cidoc-crm.org/cidoc-crm/P2_has_type,,Name Types,,,,3
 ,birth_date,Birth Date,date,1,http://www.cidoc-crm.org/cidoc-crm/E52_Time-Span,http://www.cidoc-crm.org/cidoc-crm/P4_has_time-span,,,,,,4
 ,person_type,Person Type,concept,1,http://www.cidoc-crm.org/cidoc-crm/E55_Type,http://www.cidoc-crm.org/cidoc-crm/P2_has_type,,Person Types,,,,5
+,occupations,Occupations,concept-list,1,http://www.cidoc-crm.org/cidoc-crm/E55_Type,http://www.cidoc-crm.org/cidoc-crm/P2_has_type,,Person Types,,,,6
+,related_place,Related Place,resource-instance,1,http://www.cidoc-crm.org/cidoc-crm/E53_Place,http://www.cidoc-crm.org/cidoc-crm/P74_has_current_or_former_residence,,,,,,7
+,related_people,Related People,resource-instance-list,1,http://www.cidoc-crm.org/cidoc-crm/E21_Person,http://www.cidoc-crm.org/cidoc-crm/P107_has_current_or_former_member,,,,,,8

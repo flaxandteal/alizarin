@@ -185,9 +185,9 @@ class IInstanceWrapper(Protocol[RIVM]):
     async def get_value_cache(
         self,
         build: bool,
-        get_meta: Optional[Callable[[Any], Awaitable[Optional[Dict[str, Any]]]]],
-    ) -> Optional[Dict[str, Dict[str, Any]]]:
-        """Get the value cache."""
+        get_meta: Optional[Callable[[Dict[str, Any]], Awaitable[Optional[Dict[str, Any]]]]],
+    ) -> Optional[Dict[str, Any]]:
+        """The resource's value cache (`__cache`): `{resources, concepts, extensions}`."""
         ...
 
     async def get_root(self) -> Optional[IPseudo]:

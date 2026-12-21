@@ -2238,6 +2238,15 @@ impl StaticResourceRegistry {
         )
     }
 
+    /// Related resource `resourceId` as a value cache holds one, `{datatype,
+    /// id, type, graphId, title, descriptors, meta}`, or null if not known:
+    /// what a reader shows for a resource-instance value without fetching.
+    #[wasm_bindgen(js_name = relatedEntry)]
+    pub fn related_entry(&self, resource_id: &str) -> Result<JsValue, JsError> {
+        crate::js_json::to_value(&self.0.related_entry(resource_id))
+            .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
+    }
+
     /// Get the full resource if stored (or null if only summary, or not known)
     #[wasm_bindgen(js_name = getFull, unchecked_return_type = "StaticResource | null")]
     pub fn get_full(&self, resource_id: &str) -> JsValue {
@@ -2530,11 +2539,7 @@ impl StaticResourceRegistry {
             )
             .map_err(|e| JsValue::from_str(&e))?;
 
-        let output = alizarin_core::PopulateCachesOutput {
-            has_unknown: result.has_unknown_references(),
-            unknown_references: result.unknown_references,
-            resources: core_resources,
-        };
+        let output = alizarin_core::PopulateCachesOutput::new(result, core_resources);
         crate::js_json::to_value(&output)
             .map_err(|e| JsValue::from_str(&format!("Failed to serialize result: {}", e)))
     }

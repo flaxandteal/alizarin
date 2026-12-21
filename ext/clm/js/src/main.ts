@@ -9,6 +9,7 @@ import {
   referenceDeclarations,
   coerceReference,
   resolveReferenceMarkers,
+  referenceIndexSpec,
   buildItemUri,
   referenceChangeCollection,
   setClmBaseUri as setWasmClmBaseUri,
@@ -160,6 +161,9 @@ wasmReady.then(() => {
     // its own datatypes). Same Rust as the napi/python handlers.
     nodeConfig: (config: unknown) => referenceNodeConfig(config),
     displayAsList: (config: unknown) => referenceDisplayAsList(config),
+    // Its concepts, as the native handlers' index_spec gives them: core caches
+    // them in a resource's __cache from it.
+    indexSpec: (value: unknown, config: unknown) => referenceIndexSpec(value, config ?? null),
     // A realignment that deletes or relabels a list item rewrites the
     // references holding it, as the native handlers' rewrite_concepts does.
     rewriteConcepts: (value: unknown, _config: unknown, rewrite: unknown) =>

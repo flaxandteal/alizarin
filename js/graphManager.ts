@@ -38,7 +38,7 @@ import {
 } from "./backend";
 import { ResourceInstanceViewModel, viewContext, SemanticViewModel, NodeViewModel } from "./viewModels.ts";
 import { RootCardViewModel } from "./cardViewModels";
-import { GetMeta, IRIVM, IStringKeyedObject, IPseudo, IInstanceWrapper, IViewModel, IModelWrapperBackend, IWKRM, ResourceInstanceViewModelConstructor, PermissionValue } from "./interfaces";
+import { GetMeta, ValueCacheTables, IRIVM, IPseudo, IInstanceWrapper, IViewModel, IModelWrapperBackend, IWKRM, ResourceInstanceViewModelConstructor, PermissionValue } from "./interfaces";
 import { nodeConfigManager } from "./nodeConfig.ts";
 import { AttrPromise } from "./utils";
 
@@ -77,7 +77,8 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
 
   // Local cache for wrapped pseudo values (replaces ValueList)
   private _pseudoCache: Map<string, any> = new Map();
-  cache: {[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined;
+  /** This resource's value cache (`__cache`): see `getValueCache`. */
+  cache: ValueCacheTables | undefined;
   scopes?: string[];
   private tilesLoaded: boolean = false;
   private pruneTiles: boolean = true;
@@ -611,43 +612,51 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     }
   }
 
-  async getValueCache(build: boolean = true, getMeta: GetMeta = undefined): Promise<{[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined> {
+  /**
+   * This resource's value cache (`__cache`): with `build`, built afresh (see
+   * `buildValueCache`), otherwise as it was loaded.
+   */
+  async getValueCache(build: boolean = true, getMeta: GetMeta = undefined): Promise<ValueCacheTables | undefined> {
     if (build) {
       this.cache = await this.buildValueCache(getMeta);
     }
     return this.cache;
   }
 
-  async buildValueCache(getMeta: GetMeta): Promise<{[tileId: string]: {[nodeId: string]: IStringKeyedObject}}> {
-    const cacheByTile: {[tileId: string]: {[nodeId: string]: IStringKeyedObject}} = {};
-    for (let pseudos of this._pseudoCache.values()) {
-      pseudos = await pseudos;
-      if (pseudos) {
-        await Promise.all(pseudos.map(async (pseudo: IPseudo) => {
-          const value = await pseudo.getValue();
-          // We do not try to cache pseudolists
-          // Cached by tile id, as getViewModel reads it: a tile with no id yet
-          // has nothing to cache under (an id made here would be on a copy of
-          // the tile, which nothing reads back).
-          const tileId = pseudo.tile?.tileId;
-          if (tileId && value && (!Array.isArray(pseudo))) {
-            // @ts-expect-error this can be IViewModel[] while using a pseudolist
-            const cacheJson = await value.__forJsonCache(getMeta); // caching JSON
-            if (cacheJson) {
-              const nodeId = pseudo.node.nodeId;
-              if (!(tileId in cacheByTile)) {
-                cacheByTile[tileId] = {};
-              }
-              if (!(nodeId in cacheByTile[tileId])) {
-                cacheByTile[tileId][nodeId] = {};
-              }
-              cacheByTile[tileId][nodeId] = cacheJson;
-            }
-          }
-        }));
+  /**
+   * Build this resource's value cache in core, from all its tiles, over the
+   * cache it had: related resources from the store, concepts from the RDM,
+   * extensions' entries from their handlers, each kept once. Related
+   * resources the store doesn't know are loaded, if it can load them, and
+   * the cache built again once. `getMeta` gives each related resource its
+   * `meta`. Warnings (an extension failing for a value) are logged.
+   */
+  async buildValueCache(getMeta: GetMeta): Promise<ValueCacheTables> {
+    await this.ensureTilesLoaded();
+    const store = this.model.staticStore;
+    const build = () => this.handle.valueCache(store.registry.handle, this.cache ?? null) as {
+      cache: ValueCacheTables;
+      unknownReferences: { referenced_id: string }[];
+      warnings: string[];
+    };
+    let built = build();
+    const unknown = [...new Set(built.unknownReferences.map((reference) => reference.referenced_id))];
+    if (unknown.length > 0 && store.archesClient) {
+      await Promise.all(unknown.map((id) => store.getMeta(id, false).catch(() => null)));
+      built = build();
+    }
+    for (const warning of built.warnings) {
+      console.warn(warning);
+    }
+    if (getMeta) {
+      for (const entry of Object.values(built.cache.resources)) {
+        const meta = await getMeta(entry);
+        if (meta) {
+          entry.meta = meta;
+        }
       }
     }
-    return cacheByTile;
+    return built.cache;
   }
 
   /**

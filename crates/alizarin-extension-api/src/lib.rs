@@ -44,7 +44,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 10;
+pub const ABI_VERSION: u32 = 11;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -807,6 +807,132 @@ pub type ResolveMarkersFn = unsafe extern "C" fn(
 /// Function signature for freeing ResolveMarkersResult
 pub type FreeResolveMarkersFn = unsafe extern "C" fn(result: ResolveMarkersResult);
 
+/// Look up related resource `id` while caching: a `*const serde_json::Value`
+/// of its cache entry (`{"datatype": "resource-instance", id, type, graphId,
+/// title, descriptors, meta}`), owned by the host and valid until the
+/// [`CacheEntriesFn`] call returns (nothing to free), or null if the host
+/// doesn't hold it, which it then reports as an unknown reference of the
+/// node. One found is cached with the resource, as core's own are.
+pub type ResourceLookupFn =
+    unsafe extern "C" fn(ctx: *const c_void, id_ptr: *const u8, id_len: usize) -> *const c_void;
+
+/// What a [`CacheEntriesFn`] can look up in the host: related resources, and
+/// concepts by the same callbacks as [`ResolveMarkersFn`]'s (with
+/// `concepts_user_data` as their `user_data`).
+#[repr(C)]
+pub struct HostCacheLookups {
+    pub ctx: *const c_void,
+    pub resource: ResourceLookupFn,
+    pub concepts_user_data: *mut c_void,
+    pub has_collection: HasCollectionFn,
+    pub lookup_by_id: ConceptLookupByIdFn,
+    pub lookup_by_label: ConceptLookupByLabelFn,
+    pub free_concept_json: FreeConceptJsonFn,
+}
+
+impl HostCacheLookups {
+    /// Related resource `id`'s cache entry, or `None` if the host doesn't
+    /// hold it (and reports it as unknown).
+    ///
+    /// # Safety
+    /// Only during the [`CacheEntriesFn`] call `self` was passed to; the
+    /// entry is the host's and lives until that call returns.
+    pub unsafe fn resource(&self, id: &str) -> Option<&serde_json::Value> {
+        let entry = (self.resource)(self.ctx, id.as_ptr(), id.len());
+        (!entry.is_null()).then(|| &*(entry as *const serde_json::Value))
+    }
+}
+
+/// Result of a [`CacheEntriesFn`]: serialized JSON of the entries, by store
+/// and key (`{"<store>": {"<key>": <value>}}`), `null` for none, or an
+/// error. Same layout as [`IndexSpecResult`].
+pub type CacheEntriesResult = IndexSpecResult;
+
+/// What a tile value needs kept in a resource's value cache for a reader to
+/// render it without fetching (ABI 11): entries by store and key, the key
+/// being what the tile value holds (`{"geo.styles": {"<styleId>": {...}}}`),
+/// so an entry is kept once however many values use it. A loader takes them
+/// into its store, where the extension finds them again with
+/// [`host::extension_cache_entry`]. `value_ptr` and `config_ptr` (null for
+/// none) are `*const serde_json::Value`; `lookups` lives for the call.
+///
+/// `null`: what the handler's `index_spec` names is cached instead, `Link`
+/// keys as related resources and concept keys as concepts.
+pub type CacheEntriesFn = unsafe extern "C" fn(
+    value_ptr: *const c_void,
+    config_ptr: *const c_void,
+    lookups: *const HostCacheLookups,
+) -> CacheEntriesResult;
+
+/// Free a [`CacheEntriesResult`] allocated by a [`CacheEntriesFn`].
+pub type FreeCacheEntriesFn = unsafe extern "C" fn(result: CacheEntriesResult);
+
+/// Bytes the host allocated for an extension: freed by
+/// [`HostServices::free_bytes`]. Null for none.
+#[repr(C)]
+pub struct HostBytes {
+    pub ptr: *mut u8,
+    pub len: usize,
+}
+
+/// What the host offers an extension at any time, not only within a
+/// callback (ABI 11). Given once, at registration, to a handler's
+/// [`SetHostFn`]; [`alizarin_set_host`] keeps it for the [`host`] helpers.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct HostServices {
+    /// Extension entry `key` of `store` as value caches loaded it, as JSON;
+    /// null if none.
+    pub extension_cache_entry: unsafe extern "C" fn(
+        store_ptr: *const u8,
+        store_len: usize,
+        key_ptr: *const u8,
+        key_len: usize,
+    ) -> HostBytes,
+    /// Free bytes the host gave.
+    pub free_bytes: unsafe extern "C" fn(bytes: HostBytes),
+}
+
+/// Receive the host's services, once, at registration.
+pub type SetHostFn = unsafe extern "C" fn(host: *const HostServices);
+
+static HOST: std::sync::OnceLock<HostServices> = std::sync::OnceLock::new();
+
+/// The [`SetHostFn`] that keeps the host's services for [`host`]'s helpers:
+/// put it in a handler's [`TypeHandlerInfo::set_host_fn`]. A second host
+/// (another registration) is ignored: one process has one host.
+///
+/// # Safety
+/// `host` points to a `HostServices` for the call.
+pub unsafe extern "C" fn alizarin_set_host(host: *const HostServices) {
+    if !host.is_null() {
+        let _ = HOST.set(*host);
+    }
+}
+
+/// What an extension asks of its host outside a callback's arguments.
+pub mod host {
+    /// Extension entry `key` of `store`, as value caches loaded it: what a
+    /// handler's `cache_entries` gave for that key. `None` if none was
+    /// loaded, or no host has been given (see [`super::alizarin_set_host`]).
+    pub fn extension_cache_entry(store: &str, key: &str) -> Option<serde_json::Value> {
+        let host = super::HOST.get()?;
+        // SAFETY: the host's function, with pointers valid for the call; its
+        // bytes are read, then given back to it to free.
+        unsafe {
+            let bytes =
+                (host.extension_cache_entry)(store.as_ptr(), store.len(), key.as_ptr(), key.len());
+            if bytes.ptr.is_null() {
+                return None;
+            }
+            let value =
+                serde_json::from_slice(std::slice::from_raw_parts(bytes.ptr, bytes.len)).ok();
+            (host.free_bytes)(bytes);
+            value
+        }
+    }
+}
+
 /// Standard free function for ResolveMarkersResult
 ///
 /// # Safety
@@ -946,6 +1072,18 @@ pub struct TypeHandlerInfo {
     /// Free function for RewriteConceptsResult (null iff rewrite_concepts_fn is null)
     pub free_rewrite_concepts_fn: Option<FreeRewriteConceptsFn>,
 
+    /// Value cache entries function (optional, ABI 11): what a value needs
+    /// kept in a resource's `__cache`, by store and key, with host lookups
+    /// for related resources and concepts.
+    pub cache_entries_fn: Option<CacheEntriesFn>,
+
+    /// Free function for CacheEntriesResult (null iff cache_entries_fn is null)
+    pub free_cache_entries_fn: Option<FreeCacheEntriesFn>,
+
+    /// Receives the host's services at registration (optional, ABI 11):
+    /// [`alizarin_set_host`] for the [`host`] helpers.
+    pub set_host_fn: Option<SetHostFn>,
+
     /// What the datatype brings with it, as static JSON the host applies to its
     /// registries when it registers the handler (ABI 8; null for nothing):
     /// `{"list": bool, "widgets": [{"widget_id", "widget_name", "datatype",
@@ -1002,6 +1140,9 @@ impl TypeHandlerInfo {
             free_fold_fn: None,
             rewrite_concepts_fn: None,
             free_rewrite_concepts_fn: None,
+            cache_entries_fn: None,
+            free_cache_entries_fn: None,
+            set_host_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1042,6 +1183,9 @@ impl TypeHandlerInfo {
             free_fold_fn: None,
             rewrite_concepts_fn: None,
             free_rewrite_concepts_fn: None,
+            cache_entries_fn: None,
+            free_cache_entries_fn: None,
+            set_host_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1083,6 +1227,9 @@ impl TypeHandlerInfo {
             free_fold_fn: None,
             rewrite_concepts_fn: None,
             free_rewrite_concepts_fn: None,
+            cache_entries_fn: None,
+            free_cache_entries_fn: None,
+            set_host_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1126,6 +1273,9 @@ impl TypeHandlerInfo {
             free_fold_fn: None,
             rewrite_concepts_fn: None,
             free_rewrite_concepts_fn: None,
+            cache_entries_fn: None,
+            free_cache_entries_fn: None,
+            set_host_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),

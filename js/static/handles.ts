@@ -40,6 +40,21 @@ export interface NewGraphParams {
   description?: string;
   ontologyId?: string | string[] | null;
 }
+
+/**
+ * A related resource as a value cache holds one: core's
+ * `RelatedResourceEntry`. `title`, `descriptors` and `meta` are absent when
+ * unknown.
+ */
+export interface RelatedResourceEntry {
+  datatype: string;
+  id: string;
+  type: string;
+  graphId: string;
+  title?: string | null;
+  descriptors?: import('./data').StaticResourceDescriptors | null;
+  meta?: { [key: string]: unknown } | null;
+}
 import type { StaticGraph, StaticResource, StaticResourceMetadata, StaticResourceSummary, StaticTile, StaticTranslatableString } from './data';
 import {
   Card,
@@ -415,6 +430,15 @@ export class ResourceRegistry {
   getSummary(resourceId: string): ResourceSummary | null {
     const summary = plain(this.handle.getSummary(resourceId)) as StaticResourceSummary | null;
     return summary ? new ResourceSummary(summary) : null;
+  }
+
+  /**
+   * Related resource `resourceId` as a value cache holds one (`{datatype, id,
+   * type, graphId, title, descriptors, meta}`), or null if not known: what a
+   * resource-instance value is rendered from without fetching.
+   */
+  relatedEntry(resourceId: string): RelatedResourceEntry | null {
+    return (plain(this.handle.relatedEntry(resourceId)) as RelatedResourceEntry | null) ?? null;
   }
 
   getGraphId(resourceId: string): string | null {

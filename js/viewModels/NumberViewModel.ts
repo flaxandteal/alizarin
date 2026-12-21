@@ -14,10 +14,6 @@ export class NumberViewModel extends Number implements IViewModel {
     return `${this.valueOf()}`;
   }
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   forJson(): number {
     return this.valueOf();
   }

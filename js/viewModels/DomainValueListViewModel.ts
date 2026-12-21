@@ -22,10 +22,6 @@ export class DomainValueListViewModel extends Array implements IViewModel {
     return value ? Promise.all(value.map(async (v) => (v ? v.forJson() : null))) : null;
   }
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   static async __create(
     tile: Tile,
     node: Node,

@@ -1,4 +1,4 @@
-import { IViewModel, IPseudo, GetMeta } from "../interfaces";
+import { IViewModel, IPseudo } from "../interfaces";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { ConceptListCacheEntry } from "./cacheEntries";
@@ -22,17 +22,6 @@ export class ConceptListViewModel extends Array implements IViewModel {
     return value ? Promise.all(value.map(async (v) => (v ? v.forJson() : null))) : null;
   }
 
-  async __forJsonCache(getMeta: GetMeta): Promise<ConceptListCacheEntry> {
-    return new ConceptListCacheEntry({
-      meta: getMeta ? await getMeta(this) : getMeta,
-      _: (await Promise.all([...this.values()].map(async (rivmPromise: Promise<ConceptValueViewModel>) => {
-        const rivm = await rivmPromise;
-        if (rivm) {
-          return await rivm.__forJsonCache(getMeta)
-        }
-      }))).filter(val => val !== undefined)
-    });
-  }
   static async __create(
     tile: Tile,
     node: Node,

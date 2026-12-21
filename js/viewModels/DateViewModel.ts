@@ -12,10 +12,6 @@ export class DateViewModel extends Date implements IViewModel {
   describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null)
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null)
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   constructor(val: string) {
     super(val);
     this.__original = val;

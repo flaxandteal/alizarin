@@ -7,6 +7,8 @@ import { buildGraphFromModelCsvs, validateModelCsvs, buildResourcesFromBusinessC
 import type { CsvModelDiagnostic, CsvModelBuildResult, BusinessDataResult, ComposedResourceResult } from "./csvModelLoader";
 import { resourceLifecycleState, transitionResourceLifecycle } from "./lifecycle";
 import type { LifecycleStateReport, TransitionEvent, TransitionResult } from "./lifecycle";
+import { cachedConceptValue, extensionCacheEntry, clearLoadedValueCaches } from "./valueCache";
+import type { CachedConceptValue } from "./valueCache";
 import * as utils from "./utils";
 import * as viewModels from "./viewModels";
 import { CardViewModel, CardListViewModel, RootCardViewModel } from "./cardViewModels";
@@ -118,6 +120,10 @@ export {
   // Resource instance lifecycles
   resourceLifecycleState,
   transitionResourceLifecycle,
+  // What loaded value caches (__cache) hold: concepts and extension entries
+  cachedConceptValue,
+  extensionCacheEntry,
+  clearLoadedValueCaches,
   // Extension function
   registerExtensionHandler,
   // Derive providers from extensions (UTM, Gramadán, ...)
@@ -157,3 +163,6 @@ export {
 };
 
 export type { BackendType, MemoryUsage, RegistryStats };
+export type { CachedConceptValue };
+export type { ValueCacheTables, GetMeta } from "./interfaces";
+export type { RelatedResourceEntry } from "./static/handles";

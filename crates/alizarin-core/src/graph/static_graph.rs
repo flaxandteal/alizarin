@@ -767,14 +767,15 @@ impl StaticGraph {
         &self,
         tiles: &[StaticTile],
         warnings: &mut Vec<String>,
-        cache: Option<&super::resources::ResourceCache>,
+        resources: Option<&dyn crate::value_cache::ResourceLookup>,
         languages: &[String],
     ) -> StaticResourceDescriptors {
-        self.build_descriptors_with_context(tiles, warnings, cache, None, languages)
+        self.build_descriptors_with_context(tiles, warnings, resources, None, languages)
     }
 
-    /// Build descriptors with full context (diagnostics, cache, extension
-    /// registry), name, description and map popup in each of `languages`
+    /// Build descriptors with full context (diagnostics, the resource store
+    /// related resources' names come from, extension registry), name,
+    /// description and map popup in each of `languages`
     /// ("en" if none). Warnings are the first language's. The slug is one
     /// for every language, rendered as "en", so a resource's id never depends
     /// on the languages computed.
@@ -782,7 +783,7 @@ impl StaticGraph {
         &self,
         tiles: &[StaticTile],
         warnings: &mut Vec<String>,
-        cache: Option<&super::resources::ResourceCache>,
+        resources: Option<&dyn crate::value_cache::ResourceLookup>,
         extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
         languages: &[String],
     ) -> StaticResourceDescriptors {
@@ -802,7 +803,7 @@ impl StaticGraph {
         let rdm = crate::registry::get_global_rdm_cache_arc();
         let render_in = |language| DescriptorRender {
             language,
-            cache,
+            resources,
             extension_registry,
             rdm: rdm.clone(),
         };
@@ -928,7 +929,7 @@ impl StaticGraph {
                     &node_tiles,
                     &node.nodeid,
                     &node.datatype,
-                    render.cache,
+                    render.resources,
                     render.extension_registry,
                 ) {
                     template = template.replace(placeholder, &value);
@@ -1117,18 +1118,18 @@ impl StaticGraph {
         tiles: &[&StaticTile],
         node_id: &str,
         datatype: &str,
-        cache: Option<&super::resources::ResourceCache>,
+        resources: Option<&dyn crate::value_cache::ResourceLookup>,
         extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
     ) -> Option<String> {
-        if let Some(cache) = cache {
+        if let Some(resources) = resources {
             if datatype == "resource-instance" || datatype == "resource-instance-list" {
                 for tile in tiles {
-                    if let Some(tile_id) = &tile.tileid {
-                        if let Some(node_entries) = cache.get(tile_id) {
-                            if let Some(entry) = node_entries.get(node_id) {
-                                return Self::display_from_cache_entry(entry);
-                            }
-                        }
+                    if let Some(titles) = tile
+                        .data
+                        .get(node_id)
+                        .and_then(|value| Self::related_titles(resources, value))
+                    {
+                        return Some(titles);
                     }
                 }
             }
@@ -1161,22 +1162,26 @@ impl StaticGraph {
         None
     }
 
-    fn display_from_cache_entry(entry: &super::resources::CacheEntry) -> Option<String> {
-        match entry {
-            super::resources::CacheEntry::Single(r) => r.title.clone(),
-            super::resources::CacheEntry::List(list) => {
-                let titles: Vec<&str> = list
-                    .entries
-                    .iter()
-                    .filter_map(|e| e.title.as_deref())
-                    .collect();
-                if titles.is_empty() {
-                    None
-                } else {
-                    Some(titles.join(", "))
-                }
-            }
+    /// The names of the related resources a resource-instance(-list) value
+    /// refers to, from the store `resources`, ", "-joined: `None` if it holds
+    /// none of them.
+    fn related_titles(
+        resources: &dyn crate::value_cache::ResourceLookup,
+        value: &serde_json::Value,
+    ) -> Option<String> {
+        let entries: Vec<_> = crate::value_cache::resource_ids(value)
+            .filter_map(|id| resources.related_entry(id))
+            .collect();
+        if entries.is_empty() {
+            return None;
         }
+        Some(
+            entries
+                .iter()
+                .filter_map(|e| e.title.as_deref())
+                .collect::<Vec<_>>()
+                .join(", "),
+        )
     }
 
     /// Extract string value from JSON, handling language-nested objects.
@@ -1234,7 +1239,7 @@ fn first_tile_by_sortorder<'t>(tiles: &'t [StaticTile], nodegroup: &str) -> Opti
 /// labels are looked up.
 struct DescriptorRender<'a> {
     language: &'a str,
-    cache: Option<&'a super::resources::ResourceCache>,
+    resources: Option<&'a dyn crate::value_cache::ResourceLookup>,
     extension_registry: Option<&'a crate::extension_type_registry::ExtensionTypeRegistry>,
     rdm: Option<Arc<crate::rdm_cache::RdmCache>>,
 }
@@ -1249,15 +1254,14 @@ impl DescriptorRender<'_> {
     /// url is its label, alizarin's own: Arches writes the url's JSON.
     fn display_value(&self, node: &StaticNode, tile: &StaticTile) -> String {
         let datatype = node.datatype.as_str();
-        if let Some(cache) = self.cache {
+        if let Some(resources) = self.resources {
             if datatype == "resource-instance" || datatype == "resource-instance-list" {
-                let entry = tile
-                    .tileid
-                    .as_ref()
-                    .and_then(|tile_id| cache.get(tile_id))
-                    .and_then(|entries| entries.get(&node.nodeid));
-                if let Some(entry) = entry {
-                    return StaticGraph::display_from_cache_entry(entry).unwrap_or_default();
+                if let Some(titles) = tile
+                    .data
+                    .get(&node.nodeid)
+                    .and_then(|value| StaticGraph::related_titles(resources, value))
+                {
+                    return titles;
                 }
             }
         }

@@ -248,8 +248,9 @@ impl StaticResource {
 
 /// Cache entry for a related resource, matching ResourceInstanceCacheEntry from TypeScript.
 ///
-/// This structure is compatible with TypeScript's getValueCache format,
-/// allowing direct lookup by tileId/nodeId when rendering ViewModels.
+/// A value cache's `resources` table holds these by id, and a registry gives
+/// one for any resource it knows (`related_entry`), which is what a reader
+/// renders a resource-instance value from.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct RelatedResourceEntry {
     /// Datatype marker (always "resource-instance")
@@ -375,81 +376,6 @@ impl From<&ResourceEntry> for RelatedResourceEntry {
     }
 }
 
-/// Cache entry for resource-instance-list nodes.
-///
-/// Contains an array of resource entries to match TypeScript's ResourceInstanceListCacheEntry.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct RelatedResourceListEntry {
-    /// Datatype marker (always "resource-instance-list")
-    pub datatype: String,
-    /// List of resource entries
-    #[serde(rename = "_")]
-    pub entries: Vec<RelatedResourceEntry>,
-    /// Additional metadata
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::sorted_serde::sorted_opt_map"
-    )]
-    pub meta: Option<HashMap<String, serde_json::Value>>,
-}
-
-impl RelatedResourceListEntry {
-    /// Create a new empty list entry
-    pub fn new() -> Self {
-        RelatedResourceListEntry {
-            datatype: "resource-instance-list".to_string(),
-            entries: Vec::new(),
-            meta: None,
-        }
-    }
-
-    /// Add an entry to the list
-    pub fn push(&mut self, entry: RelatedResourceEntry) {
-        self.entries.push(entry);
-    }
-
-    /// Check if the list is empty
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-}
-
-impl Default for RelatedResourceListEntry {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// Cache entry that can be either a single resource or a list of resources.
-///
-/// Uses untagged serialization to match TypeScript's expected format:
-/// - resource-instance: `{datatype: "resource-instance", id, type, graphId, title}`
-/// - resource-instance-list: `{datatype: "resource-instance-list", _: [...], meta}`
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum CacheEntry {
-    /// Single resource reference (for resource-instance datatype)
-    Single(RelatedResourceEntry),
-    /// List of resource references (for resource-instance-list datatype)
-    List(RelatedResourceListEntry),
-}
-
-/// Cache structure for __cache field, matching TypeScript's getValueCache format.
-///
-/// Structure: { tileId: { nodeId: CacheEntry, ... }, ... }
-///
-/// This allows direct lookup in TypeScript via:
-/// `cacheEntries[tile.tileid][node.nodeid]`
-pub type ResourceCache = HashMap<String, HashMap<String, CacheEntry>>;
-
-/// Mutable context passed through resource-instance processing
-struct ProcessResourceContext<'a> {
-    cache: &'a mut ResourceCache,
-    enrich_relationships: bool,
-    source_resource_id: &'a str,
-    result: &'a mut PopulateCachesResult,
-}
-
 /// Reference to an unknown resource found during cache population
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UnknownReference {
@@ -468,16 +394,34 @@ pub struct UnknownReference {
 pub struct PopulateCachesResult {
     /// References to resources not found in the registry
     pub unknown_references: Vec<UnknownReference>,
+    /// Cache entries an extension's handler failed to build
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 /// What every binding's `populateCachesFromJson` / `populate_caches` returns:
-/// the resources with their `__cache` filled, and the references not found.
+/// the resources with their `__cache` filled, the references not found, and
+/// the cache entries an extension's handler failed to build.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PopulateCachesOutput {
     pub resources: Vec<StaticResource>,
     pub unknown_references: Vec<UnknownReference>,
     pub has_unknown: bool,
+    pub warnings: Vec<String>,
+}
+
+impl PopulateCachesOutput {
+    /// What every binding returns from a `populate_caches` that gave
+    /// `result` over `resources`.
+    pub fn new(result: PopulateCachesResult, resources: Vec<StaticResource>) -> Self {
+        PopulateCachesOutput {
+            has_unknown: result.has_unknown_references(),
+            unknown_references: result.unknown_references,
+            warnings: result.warnings,
+            resources,
+        }
+    }
 }
 
 impl PopulateCachesResult {
@@ -789,7 +733,11 @@ impl StaticResourceRegistry {
     ///
     /// - If store_full is true, stores full resources (for traversal)
     /// - If store_full is false, stores only summaries (memory efficient)
-    /// - If include_caches is true, also merges any __cache.relatedResources as summaries
+    /// - If include_caches is true, also loads each `__cache`
+    ///   ([`crate::value_cache`]): its related resources as summaries (a
+    ///   later one replacing an earlier, never a full resource held), its
+    ///   concepts and extension entries into the loader's stores
+    ///   ([`load_value_cache`](crate::value_cache::load_value_cache))
     pub fn merge_from_resources(
         &mut self,
         resources: &[StaticResource],
@@ -804,32 +752,19 @@ impl StaticResourceRegistry {
                 self.insert_summary(resource.to_summary());
             }
 
-            // Merge from __cache if present and requested (always as summaries)
             if include_caches {
-                if let Some(ref cache_json) = resource.cache {
-                    if let Ok(cache) = serde_json::from_value::<ResourceCache>(cache_json.clone()) {
-                        // Cache is now keyed by tileId -> nodeId -> entry
-                        for (_tile_id, node_entries) in cache {
-                            for (_node_id, cache_entry) in node_entries {
-                                // Extract entries based on cache entry type
-                                let entries: Vec<&RelatedResourceEntry> = match &cache_entry {
-                                    CacheEntry::Single(entry) => vec![entry],
-                                    CacheEntry::List(list) => list.entries.iter().collect(),
-                                };
-
-                                for entry in entries {
-                                    let id = entry.id.clone();
-                                    // Don't overwrite existing entries (first wins, and don't downgrade)
-                                    self.resources.entry(id).or_insert_with(|| {
-                                        ResourceEntry::Summary(Box::new(
-                                            StaticResourceSummary::from(entry.clone()),
-                                        ))
-                                    });
-                                }
-                            }
-                        }
+                let cache = crate::value_cache::ValueCache::of(resource.cache.as_ref());
+                for (id, entry) in &cache.resources {
+                    if !matches!(self.resources.get(id), Some(ResourceEntry::Full(_))) {
+                        self.resources.insert(
+                            id.clone(),
+                            ResourceEntry::Summary(Box::new(StaticResourceSummary::from(
+                                entry.clone(),
+                            ))),
+                        );
                     }
                 }
+                crate::value_cache::load_value_cache(&cache);
             }
         }
     }
@@ -881,22 +816,19 @@ impl StaticResourceRegistry {
             strict,
             recompute_descriptors,
         )?;
-        Ok(PopulateCachesOutput {
-            resources,
-            has_unknown: result.has_unknown_references(),
-            unknown_references: result.unknown_references,
-        })
+        Ok(PopulateCachesOutput::new(result, resources))
     }
 
-    /// Populate __cache on resources with summaries for referenced resources
-    ///
-    /// Uses the graph to identify resource-instance/resource-instance-list nodes,
-    /// then populates cache entries for each referenced resource.
+    /// Fill each resource's `__cache` ([`crate::value_cache`]): related
+    /// resources from this registry, concepts from the global RDM cache, an
+    /// extension datatype's entries from its handler. An entry built replaces
+    /// the one for its tile and node; every other entry stays.
     ///
     /// If `enrich_relationships` is true, also adds ontologyProperty/inverseOntologyProperty
     /// to tile data based on node config and the target resource's graph.
     ///
-    /// Returns information about unknown references found during processing.
+    /// Returns the related resources not found (an error, if `strict`) and
+    /// the entries an extension's handler failed to build.
     pub fn populate_caches(
         &self,
         resources: &mut [StaticResource],
@@ -906,76 +838,39 @@ impl StaticResourceRegistry {
         recompute_descriptors: bool,
     ) -> Result<PopulateCachesResult, String> {
         let mut result = PopulateCachesResult::default();
+        let concepts = crate::label_resolution::ConceptSources::new(None, None);
+        let extensions = crate::get_global_extension_registry();
 
         for resource in resources.iter_mut() {
-            let mut cache: ResourceCache = HashMap::new();
-            let resource_id = resource.resourceinstance.resourceinstanceid.clone();
-
-            if let Some(ref mut tiles) = resource.tiles {
-                for tile in tiles.iter_mut() {
-                    // Get tile ID (generate if missing)
-                    let tile_id = tile
-                        .tileid
-                        .clone()
-                        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-
-                    // Get all nodes in this nodegroup
-                    let nodes = graph.get_nodes_in_nodegroup(&tile.nodegroup_id);
-
-                    for node in nodes {
-                        // Only process resource-instance datatypes
-                        if node.datatype != "resource-instance"
-                            && node.datatype != "resource-instance-list"
-                        {
-                            continue;
-                        }
-
-                        // Get tile data for this node
-                        if let Some(data) = tile.data.get_mut(&node.nodeid) {
-                            let mut ctx = ProcessResourceContext {
-                                cache: &mut cache,
-                                enrich_relationships,
-                                source_resource_id: &resource_id,
-                                result: &mut result,
-                            };
-                            self.process_resource_instance_data(data, node, &tile_id, &mut ctx);
-                        }
-                    }
-                }
+            if enrich_relationships {
+                self.enrich_relationships(resource, graph);
             }
-
-            // Merge with existing cache if present
-            if !cache.is_empty() {
-                if let Some(ref existing_json) = resource.cache {
-                    if let Ok(existing) =
-                        serde_json::from_value::<ResourceCache>(existing_json.clone())
-                    {
-                        // Merge existing into new cache (new wins for conflicts)
-                        for (tile_id, node_entries) in existing {
-                            let tile_cache = cache.entry(tile_id).or_default();
-                            for (node_id, entry) in node_entries {
-                                tile_cache.entry(node_id).or_insert(entry);
-                            }
-                        }
-                    }
-                }
-                resource.cache = serde_json::to_value(&cache).ok();
-            }
+            let build = crate::value_cache::build_value_cache(
+                &resource.resourceinstance.resourceinstanceid,
+                resource.tiles.iter().flatten(),
+                graph,
+                self,
+                &concepts,
+                extensions.as_ref(),
+            );
+            result.unknown_references.extend(build.unknown_references);
+            result.warnings.extend(build.warnings);
+            // Over the cache it had: an entry built replaces one with its key
+            let mut cache = crate::value_cache::ValueCache::of(resource.cache.as_ref());
+            cache.absorb(build.cache, true);
+            resource.cache = cache.to_value();
         }
 
-        // Recompute descriptors using the freshly-built caches.
+        // Recompute descriptors, related resources' names from this store
+        // (which holds whatever the caches just built found)
         if recompute_descriptors {
             for resource in resources.iter_mut() {
                 let tiles = resource.tiles.as_deref().unwrap_or(&[]);
-                let cache: Option<ResourceCache> = resource
-                    .cache
-                    .as_ref()
-                    .and_then(|v| serde_json::from_value(v.clone()).ok());
                 let languages = resource.resourceinstance.descriptors.languages_to_compute();
                 let descriptors = graph.build_descriptors_with_diagnostics(
                     tiles,
                     &mut Vec::new(),
-                    cache.as_ref(),
+                    Some(self),
                     &languages,
                 );
                 if let Some(name) = descriptors.name().filter(|n| !n.is_empty()) {
@@ -993,73 +888,45 @@ impl StaticResourceRegistry {
         Ok(result)
     }
 
-    /// Process resource-instance data: populate cache and optionally enrich with relationship properties
-    fn process_resource_instance_data(
-        &self,
-        data: &mut serde_json::Value,
-        node: &super::StaticNode,
-        tile_id: &str,
-        ctx: &mut ProcessResourceContext<'_>,
-    ) {
-        let is_list = node.datatype == "resource-instance-list";
-
-        // For lists, collect all entries first
-        let mut list_entries: Vec<RelatedResourceEntry> = Vec::new();
-
-        // resource-instance data is an array of {resourceId: "..."}
-        if let Some(arr) = data.as_array_mut() {
-            for entry in arr.iter_mut() {
-                if let Some(resource_id) = entry.get("resourceId").and_then(|r| r.as_str()) {
-                    // Add to cache if we know this resource
-                    if let Some(resource_entry) = self.resources.get(resource_id) {
-                        // Get model class name from graph registry if available
-                        let model_class_name = crate::get_graph(resource_entry.graph_id())
-                            .and_then(|g| g.get_model_class_name());
-
-                        let related_entry = RelatedResourceEntry::from_resource_entry(
-                            resource_entry,
-                            model_class_name.as_deref(),
-                        );
-
-                        if is_list {
-                            // Collect entries for list
-                            list_entries.push(related_entry);
-                        } else {
-                            // Store single entry in cache keyed by tileId -> nodeId
-                            let tile_cache = ctx.cache.entry(tile_id.to_string()).or_default();
-                            tile_cache
-                                .insert(node.nodeid.clone(), CacheEntry::Single(related_entry));
-                        }
-
-                        // Enrich with relationship properties if requested
-                        if ctx.enrich_relationships {
-                            self.enrich_entry_with_relationship(entry, resource_entry, node);
-                        }
-                    } else {
-                        // Track unknown reference
-                        ctx.result.unknown_references.push(UnknownReference {
-                            source_resource_id: ctx.source_resource_id.to_string(),
-                            node_id: node.nodeid.clone(),
-                            node_alias: node.alias.clone(),
-                            referenced_id: resource_id.to_string(),
-                        });
+    /// Add each held related resource's relationship properties to the
+    /// resource-instance(-list) values of `resource`'s tiles.
+    fn enrich_relationships(&self, resource: &mut StaticResource, graph: &super::StaticGraph) {
+        for tile in resource.tiles.iter_mut().flatten() {
+            for node in graph.get_nodes_in_nodegroup(&tile.nodegroup_id) {
+                if node.datatype != "resource-instance" && node.datatype != "resource-instance-list"
+                {
+                    continue;
+                }
+                let Some(references) = tile
+                    .data
+                    .get_mut(&node.nodeid)
+                    .and_then(|data| data.as_array_mut())
+                else {
+                    continue;
+                };
+                for entry in references.iter_mut() {
+                    let target = entry
+                        .get("resourceId")
+                        .and_then(|r| r.as_str())
+                        .and_then(|id| self.resources.get(id));
+                    if let Some(target) = target {
+                        self.enrich_entry_with_relationship(entry, target, node);
                     }
                 }
             }
         }
+    }
 
-        // For list datatype, store all collected entries as a list
-        if is_list && !list_entries.is_empty() {
-            let tile_cache = ctx.cache.entry(tile_id.to_string()).or_default();
-            tile_cache.insert(
-                node.nodeid.clone(),
-                CacheEntry::List(RelatedResourceListEntry {
-                    datatype: "resource-instance-list".to_string(),
-                    entries: list_entries,
-                    meta: None,
-                }),
-            );
-        }
+    /// The cache entry for related resource `id`, if held: its model class
+    /// name from the graph registry, if its graph is registered.
+    pub fn related_entry(&self, id: &str) -> Option<RelatedResourceEntry> {
+        let entry = self.resources.get(id)?;
+        let model_class_name =
+            crate::get_graph(entry.graph_id()).and_then(|g| g.get_model_class_name());
+        Some(RelatedResourceEntry::from_resource_entry(
+            entry,
+            model_class_name.as_deref(),
+        ))
     }
 
     /// Add ontologyProperty/inverseOntologyProperty to a resource-instance entry
@@ -1580,7 +1447,7 @@ pub fn merge_resources(resources: Vec<StaticResource>) -> Result<MergeResult, St
     let mut merged_tiles: Vec<StaticTile> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     let mut merged_metadata: HashMap<String, String> = HashMap::new();
-    let mut merged_cache: ResourceCache = ResourceCache::default();
+    let mut merged_cache = crate::value_cache::ValueCache::default();
     let mut merged_scopes: Option<serde_json::Value> = None;
     let mut first_scopes_index: Option<usize> = None;
 
@@ -1668,18 +1535,10 @@ pub fn merge_resources(resources: Vec<StaticResource>) -> Result<MergeResult, St
         }
 
         // Merge cache entries (first wins for conflicts)
-        // Cache is now keyed by tileId -> nodeId -> entry
-        if let Some(cache_json) = resource.cache {
-            if let Ok(cache) = serde_json::from_value::<ResourceCache>(cache_json) {
-                for (tile_id, node_entries) in cache {
-                    let tile_cache = merged_cache.entry(tile_id).or_default();
-                    for (node_id, entry) in node_entries {
-                        // First wins - don't overwrite existing entries
-                        tile_cache.entry(node_id).or_insert(entry);
-                    }
-                }
-            }
-        }
+        merged_cache.absorb(
+            crate::value_cache::ValueCache::of(resource.cache.as_ref()),
+            false,
+        );
     }
 
     // Sort merged tiles by (nodegroup_id, sortorder) for consistent ordering
@@ -1693,12 +1552,7 @@ pub fn merge_resources(resources: Vec<StaticResource>) -> Result<MergeResult, St
         a_sort.cmp(&b_sort)
     });
 
-    // Convert merged_cache to JSON value if non-empty
-    let final_cache = if merged_cache.is_empty() {
-        None
-    } else {
-        serde_json::to_value(&merged_cache).ok()
-    };
+    let final_cache = merged_cache.to_value();
 
     Ok(MergeResult {
         resource: StaticResource {
@@ -2091,16 +1945,14 @@ pub fn batch_merge_resources(
                     if let Some(cached_graph) = graph_cache.get(&graph_id) {
                         let tiles = resource.tiles.as_deref().unwrap_or(&[]);
                         let mut descriptor_warnings = Vec::new();
-                        let cache: Option<ResourceCache> = resource
-                            .cache
-                            .as_ref()
-                            .and_then(|v| serde_json::from_value(v.clone()).ok());
+                        // No store here: the resource's own cache stands in
+                        let cache = crate::value_cache::ValueCache::of(resource.cache.as_ref());
                         let languages =
                             resource.resourceinstance.descriptors.languages_to_compute();
                         let descriptors = cached_graph.build_descriptors_with_diagnostics(
                             tiles,
                             &mut descriptor_warnings,
-                            cache.as_ref(),
+                            Some(&cache),
                             &languages,
                         );
 
@@ -2566,99 +2418,54 @@ mod tests {
         let mut r1 = make_test_resource("res-1", &["tile-a"]);
         let mut r2 = make_test_resource("res-1", &["tile-b"]);
 
-        // Set up cache for r1: tileId -> nodeId -> entry
-        let mut cache1: ResourceCache = HashMap::new();
-        let mut tile_a_entries: HashMap<String, CacheEntry> = HashMap::new();
-        tile_a_entries.insert(
-            "node-1".to_string(),
-            CacheEntry::Single(RelatedResourceEntry {
-                datatype: "resource-instance".to_string(),
-                id: "related-1".to_string(),
-                resource_type: "TestModel".to_string(),
-                graph_id: "graph-a".to_string(),
-                title: Some("Related 1".to_string()),
-                descriptors: None,
-                meta: None,
-            }),
+        let entry = |id: &str, title: &str| RelatedResourceEntry {
+            datatype: "resource-instance".to_string(),
+            id: id.to_string(),
+            resource_type: "TestModel".to_string(),
+            graph_id: "graph-a".to_string(),
+            title: Some(title.to_string()),
+            descriptors: None,
+            meta: None,
+        };
+        let cache = |entries: &[RelatedResourceEntry], styles: serde_json::Value| {
+            let mut cache = crate::value_cache::ValueCache::default();
+            for e in entries {
+                cache.resources.insert(e.id.clone(), e.clone());
+            }
+            cache.extensions = serde_json::from_value(styles).unwrap();
+            cache.to_value()
+        };
+        r1.cache = cache(
+            &[
+                entry("related-1", "Related 1"),
+                entry("related-2", "Related 2"),
+            ],
+            serde_json::json!({"geo.styles": {"s1": {"basemap": "osm"}}}),
         );
-        tile_a_entries.insert(
-            "node-2".to_string(),
-            CacheEntry::Single(RelatedResourceEntry {
-                datatype: "resource-instance".to_string(),
-                id: "related-2".to_string(),
-                resource_type: "TestModel".to_string(),
-                graph_id: "graph-a".to_string(),
-                title: Some("Related 2".to_string()),
-                descriptors: None,
-                meta: None,
-            }),
+        // An overlapping key (ignored: first wins) and new ones
+        r2.cache = cache(
+            &[
+                entry("related-2", "Related 2 - Different Name"),
+                entry("related-3", "Related 3"),
+            ],
+            serde_json::json!({"geo.styles": {"s1": {"basemap": "other"}, "s2": {}}}),
         );
-        cache1.insert("tile-a".to_string(), tile_a_entries);
-        r1.cache = serde_json::to_value(&cache1).ok();
-
-        // Set up cache for r2 with overlapping tile/node and new entries
-        let mut cache2: ResourceCache = HashMap::new();
-        let mut tile_a_entries_2: HashMap<String, CacheEntry> = HashMap::new();
-        tile_a_entries_2.insert(
-            "node-2".to_string(),
-            CacheEntry::Single(RelatedResourceEntry {
-                datatype: "resource-instance".to_string(),
-                id: "related-2".to_string(),
-                resource_type: "TestModel".to_string(),
-                graph_id: "graph-a".to_string(),
-                title: Some("Related 2 - Different Name".to_string()), // Should be ignored (first wins)
-                descriptors: None,
-                meta: None,
-            }),
-        );
-        cache2.insert("tile-a".to_string(), tile_a_entries_2);
-
-        let mut tile_b_entries: HashMap<String, CacheEntry> = HashMap::new();
-        tile_b_entries.insert(
-            "node-3".to_string(),
-            CacheEntry::Single(RelatedResourceEntry {
-                datatype: "resource-instance".to_string(),
-                id: "related-3".to_string(),
-                resource_type: "OtherModel".to_string(),
-                graph_id: "graph-b".to_string(),
-                title: Some("Related 3".to_string()),
-                descriptors: None,
-                meta: None,
-            }),
-        );
-        cache2.insert("tile-b".to_string(), tile_b_entries);
-        r2.cache = serde_json::to_value(&cache2).ok();
 
         let result = merge_resources(vec![r1, r2]).unwrap();
 
-        // Check that cache was preserved
-        assert!(result.resource.cache.is_some(), "Cache should be present");
-
-        let merged_cache: ResourceCache =
-            serde_json::from_value(result.resource.cache.unwrap()).unwrap();
-
-        // Should have 2 tiles (tile-a, tile-b)
-        assert_eq!(merged_cache.len(), 2);
-        assert!(merged_cache.contains_key("tile-a"));
-        assert!(merged_cache.contains_key("tile-b"));
-
-        // tile-a should have 2 entries (node-1, node-2)
-        let tile_a = merged_cache.get("tile-a").unwrap();
-        assert_eq!(tile_a.len(), 2);
-        assert!(tile_a.contains_key("node-1"));
-        assert!(tile_a.contains_key("node-2"));
-
-        // node-2 in tile-a should have the first resource's version (first wins)
-        if let CacheEntry::Single(entry) = tile_a.get("node-2").unwrap() {
-            assert_eq!(entry.title.as_deref(), Some("Related 2"));
-        } else {
-            panic!("Expected CacheEntry::Single");
-        }
-
-        // tile-b should have 1 entry (node-3)
-        let tile_b = merged_cache.get("tile-b").unwrap();
-        assert_eq!(tile_b.len(), 1);
-        assert!(tile_b.contains_key("node-3"));
+        let merged = crate::value_cache::ValueCache::of(result.resource.cache.as_ref());
+        assert_eq!(
+            merged.resources.keys().collect::<Vec<_>>(),
+            ["related-1", "related-2", "related-3"]
+        );
+        assert_eq!(
+            merged.resources["related-2"].title.as_deref(),
+            Some("Related 2")
+        );
+        assert_eq!(
+            serde_json::to_value(&merged.extensions).unwrap(),
+            serde_json::json!({"geo.styles": {"s1": {"basemap": "osm"}, "s2": {}}})
+        );
     }
 
     // ---- unify_cardinality_one_tiles: the LAYER COMPOSITION contract ----

@@ -7,6 +7,59 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- Extensions can keep what their values need in a resource's value cache. A
+  handler's `cacheEntries(value, config, lookups)` (JS, WASM) or
+  `cache_entries_fn` (C ABI) gives `{store: {key: entry}}`, keyed by what the
+  value holds, so an entry is kept once however many values use it.
+  `lookups.resource(id)` is a related resource's entry. Once a cache is loaded,
+  an entry is read with `extensionCacheEntry(store, key)` (JS) /
+  `extension_cache_entry` (Python), or from native code with
+  `alizarin_extension_api::host::extension_cache_entry`. A handler without
+  `cacheEntries` has its `indexSpec` keys cached: `Link` keys as related
+  resources, concept keys as concepts. JS handlers can now give `indexSpec`
+  on WASM (clm's does).
+- `cachedConceptValue(collectionId, valueId)` / `cached_concept_value`: a
+  concept value as loaded caches hold it. It is a renderer's fallback for a
+  collection the RDM lacks; a cache holds only the concepts its resource
+  uses, so null means "not cached". `clearLoadedValueCaches` /
+  `clear_loaded_value_caches` empties these stores.
+- A registry's `relatedEntry(id)` / `related_entry`: the resource's entry as
+  a value cache holds it, or null if the registry doesn't hold it.
+
+### Changed
+- **Breaking:** `__cache` holds tables keyed by id, not entries keyed by tile
+  and node: `{resources: {id: entry}, concepts: {collectionId: {id, name,
+  concepts}}, extensions: {store: {key: entry}}}`, each kept once. A cache in
+  the old shape reads as empty: rebuild it with `populateCaches` or
+  `getValueCache`. Loading a resource with its caches (`mergeFromResources`
+  with `includeCaches`) puts its related resources into the registry as
+  summaries (never over a full resource), and its concepts and extension
+  entries into the stores above.
+- **Breaking:** `getValueCache` / `get_value_cache` is built in core, from all
+  of a resource's tiles, rather than from the view models already read, and
+  returns the tables above. On JS, related resources the store doesn't know
+  are loaded through its client and the cache rebuilt once; Python has no
+  client, so they are left out. `getMeta` is called with each related
+  resource's entry (it took a view model) and may be async.
+  `populateCaches` / `populate_caches` returns `warnings` too (an
+  extension's `cacheEntries` failing for a value).
+- **Breaking:** the view models' `__forJsonCache` is removed; nothing calls
+  it now.
+- A related resource's view model finds its entry in the store, and a concept
+  value its label in loaded caches when the RDM lacks the collection, so
+  values render without their tile's cache entry. `getDescriptors` /
+  `get_descriptors` prefers a loaded resource's own descriptors over its
+  cache entry.
+- Descriptors read related resources' names from the store (a
+  `ResourceLookup`: the registry, or the resource's own `__cache` in a batch
+  merge). Rust: `build_descriptors_with_diagnostics` and
+  `build_descriptors_with_context` take `Option<&dyn ResourceLookup>` in
+  place of the cache.
+- **Breaking (extensions):** `ABI_VERSION` is 11. `TypeHandlerInfo` gained
+  `cache_entries_fn`, `free_cache_entries_fn` and `set_host_fn`, so every
+  extension must be rebuilt (a stale one is refused at registration).
+
 ### Fixed
 - A translatable string read from a JSON object took its default language
   from the map's first key, which varies from one process to the next. It is

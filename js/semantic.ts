@@ -63,10 +63,6 @@ class SemanticViewModel implements IStringKeyedObject, IViewModel {
   __tile: Tile | null;
   __node: Node;
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   // As every view model, and Python's SemanticViewModel.
   describeField = () => (this.__parentPseudo ? this.__parentPseudo.describeField() : null);
   describeFieldGroup = () => (this.__parentPseudo ? this.__parentPseudo.describeFieldGroup() : null);

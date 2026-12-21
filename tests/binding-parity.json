@@ -472,6 +472,12 @@
           "napi": "isLazy",
           "python": "is_lazy",
           "params": []
+        },
+        {
+          "wasm": "valueCache",
+          "napi": "valueCache",
+          "python": "value_cache",
+          "params_why": "ecosystem: wasm-bindgen can't take an optional JsValue (no OptionFromWasmAbi; checked at 0.2.104), so WASM's existing cache is required (null for none); NAPI and Python take it optional"
         }
       ]
     },
@@ -2207,6 +2213,17 @@
             [
               "recompute_descriptors",
               true
+            ]
+          ]
+        },
+        {
+          "wasm": "relatedEntry",
+          "napi": "relatedEntry",
+          "python": "related_entry",
+          "params": [
+            [
+              "resource_id",
+              false
             ]
           ]
         }
@@ -4627,6 +4644,21 @@
         ]
       ]
     },
+    "cached_concept_value": {
+      "wasm": "cachedConceptValue",
+      "napi": "cachedConceptValue",
+      "python": "cached_concept_value",
+      "params": [
+        [
+          "collection_id",
+          false
+        ],
+        [
+          "value_id",
+          false
+        ]
+      ]
+    },
     "canonical_static": {
       "wasm": null,
       "napi": null,
@@ -4661,6 +4693,12 @@
       "wasm": "clearGlobalRdmCache",
       "napi": "clearGlobalRdmCache",
       "python": "clear_global_rdm_cache",
+      "params": []
+    },
+    "clear_loaded_value_caches": {
+      "wasm": "clearLoadedValueCaches",
+      "napi": "clearLoadedValueCaches",
+      "python": "clear_loaded_value_caches",
       "params": []
     },
     "clear_rdm_namespace": {
@@ -4938,6 +4976,21 @@
         [
           "graph_ids",
           true
+        ]
+      ]
+    },
+    "extension_cache_entry": {
+      "wasm": "extensionCacheEntry",
+      "napi": "extensionCacheEntry",
+      "python": "extension_cache_entry",
+      "params": [
+        [
+          "store",
+          false
+        ],
+        [
+          "key",
+          false
         ]
       ]
     },

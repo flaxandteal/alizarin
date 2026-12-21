@@ -38,6 +38,7 @@ import {
   createStaticResource,
   createResourceRegistry,
   createInstanceWrapperForModel,
+  loadTiles,
   parseStaticResources,
   renderMarkdownFragment,
   quantizeEdtf,
@@ -455,6 +456,52 @@ function routes(): [string, string, () => any][] {
     }
   };
   out.push(["treeToTiles (concepts)", "tree:conceptTiles", () => conceptTiles().tiles]);
+  // The value cache of a resource with concepts and related resources (the
+  // fixture resource, held, and one not): populate_caches' and an instance
+  // wrapper's (the ORM's getValueCache), one table, as core's.
+  const cachedResource = () => {
+    const { graph: built, collections } = csvGraph();
+    const graphId = native.registerGraph(JSON.stringify(built));
+    native.clearGlobalRdmCache();
+    native.addToGlobalRdmCacheFromSkosJson(JSON.stringify(collections));
+    try {
+      const tree = {
+        resourceinstanceid: "0c0c0c0c-0000-4000-8000-000000000002",
+        person_type: "Historical Figure",
+        occupations: ["Fictional Character", "Historical Figure"],
+        related_place: [{ resourceId: "0b0b0b0b-0000-4000-8000-000000000001" }],
+        related_people: [
+          { resourceId: "0b0b0b0b-0000-4000-8000-000000000001" },
+          { resourceId: "0d0d0d0d-0000-4000-8000-000000000009" },
+        ],
+      };
+      const tiles = treeToTiles(JSON.stringify(tree), graphId, null, null, false, true, false, null, TILE_NAMESPACE);
+      const resources = JSON.parse(JSON.stringify(tiles)).business_data.resources;
+      const registry = createResourceRegistry();
+      registry.mergeFromResourcesJson(`[${resourceText}]`, true, true);
+      const populated = registry.populateCachesFromJson(JSON.stringify(resources), graphId, false, false, false);
+      // The instance wrapper reads through the graph's model.
+      new ResourceModelWrapper(
+        createWKRM(GraphMeta.create({
+          graphid: graphId,
+          name: "Cached",
+          slug: "cached",
+          relatable_resource_model_ids: [],
+          resource_2_resource_constraints: [],
+        })),
+        Graph.from(parseStaticGraph(JSON.stringify(built))),
+        undefined,
+        true,
+      );
+      const wrapper = createInstanceWrapperForModel(graphId, tree.resourceinstanceid);
+      loadTiles(wrapper, resources[0].tiles);
+      return { populated, value: wrapper.valueCache(registry, null).cache };
+    } finally {
+      native.clearGlobalRdmCache();
+    }
+  };
+  out.push(["registry.populateCachesFromJson (value cache)", "cache:populated", () => cachedResource().populated]);
+  out.push(["instanceWrapper.valueCache", "cache:value", () => cachedResource().value]);
   // The tree under a graph whose descriptors are a multicard function's.
   const multicardDescriptors = () => {
     const overlay = JSON.parse(read("multicard-function.json"));

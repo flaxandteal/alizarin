@@ -41,6 +41,19 @@ pub fn reference_node_config(config: JsValue) -> Result<JsValue, JsError> {
         .map_err(|e| JsError::new(&format!("Failed to serialize node config: {}", e)))
 }
 
+/// A reference value's index spec: its concepts, in the node's list, as the
+/// NAPI and Python handlers' `index_spec` gives it. Core caches them from it.
+#[wasm_bindgen(js_name = referenceIndexSpec)]
+pub fn reference_index_spec(value: JsValue, config: JsValue) -> Result<JsValue, JsError> {
+    let value: serde_json::Value = alizarin_extension_api::js_json::from_value(value)
+        .map_err(|e| JsError::new(&format!("Failed to parse value: {e}")))?;
+    let config: Option<serde_json::Value> = alizarin_extension_api::js_json::from_value(config)
+        .map_err(|e| JsError::new(&format!("Failed to parse node config: {e}")))?;
+    let spec = alizarin_clm_core::reference_index_spec(&value, config.as_ref());
+    alizarin_extension_api::js_json::to_value(&spec)
+        .map_err(|e| JsError::new(&format!("Failed to serialize index spec: {e}")))
+}
+
 /// Set the base URI reference item URIs are built on, as Python's
 /// `set_clm_base_uri` does (e.g. Arches' `PUBLIC_SERVER_ADDRESS` +
 /// `plugins/controlled-list-manager/item/`).

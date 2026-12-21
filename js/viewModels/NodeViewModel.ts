@@ -11,10 +11,6 @@ export class NodeViewModel implements IStringKeyedObject, IViewModel {
   __parentPseudo: PseudoNode;
   __parentWkrm: any | null;
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   constructor(
     parentPseudo: PseudoNode,
     parentWkrm: any | null,

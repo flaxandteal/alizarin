@@ -421,6 +421,39 @@ pub fn clear_global_rdm_cache() {
     alizarin_core::clear_global_rdm_cache();
 }
 
+// =============================================================================
+// What loaded value caches (`__cache`) hold
+// =============================================================================
+
+/// Value `valueId` of collection `collectionId` as loaded value caches hold
+/// it, `{id, value, conceptId, language}`, or null: a renderer's fallback
+/// when the RDM cache lacks the collection. A cache holds only the concepts
+/// its resource uses, so null is "not cached", not "not in the collection".
+#[wasm_bindgen(js_name = cachedConceptValue)]
+pub fn cached_concept_value(collection_id: &str, value_id: &str) -> Result<JsValue, JsError> {
+    crate::js_json::to_value(&alizarin_core::value_cache::cached_concept_value(
+        collection_id,
+        value_id,
+    ))
+    .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
+}
+
+/// Entry `key` of extension store `store` as loaded value caches hold it
+/// (what a handler's `cacheEntries` gave for that key), or null.
+#[wasm_bindgen(js_name = extensionCacheEntry)]
+pub fn extension_cache_entry(store: &str, key: &str) -> Result<JsValue, JsError> {
+    crate::js_json::to_value(&alizarin_core::value_cache::extension_cache_entry(
+        store, key,
+    ))
+    .map_err(|e| JsError::new(&format!("Failed to serialize result: {}", e)))
+}
+
+/// Forget the concepts and extension entries value caches loaded.
+#[wasm_bindgen(js_name = clearLoadedValueCaches)]
+pub fn clear_loaded_value_caches() {
+    alizarin_core::value_cache::clear_loaded_value_caches();
+}
+
 /// Add SKOS XML collections to the global RDM cache (auto-creates if needed).
 #[wasm_bindgen(js_name = addToGlobalRdmCacheFromSkosXml)]
 pub fn add_to_global_rdm_cache_from_skos_xml(

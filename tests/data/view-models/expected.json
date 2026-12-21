@@ -36,7 +36,11 @@
   "resources": {
     "forJson": [
       { "type": "(unknown)", "graphId": "", "id": "eeeeeeee-1111-2222-3333-555555555555", "root": null },
-      { "type": "(unknown)", "graphId": "", "id": "eeeeeeee-1111-2222-3333-444444444444", "root": null }
+      {
+        "type": "Probe", "graphId": "46daa2ad-3225-4a86-86f6-84aa72a16997", "id": "eeeeeeee-1111-2222-3333-444444444444",
+        "title": "P", "meta": {}, "root": null,
+        "descriptors": { "en": { "name": "P", "description": "", "map_popup": "" }, "slug": "" }
+      }
     ],
     "items": ["[Resource:eeeeeeee-1111-2222-3333-555555555555]", "[Resource:eeeeeeee-1111-2222-3333-444444444444]"],
     "str": "[Resource:eeeeeeee-1111-2222-3333-555555555555], [Resource:eeeeeeee-1111-2222-3333-444444444444]"

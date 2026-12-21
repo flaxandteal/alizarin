@@ -43,6 +43,19 @@ export declare function setGlobalRdmCache(cache: NapiRdmCache): void
 export declare function hasGlobalRdmCache(): boolean
 /** Clear the global RDM cache. */
 export declare function clearGlobalRdmCache(): void
+/**
+ * Value `value_id` of collection `collection_id` as loaded value caches
+ * (`__cache`) hold it, `{id, value, conceptId, language}`, or null: not
+ * cached, which is not "not in the collection".
+ */
+export declare function cachedConceptValue(collectionId: string, valueId: string): any
+/**
+ * Entry `key` of extension store `store` as loaded value caches hold it
+ * (what a handler's `cache_entries` gave for that key), or null.
+ */
+export declare function extensionCacheEntry(store: string, key: string): any
+/** Forget the concepts and extension entries value caches loaded. */
+export declare function clearLoadedValueCaches(): void
 /** Add SKOS XML collections to the global RDM cache: their ids. */
 export declare function addToGlobalRdmCacheFromSkosXml(xmlContent: string, baseUri: string): Array<string>
 /**
@@ -928,6 +941,14 @@ export declare class NapiResourceInstanceWrapper {
   serializeRootCards(maxDepth?: number | undefined | null): any
   /** Serialize card `cardId` in display mode (labels for UUIDs). */
   serializeCardDisplay(cardId: string, rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, parentTileId?: string | undefined | null, parentNodegroupId?: string | undefined | null, maxDepth?: number | undefined | null, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
+  /**
+   * This resource's value cache from its loaded tiles, as core builds it
+   * for every route, over `existing` (its `__cache` as it was, or null):
+   * `{cache, unknownReferences, warnings}`. Related resources come from
+   * `resource_registry`, concepts from the global RDM cache, an extension
+   * datatype's entries from its handler.
+   */
+  valueCache(resourceRegistry: RegistryHandle, existing?: JsonArg | undefined | null): any
   /** Serialize every root card in display mode. */
   serializeRootCardsDisplay(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, maxDepth?: number | undefined | null, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
@@ -1301,6 +1322,11 @@ export declare class RegistryHandle {
   getGraphId(resourceId: string): string | null
   /** Get a summary for a resource (works for both summary and full entries), or null if unknown. */
   getSummary(resourceId: string): any | null
+  /**
+   * Related resource `resource_id` as a value cache holds one, `{datatype,
+   * id, type, graphId, title, descriptors, meta}`, or null if not known.
+   */
+  relatedEntry(resourceId: string): any
   /** Get diagnostic stats about registry contents (entry counts, tile counts, etc.) */
   memoryStats(): any
   /** Get detailed stats including estimated byte sizes (expensive — re-serializes all data) */

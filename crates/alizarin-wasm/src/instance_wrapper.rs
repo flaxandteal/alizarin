@@ -732,6 +732,27 @@ impl WASMResourceInstanceWrapper {
         )
     }
 
+    /// This resource's value cache from its loaded tiles, as core builds it
+    /// for every route, over `existing` (its `__cache` as it was, or null):
+    /// `{cache, unknownReferences, warnings}`. Related resources come from
+    /// `resourceRegistry`, concepts from the global RDM cache, an extension
+    /// datatype's entries from its handler.
+    #[wasm_bindgen(js_name = valueCache)]
+    pub fn value_cache(
+        &self,
+        resource_registry: &StaticResourceRegistry,
+        existing: JsValue,
+    ) -> Result<JsValue, JsValue> {
+        let existing: Option<serde_json::Value> = crate::js_json::from_value(existing)
+            .map_err(|e| JsValue::from_str(&format!("existing cache: {e}")))?;
+        let build = self
+            .core
+            .borrow()
+            .value_cache(resource_registry.inner(), existing.as_ref())
+            .map_err(|e| JsValue::from_str(&e))?;
+        crate::js_json::to_value(&build).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
     /// Serialize all root cards in display mode.
     ///
     /// @param rdmCache - WasmRdmCache for concept label lookups

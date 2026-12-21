@@ -15,10 +15,6 @@ export class GeoJSONViewModel implements IViewModel, IStringKeyedObject {
 
   _value: { [key: string]: any };
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   constructor(jsonData: { [key: string]: any }) {
     this._value = jsonData;
     return new Proxy(this, {

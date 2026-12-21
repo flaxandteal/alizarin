@@ -1,15 +1,9 @@
-import { IStringKeyedObject, IViewModel, IRIVM } from "../interfaces";
+import { IViewModel, IRIVM } from "../interfaces";
 import { PseudoValue } from "../pseudos";
 import { SemanticViewModel } from "../semantic";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { CUSTOM_DATATYPES } from "./types";
-import {
-  ConceptListCacheEntry,
-  ConceptValueCacheEntry,
-  ResourceInstanceCacheEntry,
-  ResourceInstanceListCacheEntry,
-} from "./cacheEntries";
 import { ResourceInstanceViewModel } from "./ResourceInstanceViewModel";
 import { ResourceInstanceListViewModel } from "./ResourceInstanceListViewModel";
 import { StringViewModel } from "./StringViewModel";
@@ -34,21 +28,16 @@ export async function getViewModel<RIVM extends IRIVM<RIVM>>(
   isInner: boolean = false
 ): Promise<IViewModel | null> {
   let vm;
-  const cacheEntries: {[tileId: string]: {[nodeId: string]: IStringKeyedObject}} | undefined = parentPseudo.parent && parentPseudo.parent.$ ? await parentPseudo.parent.$.getValueCache(false, undefined) : undefined;
-  let cacheEntry: IStringKeyedObject | null = null;
-  if (cacheEntries) {
-    cacheEntry = (tile.tileId ? (cacheEntries[tile.tileId] ?? {}) : {})[node.nodeId]
-  };
+  // What a value is rendered from without fetching is in the loader's
+  // stores, as value caches loaded them (`../valueCache`): related
+  // resources in the resource registry, concepts and extension entries
+  // beside the RDM. The view models look there themselves, so no entry is
+  // passed in here.
   const datatype = isInner ? "semantic" : CUSTOM_DATATYPES.get(node.datatype) ?? node.datatype;
-
-  let conceptCacheEntry: ConceptListCacheEntry | null;
-  let conceptValueCacheEntry: ConceptValueCacheEntry | null;
-  let resourceInstanceCacheEntry: ResourceInstanceCacheEntry | null;
-  let resourceInstanceListCacheEntry: ResourceInstanceListCacheEntry | null;
 
   if (!(typeof datatype == "string")) {
     // @ts-expect-error Cannot make a static member part of the interface
-    vm = await datatype.__create(tile, node, data, cacheEntry);
+    vm = await datatype.__create(tile, node, data, null);
   } else {
     switch (datatype) {
       case "semantic":
@@ -66,40 +55,16 @@ export async function getViewModel<RIVM extends IRIVM<RIVM>>(
         vm = await DomainValueListViewModel.__create(tile, node, data);
         break;
       case "concept":
-        if (cacheEntry && typeof cacheEntry === "object" && !(cacheEntry instanceof ConceptValueCacheEntry)) {
-          // @ts-expect-error We do not know the cache entry is structured correctly, and any such checks are in the constructor.
-          conceptValueCacheEntry = new ConceptValueCacheEntry(cacheEntry);
-        } else {
-          conceptValueCacheEntry = cacheEntry;
-        }
-        vm = await ConceptValueViewModel.__create(tile, node, data, conceptValueCacheEntry);
+        vm = await ConceptValueViewModel.__create(tile, node, data, null);
         break;
       case "resource-instance":
-        if (cacheEntry && typeof cacheEntry === "object" && !(cacheEntry instanceof ResourceInstanceCacheEntry)) {
-          // @ts-expect-error We do not know the cache entry is structured correctly, and any such checks are in the constructor.
-          resourceInstanceCacheEntry = new ResourceInstanceCacheEntry(cacheEntry);
-        } else {
-          resourceInstanceCacheEntry = cacheEntry;
-        }
-        vm = await ResourceInstanceViewModel.__create(tile, node, data, resourceInstanceCacheEntry);
+        vm = await ResourceInstanceViewModel.__create(tile, node, data, null);
         break;
       case "resource-instance-list":
-        if (cacheEntry && typeof cacheEntry === "object" && !(cacheEntry instanceof ResourceInstanceListCacheEntry)) {
-          // @ts-expect-error We do not know the cache entry is structured correctly, and any such checks are in the constructor.
-          resourceInstanceListCacheEntry = new ResourceInstanceListCacheEntry(cacheEntry);
-        } else {
-          resourceInstanceListCacheEntry = cacheEntry;
-        }
-        vm = await ResourceInstanceListViewModel.__create(tile, node, data, resourceInstanceListCacheEntry);
+        vm = await ResourceInstanceListViewModel.__create(tile, node, data, null);
         break;
       case "concept-list":
-        if (cacheEntry && typeof cacheEntry === "object" && !(cacheEntry instanceof ConceptListCacheEntry)) {
-          // @ts-expect-error We do not know the cache entry is structured correctly, and any such checks are in the constructor.
-          conceptCacheEntry = new ConceptListCacheEntry(cacheEntry);
-        } else {
-          conceptCacheEntry = cacheEntry;
-        }
-        vm = await ConceptListViewModel.__create(tile, node, data, conceptCacheEntry);
+        vm = await ConceptListViewModel.__create(tile, node, data, null);
         break;
       case "date":
         vm = await DateViewModel.__create(tile, node, data);

@@ -1,4 +1,4 @@
-import { IViewModel, IPseudo, GetMeta } from "../interfaces";
+import { IViewModel, IPseudo } from "../interfaces";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { ResourceInstanceListCacheEntry } from "./cacheEntries";
@@ -20,16 +20,6 @@ export class ResourceInstanceListViewModel extends Array implements IViewModel {
   async forJson() {
     const value = await this._value;
     return value ? Promise.all(value.map(async (v) => (v ? v.forJson() : null))) : null;
-  }
-
-  async __forJsonCache(getMeta: GetMeta): Promise<ResourceInstanceListCacheEntry> {
-    return new ResourceInstanceListCacheEntry({
-      meta: getMeta ? await getMeta(this) : getMeta,
-      _: await Promise.all([...this.values()].map(async (rivmPromise: Promise<ResourceInstanceViewModel<any>>) => {
-        const rivm = await rivmPromise;
-        return await rivm.__forJsonCache(getMeta)
-      }))
-    });
   }
 
   static async __create(

@@ -15,10 +15,11 @@ use std::ffi::c_void;
 use std::sync::{Arc, RwLock};
 
 use alizarin_extension_api::{
-    abi_fingerprint, CoerceFn, DisplayAsListFn, FoldFn, FoldIdentityFn, FoldMayMatchFn,
-    FoldMergeFn, FoldRemoveFn, FoldResult, FreeDisplayFn, FreeFn, FreeFoldFn, FreeIndexSpecFn,
-    FreeNodeConfigFn, FreeRenderSearchFn, FreeResolveMarkersFn, FreeRewriteConceptsFn,
-    FreeValidateFn, IndexSpecFn, NodeConfigFn, RenderDisplayFn, RenderSearchFn, ResolveMarkersFn,
+    abi_fingerprint, CacheEntriesFn, CoerceFn, DisplayAsListFn, FoldFn, FoldIdentityFn,
+    FoldMayMatchFn, FoldMergeFn, FoldRemoveFn, FoldResult, FreeCacheEntriesFn, FreeDisplayFn,
+    FreeFn, FreeFoldFn, FreeIndexSpecFn, FreeNodeConfigFn, FreeRenderSearchFn,
+    FreeResolveMarkersFn, FreeRewriteConceptsFn, FreeValidateFn, HostBytes, HostCacheLookups,
+    HostServices, IndexSpecFn, NodeConfigFn, RenderDisplayFn, RenderSearchFn, ResolveMarkersFn,
     RewriteConceptsFn, TypeHandlerInfo, ValidateFn,
 };
 
@@ -66,6 +67,9 @@ struct RegisteredHandler {
     /// Optional concept rewrite (value, config and rewrite by pointer).
     rewrite_concepts_fn: Option<RewriteConceptsFn>,
     free_rewrite_concepts_fn: Option<FreeRewriteConceptsFn>,
+    /// Optional value cache entries (value and config by pointer, host lookups).
+    cache_entries_fn: Option<CacheEntriesFn>,
+    free_cache_entries_fn: Option<FreeCacheEntriesFn>,
 }
 
 /// A `*const serde_json::Value` for the ABI, or null.
@@ -698,9 +702,146 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         }
     }
 
+    fn cache_entries(
+        &self,
+        tile_data: &serde_json::Value,
+        config: Option<&serde_json::Value>,
+        lookups: &crate::value_cache::CacheLookups,
+    ) -> Result<Option<crate::value_cache::ExtensionEntries>, ExtensionError> {
+        let fns = {
+            let handlers = TYPE_HANDLERS.read().unwrap();
+            handlers
+                .get(&self.type_name)
+                .and_then(|h| Some((h.cache_entries_fn?, h.free_cache_entries_fn?)))
+        };
+        let Some((cache_entries_fn, free)) = fns else {
+            return Ok(None);
+        };
+        let context = CacheLookupContext {
+            lookups,
+            entries: std::cell::RefCell::new(Vec::new()),
+        };
+        let host = HostCacheLookups {
+            ctx: &context as *const CacheLookupContext as *const c_void,
+            resource: cache_resource_lookup,
+            concepts_user_data: lookups.concepts() as *const crate::label_resolution::ConceptSources
+                as *mut c_void,
+            has_collection: rdm_has_collection,
+            lookup_by_id: rdm_lookup_by_id,
+            lookup_by_label: rdm_lookup_by_label,
+            free_concept_json,
+        };
+        // SAFETY: the value and config pointers, `host` and the context it
+        // points to all live for the call; `cache_resource_lookup` and the
+        // RDM callbacks read them back as the types they were made from. The
+        // result is the extension's, read and freed by `take_json_result`
+        // (the same layout as a fold's).
+        let entries = unsafe {
+            take_json_result(
+                cache_entries_fn(value_ptr(Some(tile_data)), value_ptr(config), &host),
+                free,
+            )
+        }?;
+        if entries.is_null() {
+            return Ok(None);
+        }
+        serde_json::from_value(entries).map(Some).map_err(|e| {
+            ExtensionError::new(format!(
+                "{}: cache_entries: not entries by store and key: {e}",
+                self.type_name
+            ))
+        })
+    }
+
     fn description(&self) -> &str {
         "Python extension type handler (C ABI)"
     }
+}
+
+/// What the host gives an extension at registration, for its `host` helpers.
+static HOST_SERVICES: HostServices = HostServices {
+    extension_cache_entry: host_extension_cache_entry,
+    free_bytes: host_free_bytes,
+};
+
+/// [`HostServices::extension_cache_entry`]: the loaded entry as JSON bytes,
+/// or null.
+unsafe extern "C" fn host_extension_cache_entry(
+    store_ptr: *const u8,
+    store_len: usize,
+    key_ptr: *const u8,
+    key_len: usize,
+) -> HostBytes {
+    let none = HostBytes {
+        ptr: std::ptr::null_mut(),
+        len: 0,
+    };
+    let text = |ptr: *const u8, len: usize| {
+        (!ptr.is_null())
+            .then(|| std::str::from_utf8(std::slice::from_raw_parts(ptr, len)).ok())
+            .flatten()
+    };
+    let (Some(store), Some(key)) = (text(store_ptr, store_len), text(key_ptr, key_len)) else {
+        return none;
+    };
+    let Some(bytes) = crate::value_cache::extension_cache_entry(store, key)
+        .and_then(|entry| serde_json::to_vec(&entry).ok())
+    else {
+        return none;
+    };
+    let len = bytes.len();
+    HostBytes {
+        ptr: Box::into_raw(bytes.into_boxed_slice()) as *mut u8,
+        len,
+    }
+}
+
+/// [`HostServices::free_bytes`]: bytes [`host_extension_cache_entry`] gave.
+unsafe extern "C" fn host_free_bytes(bytes: HostBytes) {
+    if !bytes.ptr.is_null() {
+        drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            bytes.ptr, bytes.len,
+        )));
+    }
+}
+
+/// What [`HostCacheLookups::ctx`] points to for an extension's
+/// `cache_entries`: the call's lookups, and the entries handed out, kept
+/// until the call returns.
+struct CacheLookupContext<'a> {
+    lookups: &'a crate::value_cache::CacheLookups<'a>,
+    // Boxed so each entry keeps its address while the Vec grows: the
+    // extension holds pointers to them until the call returns.
+    #[allow(clippy::vec_box)]
+    entries: std::cell::RefCell<Vec<Box<serde_json::Value>>>,
+}
+
+/// [`HostCacheLookups::resource`]: related resource `id`'s cache entry, or
+/// null (the lookups note it as unknown).
+unsafe extern "C" fn cache_resource_lookup(
+    ctx: *const c_void,
+    id_ptr: *const u8,
+    id_len: usize,
+) -> *const c_void {
+    if ctx.is_null() {
+        return std::ptr::null();
+    }
+    let context = &*(ctx as *const CacheLookupContext);
+    let Ok(id) = std::str::from_utf8(std::slice::from_raw_parts(id_ptr, id_len)) else {
+        return std::ptr::null();
+    };
+    let Some(entry) = context
+        .lookups
+        .resource(id)
+        .and_then(|entry| serde_json::to_value(entry).ok())
+    else {
+        return std::ptr::null();
+    };
+    // Boxed, so the address holds as more are handed out.
+    let entry = Box::new(entry);
+    let ptr = &*entry as *const serde_json::Value as *const c_void;
+    context.entries.borrow_mut().push(entry);
+    ptr
 }
 
 /// Build a fresh [`ExtensionTypeRegistry`] from the registered C-ABI handlers.
@@ -792,8 +933,13 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
             free_fold_fn: info.free_fold_fn,
             rewrite_concepts_fn: info.rewrite_concepts_fn,
             free_rewrite_concepts_fn: info.free_rewrite_concepts_fn,
+            cache_entries_fn: info.cache_entries_fn,
+            free_cache_entries_fn: info.free_cache_entries_fn,
         },
     );
+    if let Some(set_host) = info.set_host_fn {
+        set_host(&HOST_SERVICES);
+    }
 
     crate::set_global_extension_registry(build_extension_registry_from_registered());
     crate::extension_type_registry::bump_handlers_generation();

@@ -945,6 +945,14 @@ impl ResourceRegistry {
         }
     }
 
+    /// Related resource `resource_id` as a value cache holds one, `{datatype,
+    /// id, type, graphId, title, descriptors, meta}`, or None if not known.
+    fn related_entry(&self, py: Python, resource_id: &str) -> PyResult<Py<PyAny>> {
+        pythonize::pythonize(py, &self.inner.related_entry(resource_id))
+            .map(Bound::unbind)
+            .map_err(|e| e.into())
+    }
+
     /// Check if a resource has full data stored (not just summary)
     fn has_full(&self, resource_id: &str) -> bool {
         self.inner.has_full(resource_id)

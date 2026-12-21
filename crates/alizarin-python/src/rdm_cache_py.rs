@@ -62,6 +62,41 @@ pub fn clear_global_rdm_cache() {
     alizarin_core::clear_global_rdm_cache();
 }
 
+/// Value `value_id` of collection `collection_id` as loaded value caches
+/// (`__cache`) hold it, `{id, value, conceptId, language}`, or None: not
+/// cached, which is not "not in the collection".
+#[pyfunction]
+pub fn cached_concept_value(
+    py: Python,
+    collection_id: &str,
+    value_id: &str,
+) -> PyResult<Py<PyAny>> {
+    pythonize::pythonize(
+        py,
+        &alizarin_core::value_cache::cached_concept_value(collection_id, value_id),
+    )
+    .map(Bound::unbind)
+    .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("Failed to convert result: {e}")))
+}
+
+/// Entry `key` of extension store `store` as loaded value caches hold it
+/// (what a handler's `cache_entries` gave for that key), or None.
+#[pyfunction]
+pub fn extension_cache_entry(py: Python, store: &str, key: &str) -> PyResult<Py<PyAny>> {
+    pythonize::pythonize(
+        py,
+        &alizarin_core::value_cache::extension_cache_entry(store, key),
+    )
+    .map(Bound::unbind)
+    .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("Failed to convert result: {e}")))
+}
+
+/// Forget the concepts and extension entries value caches loaded.
+#[pyfunction]
+pub fn clear_loaded_value_caches() {
+    alizarin_core::value_cache::clear_loaded_value_caches();
+}
+
 /// Check if a global RDM cache is set.
 #[pyfunction]
 pub fn has_global_rdm_cache() -> bool {
@@ -1685,6 +1720,9 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(set_global_rdm_cache, m)?)?;
     m.add_function(wrap_pyfunction!(get_global_rdm_cache, m)?)?;
     m.add_function(wrap_pyfunction!(clear_global_rdm_cache, m)?)?;
+    m.add_function(wrap_pyfunction!(cached_concept_value, m)?)?;
+    m.add_function(wrap_pyfunction!(extension_cache_entry, m)?)?;
+    m.add_function(wrap_pyfunction!(clear_loaded_value_caches, m)?)?;
     m.add_function(wrap_pyfunction!(has_global_rdm_cache, m)?)?;
     m.add_function(wrap_pyfunction!(global_rdm_has_collection, m)?)?;
     m.add_function(wrap_pyfunction!(global_rdm_lookup_label, m)?)?;

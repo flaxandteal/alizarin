@@ -1,8 +1,9 @@
-import { IViewModel, IPseudo, GetMeta } from "../interfaces";
+import { IViewModel, IPseudo } from "../interfaces";
 import { StaticValue, StaticConcept } from "../static-types";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { RDM } from "../rdm";
+import { cachedConceptValue } from "../valueCache";
 import { ConceptValueCacheEntry } from "./cacheEntries";
 
 export class ConceptValueViewModel extends String implements IViewModel {
@@ -75,16 +76,6 @@ export class ConceptValueViewModel extends String implements IViewModel {
     return this._value;
   }
 
-  async __forJsonCache(getMeta: GetMeta): Promise<ConceptValueCacheEntry> {
-    const value = await this._value;
-    return new ConceptValueCacheEntry({
-      meta: getMeta ? await getMeta(this) : undefined,
-      id: value.id,
-      value: value.value,
-      conceptId: value.__conceptId ?? null
-    });
-  }
-
   getValue(): StaticValue | Promise<StaticValue> {
     return this._value;
   }
@@ -125,13 +116,19 @@ export class ConceptValueViewModel extends String implements IViewModel {
               value,
             )
           ) {
-            if (cacheEntry) {
+            // Without an entry given, and the RDM lacking the collection, the
+            // concepts value caches loaded: what a resource used, rendered
+            // without fetching the whole collection.
+            const cached = cacheEntry ?? (
+              RDM.hasCollection(collectionId) ? null : cachedConceptValue(collectionId, value)
+            );
+            if (cached) {
               val = new StaticValue({
-                id: cacheEntry.id,
-                value: cacheEntry.value,
+                id: cached.id,
+                value: cached.value,
                 __concept: null,
-                __conceptId: cacheEntry.conceptId,
-              }, cacheEntry.conceptId);
+                __conceptId: cached.conceptId,
+              }, cached.conceptId);
               return new ConceptValueViewModel(val, collectionId);
             } else {
               const collection = RDM.retrieveCollection(collectionId);

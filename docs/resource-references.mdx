@@ -55,10 +55,16 @@ await site.getName();       // from the cache entry, or null
 await site.getName(true);   // retrieves if needed
 ```
 
-The cache entry comes from the referencing resource's `__cache`, which
-prebuild tools write for each referenced resource (its id, graph and
-descriptors; `populateCachesFromJson` on a registry builds it). Business data
-without `__cache` gives stubs with no entry, so names need retrieval.
+The cache entry is the store's: a resource the registry holds gives its own,
+and loading a resource with its `__cache` (`mergeFromResources` with
+`includeCaches`) adds the resources it refers to as summaries. Prebuild tools
+write `__cache` once per resource, keyed by id rather than by tile:
+`{resources: {id: entry}, concepts: {collectionId: {id, name, concepts}},
+extensions: {store: {key: entry}}}`, holding each related resource's id,
+graph and descriptors, only the concepts its values use, and what extensions
+asked to keep (`populateCachesFromJson` on a registry, or an instance's
+`getValueCache`, builds it). Business data without `__cache`, of resources
+the store doesn't hold, gives stubs with no entry, so names need retrieval.
 
 Descriptors are computed by the target graph's
 [descriptor function](/docs/descriptors). When the graph has none, or it gives

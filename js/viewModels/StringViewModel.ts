@@ -14,10 +14,6 @@ export class StringViewModel extends String implements IViewModel {
 
   _value: Map<string, StringTranslatedLanguage>;
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   constructor(value: Map<string, StringTranslatedLanguage>, language: string | null = null) {
     // The current language (what a plain string is assigned in), falling back
     // to the default where the value has none: as Python's StringViewModel.

@@ -23,10 +23,6 @@ export class DomainValueViewModel extends String implements IViewModel {
     return this._value;
   }
 
-  __forJsonCache(): null {
-    return null;
-  }
-
   getValue(): StaticDomainValue | Promise<StaticDomainValue> {
     return this._value;
   }

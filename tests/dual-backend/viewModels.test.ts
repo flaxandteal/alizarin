@@ -14,6 +14,7 @@ import {
   getBackend,
 } from '../../js/backend';
 import { ResourceModelWrapper } from '../../js/graphManager';
+import { staticStore } from '../../js/staticStore';
 import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceViewModel';
 import { Graph, GraphMeta, Resource, StaticCollection } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
@@ -53,6 +54,10 @@ beforeAll(async () => {
   const [statics] = parseStaticResources(JSON.stringify({
     business_data: { resources: [{ ...plain(ResourceJSON), tiles_loaded: true }] },
   }));
+  // In the store, as Python's fixture registers it: the resource lists
+  // itself among its related resources, which the store then knows (and
+  // renders by name), beside one it doesn't.
+  staticStore.registry.mergeFromResources([statics], true, true);
   resource = await wrapper.fromStaticResource(new Resource(statics), false, false);
 });
 

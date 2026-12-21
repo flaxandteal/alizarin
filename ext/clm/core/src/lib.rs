@@ -300,7 +300,7 @@ fn reference_index_keys(value: &Value) -> Vec<String> {
 /// concept ids ([`reference_index_keys`]) scoped to the node's controlled list.
 /// Shared by [`ReferenceTypeHandler::index_spec`] (Rust) and the C-ABI wrapper in
 /// [`c_abi`] so both bindings index references identically.
-pub(crate) fn reference_index_spec(value: &Value, config: Option<&Value>) -> IndexSpec {
+pub fn reference_index_spec(value: &Value, config: Option<&Value>) -> IndexSpec {
     let collection = config
         .and_then(|c| serde_json::from_value::<ReferenceNodeConfig>(c.clone()).ok())
         .and_then(|nc| nc.get_collection_id().map(str::to_string));
