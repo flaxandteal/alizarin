@@ -1687,13 +1687,19 @@ impl NapiResourceInstanceWrapper {
     /// Serialize to display JSON (resolved labels), populating from the loaded
     /// tiles first if needed. As on WASM and Python.
     #[napi]
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "rendering runs the on-render Derive functions, which add tiles"
+    )]
     pub fn to_display_json(
-        &self,
+        &mut self,
         rdm_cache: &NapiRdmCache,
         node_config_manager: &NapiNodeConfigManager,
         language: Option<String>,
         resource_registry: Option<&crate::RegistryHandle>,
     ) -> Result<crate::js::Value> {
+        let model = self.model()?;
+        self.inner.derive_on_render(&model);
         self.ensure_populated()?;
         let lang = language.unwrap_or_else(|| "en".to_string());
         self.serialize_with_options(

@@ -744,7 +744,12 @@ impl ModelAccess for GraphModelAccess {
 fn on_load_functions_of(graph: &StaticGraph) -> Vec<crate::DeriveConfig> {
     crate::derive_functions(graph)
         .into_iter()
-        .filter(|f| f.mode == crate::DeriveMode::OnLoad)
+        .filter(|f| {
+            matches!(
+                f.mode,
+                crate::DeriveMode::OnLoad | crate::DeriveMode::OnRender
+            )
+        })
         .collect()
 }
 

@@ -869,13 +869,19 @@ impl PyResourceInstanceWrapperCore {
     ///     node_config_manager: Optional PyNodeConfigManager for domain/boolean lookups
     ///     language: Language code for display labels (defaults to "en")
     #[pyo3(signature = (node_config_manager=None, language=None, resource_registry=None))]
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "rendering runs the on-render Derive functions, which add tiles"
+    )]
     fn to_display_json(
-        &self,
+        &mut self,
         py: Python,
         node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
         language: Option<String>,
         resource_registry: Option<&crate::ResourceRegistry>,
     ) -> PyResult<Py<PyAny>> {
+        let model = self.model()?;
+        self.inner.derive_on_render(&model);
         let lang = language.unwrap_or_else(|| "en".to_string());
         self.serialize(
             py,

@@ -8,6 +8,9 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- Derive functions have an `on_render` mode: computed only for
+  human-readable output (display JSON), never stored, and again only after
+  the tiles change. `toDisplayJson` / `to_display_json` runs them.
 - Extensions can keep what their values need in a resource's value cache. A
   handler's `cacheEntries(value, config, lookups)` (JS, WASM) or
   `cache_entries_fn` (C ABI) gives `{store: {key: entry}}`, keyed by what the

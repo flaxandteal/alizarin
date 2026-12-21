@@ -40,6 +40,12 @@ pub enum DeriveMode {
     /// search it (e.g. UTM). Run by alizarin-core's
     /// `apply_stored_derive_functions`.
     Stored,
+    /// Computed only for human-readable output (a display, a rendering, or
+    /// the instance's `derive_on_render`), never stored: for text a reader
+    /// sees, such as linked-text's rendered form, that nothing else needs.
+    /// Its tiles are dropped by the next load or merge, and computed again
+    /// at the next render.
+    OnRender,
 }
 
 fn default_overwrite() -> bool {

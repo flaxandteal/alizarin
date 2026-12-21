@@ -674,6 +674,11 @@ pub struct ResourceInstanceWrapperCore {
     /// never stored, so left out of [`stored_tiles`](Self::stored_tiles).
     pub on_load_derived: HashSet<String>,
 
+    /// Whether on-render Derive functions have run since the tiles last
+    /// changed ([`derive_on_render`](Self::derive_on_render)); any change
+    /// to the tiles clears it.
+    pub rendered: std::sync::atomic::AtomicBool,
+
     /// A compiled-in source of this resource's tiles, tried before the host's
     /// loader on a lazy fetch ([`fetch_from_tile_source`](Self::fetch_from_tile_source)).
     /// Set from Rust, the same way on every binding.
@@ -706,6 +711,7 @@ impl ResourceInstanceWrapperCore {
             pseudo_cache: SharedMut::new(HashMap::new()),
             lazy: false,
             on_load_derived: HashSet::new(),
+            rendered: std::sync::atomic::AtomicBool::new(false),
             tile_source: None,
             child_tile_index: SharedMut::new(None),
             orphan_holders: SharedMut::new(None),
@@ -740,6 +746,8 @@ impl ResourceInstanceWrapperCore {
     /// Record that the tiles (or their `nodegroup_index`) changed: every write
     /// to them calls this.
     fn tiles_changed(&self) {
+        self.rendered
+            .store(false, std::sync::atomic::Ordering::Relaxed);
         if let Ok(mut index) = self.child_tile_index.write() {
             *index = None;
         }
@@ -843,14 +851,53 @@ impl ResourceInstanceWrapperCore {
     /// - Providers get the tiles and must not reach back into this wrapper
     ///   (the [`DeriveProvider`](crate::DeriveProvider) purity contract): every
     ///   binding holds it for the whole load.
+    /// - On-render functions are left out, and the tiles an earlier
+    ///   [`derive_on_render`](Self::derive_on_render) added are dropped with
+    ///   the rest, to be computed again at the next render.
     pub fn derive_on_load(
         &mut self,
         model: &crate::graph_model_access::GraphModelAccess,
         registry: &crate::graph::FunctionsRegistry,
     ) {
+        self.derive_pass(model, registry, false);
+    }
+
+    /// Run the graph's **on-render Derive functions** (with its on-load
+    /// ones) over the loaded tiles, as [`derive_on_load`](Self::derive_on_load)
+    /// does: what a binding calls before human-readable output, since only
+    /// that needs them. Does nothing if the graph has none, or if they ran
+    /// since the tiles last changed.
+    pub fn derive_on_render(&mut self, model: &crate::graph_model_access::GraphModelAccess) {
+        use std::sync::atomic::Ordering::Relaxed;
+        if self.rendered.load(Relaxed)
+            || !model
+                .on_load_functions()
+                .iter()
+                .any(|f| f.mode == crate::DeriveMode::OnRender)
+        {
+            return;
+        }
+        if self.derive_pass(model, &crate::get_global_functions_registry(), true) {
+            // A rendered node is new to its parent's cached value as well as
+            // its own: the whole tree is read again.
+            if let Ok(mut cache) = self.pseudo_cache.write() {
+                cache.clear();
+            }
+        }
+        self.rendered.store(true, Relaxed);
+    }
+
+    /// The Derive pass ([`derive_on_load`](Self::derive_on_load)), with
+    /// on-render functions if `render`: whether any target's tiles changed.
+    fn derive_pass(
+        &mut self,
+        model: &crate::graph_model_access::GraphModelAccess,
+        registry: &crate::graph::FunctionsRegistry,
+        render: bool,
+    ) -> bool {
         let functions = model.on_load_functions();
         if functions.is_empty() && self.on_load_derived.is_empty() {
-            return;
+            return false;
         }
         let graph = model.get_graph();
 
@@ -879,6 +926,9 @@ impl ResourceInstanceWrapperCore {
 
         let mut derived: Vec<StaticTile> = Vec::new();
         for func in functions.iter() {
+            if func.mode == crate::DeriveMode::OnRender && !render {
+                continue;
+            }
             let attested = tiles.iter().any(|t| t.nodegroup_id == func.nodegroup);
             if self.lazy && !func.sources.iter().all(|s| self.is_nodegroup_loaded(s)) {
                 if !func.sources.is_empty() && !attested {
@@ -962,6 +1012,7 @@ impl ResourceInstanceWrapperCore {
                 }
             }
         }
+        !changed.is_empty()
     }
 
     /// Drop every loaded tile `model` doesn't permit, and the tiles under it,

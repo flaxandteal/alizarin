@@ -899,6 +899,17 @@ impl WASMResourceInstanceWrapper {
         )
     }
 
+    /// Core's `derive_on_render`: the on-render Derive functions, before
+    /// human-readable output.
+    fn derive_on_render(&self) -> Result<(), JsValue> {
+        let mut core = self.core.borrow_mut();
+        let graph_id = core.model_id.clone();
+        with_registry_model::<_, _, JsValue>(&graph_id, |model| {
+            core.derive_on_render(&model.model_access);
+            Ok(())
+        })
+    }
+
     /// Internal implementation for toDisplayJson variants.
     ///
     /// Uses the same core `VisitorContext` + `to_json_generic` path as `toJson()`,
@@ -918,6 +929,7 @@ impl WASMResourceInstanceWrapper {
 
         let lang = language.unwrap_or_else(|| "en".to_string());
         let ext_registry = crate::extension_registry::build_extension_registry();
+        self.derive_on_render()?;
 
         // Core's serialisation in display mode: core's pseudo_cache (populated
         // here if needed, as on NAPI and Python) and the model's own maps.
