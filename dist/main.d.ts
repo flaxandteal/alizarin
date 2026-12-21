@@ -7,6 +7,8 @@ import { buildGraphFromModelCsvs, validateModelCsvs, buildResourcesFromBusinessC
 import type { CsvModelDiagnostic, CsvModelBuildResult, BusinessDataResult, ComposedResourceResult } from "./csvModelLoader";
 import { resourceLifecycleState, transitionResourceLifecycle } from "./lifecycle";
 import type { LifecycleStateReport, TransitionEvent, TransitionResult } from "./lifecycle";
+import { cachedConceptValue, extensionCacheEntry, clearLoadedValueCaches } from "./valueCache";
+import type { CachedConceptValue } from "./valueCache";
 import * as utils from "./utils";
 import * as viewModels from "./viewModels";
 import { CardViewModel, CardListViewModel, RootCardViewModel } from "./cardViewModels";
@@ -26,5 +28,8 @@ declare const setCurrentLanguage: typeof utils.setCurrentLanguage;
 declare const getCurrentLanguage: typeof utils.getCurrentLanguage;
 declare const slugify: typeof utils.slugify;
 export type { IStringKeyedObject, CsvModelDiagnostic, CsvModelBuildResult, BusinessDataResult, ComposedResourceResult, LifecycleStateReport, TransitionEvent, TransitionResult, };
-export { AlizarinModel, client, graphManager, GraphManager, staticTypes, utils, slugify, viewModels, CardViewModel, CardListViewModel, RootCardViewModel, staticStore, StaticStore, RDM, renderers, interfaces, createWKRM, getWKRMClass, nodeConfig, ResourceModelWrapper, GraphMutator, setCurrentLanguage, getCurrentLanguage, setDescriptorLanguages, getDescriptorLanguages, _wrappedInitWasm as initWasm, setWasmURL, wasmReady, ensureWasmRdmCache, resetTimingStats, getTimingStats, logTimingStats, tracing, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, buildGraphFromModelCsvs, validateModelCsvs, buildResourcesFromBusinessCsv, composeResourceLayers, resourceLifecycleState, transitionResourceLifecycle, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation, foldMayMatch, setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, createResourceRegistry, parseStaticGraph, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, compareNodes, getMemoryUsage, formatMemoryUsage, };
+export { AlizarinModel, client, graphManager, GraphManager, staticTypes, utils, slugify, viewModels, CardViewModel, CardListViewModel, RootCardViewModel, staticStore, StaticStore, RDM, renderers, interfaces, createWKRM, getWKRMClass, nodeConfig, ResourceModelWrapper, GraphMutator, setCurrentLanguage, getCurrentLanguage, setDescriptorLanguages, getDescriptorLanguages, _wrappedInitWasm as initWasm, setWasmURL, wasmReady, ensureWasmRdmCache, resetTimingStats, getTimingStats, logTimingStats, tracing, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, buildGraphFromModelCsvs, validateModelCsvs, buildResourcesFromBusinessCsv, composeResourceLayers, resourceLifecycleState, transitionResourceLifecycle, cachedConceptValue, extensionCacheEntry, clearLoadedValueCaches, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation, foldMayMatch, setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, createResourceRegistry, parseStaticGraph, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, compareNodes, getMemoryUsage, formatMemoryUsage, };
 export type { BackendType, MemoryUsage, RegistryStats };
+export type { CachedConceptValue };
+export type { ValueCacheTables, GetMeta } from "./interfaces";
+export type { RelatedResourceEntry } from "./static/handles";

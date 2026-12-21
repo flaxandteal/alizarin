@@ -1,8 +1,31 @@
 import { StaticCollection } from "./static-types";
 import type { GraphMeta, Node, Nodegroup, ResourceDescriptors } from "./static/wrappers";
 import type { StaticTile as StaticTileJson } from "./static/data";
-import type { Resource, Tile } from "./static/handles";
+import type { RelatedResourceEntry, Resource, Tile } from "./static/handles";
 import { AttrPromise } from "./utils";
+/**
+ * A resource's value cache (`__cache`), as core builds it: what its values
+ * need to be rendered without fetching, each kept once. Related resources
+ * by id; the concepts it uses, by collection (only those, not whole
+ * collections); extension entries by store and key.
+ */
+interface ValueCacheTables {
+    resources: {
+        [resourceId: string]: RelatedResourceEntry;
+    };
+    concepts: {
+        [collectionId: string]: {
+            id: string;
+            name: unknown;
+            concepts: unknown[];
+        };
+    };
+    extensions: {
+        [store: string]: {
+            [key: string]: unknown;
+        };
+    };
+}
 type ResourceInstanceViewModelConstructor<T extends IRIVM<T>> = new (id: string, modelWrapper: IModelWrapper<T> | null, instanceWrapperFactory: ((rivm: T) => IInstanceWrapper<T>) | null, cacheEntry: object | null) => T;
 interface IRIVM<T extends IRIVM<T>> {
     [key: string]: any;
@@ -15,7 +38,11 @@ interface IRIVM<T extends IRIVM<T>> {
 interface IStringKeyedObject {
     [key: string | symbol]: any;
 }
-type GetMeta = ((vm: IViewModel) => IStringKeyedObject) | undefined;
+/**
+ * The `meta` a caller keeps with a related resource in a value cache, given
+ * the resource's entry (`null` or `undefined` for none).
+ */
+type GetMeta = ((entry: RelatedResourceEntry) => IStringKeyedObject | null | undefined | Promise<IStringKeyedObject | null | undefined>) | undefined;
 /**
  * Conditional permission rule for filtering tiles by data values.
  * Tiles are permitted if the value at `path` is in the `allowed` set.
@@ -36,7 +63,6 @@ interface IViewModel {
     } | {
         [key: string]: any;
     }[] | string | number | boolean | null;
-    __forJsonCache(getMeta: GetMeta): IStringKeyedObject | null;
 }
 interface IInstanceWrapper<T extends IRIVM<T>> {
     resource?: Resource | null | false;
@@ -64,11 +90,7 @@ interface IInstanceWrapper<T extends IRIVM<T>> {
     allEntries(): MapIterator<[string, Array<IPseudo> | false | null]>;
     setOrmAttribute(key: string, value: any): Promise<void>;
     getOrmAttribute(key: string): Promise<any>;
-    getValueCache(build: boolean, getMeta: GetMeta): Promise<{
-        [tileId: string]: {
-            [nodeId: string]: IStringKeyedObject;
-        };
-    } | undefined>;
+    getValueCache(build: boolean, getMeta: GetMeta): Promise<ValueCacheTables | undefined>;
     getRoot(): Promise<IPseudo | undefined>;
     getRootViewModel(): Promise<IStringKeyedObject>;
     populate(lazy: boolean): Promise<void>;
@@ -165,4 +187,4 @@ type ISemantic = IViewModel;
 interface IGraphManager {
     getResource<T extends IRIVM<T>>(resourceId: string, lazy: boolean): Promise<T>;
 }
-export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager };
+export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager };

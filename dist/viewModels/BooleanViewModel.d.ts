@@ -11,7 +11,6 @@ export declare class BooleanViewModel extends Boolean implements IViewModel {
     describeFieldGroup: () => string;
     constructor(value: boolean, config: StaticNodeConfigBoolean);
     toString(lang?: string | undefined): string;
-    __forJsonCache(): null;
     forJson(): boolean;
     static __create(tile: Tile, node: Node, value: any): BooleanViewModel | Promise<BooleanViewModel | null> | null;
     __asTileData(): boolean;

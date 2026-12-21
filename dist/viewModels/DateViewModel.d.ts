@@ -9,7 +9,6 @@ export declare class DateViewModel extends Date implements IViewModel {
     then: undefined;
     describeField: () => string;
     describeFieldGroup: () => string;
-    __forJsonCache(): null;
     constructor(val: string);
     static __create(tile: Tile, node: Node, value: any): DateViewModel | Promise<DateViewModel | null> | null;
     forJson(): Promise<string>;

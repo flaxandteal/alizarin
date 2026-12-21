@@ -11,7 +11,6 @@ export declare class DomainValueViewModel extends String implements IViewModel {
     _value: StaticDomainValue | Promise<StaticDomainValue>;
     constructor(value: StaticDomainValue);
     forJson(): Promise<StaticDomainValue>;
-    __forJsonCache(): null;
     getValue(): StaticDomainValue | Promise<StaticDomainValue>;
     lang(lang: string): Promise<string | undefined>;
     static __create(tile: Tile, node: Node, value: any): Promise<DomainValueViewModel | null>;

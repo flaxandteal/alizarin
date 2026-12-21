@@ -9,7 +9,6 @@ export declare class StringViewModel extends String implements IViewModel {
     describeField: () => string;
     describeFieldGroup: () => string;
     _value: Map<string, StringTranslatedLanguage>;
-    __forJsonCache(): null;
     constructor(value: Map<string, StringTranslatedLanguage>, language?: string | null);
     forJson(): string;
     lang(language: string): string;

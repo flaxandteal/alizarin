@@ -1,4 +1,4 @@
-import { IStringKeyedObject, IInstanceWrapper, IModelWrapper, IViewModel, IPseudo, IRIVM, GetMeta } from "../interfaces";
+import { IStringKeyedObject, IInstanceWrapper, IModelWrapper, IViewModel, IPseudo, IRIVM } from "../interfaces";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
 import { ResourceDescriptors, type DescriptorString, type Node } from "../static/wrappers";
@@ -38,7 +38,6 @@ export declare class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> impleme
     getDescriptors(retrieveIfNeeded?: boolean): Promise<ResourceDescriptors | undefined>;
     __has(key: string): Promise<boolean | undefined>;
     __asTileData(): Promise<IStringKeyedObject>;
-    __forJsonCache(getMeta: GetMeta): Promise<ResourceInstanceCacheEntry>;
     forJson(cascade?: boolean): Promise<{
         type: string;
         graphId: string;

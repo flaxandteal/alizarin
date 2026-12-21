@@ -6,7 +6,6 @@ export declare class NodeViewModel implements IStringKeyedObject, IViewModel {
     [Symbol.toPrimitive]: undefined;
     __parentPseudo: PseudoNode;
     __parentWkrm: any | null;
-    __forJsonCache(): null;
     constructor(parentPseudo: PseudoNode, parentWkrm: any | null);
     toString(): Promise<string>;
     __getEdgeTo(key: string): Promise<any>;

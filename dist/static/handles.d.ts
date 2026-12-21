@@ -11,6 +11,22 @@ export interface NewGraphParams {
     description?: string;
     ontologyId?: string | string[] | null;
 }
+/**
+ * A related resource as a value cache holds one: core's
+ * `RelatedResourceEntry`. `title`, `descriptors` and `meta` are absent when
+ * unknown.
+ */
+export interface RelatedResourceEntry {
+    datatype: string;
+    id: string;
+    type: string;
+    graphId: string;
+    title?: string | null;
+    descriptors?: import('./data').StaticResourceDescriptors | null;
+    meta?: {
+        [key: string]: unknown;
+    } | null;
+}
 import type { StaticGraph, StaticResource, StaticResourceMetadata, StaticResourceSummary, StaticTile } from './data';
 import { Card, CardsXNodesXWidgets, Edge, FunctionsXGraphs, GraphMeta, Node, Nodegroup, ResourceMetadata, ResourceSummary, TranslatableString } from './wrappers';
 /** A handle getter's value as core's JSON: WASM hands back its own objects
@@ -184,6 +200,12 @@ export declare class ResourceRegistry {
     getAllFullForGraph(graphId: string): Resource[];
     getFullIdsForGraph(graphId: string): string[];
     getSummary(resourceId: string): ResourceSummary | null;
+    /**
+     * Related resource `resourceId` as a value cache holds one (`{datatype, id,
+     * type, graphId, title, descriptors, meta}`), or null if not known: what a
+     * resource-instance value is rendered from without fetching.
+     */
+    relatedEntry(resourceId: string): RelatedResourceEntry | null;
     getGraphId(resourceId: string): string | null;
     insert(summary: ResourceSummary | StaticResourceSummary): void;
     /** Add resources, keeping each whole (`storeFull`) or as its summary, with

@@ -8,7 +8,6 @@ export declare class NumberViewModel extends Number implements IViewModel {
     describeField: () => string;
     describeFieldGroup: () => string;
     toString(): string;
-    __forJsonCache(): null;
     forJson(): number;
     static __create(tile: Tile, node: Node, value: any): NumberViewModel | Promise<NumberViewModel | null> | null;
     __asTileData(): number;

@@ -13,7 +13,6 @@ export declare class GeoJSONViewModel implements IViewModel, IStringKeyedObject 
     _value: {
         [key: string]: any;
     };
-    __forJsonCache(): null;
     constructor(jsonData: {
         [key: string]: any;
     });

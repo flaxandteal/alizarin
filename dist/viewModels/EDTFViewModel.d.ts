@@ -7,7 +7,6 @@ export declare class EDTFViewModel extends String implements IViewModel {
     __parentPseudo: PseudoValue<any> | undefined;
     describeField: () => string;
     describeFieldGroup: () => string;
-    __forJsonCache(): null;
     forJson(): string;
     static __create(tile: Tile, node: Node, value: any): EDTFViewModel | Promise<EDTFViewModel | null> | null;
     __asTileData(): string;

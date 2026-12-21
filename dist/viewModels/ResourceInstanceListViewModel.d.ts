@@ -1,4 +1,4 @@
-import { IViewModel, IPseudo, GetMeta } from "../interfaces";
+import { IViewModel, IPseudo } from "../interfaces";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { ResourceInstanceListCacheEntry } from "./cacheEntries";
@@ -21,7 +21,6 @@ export declare class ResourceInstanceListViewModel extends Array implements IVie
         };
         root: any;
     }[]>;
-    __forJsonCache(getMeta: GetMeta): Promise<ResourceInstanceListCacheEntry>;
     static __create(tile: Tile, node: Node, value: any, cacheEntry?: ResourceInstanceListCacheEntry | null): Promise<ResourceInstanceListViewModel | null>;
     __asTileData(): Promise<import("../interfaces").IStringKeyedObject[]>;
 }

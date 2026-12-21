@@ -11,7 +11,6 @@ export declare class DomainValueListViewModel extends Array implements IViewMode
     _value: Promise<(DomainValueViewModel | null)[]> | null;
     toString(): string;
     forJson(): Promise<import("../static-types").StaticDomainValue[]>;
-    __forJsonCache(): null;
     static __create(tile: Tile, node: Node, value: any): Promise<DomainValueListViewModel>;
     __asTileData(): Promise<string[]>;
 }

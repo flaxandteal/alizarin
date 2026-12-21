@@ -10,7 +10,7 @@ import type { Tile } from "./static/handles";
 import { PseudoValue } from "./pseudos.ts";
 import { SemanticViewModel, NodeViewModel } from "./viewModels.ts";
 import { RootCardViewModel } from "./cardViewModels";
-import { GetMeta, IRIVM, IStringKeyedObject, IPseudo, IInstanceWrapper, IViewModel, IWKRM, ResourceInstanceViewModelConstructor, PermissionValue } from "./interfaces";
+import { GetMeta, ValueCacheTables, IRIVM, IPseudo, IInstanceWrapper, IViewModel, IWKRM, ResourceInstanceViewModelConstructor, PermissionValue } from "./interfaces";
 import { AttrPromise } from "./utils";
 /**
  * Normalise a model identifier so a display name, slug, alias or PascalCased class
@@ -38,11 +38,8 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
     handle: any;
     resource?: Resource;
     private _pseudoCache;
-    cache: {
-        [tileId: string]: {
-            [nodeId: string]: IStringKeyedObject;
-        };
-    } | undefined;
+    /** This resource's value cache (`__cache`): see `getValueCache`. */
+    cache: ValueCacheTables | undefined;
     scopes?: string[];
     private tilesLoaded;
     private pruneTiles;
@@ -147,16 +144,20 @@ export declare class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implement
      * Uses Rust implementation via WASM - Rust caches all values internally
      */
     populate(lazy: boolean): Promise<void>;
-    getValueCache(build?: boolean, getMeta?: GetMeta): Promise<{
-        [tileId: string]: {
-            [nodeId: string]: IStringKeyedObject;
-        };
-    } | undefined>;
-    buildValueCache(getMeta: GetMeta): Promise<{
-        [tileId: string]: {
-            [nodeId: string]: IStringKeyedObject;
-        };
-    }>;
+    /**
+     * This resource's value cache (`__cache`): with `build`, built afresh (see
+     * `buildValueCache`), otherwise as it was loaded.
+     */
+    getValueCache(build?: boolean, getMeta?: GetMeta): Promise<ValueCacheTables | undefined>;
+    /**
+     * Build this resource's value cache in core, from all its tiles, over the
+     * cache it had: related resources from the store, concepts from the RDM,
+     * extensions' entries from their handlers, each kept once. Related
+     * resources the store doesn't know are loaded, if it can load them, and
+     * the cache built again once. `getMeta` gives each related resource its
+     * `meta`. Warnings (an extension failing for a value) are logged.
+     */
+    buildValueCache(getMeta: GetMeta): Promise<ValueCacheTables>;
     /**
      * Release WASM memory held by this wrapper.
      * Call this after extracting data from a resource to free memory when processing many resources.

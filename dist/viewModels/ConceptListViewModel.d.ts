@@ -1,4 +1,4 @@
-import { IViewModel, IPseudo, GetMeta } from "../interfaces";
+import { IViewModel, IPseudo } from "../interfaces";
 import type { Tile } from "../static/handles";
 import type { Node } from "../static/wrappers";
 import { ConceptListCacheEntry } from "./cacheEntries";
@@ -11,7 +11,6 @@ export declare class ConceptListViewModel extends Array implements IViewModel {
     _value: Promise<(ConceptValueViewModel | null)[]> | null;
     toString(): string;
     forJson(): Promise<import("../static-types").StaticValue[]>;
-    __forJsonCache(getMeta: GetMeta): Promise<ConceptListCacheEntry>;
     static __create(tile: Tile, node: Node, value: any, cacheEntry?: ConceptListCacheEntry | null): Promise<ConceptListViewModel>;
     __asTileData(): Promise<string[]>;
 }

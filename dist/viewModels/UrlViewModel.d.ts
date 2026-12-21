@@ -9,7 +9,6 @@ export declare class UrlViewModel extends String implements IViewModel {
     describeField: () => string;
     describeFieldGroup: () => string;
     _value: Url;
-    __forJsonCache(): null;
     constructor(value: Url);
     forJson(): {
         [key: string]: string;

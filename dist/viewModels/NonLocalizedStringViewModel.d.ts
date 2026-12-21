@@ -7,7 +7,6 @@ export declare class NonLocalizedStringViewModel extends String implements IView
     __parentPseudo: PseudoValue<any> | undefined;
     describeField: () => string;
     describeFieldGroup: () => string;
-    __forJsonCache(): null;
     forJson(): string;
     static __create(tile: Tile, node: Node, value: any): NonLocalizedStringViewModel | Promise<NonLocalizedStringViewModel | null> | null;
     __asTileData(): string;

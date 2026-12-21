@@ -24,7 +24,6 @@ declare class SemanticViewModel implements IStringKeyedObject, IViewModel {
     __parentWkri: IRIVM<any> | null;
     __tile: Tile | null;
     __node: Node;
-    __forJsonCache(): null;
     describeField: () => string;
     describeFieldGroup: () => string;
     /** Each child's JSON form, by alias, as Python's for_json gives. */
