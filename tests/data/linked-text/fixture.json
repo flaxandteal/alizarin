@@ -1,0 +1,86 @@
+{
+  "_comment": "The linked-text extension, end to end on every binding: tests/dual-backend/linkedText.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_linked_text.py read this. `mutations` builds the graph; `functions` are its on-render Derive declarations, with aliases where the graph has ids (target: the rendered node's nodegroup; sources: those nodes' nodegroups); `tree` is a resource; `expected` is what rendering gives, and `linked` each node's link targets' resource ids (UUIDv5 of the key under alizarin's namespace for resource/<graph id>, computed apart from alizarin). `description` is a top-level linked-text node with children in its own tile (`year`) and in child nodegroups (`caption`, cardinality n); `note_text` is a linked-text subnode of the cardinality-n `notes`, with a sibling in its tile (`note_author`) and a child nodegroup (`note_sources`).",
+  "mutations": {
+    "mutations": [
+      {"CreateGraph": {"name": "Document", "is_resource": true, "root_alias": "document",
+                       "root_ontology_class": "http://example.org/Document",
+                       "graph_id": "d0c00000-0000-4000-8000-000000000001"}},
+      {"AddNode": {"parent_alias": "document", "alias": "title", "name": "Title", "cardinality": "1",
+                   "datatype": "string", "ontology_class": "http://example.org/Title",
+                   "parent_property": "http://example.org/has_title", "options": {}}},
+      {"AddNode": {"parent_alias": "document", "alias": "description", "name": "Description", "cardinality": "1",
+                   "datatype": "linked-text", "ontology_class": "http://example.org/Description",
+                   "parent_property": "http://example.org/has_description", "options": {},
+                   "config": {"models": {"place": "91ace000-0000-4000-8000-000000000001",
+                                         "company": "c0000000-0000-4000-8000-000000000001"}}}},
+      {"AddNode": {"parent_alias": "description", "alias": "year", "name": "Year", "cardinality": "1",
+                   "datatype": "number", "ontology_class": "http://example.org/Year",
+                   "parent_property": "http://example.org/has_year", "options": {}}},
+      {"AddNode": {"parent_alias": "description", "alias": "caption", "name": "Caption", "cardinality": "n",
+                   "datatype": "string", "ontology_class": "http://example.org/Caption",
+                   "parent_property": "http://example.org/has_caption", "options": {}}},
+      {"AddNode": {"parent_alias": "description", "alias": "description_rendered", "name": "Description (rendered)",
+                   "cardinality": "1", "datatype": "string", "ontology_class": "http://example.org/Rendered",
+                   "parent_property": "http://example.org/has_rendered", "options": {"is_collector": true}}},
+      {"AddNode": {"parent_alias": "document", "alias": "notes", "name": "Notes", "cardinality": "n",
+                   "datatype": "semantic", "ontology_class": "http://example.org/Note",
+                   "parent_property": "http://example.org/has_note", "options": {}}},
+      {"AddNode": {"parent_alias": "notes", "alias": "note_text", "name": "Note text", "cardinality": "1",
+                   "datatype": "linked-text", "ontology_class": "http://example.org/NoteText",
+                   "parent_property": "http://example.org/has_note_text", "options": {},
+                   "config": {"models": {"place": "91ace000-0000-4000-8000-000000000001",
+                                         "company": "c0000000-0000-4000-8000-000000000001"}}}},
+      {"AddNode": {"parent_alias": "notes", "alias": "note_author", "name": "Note author", "cardinality": "1",
+                   "datatype": "string", "ontology_class": "http://example.org/Author",
+                   "parent_property": "http://example.org/has_author", "options": {}}},
+      {"AddNode": {"parent_alias": "note_text", "alias": "note_sources", "name": "Note sources", "cardinality": "n",
+                   "datatype": "string", "ontology_class": "http://example.org/Source",
+                   "parent_property": "http://example.org/has_source", "options": {}}},
+      {"AddNode": {"parent_alias": "note_text", "alias": "note_rendered", "name": "Note (rendered)",
+                   "cardinality": "1", "datatype": "string", "ontology_class": "http://example.org/Rendered",
+                   "parent_property": "http://example.org/has_rendered", "options": {"is_collector": true}}}
+    ],
+    "options": {"autocreate_card": true, "autocreate_widget": false}
+  },
+  "functions": [
+    {"id": "fxg-description", "provider": "linked-text", "mode": "on_render", "target": "description_rendered",
+     "sources": ["description", "caption"], "nodes": {"source": "description", "rendered": "description_rendered"}},
+    {"id": "fxg-note", "provider": "linked-text", "mode": "on_render", "target": "note_rendered",
+     "sources": ["notes", "note_sources"], "nodes": {"source": "note_text", "rendered": "note_rendered"}}
+  ],
+  "tree": {
+    "resourceinstanceid": "d0c00000-0000-4000-8000-0000000000aa",
+    "title": "The Walls",
+    "description": {
+      "_": {
+        "en": "Built in {{#.year}} around [[place/derry|Derry]]; gates: {{#.caption}}. Part of {{#title}}, surveyed by {{#notes.note_author}}. {{#.title}} {{#nowhere}}",
+        "ga": "Tógtha i {{#.year}} timpeall [[place/derry|Doire]]"
+      },
+      "year": 1613,
+      "caption": ["Bishop's Gate", "Ferryquay Gate"]
+    },
+    "notes": [
+      {"note_text": {"_": "Surveyed by {{#.note_author}} for [[company/irish-society|the Irish Society]], after {{#.note_sources}}",
+                     "note_sources": ["Raven 1622"]},
+       "note_author": "Thomas Raven"},
+      {"note_text": {"_": "Mapped by {{#.note_author}} near [[place/culmore]]"},
+       "note_author": "Thomas Phillips"}
+    ]
+  },
+  "expected": {
+    "description_rendered": {
+      "en": "Built in 1613 around Derry; gates: Bishop's Gate, Ferryquay Gate. Part of The Walls, surveyed by Thomas Raven, Thomas Phillips. {{#.title}} {{#nowhere}}",
+      "ga": "Tógtha i 1613 timpeall Doire"
+    },
+    "note_rendered": [
+      "Surveyed by Thomas Raven for the Irish Society, after Raven 1622",
+      "Mapped by Thomas Phillips near place/culmore"
+    ],
+    "description_display": "Built in {{#.year}} around Derry; gates: {{#.caption}}. Part of {{#title}}, surveyed by {{#notes.note_author}}. {{#.title}} {{#nowhere}}",
+    "linked": {
+      "description": {"place/derry": "00837007-8cd3-5dd9-b312-6bf6df798ca3"},
+      "note_text": {"company/irish-society": "d5f5a2b1-7ec0-5413-b568-0fd481cfb60d",
+                    "place/culmore": "7c135419-df13-58b0-9ffe-a862d8c189c0"}
+    }
+  }
+}

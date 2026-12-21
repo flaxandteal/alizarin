@@ -8,6 +8,20 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## Unreleased
 
 ### Added
+- The linked-text extension (`@alizarin/linked-text`,
+  `@alizarin/linked-text-napi`, `alizarin-linked-text`): a `linked-text`
+  datatype, translatable text holding links to other resources,
+  `[[model/key|label]]`, and embedded values of the resource's own nodes,
+  `{{#a.b}}` from the root or `{{#.a.b}}` from the node down (its own tile and
+  the tiles under it, child nodegroups included). Its tile value has a
+  `string` node's shape. `model` is a slug the node's config maps to a graph
+  id (`{"models": {"place": "<graph id>"}}`), and a link's target is the
+  resource alizarin's mutations give that key; a link without a model, or
+  with one the config doesn't map, fails conversion. Links are cached as
+  related resources. Display shows links as their labels; search is plain
+  text without the embeds. Its `linked-text` Derive function renders the
+  node, embeds resolved, into a `string` node in a child nodegroup, one tile
+  under each source tile.
 - Derive functions have an `on_render` mode: computed only for
   human-readable output (display JSON), never stored, and again only after
   the tiles change. `toDisplayJson` / `to_display_json` runs them.

@@ -84,12 +84,13 @@ jobs:
           pip install dist/*.whl
 
       # The extensions the host's tests import: test_utm.py drives geo's UTM
-      # derive provider; test_extensions.py reads clm and filelist values and
-      # checks what importing each extension registers.
-      - name: Build and install alizarin_clm, alizarin_filelist and alizarin_geo
+      # derive provider; test_linked_text.py linked-text's handler and render
+      # function; test_extensions.py reads clm and filelist values and checks
+      # what importing each extension registers.
+      - name: Build and install alizarin_clm, alizarin_filelist, alizarin_geo and alizarin_linked_text
         shell: bash
         run: |
-          for ext in clm filelist geo; do
+          for ext in clm filelist geo linked-text; do
             (cd "ext/$ext/python" && maturin build --release --out dist && pip install --no-deps dist/*.whl)
           done
 

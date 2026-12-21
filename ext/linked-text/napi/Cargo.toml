@@ -1,0 +1,18 @@
+[package]
+name = "alizarin-linked-text-napi"
+version = "2.0.0-alpha.159"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "NAPI binding for the Alizarin linked-text extension"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Its C ABI only: no alizarin-core (see notes/extension-interface-split.md).
+alizarin-linked-text-core = { path = "../core" }
+napi = { version = "2", features = ["napi6"] }
+napi-derive = "2"
+
+[build-dependencies]
+napi-build = "2"

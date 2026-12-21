@@ -20,5 +20,12 @@
     "derive": ["utm"],
     "lists": [],
     "widgets": {}
+  },
+  "linked-text": {
+    "handlers": ["linked-text"],
+    "mutations": [],
+    "derive": ["linked-text"],
+    "lists": [],
+    "widgets": {}
   }
 }

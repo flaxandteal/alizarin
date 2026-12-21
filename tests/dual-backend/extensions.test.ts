@@ -56,10 +56,11 @@ beforeAll(async () => {
   await import('../../ext/clm/js/src/main');
   await import('../../ext/filelist/js/src/main');
   await import('../../ext/geo/js/src/main');
+  await import('../../ext/linked-text/js/src/main');
   if (getBackend() === 'napi') {
     // What importing each @alizarin/*-napi does, against this host.
     const require = createRequire(import.meta.url);
-    for (const ext of ['clm', 'filelist', 'geo']) {
+    for (const ext of ['clm', 'filelist', 'geo', 'linked-text']) {
       require(`../../ext/${ext}/napi/registration.js`).register(getNapiModule());
     }
   }
@@ -134,7 +135,7 @@ describe(`extensions through the ORM [${getBackend()} backend]`, () => {
     expect(native.hasExtensionHandler("file-list")).toBe(true);
   });
 
-  test.each(["clm", "filelist", "geo"])(
+  test.each(["clm", "filelist", "geo", "linked-text"])(
     "importing %s registers what it does on every binding",
     (extension) => {
       // The same fixture crates/alizarin-python/tests/test_extensions.py reads.

@@ -1,6 +1,6 @@
 ---
 title: Extension types
-description: reference (CLM), file-list (images) and geojson via out-of-tree handlers
+description: reference (CLM), file-list (images), geojson and linked-text via out-of-tree handlers
 ---
 
 import AlizarinComponent from '@/app/alizarin.tsx';
@@ -16,6 +16,7 @@ import 'alizarin';
 import '@alizarin/clm';       // registers the `reference` datatype
 import '@alizarin/filelist';  // registers the `file-list` datatype
 import '@alizarin/geo';       // registers `geojson-feature-collection` validation, folding and the UTM derive
+import '@alizarin/linked-text'; // registers the `linked-text` datatype and its render derive
 ```
 
 The docs harness imports `@alizarin/clm` and `@alizarin/filelist`, so the reference
@@ -23,7 +24,8 @@ and file-list demos below run live.
 
 > **Backends.** These are the *browser/Node WASM* packages — they register over
 > the JS callback surface. On the **NAPI** backend, add the matching native peer
-> (`@alizarin/clm-napi`, `@alizarin/filelist-napi`, `@alizarin/geo-napi`) and the
+> (`@alizarin/clm-napi`, `@alizarin/filelist-napi`, `@alizarin/geo-napi`,
+> `@alizarin/linked-text-napi`) and the
 > *same* `import '@alizarin/<x>'` wires both backends — see
 > [Extension ABI → Packaging](/docs/extension-abi#packaging-npm). The base
 > `alizarin` / `@alizarin/napi` packages carry no extensions; you always opt in.
@@ -66,6 +68,36 @@ import '@alizarin/geo';
 
 Unlike `reference`/`file-list`, geo has no view-model surface of its own — you
 still read boundaries through `GeoJSONViewModel`.
+
+## linked-text
+
+`@alizarin/linked-text` adds the `linked-text` datatype: translatable text that
+links to other resources and embeds values of the resource's own nodes. Its tile
+value has a `string` node's shape (`{"en": {"value": "...", "direction": "ltr"}}`),
+holding the source text.
+
+- **Links**: `[[model/key]]` or `[[model/key|label]]`. `model` is a slug the
+  node's config maps to a graph id, `{"models": {"place": "<graph id>"}}`; the
+  target is the resource with the id alizarin's mutations give `key` in that
+  graph (a UUIDv5 under the namespace for `resource/<graph id>`). A link
+  without a model, or with one the config doesn't map, fails conversion.
+  Links are cached as related resources, as a resource-instance node's are.
+- **Embeds**: `{{#a.b}}` is node `b`'s value, reached from the root through
+  `a`; `{{#.a.b}}` is relative, from the linked-text node down: its own tile
+  and the tiles under it, child nodegroups included. Several values are joined
+  with ", ". An embed whose path names no node or doesn't lead down the graph
+  is left as written.
+- **Display** shows links as their labels and embeds as written; **search** is
+  plain text without the embeds.
+- A **`linked-text` derive provider** renders the node, embeds resolved, into a
+  `string` node in a child nodegroup, one tile under each source tile. Declare
+  it in [`on_render` mode](/docs/functions), so only display pays for it:
+
+```json
+{"provider": "linked-text", "mode": "on_render", "nodegroup": "<rendered node's nodegroup>",
+ "sources": ["<linked-text node's nodegroup>"],
+ "nodes": {"source": "description", "rendered": "description_rendered"}}
+```
 
 ## Live example
 

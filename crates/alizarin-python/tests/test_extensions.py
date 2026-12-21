@@ -200,12 +200,12 @@ REGISTRATIONS = os.path.join(
 )
 
 
-@pytest.mark.parametrize("extension", ["clm", "filelist", "geo"])
+@pytest.mark.parametrize("extension", ["clm", "filelist", "geo", "linked-text"])
 def test_importing_an_extension_registers_what_it_does_on_every_binding(extension):
     # The same fixture tests/dual-backend/extensions.test.ts reads on WASM and NAPI.
     import importlib
 
-    importlib.import_module(f"alizarin_{extension}")
+    importlib.import_module(f"alizarin_{extension.replace('-', '_')}")
     with open(REGISTRATIONS) as f:
         expected = json.load(f)[extension]
     handlers = alizarin.get_registered_extension_handlers()

@@ -60,6 +60,7 @@ with the host (the same on every binding). Generated: regenerate with
 | clm | `@alizarin/clm` | `alizarin-clm` | `@alizarin/clm-napi` | datatype `reference` (a list); mutation `clm.reference_change_collection`; widgets for `reference`, `reference-list` |
 | filelist | `@alizarin/filelist` | `alizarin-filelist` | `@alizarin/filelist-napi` | datatype `file-list` (a list) |
 | geo | `@alizarin/geo` | `alizarin-geo` | `@alizarin/geo-napi` | datatype `geojson-feature-collection`; derive provider `utm` |
+| linked-text | `@alizarin/linked-text` | `alizarin-linked-text` | `@alizarin/linked-text-napi` | datatype `linked-text`; derive provider `linked-text` |
 | pg | — | `alizarin-pg` | — | nothing (no datatype) |
 
 - **pg: no WASM or NAPI package.** PostgreSQL COPY output for ETL, written through the C-ABI row sink (`batch_trees_to_row_sink`), which only Python exposes.

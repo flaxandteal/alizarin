@@ -287,6 +287,11 @@ jobs:
             pip install alizarin-filelist
             ```
 
+            **alizarin-linked-text** - Text with links to resources and embedded node values:
+            ```bash
+            pip install alizarin-linked-text
+            ```
+
             ## Installation from Release
 
             Download the appropriate wheel for your platform and Python version:

@@ -1,0 +1,18 @@
+[package]
+name = "alizarin-linked-text-wasm"
+version = "2.0.0-alpha.159"
+edition = "2021"
+description = "WASM bindings for alizarin-linked-text-core"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# No alizarin-core (see notes/extension-interface-split.md).
+alizarin-linked-text-core = { path = "../core" }
+# Its cycle-safe js_json for arguments from JavaScript.
+alizarin-extension-api = { path = "../../../crates/alizarin-extension-api", version = "=2.0.0-alpha.159", features = ["wasm"] }
+wasm-bindgen = "0.2.84"
+js-sys = "0.3"
+serde = "1.0"
+serde_json = "1.0"

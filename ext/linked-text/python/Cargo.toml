@@ -1,0 +1,21 @@
+[package]
+name = "alizarin-linked-text"
+version = "2.0.0-alpha.159"
+edition = "2021"
+description = "Linked-text extension for Alizarin"
+
+[lib]
+# Not `_rust`: every ext's library is uplifted into the shared target/ under
+# its lib name, so a shared name lets one ext's build hand maturin another's.
+# pyproject.toml's module-name installs it as alizarin_linked_text._rust.
+name = "alizarin_linked_text_rust"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["pyo3-ext"]
+pyo3-ext = ["pyo3"]
+
+[dependencies]
+pyo3 = { version = "0.29", features = ["extension-module", "abi3-py39"], optional = true }
+# Its C ABI only: no alizarin-core (see notes/extension-interface-split.md).
+alizarin-linked-text-core = { path = "../core" }

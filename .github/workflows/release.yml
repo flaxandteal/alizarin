@@ -183,16 +183,22 @@ jobs:
             npm install https://github.com/${{ github.repository }}/releases/download/${{ steps.get_version.outputs.version }}/alizarin-geo-${{ steps.get_version.outputs.version }}.tgz
             ```
 
+            **@alizarin/linked-text** - Text with links to resources and embedded node values (the linked-text datatype):
+            ```bash
+            npm install https://github.com/${{ github.repository }}/releases/download/${{ steps.get_version.outputs.version }}/alizarin-linked-text-${{ steps.get_version.outputs.version }}.tgz
+            ```
+
             Then import to register:
             ```typescript
             import '@alizarin/clm';
             import '@alizarin/filelist';
             import '@alizarin/geo';
+            import '@alizarin/linked-text';
             ```
 
             Native (NAPI) backends for these extensions ship from the companion
-            `release-napi` workflow as `@alizarin/clm-napi`, `@alizarin/filelist-napi`
-            and `@alizarin/geo-napi`.
+            `release-napi` workflow as `@alizarin/clm-napi`, `@alizarin/filelist-napi`,
+            `@alizarin/geo-napi` and `@alizarin/linked-text-napi`.
 
             ## What's Included
 

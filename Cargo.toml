@@ -23,6 +23,10 @@ exclude = [
     "ext/clm/napi",
     "ext/clm/wasm",
     "ext/filelist/napi",
+    "ext/linked-text/core",
+    "ext/linked-text/napi",
+    "ext/linked-text/python",
+    "ext/linked-text/wasm",
 ]
 resolver = "2"
 
