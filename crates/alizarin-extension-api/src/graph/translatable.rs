@@ -109,11 +109,18 @@ impl<'de> Deserialize<'de> for StaticTranslatableString {
                     .filter_map(|(k, v)| v.as_str().map(|s| (k, s.to_string())))
                     .collect();
 
-                let lang = translations
-                    .keys()
-                    .next()
-                    .cloned()
-                    .unwrap_or_else(|| "en".to_string());
+                // "en" if it has it, else its lowest language, as `get`
+                // falls back: never the map's (random) first key, which
+                // gave a process its own default.
+                let lang = if translations.contains_key("en") {
+                    "en".to_string()
+                } else {
+                    translations
+                        .keys()
+                        .min()
+                        .cloned()
+                        .unwrap_or_else(|| "en".to_string())
+                };
 
                 Ok(StaticTranslatableString { translations, lang })
             }

@@ -5,6 +5,14 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Fixed
+- A translatable string read from a JSON object took its default language
+  from the map's first key, which varies from one process to the next. It is
+  now "en" if the string has it, else its lowest language code. Graph names
+  without "en" were the ones affected.
+
 ## 2.0.0-alpha.159
 
 ### Changed
