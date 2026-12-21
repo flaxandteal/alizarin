@@ -1,6 +1,6 @@
 ---
 title: Extension ABI
-description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v7)
+description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v11)
 ---
 
 Out-of-tree datatype extensions plug into alizarin through a small C ABI. An
@@ -28,7 +28,7 @@ extension's core crate may keep an in-process `ExtensionTypeHandler` behind a
 it with `default-features = false`, and `scripts/guards/no_second_core.py`
 checks in CI that no binding links core.
 
-This document is the committed contract for 2.0. `ABI_VERSION` is **7**.
+This document is the committed contract for 2.0. `ABI_VERSION` is **11**.
 
 > **How each binding registers the same `TypeHandlerInfo`:**
 > - **Python** — wraps the pointer in a `PyCapsule`; `import alizarin_clm` calls
@@ -39,9 +39,11 @@ This document is the committed contract for 2.0. `ABI_VERSION` is **7**.
 > - **WASM** — a *different*, JS-callback mechanism (portable code can't pass raw
 >   pointers): `registerExtensionHandler(datatype, { coerce, renderDisplay,
 >   resolveMarkers, validate, nodeConfig, displayAsList, foldIdentity, fold,
->   foldMerge, foldRemove, foldMayMatch })`, each optional (at least one of
->   `coerce`, `renderDisplay`, `resolveMarkers`, `validate`, `nodeConfig` or
->   `foldIdentity` is required). "Freeze the extension ABI" means freeze this
+>   foldMerge, foldRemove, foldMayMatch, rewriteConcepts, indexSpec,
+>   cacheEntries })`, each optional (at least one of `coerce`, `renderDisplay`,
+>   `resolveMarkers`, `validate`, `nodeConfig`, `foldIdentity`, `indexSpec` or
+>   `cacheEntries` is required). A JS handler's cached entries are read back
+>   with `extensionCacheEntry(store, key)`. "Freeze the extension ABI" means freeze this
 >   C-ABI capsule/pointer contract; the JS-callback surface is versioned with the
 >   `alizarin` package.
 
@@ -65,6 +67,9 @@ which pointers are present.
 | list display | `display_as_list_fn` (no free) | raw node config **by pointer** → `bool`: does a value display as a list of labels? |
 | fold | `fold_identity_fn`, `fold_fn`, `fold_merge_fn`, `fold_remove_fn` / `free_fold_fn` | reduce many values into a summary (for [aggregate functions](/docs/functions#aggregate-functions)). A summary from `fold_identity_fn` opts in, and then `fold_fn` and `fold_merge_fn` are required; `fold_remove_fn` is optional (`null` ⇒ host re-folds). Values pass **by pointer**, a batch as an array of pointers |
 | fold match | `fold_may_match_fn` (no free) | summary + predicate **by pointer** → `bool`; conservative, `false` only when nothing folded can match |
+| concept rewrite | `rewrite_concepts_fn` / `free_rewrite_concepts_fn` | value + config + `{replace, concepts}` **by pointer** → the value with the concepts a realignment changed rewritten (`null` if dropped) |
+| cache entries | `cache_entries_fn` / `free_cache_entries_fn` | value + config **by pointer**, and `HostCacheLookups` (related resources' entries, concepts) → what a reader needs kept in the resource's value cache (`__cache`) to render it without fetching, as `{store: {key: entry}}`, the key being what the value holds, so each is kept once; `null` ⇒ `index_spec`'s `Link` keys are cached as related resources and its concept keys as concepts |
+| host services | `set_host_fn` (no free) | called once at registration with the host's `HostServices` (`extension_cache_entry(store, key)`: an entry as loaded caches hold it). Set it to `alizarin_set_host` and read through `alizarin_extension_api::host` |
 
 Everything but coerce and display render passes values **by pointer** (`*const
 serde_json::Value`) — no per-value serialization on the hot path. The small
@@ -91,7 +96,7 @@ structural knowledge into the handler.
 
 ```rust
 AbiFingerprint {
-    version: ABI_VERSION,                          // 7
+    version: ABI_VERSION,                          // 11
     value_size: size_of::<serde_json::Value>(),
     handler_info_size: size_of::<TypeHandlerInfo>(),
     derive_info_size: size_of::<DeriveProviderInfo>(),
@@ -152,6 +157,11 @@ and cut a coordinated release.
   node's config (it passed the language in the config slot, so an extension
   couldn't see the node's collection) and, from the lookup callbacks, each
   concept; it returns a `Box<Value>` or *unchanged*. No JSON either way.
+- **10** — added `rewrite_concepts` (an extension field's concepts rewritten
+  by a realignment).
+- **11** — added `cache_entries` (extensions' value cache entries, by store
+  and key), and `set_host_fn` with `HostServices`, so an extension can read
+  loaded cache entries outside a callback.
 
 ## Derive providers
 
