@@ -225,12 +225,16 @@ jobs:
         working-directory: crates/alizarin-napi
         run: |
           VERSION="${{ steps.get_version.outputs.version }}"
+          if echo "$VERSION" | grep -qE '(alpha|beta)'; then TAG="--tag alpha"; else TAG=""; fi
           # --ignore-scripts: skip the napi `prepublishOnly` (split-platform
-          # publish); we ship the monolithic tarball staged above.
-          if echo "$VERSION" | grep -qE '(alpha|beta)'; then
-            npm publish --provenance --access public --ignore-scripts --tag alpha
+          # publish); we ship the monolithic tarball staged above. A version
+          # already on npm (a rerun) is tolerated, as in release.yml.
+          if out=$(npm publish --provenance --access public --ignore-scripts $TAG 2>&1); then
+            echo "$out"; echo "  ✓ published @alizarin/napi"
+          elif echo "$out" | grep -qiE 'cannot publish over|previously published|already published'; then
+            echo "$out"; echo "  = @alizarin/napi already published, tolerating"
           else
-            npm publish --provenance --access public --ignore-scripts
+            echo "$out"; echo "::error::failed to publish @alizarin/napi"; exit 1
           fi
 
       # Publish each extension NAPI package (already staged & packed above).
@@ -250,5 +254,11 @@ jobs:
             # (`napi prepublish -t npm`, the split-platform flow) that is wrong for
             # our monolithic tarball and needs the napi CLI on PATH. We publish the
             # already-staged binaries directly, so skip lifecycle scripts entirely.
-            ( cd "$napi_dir" && npm publish --provenance --access public --ignore-scripts $TAG )
+            if out=$(cd "$napi_dir" && npm publish --provenance --access public --ignore-scripts $TAG 2>&1); then
+              echo "$out"; echo "  ✓ published $pkg"
+            elif echo "$out" | grep -qiE 'cannot publish over|previously published|already published'; then
+              echo "$out"; echo "  = $pkg already published, tolerating"
+            else
+              echo "$out"; echo "::error::failed to publish $pkg"; exit 1
+            fi
           done
