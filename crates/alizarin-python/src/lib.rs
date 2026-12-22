@@ -8,6 +8,7 @@
 /// - Extension type handler registration
 /// - Node configuration management for type coercion
 use pyo3::prelude::*;
+use pyo3_stub_gen::derive::*;
 
 mod graph_mutator_py;
 mod instance_wrapper_py;
@@ -45,6 +46,7 @@ fn build_extension_registry() -> ExtensionTypeRegistry {
 }
 
 /// Get the list of registered extension handler datatypes.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn get_registered_extension_handlers() -> Vec<String> {
     alizarin_core::registered_handler_types()
@@ -54,8 +56,14 @@ fn get_registered_extension_handlers() -> Vec<String> {
 ///
 /// Delegates to core's shared C-ABI registration (ABI handshake, store, and
 /// global-registry install). Called once at import time by an extension.
+#[gen_stub_pyfunction]
 #[pyfunction]
-fn register_extension_handler(capsule: &Bound<'_, PyCapsule>) -> PyResult<()> {
+fn register_extension_handler(
+    #[gen_stub(override_type(type_repr = "typing.Any", imports = ("typing")))] capsule: &Bound<
+        '_,
+        PyCapsule,
+    >,
+) -> PyResult<()> {
     let ptr = capsule_pointer(capsule)? as *const TypeHandlerInfo;
     // SAFETY: ptr comes from the capsule, set by the extension when it
     // created the capsule; the TypeHandlerInfo and its buffers/fn-pointers are
@@ -71,8 +79,14 @@ fn register_extension_handler(capsule: &Bound<'_, PyCapsule>) -> PyResult<()> {
 /// `*const DeriveProviderInfo`, under the provider id it carries, which is
 /// returned. As NAPI's `registerDeriveProvider` (a pointer) and WASM's (JS
 /// callbacks).
+#[gen_stub_pyfunction]
 #[pyfunction]
-fn register_derive_provider(capsule: &Bound<'_, PyCapsule>) -> PyResult<String> {
+fn register_derive_provider(
+    #[gen_stub(override_type(type_repr = "typing.Any", imports = ("typing")))] capsule: &Bound<
+        '_,
+        PyCapsule,
+    >,
+) -> PyResult<String> {
     let ptr = capsule_pointer(capsule)? as *const alizarin_extension_api::DeriveProviderInfo;
     // SAFETY: ptr comes from the capsule, set by the extension when
     // it created the capsule over its static DeriveProviderInfo; core checks
@@ -83,6 +97,7 @@ fn register_derive_provider(capsule: &Bound<'_, PyCapsule>) -> PyResult<String> 
 
 /// Whether a derive provider is registered under `provider_id`. As on NAPI
 /// and WASM.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn has_derive_provider(provider_id: &str) -> bool {
     alizarin_core::get_global_functions_registry()
@@ -91,6 +106,7 @@ fn has_derive_provider(provider_id: &str) -> bool {
 }
 
 /// Check if a type handler is registered
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn has_extension_handler(datatype: &str) -> bool {
     alizarin_core::has_registered_handler(datatype)
@@ -101,6 +117,7 @@ fn has_extension_handler(datatype: &str) -> bool {
 ///
 /// Returns {"tileData", "displayValue", "warnings"} (core's, as NAPI's
 /// extensionCoerce), or None if no handler can coerce; raises if it fails.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "extension_coerce", signature = (datatype, value, config=None))]
 fn coerce_with_extension(
@@ -132,6 +149,7 @@ fn coerce_with_extension(
 }
 
 /// Check if a type handler has display rendering support
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn has_display_renderer(datatype: &str) -> bool {
     build_extension_registry().has_display_renderer(datatype)
@@ -139,6 +157,7 @@ fn has_display_renderer(datatype: &str) -> bool {
 
 /// Unregister the extension handler for `datatype`, as on WASM and NAPI.
 /// Whether there was one to remove.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn unregister_extension_handler(datatype: &str) -> bool {
     alizarin_core::unregister_handler(datatype)
@@ -149,6 +168,7 @@ fn unregister_extension_handler(datatype: &str) -> bool {
 ///
 /// Returns the display string, or None if no handler renders it (as WASM's
 /// and NAPI's extensionRenderDisplay); raises if the handler fails.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "extension_render_display")]
 fn render_display_with_extension(
@@ -170,6 +190,7 @@ fn render_display_with_extension(
 ///
 /// Returns the tile data with its markers resolved, or unchanged if no
 /// handler resolves them (as WASM's and NAPI's extensionResolveMarkers).
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (datatype, tile_data, language, config=None))]
 fn extension_resolve_markers(
@@ -227,6 +248,7 @@ fn get_registered_graph(graph_id: &str) -> PyResult<std::sync::Arc<AlizarinCoreS
 ///
 /// Returns:
 ///     Nested dict structure representing the resource tree with resourceinstanceid and graph_id
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "tiles_to_tree", signature = (resource_json))]
 fn tiles_to_json_tree(py: Python, resource_json: String) -> PyResult<Py<PyAny>> {
@@ -254,6 +276,7 @@ fn tiles_to_json_tree(py: Python, resource_json: String) -> PyResult<Py<PyAny>> 
 ///
 /// Returns:
 ///     Nested dict structure representing the resource tree
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (tiles_json, resource_id, graph_id))]
 fn build_tree_from_tiles(
@@ -286,6 +309,7 @@ fn build_tree_from_tiles(
 ///
 /// Returns:
 ///     Card-structured dict with widgets and nested cards
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "cards_to_tree", signature = (resource_json))]
 fn cards_to_json_tree(py: Python, resource_json: String) -> PyResult<Py<PyAny>> {
@@ -333,6 +357,7 @@ fn parse_json_arg(json: Option<String>, what: &str) -> PyResult<Option<serde_jso
 ///
 /// Concept values resolve in their node's collection against the global RDM
 /// cache; an RDM cache's own `tree_to_tiles` uses that cache first.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 #[pyo3(name = "tree_to_tiles", signature = (
@@ -438,6 +463,7 @@ pub(crate) fn tree_to_tiles_against(
 ///
 /// Returns:
 ///     BusinessDataWrapper format: {business_data: {resources: [...]}, errors: [...], error_count: int}
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (
@@ -538,6 +564,7 @@ pub(crate) fn batch_trees_to_tiles_against(
 ///
 /// Returns:
 ///     {resource_count, tile_count, errors, error_count, warnings, warning_count}
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (trees_json, graph_id, sink, from_camel=false, strict=true, id_keys=None, resolve_markers=true, random_ids=false, skip_extensions=false, tile_namespace=None))]
@@ -545,7 +572,10 @@ fn batch_trees_to_row_sink(
     py: Python,
     trees_json: String,
     graph_id: String,
-    sink: &Bound<'_, PyCapsule>,
+    #[gen_stub(override_type(type_repr = "typing.Any", imports = ("typing")))] sink: &Bound<
+        '_,
+        PyCapsule,
+    >,
     from_camel: bool,
     strict: bool,
     id_keys: Option<Vec<String>>,
@@ -604,6 +634,7 @@ fn batch_trees_to_row_sink(
 ///         "cards_x_nodes_x_widgets", "functions_x_graphs", "publication",
 ///         "graph_meta", "tile", "resource", "resource_descriptors" or "graph".
 ///     value: the dict to normalise.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn canonical_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let canonical = alizarin_core::canonical_static(kind, python_json::python_to_json(py, value)?)
@@ -620,6 +651,7 @@ fn canonical_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResul
 /// Args:
 ///     kind: as for `canonical_static`.
 ///     value: the dict to build from.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn construct_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let built = alizarin_core::construct_static(kind, python_json::python_to_json(py, value)?)
@@ -631,6 +663,7 @@ fn construct_static(py: Python, kind: &str, value: &Bound<'_, PyAny>) -> PyResul
 
 /// The markdown renderers' markup for one value (`{kind, ...}`): core's
 /// `{text, clean}`, as WASM and NAPI give it.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<Py<PyAny>> {
     let fragment = alizarin_core::markdown::render_fragment_from_json(input_json)
@@ -643,6 +676,7 @@ fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<Py<PyAny>>
 /// An EDTF value's days and qualifiers: core's {lower, upper, approximate,
 /// uncertain} (days since 1970-01-01, upper inclusive, None for an open end),
 /// or None if it can't be read, as WASM and NAPI give it.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn quantize_edtf(py: Python, value: &str) -> PyResult<Py<PyAny>> {
     pythonize::pythonize(py, &alizarin_core::quantize::quantize_edtf(value))
@@ -652,6 +686,7 @@ fn quantize_edtf(py: Python, value: &str) -> PyResult<Py<PyAny>> {
 
 /// How the ORM names a field: core's `describe_field` ("<model> - <node
 /// name>", a list's in brackets), as WASM and NAPI give it.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (model_name, node_name, list=false))]
 fn describe_field(model_name: Option<&str>, node_name: &str, list: bool) -> String {
@@ -659,6 +694,7 @@ fn describe_field(model_name: Option<&str>, node_name: &str, list: bool) -> Stri
 }
 
 /// How the ORM names a field's group: core's `describe_field_group`.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (model_name, node_name, nodegroup_name=None, list=false))]
 fn describe_field_group(
@@ -672,6 +708,7 @@ fn describe_field_group(
 
 /// A number as JavaScript's `String(n)` shows it (`7`, not `7.0`; `1e+21`):
 /// core's, so number view models display alike on every backend.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn number_display(n: f64) -> String {
     alizarin_core::string_utils::number_display(n)
@@ -681,6 +718,7 @@ fn number_display(n: f64) -> String {
 /// ids: core's `compare_nodes`, as WASM's `StaticNode.compare` and NAPI's
 /// `compareNodes`. One of "same", "same_ids_partial", "nodeid_conflict",
 /// "nodegroup_id_conflict", "graph_id_conflict", "different".
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn compare_nodes(py: Python, a: &Bound<'_, PyAny>, b: &Bound<'_, PyAny>) -> PyResult<String> {
     let a = python_json::python_to_json(py, a)?;
@@ -690,6 +728,7 @@ fn compare_nodes(py: Python, a: &Bound<'_, PyAny>, b: &Bound<'_, PyAny>) -> PyRe
 
 /// The resources of a business data file (`{"business_data": {"resources":
 /// [...]}}`), each as `construct_static("resource", ...)` builds it.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn resources_from_business_data_json(py: Python, json: &str) -> PyResult<Py<PyAny>> {
     let resources = alizarin_core::resources_from_business_data_json(json)
@@ -701,6 +740,7 @@ fn resources_from_business_data_json(py: Python, json: &str) -> PyResult<Py<PyAn
 
 /// The summaries of a business data file's resources, without their tiles:
 /// core's `summaries_from_business_data_json`, as WASM's and NAPI's.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn summaries_from_business_data_json(py: Python, json: &str) -> PyResult<Py<PyAny>> {
     let summaries = alizarin_core::summaries_from_business_data_json(json)
@@ -720,6 +760,7 @@ fn summary_arg(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<CoreStaticRes
 ///
 /// Args:
 ///     summary: a summary dict, as `ResourceRegistry.get_summary` gives.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn summary_to_metadata(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     pythonize::pythonize(py, &summary_arg(py, summary)?.to_metadata())
@@ -732,6 +773,7 @@ fn summary_to_metadata(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<Py<Py
 ///
 /// Args:
 ///     summary: a summary dict, as `ResourceRegistry.get_summary` gives.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn static_resource_from_summary(py: Python, summary: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let resource = alizarin_core::StaticResource::from_summary(&summary_arg(py, summary)?);
@@ -756,6 +798,7 @@ fn static_resource_from_summary(py: Python, summary: &Bound<'_, PyAny>) -> PyRes
 ///
 /// Returns:
 ///     {resource: ..., warnings: [...]}
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (resources_json, base_graph_json, overlay_graphs_json, strict=false))]
 fn compose_resource_layers(
@@ -791,6 +834,7 @@ fn compose_resource_layers(
 ///
 /// Returns:
 ///     {status: "state" | "unknown" | "conflict", state_id, is_initial, conflict}
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn resource_lifecycle_state(
     py: Python,
@@ -821,6 +865,7 @@ fn resource_lifecycle_state(
 ///
 /// Returns:
 ///     {resource: <tiles-free overlay record>, event: {resourceinstanceid, from, to, ...}}
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (resource_json, lifecycle_json, target, strict=true))]
 fn transition_resource_lifecycle(
@@ -867,6 +912,7 @@ fn transition_resource_lifecycle(
 ///     registry = ResourceRegistry()
 ///     registry.merge_from_resources(resources_json)  # Load known resources
 ///     result = batch_trees_to_tiles(..., registry=registry)
+#[gen_stub_pyclass]
 #[pyclass(name = "RegistryHandle")]
 pub struct ResourceRegistry {
     inner: CoreStaticResourceRegistry,
@@ -879,6 +925,7 @@ impl ResourceRegistry {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl ResourceRegistry {
     #[new]
@@ -1159,7 +1206,7 @@ impl ResourceRegistry {
     fn load_from_business_data_bytes(
         &mut self,
         py: Python,
-        bytes: &[u8],
+        #[gen_stub(override_type(type_repr = "bytes"))] bytes: &[u8],
         store_full: bool,
         include_caches: bool,
     ) -> PyResult<Py<PyAny>> {
@@ -1387,6 +1434,7 @@ impl ResourceRegistry {
 ///         # result is {"resource": {...}, "error": None} or {"resource": None, "error": "..."}
 ///         if result["resource"]:
 ///             process(result["resource"])
+#[gen_stub_pyclass]
 #[pyclass]
 struct TreeToTilesIterator {
     trees: Vec<String>,
@@ -1401,6 +1449,7 @@ struct TreeToTilesIterator {
     ext_registry: Option<ExtensionTypeRegistry>,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl TreeToTilesIterator {
     #[new]
@@ -1539,6 +1588,7 @@ impl TreeToTilesIterator {
 ///
 /// Resources must contain graph_id in resourceinstance.graph_id or graph_id field.
 /// Graphs must be registered via register_graph first.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (resources_json, strict=alizarin_core::conversion_defaults::STRICT))]
 fn batch_tiles_to_trees(py: Python, resources_json: String, strict: bool) -> PyResult<Py<PyAny>> {
@@ -1558,11 +1608,13 @@ fn batch_tiles_to_trees(py: Python, resources_json: String, strict: bool) -> PyR
 
 /// A graph node for navigating a model's structure (`NodeViewModel`): core's
 /// `PseudoNodeCore`, as WASM's `PseudoNode` and NAPI's `NapiPseudoNode` are.
+#[gen_stub_pyclass]
 #[pyclass(name = "PseudoNode")]
 struct PyPseudoNode {
     core: alizarin_core::PseudoNodeCore,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyPseudoNode {
     fn is_iterable(&self) -> bool {
@@ -1765,6 +1817,7 @@ impl PyPseudoNode {
 ///
 /// A handle on its graph's model in core's registry, which instance wrappers
 /// share: it reads that model and changes it only through core.
+#[gen_stub_pyclass]
 #[pyclass]
 struct PyResourceModelWrapper {
     graph_id: String,
@@ -1793,6 +1846,7 @@ impl PyResourceModelWrapper {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyResourceModelWrapper {
     #[new]
@@ -2097,6 +2151,7 @@ impl PyResourceModelWrapper {
 /// Returns:
 ///     {"diagnostics": [{resourceinstanceid, tileid, node, value, message}],
 ///      "unchecked_collections": [ids no cache held]}
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn validate_concept_values(
     py: Python,
@@ -2121,6 +2176,7 @@ fn validate_concept_values(
 ///
 /// Returns:
 ///     The graph_id that was registered
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_json,))]
 fn register_graph(graph_json: String) -> PyResult<String> {
@@ -2141,6 +2197,7 @@ fn register_graph(graph_json: String) -> PyResult<String> {
 ///
 /// Returns:
 ///     The resource as JSON, with its Aggregate node values written
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn apply_aggregate_functions_from_file(
     resource_json: &str,
@@ -2171,6 +2228,7 @@ fn apply_aggregate_functions_from_file(
 ///     summary: The fold summary as JSON
 ///     predicate: The predicate as JSON
 ///     config: The node's config as JSON, if any
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (datatype, summary, predicate, config=None))]
 fn fold_may_match(
@@ -2205,6 +2263,7 @@ fn fold_may_match(
 ///     graph_id: The graph ID to update
 ///     descriptor_type: Type name (e.g. "slug", "name", "description", "map_popup")
 ///     string_template: Template string with <Node Name> placeholders
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_id, descriptor_type, string_template))]
 fn override_descriptor_template(
@@ -2227,6 +2286,7 @@ fn override_descriptor_template(
 ///
 /// Example:
 ///     alizarin.register_list_datatype("reference")  # CLM reference type
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn register_list_datatype(datatype: &str) {
     alizarin_core::register_list_datatype(datatype);
@@ -2236,12 +2296,14 @@ fn register_list_datatype(datatype: &str) {
 ///
 /// Returns True if arrays for this datatype should be treated as single values
 /// rather than iterated over during tree-to-tiles conversion.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn is_list_datatype(datatype: &str) -> bool {
     alizarin_core::is_list_datatype(datatype)
 }
 
 /// Get all registered list datatypes.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn list_datatypes() -> Vec<String> {
     alizarin_core::list_datatypes()
@@ -2261,6 +2323,7 @@ fn list_datatypes() -> Vec<String> {
 ///     # In CLM extension initialization:
 ///     alizarin.register_widget_for_datatype("reference", "reference-select-widget")
 ///     alizarin.register_widget_for_datatype("reference-list", "reference-multiselect-widget")
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn register_widget_for_datatype(datatype: &str, widget_name: &str) {
     alizarin_core::register_widget_for_datatype(datatype, widget_name);
@@ -2269,6 +2332,7 @@ fn register_widget_for_datatype(datatype: &str, widget_name: &str) {
 /// Get the registered widget name for a datatype.
 ///
 /// Returns None if no widget is registered for this datatype.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn get_widget_for_datatype(datatype: &str) -> Option<String> {
     alizarin_core::get_widget_for_datatype(datatype)
@@ -2294,6 +2358,7 @@ fn get_widget_for_datatype(datatype: &str) -> Option<String> {
 ///         "reference",
 ///         '{"placeholder": "Select a reference"}'
 ///     )
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn register_widget(widget_id: &str, widget_name: &str, datatype: &str, default_config_json: &str) {
     let widget =
@@ -2302,12 +2367,14 @@ fn register_widget(widget_id: &str, widget_name: &str, datatype: &str, default_c
 }
 
 /// Get all registered widget names.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn registered_widgets() -> Vec<String> {
     alizarin_core::registered_widgets()
 }
 
 /// Get all registered widget mappings (datatype -> widget_name).
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn widget_mappings() -> Vec<(String, String)> {
     alizarin_core::widget_mappings()
@@ -2329,6 +2396,7 @@ fn widget_mappings() -> Vec<(String, String)> {
 /// Example:
 ///     graph_json = get_graph_json("12345678-1234-1234-1234-123456789012")
 ///     data = json.loads(graph_json)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_id,))]
 fn get_graph_json(graph_id: String) -> PyResult<String> {
@@ -2353,6 +2421,7 @@ fn get_graph_json(graph_id: String) -> PyResult<String> {
 /// Example:
 ///     schema = get_graph_schema("12345678-1234-1234-1234-123456789012")
 ///     print(json.dumps(schema, indent=2))
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_id,))]
 fn get_graph_schema(py: Python, graph_id: String) -> PyResult<Py<PyAny>> {
@@ -2378,6 +2447,7 @@ fn get_graph_schema(py: Python, graph_id: String) -> PyResult<Py<PyAny>> {
 ///
 /// Returns:
 ///     Dict with 'resource' (merged StaticResource) and 'warnings' (list of duplicate warnings)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (resources_json,))]
 fn merge_resources(py: Python, resources_json: String) -> PyResult<Py<PyAny>> {
@@ -2411,6 +2481,7 @@ fn merge_resources(py: Python, resources_json: String) -> PyResult<Py<PyAny>> {
 ///
 /// Returns:
 ///     Dict with 'resources' (list of merged StaticResources) and 'warnings' (list of warnings)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (batches_json, recompute_descriptors=false, strict=true))]
 fn batch_merge_resources(
@@ -2447,6 +2518,7 @@ fn batch_merge_resources(
 /// Returns:
 ///     If output_path is None: Dict with 'resources' and 'warnings'
 ///     If output_path is set: Dict with 'warnings' and 'output_path'
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (file_paths, chunk_size=1, recompute_descriptors=true, strict=true, output_path=None))]
 fn streamed_merge_from_files(
@@ -2504,6 +2576,7 @@ fn batch_merge_result_to_py(
 
 /// The registered graphs `graph_ids` as prebuild files, `[{relativePath,
 /// content}]`, in memory: core's, as WASM's and NAPI's `exportGraphs`.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn export_graphs(py: Python, graph_ids: Vec<String>) -> PyResult<Py<PyAny>> {
     let files = alizarin_core::export_graphs(&graph_ids)
@@ -2515,6 +2588,7 @@ fn export_graphs(py: Python, graph_ids: Vec<String>) -> PyResult<Py<PyAny>> {
 
 /// Every registered graph as prebuild files, in memory: core's, as WASM's
 /// and NAPI's `exportAllGraphs`.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn export_all_graphs(py: Python) -> PyResult<Py<PyAny>> {
     let files = alizarin_core::export_all_graphs()
@@ -2528,6 +2602,7 @@ fn export_all_graphs(py: Python) -> PyResult<Py<PyAny>> {
 ///
 /// Classifies graphs as resource_models or branches based on `isresource`,
 /// writes as `{"graph": [graph_data]}` JSON files with deterministically sorted keys.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_ids, out_dir))]
 fn export_graphs_to_dir(graph_ids: Vec<String>, out_dir: String) -> PyResult<Vec<String>> {
@@ -2541,6 +2616,7 @@ fn export_graphs_to_dir(graph_ids: Vec<String>, out_dir: String) -> PyResult<Vec
 }
 
 /// Export all registered graphs to a directory.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (out_dir,))]
 fn export_all_graphs_to_dir(out_dir: String) -> PyResult<Vec<String>> {
@@ -2551,6 +2627,7 @@ fn export_all_graphs_to_dir(out_dir: String) -> PyResult<Vec<String>> {
 /// Prebuild export data, in memory (graphs only): core's
 /// `{graphFiles, referenceDataFiles, businessDataFiles}`, as WASM's and NAPI's
 /// `buildPrebuildExport`. `graph_ids` limits it (all registered without).
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (base_uri, graph_ids=None))]
 fn build_prebuild_export(
@@ -2566,6 +2643,7 @@ fn build_prebuild_export(
 }
 
 /// Export RDM collections from the global cache as SKOS XML files.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (out_dir, base_uri))]
 fn export_collections_to_dir(out_dir: String, base_uri: String) -> PyResult<Vec<String>> {
@@ -2583,6 +2661,7 @@ fn export_collections_to_dir(out_dir: String, base_uri: String) -> PyResult<Vec<
 }
 
 /// Export a complete prebuild package (graphs + collections) to a directory.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (out_dir, base_uri, graph_ids=None))]
 fn export_prebuild(
@@ -2620,6 +2699,7 @@ fn export_prebuild(
 ///         ontologyConfigs (list[dict]): the ontology configs
 ///     and, Python's alone:
 ///         ontologyValidator (OntologyValidator | None): validator if ontologies were found
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (prebuild_dir, base_uri=alizarin_core::DEFAULT_PREBUILD_BASE_URI, extra_reference_data_dirs=None, extra_ontology_dirs=None))]
 fn import_prebuild(
@@ -2660,10 +2740,14 @@ fn import_prebuild(
 }
 
 /// Get IDs of all registered graphs.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn get_registered_graph_ids() -> Vec<String> {
     alizarin_core::get_registered_graph_ids()
 }
+
+// The stub of the module's surface, written by `cargo run --bin stub_gen`.
+pyo3_stub_gen::define_stub_info_gatherer!(stub_info);
 
 /// Python module definition
 #[pymodule(gil_used = true)]

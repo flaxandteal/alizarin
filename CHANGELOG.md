@@ -5,6 +5,24 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Changed
+- **Breaking:** the Python packages (`alizarin` and every extension) need
+  Python 3.10 or later; wheels are `abi3` from 3.10. Python 3.9 has been
+  end-of-life since October 2025. Stay on 2.0.0a160 for 3.9.
+- The native module's type stub (`alizarin/alizarin.pyi`) has real types,
+  written by pyo3-stub-gen from the Rust side, where it had `Any` for every
+  parameter and return. mypy can now catch a wrong argument type across the
+  Rust boundary, not only a misspelt name.
+- The Python extensions (`alizarin_clm`, `alizarin_filelist`, `alizarin_geo`,
+  `alizarin_linked_text`, `alizarin_pg`) are marked typed (`py.typed`), with
+  a stub for each native module, so type checkers read their annotations.
+
+### Fixed
+- Python's `GraphManager.getResource` raises a clear `ValueError` for a registered
+  resource with no graph id, where it passed `None` on to `load_graph`.
+
 ## 2.0.0-alpha.160
 
 ### Added

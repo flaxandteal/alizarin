@@ -494,6 +494,8 @@ class GraphManager:
                 f"or load its business data (load_prebuild, registry.load_from_business_data_bytes)."
             )
         graph_id = self.registry.get_graph_id(resource_id)
+        if graph_id is None:
+            raise ValueError(f"Resource {resource_id} has no graph id in the registry.")
 
         # The model as load_graph gives it, so it follows the manager's default.
         # The resource stays in core: the wrapper loads it from the registry.

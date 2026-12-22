@@ -9,6 +9,7 @@ use crate::python_json::json_to_python;
 /// - Feature parity with JS/TS implementation
 /// - Performance: filtering happens in Rust
 use pyo3::prelude::*;
+use pyo3_stub_gen::derive::*;
 use std::sync::Arc;
 
 use alizarin_core::pseudo_value_core::PseudoListLike;
@@ -24,12 +25,14 @@ use alizarin_core::{
 ///
 /// Provides Rust-backed pseudo values with the same API as JS/TS.
 /// The Python pseudos.py PseudoValue class should wrap this.
+#[gen_stub_pyclass]
 #[pyclass(name = "RustPseudoValue", from_py_object)]
 #[derive(Clone)]
 pub struct PyPseudoValue {
     inner: PseudoValueCore,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyPseudoValue {
     /// Create a new PyPseudoValue from node and tile JSON
@@ -247,12 +250,14 @@ impl PyPseudoValue {
 /// Python wrapper for PseudoListCore.
 ///
 /// Provides Rust-backed pseudo list with matching_entries from Rust.
+#[gen_stub_pyclass]
 #[pyclass(name = "RustPseudoList", from_py_object)]
 #[derive(Clone)]
 pub struct PyPseudoList {
     inner: PseudoListCore,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyPseudoList {
     /// Get the node alias
@@ -367,12 +372,14 @@ impl PyPseudoList {
 // Iterator for PyPseudoList
 // =============================================================================
 
+#[gen_stub_pyclass]
 #[pyclass]
 pub struct PyPseudoListIterator {
     values: Vec<PseudoValueCore>,
     index: usize,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyPseudoListIterator {
     fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {

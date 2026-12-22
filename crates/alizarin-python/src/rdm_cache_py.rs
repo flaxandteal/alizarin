@@ -12,6 +12,7 @@
 /// - UUID generation from labels
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
+use pyo3_stub_gen::derive::*;
 use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
@@ -42,12 +43,14 @@ use alizarin_core::label_resolution::{self, find_needed_collections, ConceptLook
 /// resolve label strings to UUIDs using this cache.
 ///
 /// Note: This clones the cache, so you can continue using the original.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn set_global_rdm_cache(cache: &RdmCache) {
     alizarin_core::set_global_rdm_cache(cache.inner.clone());
 }
 
 /// Get a clone of the global RDM cache, if set.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn get_global_rdm_cache() -> Option<RdmCache> {
     alizarin_core::get_global_rdm_cache().map(|core_cache| RdmCache {
@@ -57,6 +60,7 @@ pub fn get_global_rdm_cache() -> Option<RdmCache> {
 }
 
 /// Clear the global RDM cache.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn clear_global_rdm_cache() {
     alizarin_core::clear_global_rdm_cache();
@@ -65,6 +69,7 @@ pub fn clear_global_rdm_cache() {
 /// Value `value_id` of collection `collection_id` as loaded value caches
 /// (`__cache`) hold it, `{id, value, conceptId, language}`, or None: not
 /// cached, which is not "not in the collection".
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn cached_concept_value(
     py: Python,
@@ -81,6 +86,7 @@ pub fn cached_concept_value(
 
 /// Entry `key` of extension store `store` as loaded value caches hold it
 /// (what a handler's `cache_entries` gave for that key), or None.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn extension_cache_entry(py: Python, store: &str, key: &str) -> PyResult<Py<PyAny>> {
     pythonize::pythonize(
@@ -92,12 +98,14 @@ pub fn extension_cache_entry(py: Python, store: &str, key: &str) -> PyResult<Py<
 }
 
 /// Forget the concepts and extension entries value caches loaded.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn clear_loaded_value_caches() {
     alizarin_core::value_cache::clear_loaded_value_caches();
 }
 
 /// Check if a global RDM cache is set.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn has_global_rdm_cache() -> bool {
     alizarin_core::has_global_rdm_cache()
@@ -120,6 +128,7 @@ fn to_py<T: serde::Serialize + ?Sized>(py: Python, value: &T) -> PyResult<Py<PyA
 }
 
 /// Whether the global RDM cache holds collection `collection_id`.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn global_rdm_has_collection(collection_id: &str) -> bool {
     alizarin_core::global_rdm_has_collection(collection_id)
@@ -127,6 +136,7 @@ pub fn global_rdm_has_collection(collection_id: &str) -> bool {
 
 /// A concept's label in the global RDM cache, if any (WASM's and NAPI's
 /// globalRdmLookupLabel).
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn global_rdm_lookup_label(
     collection_id: &str,
@@ -137,12 +147,14 @@ pub fn global_rdm_lookup_label(
 }
 
 /// The global RDM cache's collection ids (none without a cache).
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn global_rdm_get_collection_ids() -> Vec<String> {
     alizarin_core::global_rdm_get_collection_ids()
 }
 
 /// Remove a collection from the global RDM cache: whether it was there.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn remove_from_global_rdm_cache(collection_id: &str) -> bool {
     alizarin_core::remove_from_global_rdm_cache(collection_id)
@@ -150,6 +162,7 @@ pub fn remove_from_global_rdm_cache(collection_id: &str) -> bool {
 
 /// Value `value_id` of collection `collection_id` in the global RDM cache, as
 /// `{id, value, conceptId, language}`, or None.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn global_rdm_lookup_value(
     py: Python,
@@ -163,6 +176,7 @@ pub fn global_rdm_lookup_value(
 
 /// The parent of concept `concept_id` in collection `collection_id` in the
 /// global RDM cache, or None at the top.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn global_rdm_get_parent_id(collection_id: &str, concept_id: &str) -> Option<String> {
     alizarin_core::get_global_rdm_cache_arc()?.get_parent_id(collection_id, concept_id)
@@ -170,6 +184,7 @@ pub fn global_rdm_get_parent_id(collection_id: &str, concept_id: &str) -> Option
 
 /// Concept `concept_id`'s preferred label in `language` (else its first) in
 /// the global RDM cache, as `{id, value, conceptId, language}`, or None.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn global_rdm_concept_pref_label(
     py: Python,
@@ -200,6 +215,7 @@ fn collection_arg(py: Python, collection: Py<PyAny>) -> PyResult<CoreRdmCollecti
 ///
 /// This modifies the global cache in-place. If no global cache exists,
 /// creates one first.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "add_collection_to_global_rdm_cache")]
 pub fn add_collection_to_global_cache(py: Python, collection: Py<PyAny>) -> PyResult<()> {
@@ -226,6 +242,7 @@ pub fn add_collection_to_global_cache(py: Python, collection: Py<PyAny>) -> PyRe
 ///
 /// Returns:
 ///     Number of antecedent source lists removed.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(
     name = "compose_collections_in_global_rdm_cache",
@@ -252,6 +269,7 @@ pub fn compose_collections_in_global_cache(
 /// auto-derived if blank).
 ///
 /// Returns the composed target id of each processed row.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "compose_collections_from_csv_in_global_rdm_cache")]
 pub fn compose_collections_from_csv_in_global_cache(csv_text: &str) -> PyResult<Vec<String>> {
@@ -269,6 +287,7 @@ pub fn compose_collections_from_csv_in_global_cache(csv_text: &str) -> PyResult<
 ///
 /// Returns:
 ///     List of collection IDs that were added
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "add_to_global_rdm_cache_from_skos_xml")]
 pub fn add_from_skos_xml_to_global_cache(
@@ -291,6 +310,7 @@ pub fn add_from_skos_xml_to_global_cache(
 ///
 /// Returns:
 ///     List of collection IDs that were added
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "add_to_global_rdm_cache_from_skos_json")]
 pub fn add_from_skos_json_to_global_cache(json_content: &str) -> PyResult<Vec<String>> {
@@ -311,6 +331,7 @@ pub fn add_from_skos_json_to_global_cache(json_content: &str) -> PyResult<Vec<St
 ///
 /// Raises:
 ///     ValueError: If collection_id is not in the global cache
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "update_collection_in_global_rdm_cache")]
 pub fn update_collection_in_global_cache(
@@ -336,6 +357,7 @@ pub fn update_collection_in_global_cache(
 ///
 /// Raises:
 ///     ValueError: If collection_id is not in the global cache
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "update_collection_nested_in_global_rdm_cache")]
 pub fn update_collection_nested_in_global_cache(
@@ -373,6 +395,7 @@ pub fn update_collection_nested_in_global_cache(
 ///     # Using a URL (same URL can be used as RDF namespace)
 ///     set_rdm_namespace("http://example.org/rdm/")
 ///     collection = RustRdmCollection.from_labels("MyCollection", ["A", "B"])
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn set_rdm_namespace(namespace: &str) -> PyResult<()> {
     alizarin_core::set_rdm_namespace(namespace)
@@ -383,6 +406,7 @@ pub fn set_rdm_namespace(namespace: &str) -> PyResult<()> {
 ///
 /// Returns:
 ///     The namespace UUID as a string, or None if not set
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn get_rdm_namespace() -> Option<String> {
     alizarin_core::get_rdm_namespace().map(|u| u.to_string())
@@ -393,12 +417,14 @@ pub fn get_rdm_namespace() -> Option<String> {
 ///
 /// Returns:
 ///     The original namespace string, or None if not set
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn get_rdm_namespace_raw() -> Option<String> {
     alizarin_core::get_rdm_namespace_raw()
 }
 
 /// The namespace UUID a namespace string (UUID or URL) stands for: core's.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn parse_rdm_namespace(namespace: &str) -> PyResult<String> {
     alizarin_core::rdm_namespace::parse_rdm_namespace(namespace)
@@ -408,6 +434,7 @@ pub fn parse_rdm_namespace(namespace: &str) -> PyResult<String> {
 
 /// A collection's deterministic id in the global RDM namespace: core's, as
 /// WASM's and NAPI's. Raises if no namespace is set.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn generate_collection_uuid(name: &str) -> PyResult<String> {
     alizarin_core::rdm_namespace::generate_collection_uuid_in_namespace(name)
@@ -416,6 +443,7 @@ pub fn generate_collection_uuid(name: &str) -> PyResult<String> {
 }
 
 /// A concept's deterministic id within its collection: core's.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn generate_concept_uuid(collection_id: &str, label: &str) -> PyResult<String> {
     alizarin_core::rdm_namespace::generate_concept_uuid_from_str(collection_id, label)
@@ -424,24 +452,28 @@ pub fn generate_concept_uuid(collection_id: &str, label: &str) -> PyResult<Strin
 }
 
 /// A label value's deterministic id: core's.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn generate_value_uuid(concept_id: &str, value: &str, language: &str) -> String {
     alizarin_core::rdm_namespace::generate_value_uuid(concept_id, value, language).to_string()
 }
 
 /// Labels (language to text) as the deterministic string ids are made from: core's.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn labels_to_deterministic_string(labels: std::collections::HashMap<String, String>) -> String {
     alizarin_core::rdm_namespace::labels_to_deterministic_string(&labels)
 }
 
 /// Check if a global RDM namespace is set.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn has_rdm_namespace() -> bool {
     alizarin_core::has_rdm_namespace()
 }
 
 /// Clear the global RDM namespace.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn clear_rdm_namespace() {
     alizarin_core::clear_rdm_namespace();
@@ -497,6 +529,7 @@ fn generate_collection_id(name: &str) -> PyResult<String> {
 ///
 /// Wraps core::RdmConcept with Python bindings.
 #[derive(Clone, Debug)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustRdmConcept", from_py_object)]
 pub struct RdmConcept {
     inner: CoreRdmConcept,
@@ -519,6 +552,7 @@ impl RdmConcept {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl RdmConcept {
     #[new]
@@ -671,6 +705,7 @@ impl RdmConcept {
 /// - "ConceptScheme" (default): Uses skos:inScheme for membership
 /// - "Collection": Uses skos:member for membership (Arches-compatible), lists all concepts including children
 #[derive(Clone, Debug, Default)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustRdmCollection", from_py_object)]
 pub struct RdmCollection {
     inner: CoreRdmCollection,
@@ -716,6 +751,7 @@ impl RdmCollection {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl RdmCollection {
     #[new]
@@ -1198,6 +1234,7 @@ use alizarin_core::rdm_to_skos_collection;
 ///     cache = RustRdmCache(loader=my_loader)
 ///     await cache.ensure_collection("collection-id")  # Loads if not cached
 #[derive(Default)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustRdmCache")]
 pub struct RdmCache {
     inner: CoreRdmCache,
@@ -1218,6 +1255,7 @@ impl RdmCache {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl RdmCache {
     #[new]
@@ -1637,6 +1675,7 @@ impl ConceptLookup for RdmCache {
 ///
 /// Returns:
 ///     Dict of alias -> collection id
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_json, resolvable_datatypes=None, config_keys=None))]
 pub fn build_alias_to_collection_map(
@@ -1654,12 +1693,14 @@ pub fn build_alias_to_collection_map(
 }
 
 /// The datatypes label resolution resolves by default: concept, concept-list.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn get_default_resolvable_datatypes() -> Vec<String> {
     label_resolution::LabelResolutionConfig::default().resolvable_datatypes
 }
 
 /// The config keys that name a node's collection by default: rdmCollection.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn get_default_config_keys() -> Vec<String> {
     label_resolution::LabelResolutionConfig::default().config_keys
@@ -1676,6 +1717,7 @@ pub fn get_default_config_keys() -> Vec<String> {
 ///
 /// Returns:
 ///     List of collection IDs that need to be loaded
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "find_needed_collections")]
 pub fn get_needed_collections(
@@ -1694,6 +1736,7 @@ pub fn get_needed_collections(
 /// graph `graph_id` (extension datatypes included), sorted: core's
 /// `collections_for_tree_json`, as WASM's and NAPI's `collectionsForTree`.
 /// `RDM.load_collections_for_tree` uses it.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn collections_for_tree(tree_json: &str, graph_id: &str) -> PyResult<Vec<String>> {
     alizarin_core::collections_for_tree_json(tree_json, graph_id)
@@ -1701,6 +1744,7 @@ pub fn collections_for_tree(tree_json: &str, graph_id: &str) -> PyResult<Vec<Str
 }
 
 /// Check if a string is a valid UUID.
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn is_valid_uuid(s: &str) -> bool {
     label_resolution::is_valid_uuid(s)

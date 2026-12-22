@@ -22,17 +22,16 @@ env:
   PYO3_USE_ABI3_FORWARD_COMPATIBILITY: "1"
 
 jobs:
-  # Build wheels for multiple platforms (ABI3 means one wheel works for Python 3.9+)
+  # Build wheels for multiple platforms (ABI3 means one wheel works for Python 3.10+)
   build-wheels:
     name: Build wheels (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # 24.04, not ubuntu-latest (26.04): setup-python has no 3.9 for 26.04.
         os: [ubuntu-24.04, macos-15-intel, macos-latest, windows-latest]
-        # Only need Python 3.9 since we use abi3-py39 (compatible with 3.9+)
-        python-version: ['3.9']
+        # Only need Python 3.10 since we use abi3-py310 (compatible with 3.10+)
+        python-version: ['3.10']
 
     steps:
       - uses: actions/checkout@v4
@@ -132,7 +131,7 @@ jobs:
           name: sdist-extensions
           path: ext/*/python/dist/*.tar.gz
 
-  # Build extension wheels for all platforms (ABI3 means one wheel works for Python 3.9+)
+  # Build extension wheels for all platforms (ABI3 means one wheel works for Python 3.10+)
   build-extensions:
     name: Build extensions (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -140,10 +139,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 24.04, not ubuntu-latest (26.04): setup-python has no 3.9 for 26.04.
         os: [ubuntu-24.04, macos-15-intel, macos-latest, windows-latest]
-        # Only need Python 3.9 since we use abi3-py39 (compatible with 3.9+)
-        python-version: ['3.9']
+        # Only need Python 3.10 since we use abi3-py310 (compatible with 3.10+)
+        python-version: ['3.10']
 
     steps:
       - uses: actions/checkout@v4

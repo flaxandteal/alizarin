@@ -6,6 +6,7 @@
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use pyo3::IntoPyObjectExt;
+use pyo3_stub_gen::derive::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -98,6 +99,7 @@ fn sc_err(e: SemanticChildError) -> PyErr {
 ///
 /// Provides Rust-backed instance wrapper with the same capabilities as WASM,
 /// enabling cross-model traversal and proper tile processing in Python.
+#[gen_stub_pyclass]
 #[pyclass(name = "RustResourceInstanceWrapperCore")]
 pub struct PyResourceInstanceWrapperCore {
     inner: ResourceInstanceWrapperCore,
@@ -266,6 +268,7 @@ impl PyResourceInstanceWrapperCore {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyResourceInstanceWrapperCore {
     /// Create a new PyResourceInstanceWrapperCore
@@ -938,6 +941,7 @@ impl PyResourceInstanceWrapperCore {
 // =============================================================================
 
 /// Python wrapper for PopulateResult
+#[gen_stub_pyclass]
 #[pyclass(name = "RustPopulateResult")]
 pub struct PyPopulateResult {
     values: HashMap<String, PseudoListCore>,
@@ -945,6 +949,7 @@ pub struct PyPopulateResult {
     all_nodegroups_map: HashMap<String, bool>,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyPopulateResult {
     /// Get the values dict (alias -> RustPseudoList)

@@ -3,6 +3,7 @@
 /// This module wraps the platform-agnostic types from alizarin-core
 /// with PyO3 bindings for Python access.
 use pyo3::prelude::*;
+use pyo3_stub_gen::derive::*;
 use std::collections::{BTreeMap, HashMap};
 
 /// A label map in key order, so dicts match the WASM and NAPI objects.
@@ -23,6 +24,7 @@ use alizarin_core::node_config::{
 
 /// Python wrapper for StaticDomainValue
 #[derive(Clone)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustStaticDomainValue", from_py_object)]
 pub struct PyStaticDomainValue {
     inner: CoreStaticDomainValue,
@@ -42,6 +44,7 @@ impl From<&CoreStaticDomainValue> for PyStaticDomainValue {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyStaticDomainValue {
     #[new]
@@ -97,6 +100,7 @@ impl PyStaticDomainValue {
 // =============================================================================
 
 #[derive(Clone)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustNodeConfigBoolean", from_py_object)]
 pub struct PyNodeConfigBoolean {
     inner: CoreNodeConfigBoolean,
@@ -116,6 +120,7 @@ impl From<&CoreNodeConfigBoolean> for PyNodeConfigBoolean {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyNodeConfigBoolean {
     #[new]
@@ -146,6 +151,7 @@ impl PyNodeConfigBoolean {
 // =============================================================================
 
 #[derive(Clone)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustNodeConfigConcept", from_py_object)]
 pub struct PyNodeConfigConcept {
     inner: CoreNodeConfigConcept,
@@ -165,6 +171,7 @@ impl From<&CoreNodeConfigConcept> for PyNodeConfigConcept {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyNodeConfigConcept {
     #[new]
@@ -185,6 +192,7 @@ impl PyNodeConfigConcept {
 // =============================================================================
 
 #[derive(Clone)]
+#[gen_stub_pyclass]
 #[pyclass(name = "RustNodeConfigDomain", from_py_object)]
 pub struct PyNodeConfigDomain {
     inner: CoreNodeConfigDomain,
@@ -204,6 +212,7 @@ impl From<&CoreNodeConfigDomain> for PyNodeConfigDomain {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyNodeConfigDomain {
     #[new]
@@ -248,11 +257,13 @@ impl PyNodeConfigDomain {
 // NodeConfigManager Wrapper
 // =============================================================================
 
+#[gen_stub_pyclass]
 #[pyclass(name = "RustNodeConfigManager")]
 pub struct PyNodeConfigManager {
     inner: CoreNodeConfigManager,
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyNodeConfigManager {
     #[new]

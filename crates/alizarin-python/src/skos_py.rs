@@ -4,6 +4,7 @@
 //! matching the WASM API for cross-platform consistency.
 
 use pyo3::prelude::*;
+use pyo3_stub_gen::derive::*;
 
 use alizarin_core::skos::{
     collection_to_skos_xml, collections_to_skos_xml, parse_skos_to_collections, SkosCollection,
@@ -20,6 +21,7 @@ use alizarin_core::skos::{
 ///
 /// Raises:
 ///     ValueError: If XML parsing fails
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn parse_skos_xml(xml_content: &str, base_uri: &str) -> PyResult<String> {
     let collections = parse_skos_to_collections(xml_content, base_uri)
@@ -41,6 +43,7 @@ pub fn parse_skos_xml(xml_content: &str, base_uri: &str) -> PyResult<String> {
 ///
 /// Raises:
 ///     ValueError: If XML parsing fails or no ConceptScheme found
+#[gen_stub_pyfunction]
 #[pyfunction]
 pub fn parse_skos_xml_to_collection(xml_content: &str, base_uri: &str) -> PyResult<String> {
     let mut collections = parse_skos_to_collections(xml_content, base_uri)
@@ -69,6 +72,7 @@ pub fn parse_skos_xml_to_collection(xml_content: &str, base_uri: &str) -> PyResu
 ///
 /// Raises:
 ///     ValueError: If JSON parsing fails
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "collection_to_skos_xml")]
 pub fn skos_collection_to_xml(collection_json: &str, base_uri: &str) -> PyResult<String> {
@@ -93,6 +97,7 @@ pub fn skos_collection_to_xml(collection_json: &str, base_uri: &str) -> PyResult
 ///
 /// Raises:
 ///     ValueError: If JSON parsing fails
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "collections_to_skos_xml")]
 pub fn skos_collections_to_xml(collections_json: &str, base_uri: &str) -> PyResult<String> {

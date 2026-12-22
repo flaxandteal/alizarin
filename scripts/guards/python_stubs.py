@@ -1,163 +1,104 @@
 """
-Generate the type stub of alizarin's native module (PARITY-RESEARCH.md, C-2).
+The type stub of alizarin's native module (PARITY-RESEARCH.md, C-2).
 
-The stub lists what the built module exports: its classes with their methods,
-static methods and properties, and its free functions, each with the
-parameters pyo3 records (`__text_signature__`). pyo3 0.21 records no types,
-so every parameter and return is `Any`: the stub tells mypy which names exist
-across the Rust boundary, which is what catches a misspelt or missing call.
-
-Needs the module built into the interpreter running this
-(`maturin develop --release` in crates/alizarin-python).
+pyo3-stub-gen writes the stub from the `gen_stub_*` attributes on the Rust
+side, with the real Python types of every parameter and return
+(crates/alizarin-python/src/bin/stub_gen.rs). This runs that binary against
+the interpreter running this script, and checks the committed stub names
+exactly what the built module exports.
 
 Usage: python3 scripts/guards/python_stubs.py [--check]
-  prints the stub of crates/alizarin-python/python/alizarin/alizarin.pyi;
-  review its diff against the committed one
-  --check  exit 1 if the committed stub differs from the build
-  (crates/alizarin-python/tests/test_native_stub.py runs the same check)
+  regenerates crates/alizarin-python/python/alizarin/alizarin.pyi in place
+  (cargo run --bin stub_gen); review its diff
+  --check  exit 1 if the committed stub's classes, methods and functions
+           differ from the built module's (needs `maturin develop`; no cargo).
+           crates/alizarin-python/tests/test_native_stub.py runs the same check
 """
 
-import ctypes
+import ast
 import inspect
+import os
 import pathlib
+import subprocess
 import sys
+import sysconfig
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-STUB = ROOT / "crates/alizarin-python/python/alizarin/alizarin.pyi"
-
-HEADER = '''"""Type stub of alizarin's native module, generated from the build by
-scripts/guards/python_stubs.py: regenerate it, don't edit it."""
-
-from typing import Any
-
-'''
-
-# Dunders a class's stub keeps: the ones the ORM relies on.
-KEPT_DUNDERS = {"__call__", "__contains__", "__getitem__", "__iter__", "__len__", "__next__",
-                "__aiter__", "__anext__"}
+CRATE = ROOT / "crates/alizarin-python"
+STUB = CRATE / "python/alizarin/alizarin.pyi"
 
 
-def _params(obj, drop_first: bool) -> str:
-    """The parameters as pyo3 records them, defaults as `...`."""
-    try:
-        sig = inspect.signature(obj)
-    except (TypeError, ValueError):
-        return "*args: Any, **kwargs: Any"
-    out = []
-    seen_kw_only = False
-    params = list(sig.parameters.values())
-    if drop_first and params and params[0].kind in (params[0].POSITIONAL_ONLY, params[0].POSITIONAL_OR_KEYWORD):
-        params = params[1:]
-    for i, p in enumerate(params):
-        if p.kind is p.VAR_POSITIONAL:
-            out.append(f"*{p.name}: Any")
-            seen_kw_only = True
-            continue
-        if p.kind is p.VAR_KEYWORD:
-            out.append(f"**{p.name}: Any")
-            continue
-        if p.kind is p.KEYWORD_ONLY and not seen_kw_only:
-            out.append("*")
-            seen_kw_only = True
-        text = f"{p.name}: Any"
-        if p.default is not p.empty:
-            text += " = ..."
-        out.append(text)
-        is_last_positional_only = p.kind is p.POSITIONAL_ONLY and (
-            i + 1 == len(params) or params[i + 1].kind is not p.POSITIONAL_ONLY
-        )
-        if is_last_positional_only:
-            out.append("/")
-    return ", ".join(out)
+def generate() -> None:
+    """Run stub_gen against this interpreter. The binary links libpython, so
+    the interpreter's library directory goes on the loader's path."""
+    env = dict(os.environ, PYO3_PYTHON=sys.executable)
+    libdir = sysconfig.get_config_var("LIBDIR")
+    if libdir:
+        var = "DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"
+        env[var] = os.pathsep.join(p for p in (libdir, env.get(var)) if p)
+    subprocess.run(["cargo", "run", "-q", "--bin", "stub_gen"], cwd=CRATE, env=env, check=True)
 
 
-def _method(name: str, obj, kind: str) -> list:
-    if kind == "staticmethod":
-        return ["    @staticmethod", f"    def {name}({_params(obj, False)}) -> Any: ..."]
-    if kind == "classmethod":
-        params = _params(obj, False)
-        return ["    @classmethod", f"    def {name}(cls{', ' + params if params else ''}) -> Any: ..."]
-    params = _params(obj, True)
-    return [f"    def {name}(self{', ' + params if params else ''}) -> Any: ..."]
+def _public(names) -> set:
+    return {n for n in names if not n.startswith("_")}
 
 
-def _class(name: str, cls) -> list:
-    lines = [f"class {name}:"]
-    if cls.__text_signature__ is not None:
-        params = _params(cls, False)
-        lines.append(f"    def __init__(self{', ' + params if params else ''}) -> None: ...")
-    for member in sorted(dir(cls)):
-        if member.startswith("__") and member not in KEPT_DUNDERS:
-            continue
-        raw = inspect.getattr_static(cls, member)
-        if isinstance(raw, staticmethod):
-            lines += _method(member, raw.__func__, "staticmethod")
-        elif isinstance(raw, classmethod) or type(raw).__name__ == "classmethod_descriptor":
-            lines += _method(member, getattr(cls, member), "classmethod")
-        elif inspect.isdatadescriptor(raw):
-            writable = type(raw).__name__ == "getset_descriptor" and _has_setter(cls, member)
-            lines += ["    @property", f"    def {member}(self) -> Any: ..."]
-            if writable:
-                lines += [f"    @{member}.setter", f"    def {member}(self, value: Any) -> None: ..."]
-        elif callable(raw):
-            lines += _method(member, raw, "method")
-        else:
-            lines.append(f"    {member}: Any")
-    if len(lines) == 1:
-        lines.append("    ...")
-    return lines
-
-
-def _has_setter(cls, member: str) -> bool:
-    """Whether a pyo3 property has a setter. Python can't tell without an
-    instance (most native classes can't be made bare), so read the descriptor's
-    `PyGetSetDef.set` slot: CPython's layout, stable since 3.9."""
-    raw = inspect.getattr_static(cls, member)
-    word = ctypes.sizeof(ctypes.c_void_p)
-    # PyGetSetDescrObject: PyObject_HEAD (2 words), d_type, d_name, d_qualname, d_getset.
-    getset = ctypes.c_void_p.from_address(id(raw) + 5 * word).value
-    # PyGetSetDef: name, get, set, doc, closure.
-    return getset is not None and ctypes.c_void_p.from_address(getset + 2 * word).value is not None
-
-
-def render() -> str:
+def module_surface() -> dict:
+    """{name: set of member names} for each class the built module exports,
+    and {name: None} for each free function. Dunders aside."""
     from alizarin import alizarin as native
 
-    classes, functions, values = [], [], []
-    for name in sorted(vars(native)):
-        if name.startswith("_"):
-            continue
+    surface: dict = {}
+    for name in _public(vars(native)):
         obj = getattr(native, name)
         if inspect.isclass(obj):
-            classes.append(name)
+            surface[name] = _public(dir(obj)) - _public(dir(object))
         elif callable(obj):
-            functions.append(name)
-        else:
-            values.append(name)
+            surface[name] = None
+    return surface
 
-    out = [HEADER.rstrip("\n"), ""]
-    for name in values:
-        out.append(f"{name}: Any")
-    if values:
-        out.append("")
-    for name in classes:
-        out += [""] + _class(name, getattr(native, name)) + [""]
-    out.append("")
-    for name in functions:
-        params = _params(getattr(native, name), False)
-        out.append(f"def {name}({params}) -> Any: ...")
-    return "\n".join(out).rstrip("\n") + "\n"
+
+def stub_surface() -> dict:
+    """The same, read from the committed stub."""
+    surface: dict = {}
+    for node in ast.parse(STUB.read_text()).body:
+        if isinstance(node, ast.ClassDef):
+            surface[node.name] = _public(
+                m.name for m in node.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
+            ) | _public(
+                m.target.id for m in node.body if isinstance(m, ast.AnnAssign) and isinstance(m.target, ast.Name)
+            )
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            surface[node.name] = None
+    return surface
+
+
+def differences() -> list:
+    """What the stub and the built module disagree on, one line each."""
+    built, stub = module_surface(), stub_surface()
+    out = [f"{n}: in the module, not the stub" for n in sorted(built.keys() - stub.keys())]
+    out += [f"{n}: in the stub, not the module" for n in sorted(stub.keys() - built.keys())]
+    for name in sorted(built.keys() & stub.keys()):
+        if built[name] is None or stub[name] is None:
+            if (built[name] is None) != (stub[name] is None):
+                out.append(f"{name}: a class in one, a function in the other")
+            continue
+        out += [f"{name}.{m}: in the module, not the stub" for m in sorted(built[name] - stub[name])]
+        out += [f"{name}.{m}: in the stub, not the module" for m in sorted(stub[name] - built[name])]
+    return out
 
 
 def main(args: list) -> int:
-    text = render()
     if "--check" in args:
-        if not STUB.exists() or STUB.read_text() != text:
+        found = differences()
+        if found:
             print(f"{STUB.relative_to(ROOT)} is stale: regenerate it with python3 scripts/guards/python_stubs.py")
+            print("\n".join(f"  {line}" for line in found))
             return 1
-        print("native stub: matches the build")
+        print("native stub: names what the build exports")
         return 0
-    sys.stdout.write(text)
+    generate()
+    print(f"wrote {STUB.relative_to(ROOT)}")
     return 0
 
 

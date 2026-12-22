@@ -7,6 +7,7 @@
 use alizarin_core::type_coercion::{get_current_language, set_current_language};
 use pyo3::prelude::*;
 use pyo3::types::PyModule;
+use pyo3_stub_gen::derive::*;
 
 /// Register the language functions with the Python module
 pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -22,6 +23,7 @@ pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 // =============================================================================
 
 /// Get the current language setting
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "get_current_language")]
 pub fn py_get_current_language() -> String {
@@ -29,6 +31,7 @@ pub fn py_get_current_language() -> String {
 }
 
 /// Set the current language
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "set_current_language")]
 pub fn py_set_current_language(language: &str) {
@@ -37,6 +40,7 @@ pub fn py_set_current_language(language: &str) {
 
 /// The languages descriptors are computed in, as on WASM and NAPI: core's,
 /// process-wide, `["en"]` unless set.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "get_descriptor_languages")]
 pub fn py_get_descriptor_languages() -> Vec<String> {
@@ -45,6 +49,7 @@ pub fn py_get_descriptor_languages() -> Vec<String> {
 
 /// Set the languages descriptors are computed in (Arches' `LANGUAGES`); a
 /// resource's own others are computed too.
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(name = "set_descriptor_languages")]
 pub fn py_set_descriptor_languages(languages: Vec<String>) -> PyResult<()> {

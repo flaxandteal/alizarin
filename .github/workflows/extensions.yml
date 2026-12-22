@@ -104,4 +104,4 @@ jobs:
             ext/*/js/package.json
 
   # Note: Python extensions are built and tested in python.yml workflow
-  # which provides full matrix coverage (Python 3.9-3.13, all major OSes)
+  # which provides full matrix coverage (Python 3.10-3.13, all major OSes)

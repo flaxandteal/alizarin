@@ -4,6 +4,7 @@
 
 use pyo3::prelude::*;
 use pyo3::types::PyCapsule;
+use pyo3_stub_gen::derive::*;
 use std::sync::Arc;
 
 use alizarin_core::graph_mutator::{
@@ -109,6 +110,7 @@ unsafe impl Sync for PyExtensionHandler {}
 ///   }
 /// }
 /// ```
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn apply_mutations_from_json(graph: &str, mutations_json: &str) -> PyResult<String> {
     // Parse graph from JSON
@@ -140,6 +142,7 @@ fn apply_mutations_from_json(graph: &str, mutations_json: &str) -> PyResult<Stri
 ///
 /// Returns:
 ///     A UUID string
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (group_type, group_id, key))]
 fn generate_uuid_v5(group_type: &str, group_id: Option<&str>, key: &str) -> String {
@@ -150,6 +153,7 @@ fn generate_uuid_v5(group_type: &str, group_id: Option<&str>, key: &str) -> Stri
 ///
 /// Returns a documentation dict describing the structure of each mutation type.
 /// Useful for building UI forms or validating mutation payloads.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn get_mutation_schema(py: Python) -> PyResult<Py<PyAny>> {
     let schema = core_get_schema();
@@ -179,6 +183,7 @@ fn get_mutation_schema(py: Python) -> PyResult<Py<PyAny>> {
 ///     `{graph, collections, transform}`: the realigned graph, the term lists
 ///     after the steps (None without collections_json) and the transform for
 ///     its resources (core's, as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph, request_json, collections_json=None, ontology_validator=None))]
 fn plan_realignment(
@@ -218,6 +223,7 @@ fn plan_realignment(
 ///
 /// Returns:
 ///     `{resource, report}` (core's, as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (resource_json, transform_json, context_json=None))]
 fn apply_tile_transform(
@@ -247,6 +253,7 @@ fn apply_tile_transform(
 ///
 /// Returns:
 ///     The values by node id (core's, as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
@@ -265,6 +272,7 @@ fn undecided_values(py: Python, resource_json: &str, transform_json: &str) -> Py
 ///
 /// Returns:
 ///     The orphaned tiles (core's, as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn orphaned_tiles(py: Python, resource_json: &str) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
@@ -287,6 +295,7 @@ fn orphaned_tiles(py: Python, resource_json: &str) -> PyResult<Py<PyAny>> {
 ///
 /// Returns:
 ///     `{table, unmatched, ambiguous}` (core's, as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (values_json, to_json, language, from_json=None))]
 fn propose_concept_map(
@@ -311,6 +320,7 @@ fn propose_concept_map(
 
 /// The id `AddNode` gives a node aliased `alias` in the graph `graph_id`
 /// (core's, as on WASM and NAPI).
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn added_node_id(graph_id: &str, alias: &str) -> String {
     alizarin_core::added_node_id(graph_id, alias)
@@ -328,6 +338,7 @@ fn added_node_id(graph_id: &str, alias: &str) -> String {
 ///
 /// Returns:
 ///     The id (core's, as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (host_graph_id, item, branch_item_id, attach_node_id, alias_suffix=None))]
 fn grafted_id(
@@ -357,6 +368,7 @@ fn grafted_id(
 /// Returns:
 ///     Core's `NodeDefinition` as a dict, or None if there is no such node
 ///     (as on WASM and NAPI)
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn node_definition(py: Python, graph: &str, node: &str) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
@@ -369,6 +381,7 @@ fn node_definition(py: Python, graph: &str, node: &str) -> PyResult<Py<PyAny>> {
 
 /// The stable fingerprint of a node definition (JSON string, as
 /// `node_definition` gives it, serialised). As on WASM and NAPI.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn node_definition_fingerprint(definition_json: &str) -> PyResult<String> {
     alizarin_core::NodeDefinition::fingerprint_from_json(definition_json)
@@ -388,6 +401,7 @@ fn node_definition_fingerprint(definition_json: &str) -> PyResult<String> {
 ///
 /// Returns:
 ///     The mutated graph as JSON string
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph, mutations_json, ontology_validator=None))]
 fn apply_mutations_with_extensions(
@@ -443,6 +457,7 @@ fn apply_mutations_with_extensions(
 ///         return json.dumps(graph)
 ///
 ///     register_extension_mutation("my.custom_mutation", my_handler, "AlwaysConformant")
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (name, handler, conformance="AlwaysConformant"))]
 fn register_extension_mutation(
@@ -501,6 +516,7 @@ fn register_extension_mutation(
 }
 
 /// Unregister an extension mutation handler; whether there was one.
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn unregister_extension_mutation(name: &str) -> bool {
     mutation_abi::unregister_extension_mutation(name)
@@ -513,6 +529,7 @@ fn unregister_extension_mutation(name: &str) -> bool {
 ///
 /// Returns:
 ///     True if the handler is registered
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn has_extension_mutation(name: &str) -> PyResult<bool> {
     Ok(mutation_abi::has_extension_mutation(name))
@@ -522,6 +539,7 @@ fn has_extension_mutation(name: &str) -> PyResult<bool> {
 ///
 /// Returns:
 ///     List of registered mutation names, sorted
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn get_registered_extension_mutations() -> PyResult<Vec<String>> {
     Ok(mutation_abi::registered_extension_mutations())
@@ -541,6 +559,7 @@ fn get_registered_extension_mutations() -> PyResult<Vec<String>> {
 ///
 /// Returns:
 ///     The resulting graph as JSON string
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (mutations_json, graph=None))]
 fn apply_mutations_create(mutations_json: &str, graph: Option<&str>) -> PyResult<String> {
@@ -592,6 +611,7 @@ fn apply_mutations_create(mutations_json: &str, graph: Option<&str>) -> PyResult
 ///
 /// Returns:
 ///     The built graph as JSON string
+#[gen_stub_pyfunction]
 #[pyfunction]
 fn build_graph_from_instructions(instructions_json: &str) -> PyResult<String> {
     let graph = core_build_from_instructions(instructions_json)
@@ -632,6 +652,7 @@ fn build_graph_from_instructions(instructions_json: &str) -> PyResult<String> {
 ///
 /// Returns:
 ///     The built graph as JSON string
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (csv_text, autocreate_card=true, autocreate_widget=true, ontology_validator=None, skip_publication=false, strict_ontology=false, alias_clash="rename"))]
 #[allow(clippy::too_many_arguments)]
@@ -671,6 +692,7 @@ fn build_graph_from_csv(
 }
 
 /// Python wrapper for OntologyValidator
+#[gen_stub_pyclass]
 #[pyclass(name = "OntologyValidator", from_py_object)]
 #[derive(Clone)]
 pub struct PyOntologyValidator {
@@ -687,6 +709,7 @@ impl PyOntologyValidator {
     }
 }
 
+#[gen_stub_pymethods]
 #[pymethods]
 impl PyOntologyValidator {
     /// Load an ontology validator from one or more RDFS/XML file paths.
@@ -751,6 +774,7 @@ impl PyOntologyValidator {
 ///
 /// Returns:
 ///     JSON string containing { "graph": <graph>, "collections": [<collection>, ...] }
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_csv, nodes_csv, collections_csv, rdm_namespace, autocreate_card=true, autocreate_widget=true))]
 fn build_graph_from_model_csvs(
@@ -800,6 +824,7 @@ fn build_graph_from_model_csvs(
 ///
 /// Returns:
 ///     JSON string containing array of { level, file, line, message } diagnostics
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (graph_csv, nodes_csv, collections_csv=None))]
 fn validate_model_csvs(
@@ -838,6 +863,7 @@ fn validate_model_csvs(
 ///
 /// Returns:
 ///     JSON string: { "business_data": { "resources": [...] } }
+#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (csv_data, graph_json, collections_json, default_language="en", strict_concepts=true, uuid_namespace=None))]
 fn build_resources_from_business_csv(
