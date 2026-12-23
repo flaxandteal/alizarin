@@ -8,6 +8,8 @@ import {
   rewriteReferenceConcepts,
   referenceDeclarations,
   coerceReference,
+  coerceReferenceJson,
+  renderReferenceDisplayJson,
   resolveReferenceMarkers,
   referenceIndexSpec,
   buildItemUri,
@@ -150,6 +152,12 @@ wasmReady.then(() => {
     // Coercion is the native handlers' own (alizarin_clm_core), so WASM takes
     // and refuses the same values NAPI and Python do.
     coerce: (value: unknown, config: unknown) => coerceReference(value, config),
+    // The same over JSON text, which the host uses when it has it: the
+    // value goes straight from core to the WASM and back, with no JS object
+    // built between them (coerce and renderDisplay stay, for an older host).
+    coerceJson: (value: string, config: string | null) => coerceReferenceJson(value, config),
+    renderDisplayJson: (tileData: string | null, language: string) =>
+      renderReferenceDisplayJson(tileData, language) ?? null,
     // Its markers resolve to references as the native handlers' do, the
     // concepts looked up through the host's `lookups` (the call's caches); a
     // bare id in the node's collection (`config`).

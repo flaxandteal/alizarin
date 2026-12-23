@@ -47,7 +47,13 @@ This document is the committed contract for 2.0. `ABI_VERSION` is **12**.
 >   native one does. `checkNodeConfig(old, new)` refuses a config by
 >   returning a message or throwing. The node config a callback gets is
 >   converted once per node and shared by every call, so it is **frozen**: a
->   handler reads it, never writes it. A JS handler's cached entries are read back
+>   handler reads it, never writes it. A handler whose logic is itself WASM can
+>   give `coerceJson(valueJson, configJson) => resultJson` and
+>   `renderDisplayJson(tileJson, language, configJson)`, used in place of
+>   `coerce` and `renderDisplay`: the same over JSON text (a config is `null`
+>   when the node has none), so the value goes from core to the extension's
+>   WASM and back without a JS object built in between for the other side to
+>   take apart again. A JS handler's cached entries are read back
 >   with `extensionCacheEntry(store, key)`. "Freeze the extension ABI" means freeze this
 >   C-ABI capsule/pointer contract; the JS-callback surface is versioned with the
 >   `alizarin` package.

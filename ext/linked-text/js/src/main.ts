@@ -11,7 +11,9 @@ import { registerExtensionHandler, registerDeriveProvider, wasmReady, getBackend
 import {
   initSync,
   coerceLinkedText,
+  coerceLinkedTextJson,
   renderLinkedTextDisplay,
+  renderLinkedTextDisplayJson,
   renderLinkedTextSearch,
   linkedTextIndexSpec,
   linkedTextDerive,
@@ -25,6 +27,12 @@ export function linkedTextHandler() {
     coerce: (value: unknown, config: unknown) => coerceLinkedText(value, config),
     renderDisplay: (tileData: unknown, language: string) =>
       tileData ? renderLinkedTextDisplay(tileData, language) : null,
+    // The same over JSON text, which the host uses when it has it: no JS
+    // object built between core and the WASM (the above stay, for an older
+    // host).
+    coerceJson: (value: string, config: string | null) => coerceLinkedTextJson(value, config),
+    renderDisplayJson: (tileData: string | null, language: string) =>
+      renderLinkedTextDisplayJson(tileData, language) ?? null,
     indexSpec: (value: unknown, config: unknown) => linkedTextIndexSpec(value, config),
     declarations: linkedTextDeclarations(),
   };

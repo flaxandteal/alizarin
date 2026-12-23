@@ -40,6 +40,50 @@ pub fn coerce_linked_text(value: JsValue, node_config: JsValue) -> Result<JsValu
     to_js(&serde_json::json!({ "tileData": tile, "displayValue": resolved }))
 }
 
+/// [`coerce_linked_text`] over JSON text, for the host's `coerceJson`: the
+/// value and config in as text, the `{ tileData, displayValue }` out as text.
+#[wasm_bindgen(js_name = coerceLinkedTextJson)]
+pub fn coerce_linked_text_json(
+    value: &str,
+    node_config: Option<String>,
+) -> Result<String, JsError> {
+    let parse = |text: &str, what: &str| {
+        serde_json::from_str::<serde_json::Value>(text)
+            .map_err(|e| JsError::new(&format!("Failed to parse {what}: {e}")))
+    };
+    let config = node_config.map(|c| parse(&c, "config")).transpose()?;
+    let (tile, resolved) =
+        alizarin_linked_text_core::coerce(&parse(value, "value")?, config.as_ref())
+            .map_err(|e| JsError::new(&e))?;
+    serde_json::to_string(&serde_json::json!({ "tileData": tile, "displayValue": resolved }))
+        .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
+}
+
+/// [`render_linked_text_display`] over JSON text, for the host's
+/// `renderDisplayJson`: null for no value.
+#[wasm_bindgen(
+    js_name = renderLinkedTextDisplayJson,
+    unchecked_return_type = "string | null"
+)]
+pub fn render_linked_text_display_json(
+    value: Option<String>,
+    language: &str,
+) -> Result<JsValue, JsError> {
+    let Some(value) = value else {
+        return Ok(JsValue::NULL);
+    };
+    let value: serde_json::Value = serde_json::from_str(&value)
+        .map_err(|e| JsError::new(&format!("Failed to parse value: {e}")))?;
+    // As the object path's `tileData ? render(...) : null`: nothing to show
+    // for a falsy value.
+    if alizarin_extension_api::js_json::is_falsy(&value) {
+        return Ok(JsValue::NULL);
+    }
+    alizarin_linked_text_core::render_display(&value, Some(language))
+        .map(|text| JsValue::from_str(&text))
+        .map_err(|e| JsError::new(&e))
+}
+
 /// A linked-text value's display text: links as labels, embeds as written.
 #[wasm_bindgen(js_name = renderLinkedTextDisplay)]
 pub fn render_linked_text_display(value: JsValue, language: &str) -> Result<String, JsError> {

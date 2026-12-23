@@ -37,6 +37,19 @@ pub fn or_null<T: Into<JsValue>>(value: Option<T>) -> JsValue {
     value.map(Into::into).unwrap_or(JsValue::NULL)
 }
 
+/// Whether JavaScript would read this JSON value as false (`null`, `false`,
+/// `0`, `""`): for a callback over JSON text to treat a value as its JS
+/// object counterpart's `value ? ... : null` does.
+pub fn is_falsy(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => true,
+        serde_json::Value::Bool(b) => !b,
+        serde_json::Value::Number(n) => n.as_f64() == Some(0.0),
+        serde_json::Value::String(s) => s.is_empty(),
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => false,
+    }
+}
+
 #[wasm_bindgen(inline_js = "export function json_text(value) {
   return JSON.stringify(value, (_key, item) => (item instanceof Map ? Object.fromEntries(item) : item));
 }")]

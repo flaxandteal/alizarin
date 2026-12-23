@@ -122,6 +122,45 @@ pub fn coerce_reference(value: JsValue, config: JsValue) -> Result<JsValue, JsEr
     .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
 }
 
+/// [`coerce_reference`] over JSON text, for the host's `coerceJson`: the
+/// value and config in as text, the `{ tileData, displayValue }` out as text.
+#[wasm_bindgen(js_name = coerceReferenceJson)]
+pub fn coerce_reference_json(value: &str, config: Option<String>) -> Result<String, JsError> {
+    let value: serde_json::Value = serde_json::from_str(value)
+        .map_err(|e| JsError::new(&format!("Failed to parse value: {e}")))?;
+    let config: alizarin_clm_core::ReferenceNodeConfig = config
+        .and_then(|c| serde_json::from_str(&c).ok())
+        .unwrap_or_default();
+    let (tile_data, display_value) =
+        alizarin_clm_core::coerce_reference_value(&value, &config).map_err(|e| JsError::new(&e))?;
+    serde_json::to_string(&serde_json::json!({
+        "tileData": tile_data,
+        "displayValue": display_value,
+    }))
+    .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
+}
+
+/// [`render_reference_display`] over JSON text, for the host's
+/// `renderDisplayJson`.
+#[wasm_bindgen(
+    js_name = renderReferenceDisplayJson,
+    unchecked_return_type = "string | null"
+)]
+pub fn render_reference_display_json(
+    tile_data: Option<String>,
+    language: &str,
+) -> Result<JsValue, JsError> {
+    let Some(tile_data) = tile_data else {
+        return Ok(JsValue::NULL);
+    };
+    let json: serde_json::Value = serde_json::from_str(&tile_data)
+        .map_err(|e| JsError::new(&format!("Failed to parse tile data: {e}")))?;
+    let display = alizarin_clm_core::render_reference_display_tile(&json, Some(language));
+    Ok(alizarin_extension_api::js_json::or_null(
+        Some(display).filter(|d| !d.is_empty()),
+    ))
+}
+
 /// Resolve a `reference` tile's RDM markers (from `coerceReference`) to
 /// references, as the native handlers' `resolve_markers` does: the same Rust,
 /// looking concepts up through the host's `lookups` (`byId(collectionId,

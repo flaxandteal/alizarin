@@ -36,7 +36,11 @@ thread_local! {
 /// JS callbacks for a type handler
 struct JsHandlerCallbacks {
     coerce_fn: Option<js_sys::Function>,
+    /// `coerce` over JSON text, used in its place when given.
+    coerce_json_fn: Option<js_sys::Function>,
     render_display_fn: Option<js_sys::Function>,
+    /// `renderDisplay` over JSON text, used in its place when given.
+    render_display_json_fn: Option<js_sys::Function>,
     resolve_markers_fn: Option<js_sys::Function>,
     validate_fn: Option<js_sys::Function>,
     node_config_fn: Option<js_sys::Function>,
@@ -176,6 +180,81 @@ fn config_to_js(config: Option<&Value>) -> JsValue {
     })
 }
 
+/// A JSON argument as JSON text for a `*Json` callback; `null` for none.
+fn json_text(value: Option<&Value>) -> Result<JsValue, ExtensionError> {
+    match value.filter(|v| !v.is_null()) {
+        None => Ok(JsValue::NULL),
+        Some(v) => serde_json::to_string(v)
+            .map(|text| JsValue::from_str(&text))
+            .map_err(|e| ExtensionError::new(format!("Failed to serialize argument: {e}"))),
+    }
+}
+
+/// What `coerceJson` returns, as JSON text.
+#[derive(serde::Deserialize)]
+struct CoercedJson {
+    #[serde(rename = "tileData")]
+    tile_data: Value,
+    #[serde(rename = "displayValue")]
+    display_value: Value,
+}
+
+/// `coerceJson(valueJson, configJson) => resultJson`: the value and config
+/// go in as JSON text and the result comes back as it, so neither side
+/// builds a JS object only for the other to take apart again. The value is
+/// serialised once and the result parsed once.
+fn coerce_json(
+    coerce_fn: &js_sys::Function,
+    value: &Value,
+    config: Option<&Value>,
+) -> Result<CoercionResult, ExtensionError> {
+    let value_text = serde_json::to_string(value)
+        .map_err(|e| ExtensionError::new(format!("Failed to serialize value: {e}")))?;
+    let result = coerce_fn
+        .call2(
+            &JsValue::NULL,
+            &JsValue::from_str(&value_text),
+            &json_text(config)?,
+        )
+        .map_err(|e| callback_error(&e, "coerceJson"))?;
+    let text = result
+        .as_string()
+        .ok_or_else(|| ExtensionError::new("coerceJson must return JSON text".to_string()))?;
+    let coerced: CoercedJson = serde_json::from_str(&text)
+        .map_err(|e| ExtensionError::new(format!("Failed to parse coerceJson's result: {e}")))?;
+    Ok(CoercionResult::success(
+        coerced.tile_data,
+        coerced.display_value,
+    ))
+}
+
+/// `renderDisplayJson(tileJson, language, configJson) => string | null`.
+fn render_display_json(
+    render_fn: &js_sys::Function,
+    tile_data: &Value,
+    language: &str,
+    config: Option<&Value>,
+) -> Result<Option<String>, ExtensionError> {
+    let tile_text = json_text(Some(tile_data))?;
+    let result = render_fn
+        .call3(
+            &JsValue::NULL,
+            &tile_text,
+            &JsValue::from_str(language),
+            &json_text(config)?,
+        )
+        .map_err(|e| callback_error(&e, "renderDisplayJson"))?;
+    if result.is_null() || result.is_undefined() {
+        Ok(None)
+    } else if let Some(s) = result.as_string() {
+        Ok(Some(s))
+    } else {
+        Err(ExtensionError::new(
+            "renderDisplayJson must return a string, null, or undefined".to_string(),
+        ))
+    }
+}
+
 /// A JS value back to JSON; `None` for `undefined`/`null` or unserialisable.
 fn js_to_json(value: &JsValue) -> Option<Value> {
     if value.is_undefined() || value.is_null() {
@@ -258,7 +337,14 @@ fn callback_error(thrown: &JsValue, callback: &str) -> ExtensionError {
 ///
 /// The options object can have any of these callbacks:
 /// - `coerce(value, config) => { tileData, displayValue }` - for ETL coercion
+/// - `coerceJson(valueJson, configJson) => resultJson` - optional, used in
+///   place of `coerce`: the same, over JSON text (`configJson` is null when
+///   the node has none). For a handler whose logic is itself WASM, which
+///   would otherwise turn a JS object into text and its result back into a
+///   JS object, only for the host to do the same again.
 /// - `renderDisplay(tileData, language) => string | null` - for display rendering
+/// - `renderDisplayJson(tileJson, language, configJson) => string | null` -
+///   optional, used in place of `renderDisplay`: the same, over JSON text
 /// - `resolveMarkers(tileData, language) => resolvedTileData` - for marker resolution
 /// - `nodeConfig(rawConfig) => config | null` - this datatype's node config
 /// - `displayAsList(rawConfig) => boolean` - whether values display as a list
@@ -331,6 +417,8 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
         None
     };
 
+    let coerce_json_fn = optional_callback(&options, "coerceJson")?;
+    let render_display_json_fn = optional_callback(&options, "renderDisplayJson")?;
     let node_config_fn = optional_callback(&options, "nodeConfig")?;
     let check_node_config_fn = optional_callback(&options, "checkNodeConfig")?;
     let display_as_list_fn = optional_callback(&options, "displayAsList")?;
@@ -350,7 +438,9 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
     }
 
     if coerce_fn.is_none()
+        && coerce_json_fn.is_none()
         && render_display_fn.is_none()
+        && render_display_json_fn.is_none()
         && resolve_markers_fn.is_none()
         && validate_fn.is_none()
         && node_config_fn.is_none()
@@ -359,7 +449,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
         && cache_entries_fn.is_none()
     {
         return Err(JsValue::from_str(
-            "At least one callback (coerce, renderDisplay, resolveMarkers, validate, nodeConfig, foldIdentity, indexSpec, cacheEntries) is required",
+            "At least one callback (coerce, coerceJson, renderDisplay, renderDisplayJson, resolveMarkers, validate, nodeConfig, foldIdentity, indexSpec, cacheEntries) is required",
         ));
     }
 
@@ -381,7 +471,9 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
             datatype.to_string(),
             JsHandlerCallbacks {
                 coerce_fn,
+                coerce_json_fn,
                 render_display_fn,
+                render_display_json_fn,
                 resolve_markers_fn,
                 validate_fn,
                 node_config_fn,
@@ -628,8 +720,9 @@ impl JsExtensionTypeHandler {
             let handlers = handlers.borrow();
             if let Some(cbs) = handlers.get(&datatype) {
                 HandlerCapabilities {
-                    can_coerce: cbs.coerce_fn.is_some(),
-                    can_render_display: cbs.render_display_fn.is_some(),
+                    can_coerce: cbs.coerce_fn.is_some() || cbs.coerce_json_fn.is_some(),
+                    can_render_display: cbs.render_display_fn.is_some()
+                        || cbs.render_display_json_fn.is_some(),
                     can_render_search: false,
                     can_resolve_markers: cbs.resolve_markers_fn.is_some(),
                     can_index: cbs.index_spec_fn.is_some(),
@@ -666,6 +759,9 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             let handlers = handlers.borrow();
 
             if let Some(cbs) = handlers.get(&self.datatype) {
+                if let Some(ref coerce_json_fn) = cbs.coerce_json_fn {
+                    return coerce_json(coerce_json_fn, value, config);
+                }
                 if let Some(ref coerce_fn) = cbs.coerce_fn {
                     // Convert value to JsValue
                     let js_value = serde_json::to_string(value)
@@ -760,15 +856,18 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
         ctx: Option<&alizarin_core::type_serialization::SerializationContext>,
     ) -> Result<Option<String>, ExtensionError> {
         // The node's raw config, as a native handler gets it (ABI 12).
-        let js_config = config_to_js(
-            ctx.and_then(|c| c.node_config)
-                .and_then(|nc| nc.as_extension()),
-        );
+        let config = ctx
+            .and_then(|c| c.node_config)
+            .and_then(|nc| nc.as_extension());
         JS_TYPE_HANDLERS.with(|handlers| {
             let handlers = handlers.borrow();
 
             if let Some(cbs) = handlers.get(&self.datatype) {
+                if let Some(ref render_json_fn) = cbs.render_display_json_fn {
+                    return render_display_json(render_json_fn, tile_data, language, config);
+                }
                 if let Some(ref render_fn) = cbs.render_display_fn {
+                    let js_config = config_to_js(config);
                     let js_tile_data = serde_json::to_string(tile_data)
                         .map_err(|e| {
                             ExtensionError::new(format!("Failed to serialize tile_data: {}", e))

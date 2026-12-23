@@ -56,3 +56,45 @@ pub fn render_file_list_display(tile_data: JsValue, language: &str) -> Result<Js
         Some(display).filter(|d| !d.is_empty()),
     ))
 }
+
+/// [`coerce_file_list`] over JSON text, for the host's `coerceJson`: the
+/// value in as text, the `{ tileData, displayValue }` out as text.
+#[wasm_bindgen(js_name = coerceFileListJson)]
+pub fn coerce_file_list_json(value: &str) -> Result<String, JsError> {
+    let json: serde_json::Value = serde_json::from_str(value)
+        .map_err(|e| JsError::new(&format!("Failed to parse value: {e}")))?;
+    let (tile_data, display_value) =
+        alizarin_filelist_core::coerce_filelist_value(&json).map_err(|e| JsError::new(&e))?;
+    serde_json::to_string(&serde_json::json!({
+        "tileData": tile_data,
+        "displayValue": display_value,
+    }))
+    .map_err(|e| JsError::new(&format!("Failed to serialize result: {e}")))
+}
+
+/// [`render_file_list_display`] over JSON text, for the host's
+/// `renderDisplayJson`.
+#[wasm_bindgen(
+    js_name = renderFileListDisplayJson,
+    unchecked_return_type = "string | null"
+)]
+pub fn render_file_list_display_json(
+    tile_data: Option<String>,
+    language: &str,
+) -> Result<JsValue, JsError> {
+    let Some(tile_data) = tile_data else {
+        return Ok(JsValue::NULL);
+    };
+    let json: serde_json::Value = serde_json::from_str(&tile_data)
+        .map_err(|e| JsError::new(&format!("Failed to parse tile data: {e}")))?;
+    // As the object path's `tileData ? render(...) : null`: nothing to show
+    // for a falsy value.
+    if alizarin_extension_api::js_json::is_falsy(&json) {
+        return Ok(JsValue::NULL);
+    }
+    let display = alizarin_filelist_core::render_filelist_display_value(&json, Some(language))
+        .map_err(|e| JsError::new(&e))?;
+    Ok(alizarin_extension_api::js_json::or_null(
+        Some(display).filter(|d| !d.is_empty()),
+    ))
+}

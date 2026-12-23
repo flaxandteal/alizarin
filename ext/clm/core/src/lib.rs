@@ -206,17 +206,13 @@ pub fn coerce_reference_value(
             }
 
             Value::String(s) => {
-                if is_uuid(s) {
-                    Ok((
-                        json!({"__needs_rdm_lookup": true, "uuid": s, "controlledList": config.controlled_list}),
-                        json!({"__needs_rdm_lookup": true, "uuid": s, "controlledList": config.controlled_list}),
-                    ))
+                // The marker is the tile data and the display value both.
+                let marker = if is_uuid(s) {
+                    json!({"__needs_rdm_lookup": true, "uuid": s, "controlledList": config.controlled_list})
                 } else {
-                    Ok((
-                        json!({"__needs_rdm_label_lookup": true, "label": s, "controlledList": config.controlled_list}),
-                        json!({"__needs_rdm_label_lookup": true, "label": s, "controlledList": config.controlled_list}),
-                    ))
-                }
+                    json!({"__needs_rdm_label_lookup": true, "label": s, "controlledList": config.controlled_list})
+                };
+                Ok((marker.clone(), marker))
             }
 
             Value::Array(arr) => {
@@ -229,7 +225,8 @@ pub fn coerce_reference_value(
                     resolved.push(item_resolved);
                 }
 
-                Ok((json!(tile_data), json!(resolved)))
+                // Moved, not re-serialised as json!(vec) would.
+                Ok((Value::Array(tile_data), Value::Array(resolved)))
             }
 
             Value::Null => Ok((Value::Null, Value::Null)),
@@ -242,7 +239,7 @@ pub fn coerce_reference_value(
 
     // Always wrap in array for tile data, even for multiValue=false
     if !matches!(tile_data, Value::Array(_) | Value::Null) {
-        Ok((json!([tile_data]), json!([resolved])))
+        Ok((Value::Array(vec![tile_data]), Value::Array(vec![resolved])))
     } else {
         Ok((tile_data, resolved))
     }

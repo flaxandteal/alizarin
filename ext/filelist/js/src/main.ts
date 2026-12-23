@@ -1,6 +1,13 @@
 import { utils, viewModels, registerExtensionHandler, wasmReady } from "alizarin";
 import type { interfaces, staticTypes } from "alizarin";
-import { initSync, coerceFileList, renderFileListDisplay, fileListDeclarations } from "../../wasm/pkg/alizarin_filelist_wasm";
+import {
+  initSync,
+  coerceFileList,
+  coerceFileListJson,
+  renderFileListDisplay,
+  renderFileListDisplayJson,
+  fileListDeclarations,
+} from "../../wasm/pkg/alizarin_filelist_wasm";
 import wasmBytes from "../../wasm/pkg/alizarin_filelist_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
@@ -179,6 +186,12 @@ wasmReady.then(() => {
     coerce: (value: unknown) => coerceFileList(value),
     renderDisplay: (tileData: unknown, language: string) =>
       tileData ? renderFileListDisplay(tileData, language) : null,
+    // The same over JSON text, which the host uses when it has it: no JS
+    // object built between core and the WASM (the above stay, for an older
+    // host).
+    coerceJson: (value: string) => coerceFileListJson(value),
+    renderDisplayJson: (tileData: string | null, language: string) =>
+      renderFileListDisplayJson(tileData, language) ?? null,
     // A file-list value is a list. The native handlers' own declarations
     // (alizarin_filelist_core::DECLARATIONS).
     declarations: fileListDeclarations(),

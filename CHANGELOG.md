@@ -15,6 +15,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - `quantize::ordered_bounds` reads a query bound for an extension's `Ordered`
   datatype exactly as the index read its values: through the handler's
   coerce and index spec.
+- A JS handler on WASM can give `coerceJson` and `renderDisplayJson`, the same
+  as `coerce` and `renderDisplay` but over JSON text, used in their place:
+  for a handler whose logic is WASM, the value no longer becomes a JS object
+  on the way in and out. clm, filelist and linked-text give them;
+  `treeToTiles` over references and file lists is about a third faster on
+  WASM.
+
+### Performance
+- clm compiles its UUID check once, where it compiled a regex for every value
+  it coerced: the bulk of a reference's coerce. clm and filelist move their
+  results where they copied them. A native extension's display value, when
+  it is its tile data, is parsed once. Together, `treeToTiles` over
+  references and file lists is about twice as fast natively and on NAPI.
 
 ### Changed
 - **Breaking:** extension ABI 12. Every native extension must be rebuilt

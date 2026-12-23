@@ -184,7 +184,15 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
                             ExtensionError::new(format!("Failed to parse {what}: {e}"))
                         })
                     };
+                    let tile_bytes = bytes(result.json_ptr, result.json_len);
+                    let display_bytes = bytes(result.resolved_ptr, result.resolved_len);
                     parse("tile_data", result.json_ptr, result.json_len).and_then(|tile| {
+                        // A handler's display value is often its tile data
+                        // (filelist's always is): parsed once, then copied.
+                        if display_bytes == tile_bytes {
+                            let display = tile.clone();
+                            return Ok(crate::CoercionResult::success(tile, display));
+                        }
                         parse("display_value", result.resolved_ptr, result.resolved_len)
                             .map(|display| crate::CoercionResult::success(tile, display))
                     })
