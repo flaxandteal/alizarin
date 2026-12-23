@@ -7,7 +7,28 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- A datatype's handler can refuse a node config: graph mutations that add a
+  node, change its config or change its datatype ask it first, and fail with
+  its reason (`check_node_config` natively, `checkNodeConfig(old, new)` for a
+  JS handler on WASM).
+- `quantize::ordered_bounds` reads a query bound for an extension's `Ordered`
+  datatype exactly as the index read its values: through the handler's
+  coerce and index spec.
+
 ### Changed
+- **Breaking:** extension ABI 12. Every native extension must be rebuilt
+  against this version; an older build is refused at registration. coerce and
+  display render take their value (and coerce its node config) by pointer,
+  where they took JSON text, so nothing is serialized to reach the
+  extension and a node's config is never copied per value. Display render
+  gets the node's config.
+- A JS handler's `renderDisplay(value, language, config)` gets the node's
+  config. The config every callback gets is converted once per node and
+  shared by every call, so it is frozen: a handler that wrote to it now
+  fails.
+- A resource's descriptors render an extension's value with its node's
+  config.
 - **Breaking:** the Python packages (`alizarin` and every extension) need
   Python 3.10 or later; wheels are `abi3` from 3.10. Python 3.9 has been
   end-of-life since October 2025. Stay on 2.0.0a160 for 3.9.

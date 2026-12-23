@@ -279,6 +279,44 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146097 + doe - 719468
 }
 
+/// The sortable integer an extension's `Ordered` index spec carries: its one
+/// key, in base 10 (see `IndexClass::Ordered`). `None` for another class, no
+/// key, or a key that is not an `i64`. This is the emitter's reading of a
+/// tile value's spec.
+pub fn ordered_key(spec: &crate::IndexSpec) -> Option<i64> {
+    if !matches!(spec.class, crate::IndexClass::Ordered) {
+        return None;
+    }
+    spec.keys.first()?.parse().ok()
+}
+
+/// A query bound `raw` (as a person writes it, e.g. `"P7D"`) for a field of
+/// an extension's ordered `datatype`, read exactly as the emitter read the
+/// field's values: through the handler's `coerce`, then its `index_spec`
+/// ([`ordered_key`]). The result is `(lower, upper)`; these datatypes'
+/// values are one key wide, so the two are equal.
+///
+/// `None` without a capable handler for `datatype`, or for a bound it refuses.
+pub fn ordered_bounds(
+    registry: &crate::extension_type_registry::ExtensionTypeRegistry,
+    datatype: &str,
+    raw: &str,
+    config: Option<&serde_json::Value>,
+) -> Option<(i64, i64)> {
+    let coerced = registry
+        .coerce(
+            datatype,
+            &serde_json::Value::String(raw.to_string()),
+            config,
+        )
+        .ok()??;
+    if coerced.error.is_some() {
+        return None;
+    }
+    let key = ordered_key(&registry.index_spec(datatype, &coerced.tile_data, config)?)?;
+    Some((key, key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -524,5 +562,71 @@ mod tests {
         for w in lowers.windows(2) {
             assert!(w[0] < w[1], "{lowers:?}");
         }
+    }
+
+    /// Counts the `x`s in a string; its tile value is the count.
+    struct Tally;
+
+    impl crate::extension_type_registry::ExtensionTypeHandler for Tally {
+        fn capabilities(&self) -> crate::HandlerCapabilities {
+            crate::HandlerCapabilities {
+                can_coerce: true,
+                can_index: true,
+                ..Default::default()
+            }
+        }
+
+        fn coerce(
+            &self,
+            value: &serde_json::Value,
+            _config: Option<&serde_json::Value>,
+        ) -> Result<crate::type_coercion::CoercionResult, crate::ExtensionError> {
+            let text = value.as_str().unwrap_or_default();
+            if text.chars().any(|c| c != 'x') {
+                return Err(crate::ExtensionError::new("tally: only x".to_string()));
+            }
+            let count = serde_json::json!(text.len());
+            Ok(crate::type_coercion::CoercionResult::success(
+                count.clone(),
+                count,
+            ))
+        }
+
+        fn index_spec(
+            &self,
+            value: &serde_json::Value,
+            _config: Option<&serde_json::Value>,
+        ) -> Result<Option<crate::IndexSpec>, crate::ExtensionError> {
+            Ok(Some(crate::IndexSpec {
+                class: crate::IndexClass::Ordered,
+                keys: vec![value.to_string()],
+            }))
+        }
+    }
+
+    #[test]
+    fn an_extensions_bounds_are_its_own_reading_of_the_value() {
+        let mut registry = crate::extension_type_registry::ExtensionTypeRegistry::new();
+        registry.register("tally", std::sync::Arc::new(Tally));
+        assert_eq!(
+            ordered_bounds(&registry, "tally", "xxx", None),
+            Some((3, 3))
+        );
+        assert_eq!(ordered_bounds(&registry, "tally", "xy", None), None);
+        assert_eq!(ordered_bounds(&registry, "unknown", "xxx", None), None);
+
+        let spec = |class, keys: &[&str]| crate::IndexSpec {
+            class,
+            keys: keys.iter().map(|k| k.to_string()).collect(),
+        };
+        assert_eq!(
+            ordered_key(&spec(crate::IndexClass::Ordered, &["-12"])),
+            Some(-12)
+        );
+        assert_eq!(
+            ordered_key(&spec(crate::IndexClass::Ordered, &["P7D"])),
+            None
+        );
+        assert_eq!(ordered_key(&spec(crate::IndexClass::Link, &["7"])), None);
     }
 }

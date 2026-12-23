@@ -1,6 +1,6 @@
 ---
 title: Extension ABI
-description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v11)
+description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v12)
 ---
 
 Out-of-tree datatype extensions plug into alizarin through a small C ABI. An
@@ -28,7 +28,7 @@ extension's core crate may keep an in-process `ExtensionTypeHandler` behind a
 it with `default-features = false`, and `scripts/guards/no_second_core.py`
 checks in CI that no binding links core.
 
-This document is the committed contract for 2.0. `ABI_VERSION` is **11**.
+This document is the committed contract for 2.0. `ABI_VERSION` is **12**.
 
 > **How each binding registers the same `TypeHandlerInfo`:**
 > - **Python** — wraps the pointer in a `PyCapsule`; `import alizarin_clm` calls
@@ -38,11 +38,16 @@ This document is the committed contract for 2.0. `ABI_VERSION` is **11**.
 >   (base `alizarin-napi` no longer compiles the handler cores in).
 > - **WASM** — a *different*, JS-callback mechanism (portable code can't pass raw
 >   pointers): `registerExtensionHandler(datatype, { coerce, renderDisplay,
->   resolveMarkers, validate, nodeConfig, displayAsList, foldIdentity, fold,
->   foldMerge, foldRemove, foldMayMatch, rewriteConcepts, indexSpec,
->   cacheEntries })`, each optional (at least one of `coerce`, `renderDisplay`,
->   `resolveMarkers`, `validate`, `nodeConfig`, `foldIdentity`, `indexSpec` or
->   `cacheEntries` is required). A JS handler's cached entries are read back
+>   resolveMarkers, validate, nodeConfig, checkNodeConfig, displayAsList,
+>   foldIdentity, fold, foldMerge, foldRemove, foldMayMatch, rewriteConcepts,
+>   indexSpec, cacheEntries })`, each optional (at least one of `coerce`,
+>   `renderDisplay`, `resolveMarkers`, `validate`, `nodeConfig`,
+>   `foldIdentity`, `indexSpec` or `cacheEntries` is required).
+>   `renderDisplay(value, language, config)` gets the node's config, as the
+>   native one does. `checkNodeConfig(old, new)` refuses a config by
+>   returning a message or throwing. The node config a callback gets is
+>   converted once per node and shared by every call, so it is **frozen**: a
+>   handler reads it, never writes it. A JS handler's cached entries are read back
 >   with `extensionCacheEntry(store, key)`. "Freeze the extension ABI" means freeze this
 >   C-ABI capsule/pointer contract; the JS-callback surface is versioned with the
 >   `alizarin` package.
@@ -57,13 +62,14 @@ which pointers are present.
 
 | Capability | Fn pointer (+ free) | Contract |
 |---|---|---|
-| coerce | `coerce_fn` / `free_fn` | raw value (JSON bytes) → `CoerceResult` (tile + display). `None` ⇒ core keeps coercion. |
-| display render | `render_display_fn` / `free_display_fn` | resolved value + language → display string |
+| coerce | `coerce_fn` / `free_fn` | raw value + node config **by pointer** (null for none) → `CoerceResult` (tile + display, as JSON). `None` ⇒ core keeps coercion. |
+| display render | `render_display_fn` / `free_display_fn` | tile value **by pointer** + language + node config **by pointer** (null where the host has none) → display string |
 | resolve markers | `resolve_markers_fn` / `free_resolve_markers_fn` | value **by pointer** + node config **by pointer** (null for none) + language → the resolved value (a `Box<Value>` the extension frees) or *unchanged*; concepts come from the host's lookup callbacks, lent by pointer. Resolves `__needs_rdm_lookup` etc. after coercion, and a bare id in the node's collection |
 | validate | `validate_fn` / `free_validate_fn` | value **by pointer** + config → `ValidationResult` |
 | search render | `render_search_fn` / `free_render_search_fn` | value **by pointer** + language → `Option<Value>` (search-indexable JSON) |
 | index spec | `index_spec_fn` / `free_index_spec_fn` | value **by pointer** + config → `Option<IndexSpec>` (semantic `IndexClass` + **raw** keys) |
 | node config | `node_config_fn` / `free_node_config_fn` | raw node config **by pointer** → the datatype's normalised config (`null` for none); core models only its own datatypes' configs |
+| node config check | `check_node_config_fn` / `free_check_node_config_fn` | the node's current config (null for a new node, or one changing to this datatype) + the new one **by pointer** → an error message refuses it. Graph mutations ask before adding a node, changing its config or changing its datatype, and fail with the message, e.g. for a change that would reinterpret stored values |
 | list display | `display_as_list_fn` (no free) | raw node config **by pointer** → `bool`: does a value display as a list of labels? |
 | fold | `fold_identity_fn`, `fold_fn`, `fold_merge_fn`, `fold_remove_fn` / `free_fold_fn` | reduce many values into a summary (for [aggregate functions](/docs/functions#aggregate-functions)). A summary from `fold_identity_fn` opts in, and then `fold_fn` and `fold_merge_fn` are required; `fold_remove_fn` is optional (`null` ⇒ host re-folds). Values pass **by pointer**, a batch as an array of pointers |
 | fold match | `fold_may_match_fn` (no free) | summary + predicate **by pointer** → `bool`; conservative, `false` only when nothing folded can match |
@@ -71,10 +77,11 @@ which pointers are present.
 | cache entries | `cache_entries_fn` / `free_cache_entries_fn` | value + config **by pointer**, and `HostCacheLookups` (related resources' entries, concepts) → what a reader needs kept in the resource's value cache (`__cache`) to render it without fetching, as `{store: {key: entry}}`, the key being what the value holds, so each is kept once; `null` ⇒ `index_spec`'s `Link` keys are cached as related resources and its concept keys as concepts |
 | host services | `set_host_fn` (no free) | called once at registration with the host's `HostServices` (`extension_cache_entry(store, key)`: an entry as loaded caches hold it). Set it to `alizarin_set_host` and read through `alizarin_extension_api::host` |
 
-Everything but coerce and display render passes values **by pointer** (`*const
-serde_json::Value`) — no per-value serialization on the hot path. The small
-result (a serialized struct or an error string) is the only thing marshalled
-back, and it is freed via the paired `free_*` pointer (where there is one).
+Every argument passes **by pointer** (`*const serde_json::Value`, the host's,
+borrowed for the call): nothing is serialized to reach the extension, and a
+node's config is never copied per value. The result (a serialized struct or
+an error string) is the only thing marshalled back, and it is freed via the
+paired `free_*` pointer (where there is one).
 
 ### Design principle: declare semantics, not structure
 
@@ -96,7 +103,7 @@ structural knowledge into the handler.
 
 ```rust
 AbiFingerprint {
-    version: ABI_VERSION,                          // 11
+    version: ABI_VERSION,                          // 12
     value_size: size_of::<serde_json::Value>(),
     handler_info_size: size_of::<TypeHandlerInfo>(),
     derive_info_size: size_of::<DeriveProviderInfo>(),
@@ -162,6 +169,10 @@ and cut a coordinated release.
 - **11** — added `cache_entries` (extensions' value cache entries, by store
   and key), and `set_host_fn` with `HostServices`, so an extension can read
   loaded cache entries outside a callback.
+- **12** — coerce and display render take their value (and coerce its config)
+  **by pointer**, where they took JSON bytes; display render gets the node's
+  config. Added `check_node_config`, so a datatype can refuse a node config
+  (graph mutations ask it).
 
 ## Derive providers
 

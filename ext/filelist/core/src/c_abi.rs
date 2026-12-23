@@ -4,6 +4,7 @@
 //! `TypeHandlerInfo` live here so both bindings share one copy: Python via
 //! `PyCapsule`, NAPI via a `BigInt`.
 
+use std::ffi::c_void;
 use std::sync::Once;
 
 use serde_json::Value;
@@ -17,25 +18,15 @@ use crate::{coerce_filelist_value, render_filelist_display_value};
 
 /// C ABI coercion function for file-list type.
 unsafe extern "C" fn coerce_filelist(
-    value_ptr: *const u8,
-    value_len: usize,
-    config_ptr: *const u8,
-    config_len: usize,
+    value_ptr: *const c_void,
+    _config_ptr: *const c_void,
 ) -> CoerceResult {
-    let value_slice = std::slice::from_raw_parts(value_ptr, value_len);
-    let value_str = match std::str::from_utf8(value_slice) {
-        Ok(s) => s,
-        Err(e) => return CoerceResult::error(format!("Invalid UTF-8 in value: {}", e)),
-    };
+    if value_ptr.is_null() {
+        return CoerceResult::error("null value pointer".to_string());
+    }
+    let value = &*(value_ptr as *const Value);
 
-    let value: Value = match serde_json::from_str(value_str) {
-        Ok(v) => v,
-        Err(e) => return CoerceResult::error(format!("Invalid JSON value: {}", e)),
-    };
-
-    let _ = (config_ptr, config_len);
-
-    match coerce_filelist_value(&value) {
+    match coerce_filelist_value(value) {
         Ok((tile_data, resolved)) => {
             match (
                 serde_json::to_vec(&tile_data),
@@ -55,26 +46,19 @@ unsafe extern "C" fn coerce_filelist(
 
 /// C ABI display render function for file-list type.
 unsafe extern "C" fn render_filelist_display(
-    resolved_ptr: *const u8,
-    resolved_len: usize,
+    value_ptr: *const c_void,
     lang_ptr: *const u8,
     lang_len: usize,
+    _config_ptr: *const c_void,
 ) -> RenderDisplayResult {
-    let resolved_slice = std::slice::from_raw_parts(resolved_ptr, resolved_len);
-    let resolved_str = match std::str::from_utf8(resolved_slice) {
-        Ok(s) => s,
-        Err(e) => return RenderDisplayResult::error(format!("Invalid UTF-8 in resolved: {}", e)),
-    };
-
+    if value_ptr.is_null() {
+        return RenderDisplayResult::error("null value pointer".to_string());
+    }
+    let resolved = &*(value_ptr as *const Value);
     let lang_slice = std::slice::from_raw_parts(lang_ptr, lang_len);
     let lang = std::str::from_utf8(lang_slice).ok();
 
-    let resolved: Value = match serde_json::from_str(resolved_str) {
-        Ok(v) => v,
-        Err(e) => return RenderDisplayResult::error(format!("Invalid JSON: {}", e)),
-    };
-
-    match render_filelist_display_value(&resolved, lang) {
+    match render_filelist_display_value(resolved, lang) {
         Ok(s) => RenderDisplayResult::success(s),
         Err(e) => RenderDisplayResult::error(e),
     }
@@ -105,6 +89,8 @@ pub fn filelist_handler_type_info() -> *const TypeHandlerInfo {
             free_index_spec_fn: None,
             node_config_fn: None,
             free_node_config_fn: None,
+            check_node_config_fn: None,
+            free_check_node_config_fn: None,
             display_as_list_fn: None,
             fold_identity_fn: None,
             fold_fn: None,

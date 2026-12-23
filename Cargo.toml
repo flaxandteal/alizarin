@@ -27,6 +27,7 @@ exclude = [
     "ext/linked-text/napi",
     "ext/linked-text/python",
     "ext/linked-text/wasm",
+    "ext/datetime/core",
 ]
 resolver = "2"
 

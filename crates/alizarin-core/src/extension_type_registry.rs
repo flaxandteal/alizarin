@@ -297,6 +297,15 @@ pub trait ExtensionTypeHandler: Send + Sync {
         None
     }
 
+    /// Whether a node of this datatype may take config `new`: `Err` with the
+    /// reason refuses it. `old` is the node's current raw config, or `None`
+    /// for a new node or one changing to this datatype. Graph mutations ask
+    /// before they add a node, replace its config or change its datatype.
+    /// The default accepts any config.
+    fn check_node_config(&self, _old: Option<&Value>, _new: &Value) -> Result<(), String> {
+        Ok(())
+    }
+
     /// The collection this datatype's values come from, given the node's raw
     /// `config`, or `None` if it has none. Label resolution uses it to map an
     /// extension node to the collection its labels resolve in; core reads only
@@ -648,6 +657,20 @@ impl ExtensionTypeRegistry {
                 handler.index_spec(tile_data, config).ok().flatten()
             }
             _ => None,
+        }
+    }
+
+    /// Whether a node of `datatype` may take config `new` (see
+    /// [`ExtensionTypeHandler::check_node_config`]). `Ok` without a handler.
+    pub fn check_node_config(
+        &self,
+        datatype: &str,
+        old: Option<&Value>,
+        new: &Value,
+    ) -> Result<(), String> {
+        match self.handlers.get(datatype) {
+            Some(handler) => handler.check_node_config(old, new),
+            None => Ok(()),
         }
     }
 

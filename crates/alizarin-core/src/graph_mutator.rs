@@ -2740,6 +2740,29 @@ fn validate_graft(
     Ok(())
 }
 
+/// Ask the datatype's extension handler, if one is registered, whether a node
+/// may take config `new` (`old` is its current config, `None` for a new node or
+/// one changing datatype). A refusal is an [`MutationError::InvalidConfig`].
+fn check_extension_node_config(
+    datatype: &str,
+    old: Option<&HashMap<String, serde_json::Value>>,
+    new: &HashMap<String, serde_json::Value>,
+    alias: &str,
+) -> Result<(), MutationError> {
+    let Some(registry) = crate::get_global_extension_registry() else {
+        return Ok(());
+    };
+    let as_value = |config: &HashMap<String, serde_json::Value>| {
+        serde_json::Value::Object(config.clone().into_iter().collect())
+    };
+    registry
+        .check_node_config(datatype, old.map(as_value).as_ref(), &as_value(new))
+        .map_err(|error| MutationError::InvalidConfig {
+            alias: alias.to_string(),
+            error,
+        })
+}
+
 fn apply_add_node(
     graph: &mut StaticGraph,
     params: AddNodeParams,
@@ -2845,6 +2868,7 @@ fn apply_add_node(
         })?,
         None => HashMap::new(),
     };
+    check_extension_node_config(&params.datatype, None, &config, &params.alias)?;
 
     // Create node
     let node = StaticNode {
@@ -3609,10 +3633,12 @@ fn apply_update_node(
         node_mut.description = Some(StaticTranslatableString::from_string(&description));
     }
     if let Some(serde_json::Value::Object(map)) = params.config {
-        // Merge config into existing
-        for (k, v) in map {
-            node_mut.config.insert(k, v);
-        }
+        // Merge config into existing, if the datatype's handler accepts the result
+        let mut merged = node_mut.config.clone();
+        merged.extend(map);
+        let alias = node_mut.alias.clone().unwrap_or_else(|| node_id.clone());
+        check_extension_node_config(&node_mut.datatype, Some(&node_mut.config), &merged, &alias)?;
+        node_mut.config = merged;
     }
 
     // Update options
@@ -3696,6 +3722,16 @@ fn apply_change_node_type(
         .iter_mut()
         .find(|n| n.nodeid == node_id)
         .ok_or_else(|| MutationError::NodeNotFound(node_id.clone()))?;
+
+    // The config the node will have, which the new datatype's handler must
+    // accept: the given one replaces the old, which is otherwise kept.
+    let new_config = match &params.config {
+        Some(serde_json::Value::Object(map)) => map.clone().into_iter().collect(),
+        _ => node_mut.config.clone(),
+    };
+    let old_config = (node_mut.datatype == params.datatype).then(|| node_mut.config.clone());
+    let alias = node_mut.alias.clone().unwrap_or_else(|| node_id.clone());
+    check_extension_node_config(&params.datatype, old_config.as_ref(), &new_config, &alias)?;
 
     // Update datatype
     node_mut.datatype = params.datatype;

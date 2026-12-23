@@ -24,6 +24,11 @@ pub enum IndexClass {
     /// datatype decides the quantizer (date → days-from-civil), and the emitter
     /// owns that encoding. Keys here are the RAW values (e.g. the ISO date
     /// string); the emitter quantizes them.
+    ///
+    /// The exception is an extension's datatype: it owns its encoding, so its
+    /// one key is already the sortable integer, written in base 10 (e.g. a
+    /// duration's ticks on its node's scale). Core's
+    /// `quantize::ordered_bounds` reads it for both the emitter and a query.
     Ordered,
     /// Spatial geometry, head-indexed as its axis-aligned BOUNDING BOX (A8.2).
     /// The head stores `(min_lng, min_lat, max_lng, max_lat)`; a bbox query

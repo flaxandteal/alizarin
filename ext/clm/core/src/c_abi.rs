@@ -9,6 +9,7 @@
 use std::ffi::c_void;
 use std::sync::Once;
 
+use serde::Deserialize;
 use serde_json::Value;
 
 use alizarin_extension_api::{
@@ -27,34 +28,21 @@ use crate::{
 };
 
 unsafe extern "C" fn coerce_reference(
-    value_ptr: *const u8,
-    value_len: usize,
-    config_ptr: *const u8,
-    config_len: usize,
+    value_ptr: *const c_void,
+    config_ptr: *const c_void,
 ) -> CoerceResult {
-    let value_slice = std::slice::from_raw_parts(value_ptr, value_len);
-    let value_str = match std::str::from_utf8(value_slice) {
-        Ok(s) => s,
-        Err(e) => return CoerceResult::error(format!("Invalid UTF-8 in value: {}", e)),
-    };
-
-    let value: Value = match serde_json::from_str(value_str) {
-        Ok(v) => v,
-        Err(e) => return CoerceResult::error(format!("Invalid JSON value: {}", e)),
-    };
-
-    let config: ReferenceNodeConfig = if config_len > 0 && !config_ptr.is_null() {
-        let config_slice = std::slice::from_raw_parts(config_ptr, config_len);
-        let config_str = match std::str::from_utf8(config_slice) {
-            Ok(s) => s,
-            Err(_) => return CoerceResult::error("Invalid UTF-8 in config".to_string()),
-        };
-        serde_json::from_str::<ReferenceNodeConfig>(config_str).unwrap_or_default()
-    } else {
+    if value_ptr.is_null() {
+        return CoerceResult::error("null value pointer".to_string());
+    }
+    let value = &*(value_ptr as *const Value);
+    // Read from the host's config in place: no copy, no parse.
+    let config = if config_ptr.is_null() {
         ReferenceNodeConfig::default()
+    } else {
+        ReferenceNodeConfig::deserialize(&*(config_ptr as *const Value)).unwrap_or_default()
     };
 
-    match coerce_reference_value(&value, &config) {
+    match coerce_reference_value(value, &config) {
         Ok((tile_data, resolved)) => {
             match (
                 serde_json::to_vec(&tile_data),
@@ -74,28 +62,21 @@ unsafe extern "C" fn coerce_reference(
 
 /// C ABI display render function for reference type
 unsafe extern "C" fn render_reference_display(
-    resolved_ptr: *const u8,
-    resolved_len: usize,
+    value_ptr: *const c_void,
     lang_ptr: *const u8,
     lang_len: usize,
+    _config_ptr: *const c_void,
 ) -> RenderDisplayResult {
-    let resolved_slice = std::slice::from_raw_parts(resolved_ptr, resolved_len);
-    let resolved_str = match std::str::from_utf8(resolved_slice) {
-        Ok(s) => s,
-        Err(e) => return RenderDisplayResult::error(format!("Invalid UTF-8 in resolved: {}", e)),
-    };
-
+    if value_ptr.is_null() {
+        return RenderDisplayResult::error("null value pointer".to_string());
+    }
+    let resolved = &*(value_ptr as *const Value);
     let lang_slice = std::slice::from_raw_parts(lang_ptr, lang_len);
     let lang = std::str::from_utf8(lang_slice).ok();
 
-    let resolved: Value = match serde_json::from_str(resolved_str) {
-        Ok(v) => v,
-        Err(e) => return RenderDisplayResult::error(format!("Invalid JSON: {}", e)),
-    };
-
     // The renderer WASM's package calls: a marker left unresolved (its concept
     // not in the cache) shows its label on every binding.
-    RenderDisplayResult::success(render_reference_display_tile(&resolved, lang))
+    RenderDisplayResult::success(render_reference_display_tile(resolved, lang))
 }
 
 // =========================================================================
@@ -330,6 +311,8 @@ pub fn reference_handler_type_info() -> *const TypeHandlerInfo {
             free_index_spec_fn: Some(free_index_spec_reference as FreeIndexSpecFn),
             node_config_fn: Some(node_config_reference as NodeConfigFn),
             free_node_config_fn: Some(free_index_spec_reference as FreeNodeConfigFn),
+            check_node_config_fn: None,
+            free_check_node_config_fn: None,
             display_as_list_fn: Some(display_reference_as_list as DisplayAsListFn),
             fold_identity_fn: None,
             fold_fn: None,

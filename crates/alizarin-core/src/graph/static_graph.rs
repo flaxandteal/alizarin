@@ -927,8 +927,7 @@ impl StaticGraph {
                 node_tiles.sort_by(|a, b| descriptor_tile_order(a, b));
                 if let Some(value) = Self::extract_display_value_from_tiles(
                     &node_tiles,
-                    &node.nodeid,
-                    &node.datatype,
+                    node,
                     render.resources,
                     render.extension_registry,
                 ) {
@@ -1113,14 +1112,26 @@ impl StaticGraph {
     }
 
     /// Extract a display string from tiles for a given node, using cache lookup,
-    /// extension render_display, built-in serialize_display, then a raw-JSON fallback.
+    /// extension render_display (with the node's config), built-in
+    /// serialize_display, then a raw-JSON fallback.
     fn extract_display_value_from_tiles(
         tiles: &[&StaticTile],
-        node_id: &str,
-        datatype: &str,
+        node: &StaticNode,
         resources: Option<&dyn crate::value_cache::ResourceLookup>,
         extension_registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
     ) -> Option<String> {
+        let (node_id, datatype) = (node.nodeid.as_str(), node.datatype.as_str());
+        // The node's config, built once for all its tiles, and only for an
+        // extension's datatype (whose handler may need it to display).
+        let config = extension_registry
+            .filter(|r| r.get(datatype).is_some())
+            .and_then(|_| {
+                crate::node_config::NodeConfigManager::config_for_node(datatype, &node.config)
+            });
+        let ctx = crate::type_serialization::SerializationContext {
+            node_config: config.as_ref(),
+            ..crate::type_serialization::SerializationContext::empty()
+        };
         if let Some(resources) = resources {
             if datatype == "resource-instance" || datatype == "resource-instance-list" {
                 for tile in tiles {
@@ -1138,7 +1149,8 @@ impl StaticGraph {
         for tile in tiles {
             if let Some(value) = tile.data.get(node_id) {
                 if let Some(registry) = extension_registry {
-                    if let Ok(Some(display)) = registry.render_display(datatype, value, "en", None)
+                    if let Ok(Some(display)) =
+                        registry.render_display(datatype, value, "en", Some(&ctx))
                     {
                         return Some(display);
                     }

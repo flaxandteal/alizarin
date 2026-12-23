@@ -40,6 +40,7 @@ struct JsHandlerCallbacks {
     resolve_markers_fn: Option<js_sys::Function>,
     validate_fn: Option<js_sys::Function>,
     node_config_fn: Option<js_sys::Function>,
+    check_node_config_fn: Option<js_sys::Function>,
     display_as_list_fn: Option<js_sys::Function>,
     fold_identity_fn: Option<js_sys::Function>,
     fold_fn: Option<js_sys::Function>,
@@ -51,13 +52,20 @@ struct JsHandlerCallbacks {
     cache_entries_fn: Option<js_sys::Function>,
 }
 
+/// An argument to a JS callback: a value converted for this call, or the
+/// node's config, converted once per node ([`config_to_js`]).
+enum JsArg<'a> {
+    Value(Option<&'a Value>),
+    Config(Option<&'a Value>),
+}
+
 /// Call one of a datatype's JS callbacks with JSON arguments, returning its
 /// result. A missing callback or a JS exception is an [`ExtensionError`].
 fn call_js(
     datatype: &str,
     name: &str,
     pick: impl Fn(&JsHandlerCallbacks) -> Option<&js_sys::Function>,
-    args: &[Option<&Value>],
+    args: &[JsArg],
 ) -> Result<Option<JsValue>, ExtensionError> {
     JS_TYPE_HANDLERS.with(|handlers| {
         let handlers = handlers.borrow();
@@ -67,10 +75,11 @@ fn call_js(
         let js_args = js_sys::Array::new();
         for arg in args {
             let js = match arg {
-                Some(value) => json_to_js(value).ok_or_else(|| {
+                JsArg::Value(Some(value)) => json_to_js(value).ok_or_else(|| {
                     ExtensionError::new(format!("{datatype}: {name}: argument is not JSON"))
                 })?,
-                None => JsValue::NULL,
+                JsArg::Value(None) => JsValue::NULL,
+                JsArg::Config(config) => config_to_js(*config),
             };
             js_args.push(&js);
         }
@@ -104,6 +113,67 @@ fn optional_callback(options: &JsValue, name: &str) -> Result<Option<js_sys::Fun
 /// JSON to a JS value (via JSON text, as the other callbacks do).
 fn json_to_js(value: &Value) -> Option<JsValue> {
     js_sys::JSON::parse(&serde_json::to_string(value).ok()?).ok()
+}
+
+/// How many node configs [`config_to_js`] holds converted before it starts over.
+const JS_CONFIG_CACHE_LIMIT: usize = 512;
+
+thread_local! {
+    /// Node configs already converted for JS, by the address of core's
+    /// `Value`, each with a copy of the `Value` it was made from.
+    static JS_CONFIGS: RefCell<HashMap<usize, (Value, JsValue)>> = RefCell::new(HashMap::new());
+}
+
+/// Freeze `js` and everything in it, as `value` describes it.
+fn deep_freeze(js: &JsValue, value: &Value) {
+    match value {
+        Value::Object(map) => {
+            for key in map.keys() {
+                if let Ok(child) = js_sys::Reflect::get(js, &JsValue::from_str(key)) {
+                    deep_freeze(&child, &map[key]);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for (i, item) in items.iter().enumerate() {
+                if let Ok(child) = js_sys::Reflect::get_u32(js, i as u32) {
+                    deep_freeze(&child, item);
+                }
+            }
+        }
+        _ => return,
+    }
+    js_sys::Object::freeze(js.unchecked_ref());
+}
+
+/// A node's config for a JS handler, converted once and reused for every
+/// value of the node: a handler is called per value, its node's config is
+/// the same each time. Core holds each node's config in one place, so it is
+/// found by address; the copy kept beside it is compared before reuse, so a
+/// freed and reused address with another config converts afresh. Frozen, as
+/// every call shares it: a handler cannot change it for the next.
+fn config_to_js(config: Option<&Value>) -> JsValue {
+    let Some(config) = config.filter(|c| !c.is_null()) else {
+        return JsValue::NULL;
+    };
+    let key = config as *const Value as usize;
+    JS_CONFIGS.with(|cache| {
+        if let Some((held, js)) = cache.borrow().get(&key) {
+            if held == config {
+                return js.clone();
+            }
+        }
+        let Some(js) = json_to_js(config) else {
+            return JsValue::NULL;
+        };
+        deep_freeze(&js, config);
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= JS_CONFIG_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(key, (config.clone(), js.clone()));
+        js
+    })
 }
 
 /// A JS value back to JSON; `None` for `undefined`/`null` or unserialisable.
@@ -262,6 +332,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
     };
 
     let node_config_fn = optional_callback(&options, "nodeConfig")?;
+    let check_node_config_fn = optional_callback(&options, "checkNodeConfig")?;
     let display_as_list_fn = optional_callback(&options, "displayAsList")?;
     let fold_identity_fn = optional_callback(&options, "foldIdentity")?;
     let fold_fn = optional_callback(&options, "fold")?;
@@ -314,6 +385,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
                 resolve_markers_fn,
                 validate_fn,
                 node_config_fn,
+                check_node_config_fn,
                 display_as_list_fn,
                 fold_identity_fn,
                 fold_fn,
@@ -608,19 +680,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                             })
                         })?;
 
-                    let js_config = match config {
-                        Some(c) => {
-                            let json = serde_json::to_string(c).map_err(|e| {
-                                ExtensionError::new(format!("Failed to serialize config: {}", e))
-                            })?;
-                            js_sys::JSON::parse(&json).map_err(|_| {
-                                ExtensionError::new(
-                                    "Failed to parse serialized config as JS".to_string(),
-                                )
-                            })?
-                        }
-                        None => JsValue::NULL,
-                    };
+                    let js_config = config_to_js(config);
 
                     // Call JS coerce function
                     match coerce_fn.call2(&JsValue::NULL, &js_value, &js_config) {
@@ -697,8 +757,13 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
         &self,
         tile_data: &Value,
         language: &str,
-        _ctx: Option<&alizarin_core::type_serialization::SerializationContext>,
+        ctx: Option<&alizarin_core::type_serialization::SerializationContext>,
     ) -> Result<Option<String>, ExtensionError> {
+        // The node's raw config, as a native handler gets it (ABI 12).
+        let js_config = config_to_js(
+            ctx.and_then(|c| c.node_config)
+                .and_then(|nc| nc.as_extension()),
+        );
         JS_TYPE_HANDLERS.with(|handlers| {
             let handlers = handlers.borrow();
 
@@ -718,7 +783,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
 
                     let js_language = JsValue::from_str(language);
 
-                    match render_fn.call2(&JsValue::NULL, &js_tile_data, &js_language) {
+                    match render_fn.call3(&JsValue::NULL, &js_tile_data, &js_language, &js_config) {
                         Ok(result) => {
                             if result.is_null() || result.is_undefined() {
                                 Ok(None)
@@ -772,10 +837,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             let tile_json = serde_json::to_string(tile_data).map_err(|e| {
                 ExtensionError::new(format!("Failed to serialize tile_data: {}", e))
             })?;
-            let js_config = match config {
-                Some(c) => to_js(&c.to_string())?,
-                None => JsValue::NULL,
-            };
+            let js_config = config_to_js(config);
             let lookups = ConceptLookups::new(concepts);
             let args = js_sys::Array::of4(
                 &to_js(&tile_json)?,
@@ -824,10 +886,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                     .map_err(|_| ExtensionError::new("Failed to parse as JS".to_string()))
             };
             let js_value = to_js(value)?;
-            let js_config = match config {
-                Some(c) => to_js(c)?,
-                None => JsValue::NULL,
-            };
+            let js_config = config_to_js(config);
 
             let result = validate_fn
                 .call2(&JsValue::NULL, &js_value, &js_config)
@@ -859,6 +918,26 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
         })
     }
 
+    /// `checkNodeConfig(old, new)`: a string it returns, or an exception it
+    /// throws, refuses the config; anything else accepts it.
+    fn check_node_config(&self, old: Option<&Value>, new: &Value) -> Result<(), String> {
+        JS_TYPE_HANDLERS.with(|handlers| {
+            let handlers = handlers.borrow();
+            let Some(callback) = handlers
+                .get(&self.datatype)
+                .and_then(|cbs| cbs.check_node_config_fn.as_ref())
+            else {
+                return Ok(());
+            };
+            let js_old = old.and_then(json_to_js).unwrap_or(JsValue::NULL);
+            let js_new = json_to_js(new).unwrap_or(JsValue::NULL);
+            match callback.call2(&JsValue::NULL, &js_old, &js_new) {
+                Ok(result) => result.as_string().map_or(Ok(()), Err),
+                Err(e) => Err(callback_error(&e, "checkNodeConfig").to_string()),
+            }
+        })
+    }
+
     fn display_as_list(&self, config: Option<&Value>) -> bool {
         JS_TYPE_HANDLERS.with(|handlers| {
             let handlers = handlers.borrow();
@@ -868,7 +947,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             else {
                 return false;
             };
-            let js_config = config.and_then(json_to_js).unwrap_or(JsValue::NULL);
+            let js_config = config_to_js(config);
             callback
                 .call1(&JsValue::NULL, &js_config)
                 .is_ok_and(|result| result.is_truthy())
@@ -884,7 +963,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "indexSpec",
             |cbs| cbs.index_spec_fn.as_ref(),
-            &[Some(tile_data), config],
+            &[JsArg::Value(Some(tile_data)), JsArg::Config(config)],
         )?;
         let Some(spec) = result
             .filter(|r| !r.is_null() && !r.is_undefined())
@@ -944,10 +1023,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                 &"resource".into(),
                 resource.as_ref(),
             );
-            let js_config = match config {
-                Some(c) => to_js(c)?,
-                None => JsValue::NULL,
-            };
+            let js_config = config_to_js(config);
             let result = cache_entries_fn
                 .call3(
                     &JsValue::NULL,
@@ -992,7 +1068,11 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "rewriteConcepts",
             |cbs| cbs.rewrite_concepts_fn.as_ref(),
-            &[Some(value), config, Some(rewrite)],
+            &[
+                JsArg::Value(Some(value)),
+                JsArg::Config(config),
+                JsArg::Value(Some(rewrite)),
+            ],
         )?;
         // The callback returns the value, rewritten or as it was (null is a
         // dropped value, so it can't also mean "unchanged").
@@ -1016,7 +1096,7 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "foldIdentity",
             |cbs| cbs.fold_identity_fn.as_ref(),
-            &[config],
+            &[JsArg::Config(config)],
         )
         .ok()
         .flatten()
@@ -1035,7 +1115,11 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "fold",
             |cbs| cbs.fold_fn.as_ref(),
-            &[Some(&acc), Some(&batch), config],
+            &[
+                JsArg::Value(Some(&acc)),
+                JsArg::Value(Some(&batch)),
+                JsArg::Config(config),
+            ],
         )?;
         result.as_ref().and_then(js_to_json).ok_or_else(|| {
             ExtensionError::new(format!("{}: fold returned no summary", self.datatype))
@@ -1052,7 +1136,11 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "foldMerge",
             |cbs| cbs.fold_merge_fn.as_ref(),
-            &[Some(&a), Some(&b), config],
+            &[
+                JsArg::Value(Some(&a)),
+                JsArg::Value(Some(&b)),
+                JsArg::Config(config),
+            ],
         )?;
         result.as_ref().and_then(js_to_json).ok_or_else(|| {
             ExtensionError::new(format!("{}: foldMerge returned no summary", self.datatype))
@@ -1070,7 +1158,11 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "foldRemove",
             |cbs| cbs.fold_remove_fn.as_ref(),
-            &[Some(&acc), Some(&batch), config],
+            &[
+                JsArg::Value(Some(&acc)),
+                JsArg::Value(Some(&batch)),
+                JsArg::Config(config),
+            ],
         )?
         else {
             return Ok(None); // no callback: the caller re-folds
@@ -1099,7 +1191,11 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
             &self.datatype,
             "foldMayMatch",
             |cbs| cbs.fold_may_match_fn.as_ref(),
-            &[Some(summary), Some(predicate), config],
+            &[
+                JsArg::Value(Some(summary)),
+                JsArg::Value(Some(predicate)),
+                JsArg::Config(config),
+            ],
         ) {
             Ok(Some(result)) => result.as_bool().unwrap_or(true),
             _ => true,

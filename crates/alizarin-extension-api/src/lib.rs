@@ -44,7 +44,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 11;
+pub const ABI_VERSION: u32 = 12;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -148,19 +148,17 @@ impl CoerceResult {
 /// Function signature for coercion handlers
 ///
 /// # Arguments
-/// * `value_ptr` - JSON string of the value to coerce
-/// * `value_len` - Length of value JSON
-/// * `config_ptr` - JSON string of node config (may be null)
-/// * `config_len` - Length of config JSON
+/// * `value_ptr` - The value to coerce, as `*const serde_json::Value`
+/// * `config_ptr` - The node's raw config as `*const serde_json::Value`, or
+///   null for none
+///
+/// Both are the host's, borrowed for the call: nothing is serialized to
+/// cross (ABI 12; before, both were JSON strings).
 ///
 /// # Returns
 /// * `CoerceResult` - The coerced value and/or error
-pub type CoerceFn = unsafe extern "C" fn(
-    value_ptr: *const u8,
-    value_len: usize,
-    config_ptr: *const u8,
-    config_len: usize,
-) -> CoerceResult;
+pub type CoerceFn =
+    unsafe extern "C" fn(value_ptr: *const c_void, config_ptr: *const c_void) -> CoerceResult;
 
 /// Function signature for freeing CoerceResult
 pub type FreeFn = unsafe extern "C" fn(result: CoerceResult);
@@ -225,18 +223,20 @@ impl RenderDisplayResult {
 /// a human-readable display string.
 ///
 /// # Arguments
-/// * `resolved_ptr` - JSON string of the resolved value
-/// * `resolved_len` - Length of resolved JSON
+/// * `value_ptr` - The tile value as `*const serde_json::Value`, borrowed
+///   for the call (ABI 12; before, a JSON string)
 /// * `lang_ptr` - Language code (e.g., "en")
 /// * `lang_len` - Length of language code
+/// * `config_ptr` - The node's raw config as `*const serde_json::Value`, or
+///   null where the host has none (ABI 12)
 ///
 /// # Returns
 /// * `RenderDisplayResult` - The display string and/or error
 pub type RenderDisplayFn = unsafe extern "C" fn(
-    resolved_ptr: *const u8,
-    resolved_len: usize,
+    value_ptr: *const c_void,
     lang_ptr: *const u8,
     lang_len: usize,
+    config_ptr: *const c_void,
 ) -> RenderDisplayResult;
 
 /// Function signature for freeing RenderDisplayResult
@@ -485,6 +485,22 @@ pub type NodeConfigFn = unsafe extern "C" fn(config_ptr: *const c_void) -> NodeC
 
 /// Free a [`NodeConfigResult`] allocated by a [`NodeConfigFn`].
 pub type FreeNodeConfigFn = unsafe extern "C" fn(result: NodeConfigResult);
+
+/// Result of `check_node_config`: an error message refuses the config; success
+/// carries no payload. Same layout as [`IndexSpecResult`].
+pub type CheckNodeConfigResult = IndexSpecResult;
+
+/// Whether a node of this datatype may take a new config (ABI 12). A graph
+/// mutation that adds a node, replaces its config or changes it to this
+/// datatype asks first, and fails with the message if refused. `old_ptr` is
+/// the node's current raw config as `*const serde_json::Value`, or null when
+/// the node is new or was another datatype; `new_ptr` is the config it would
+/// take.
+pub type CheckNodeConfigFn =
+    unsafe extern "C" fn(old_ptr: *const c_void, new_ptr: *const c_void) -> CheckNodeConfigResult;
+
+/// Free a [`CheckNodeConfigResult`] allocated by a [`CheckNodeConfigFn`].
+pub type FreeCheckNodeConfigFn = unsafe extern "C" fn(result: CheckNodeConfigResult);
 
 /// Whether a display of this datatype is a list of labels (one per item)
 /// rather than one string, given the node's raw config (`config_ptr` is a
@@ -1047,6 +1063,13 @@ pub struct TypeHandlerInfo {
     /// Free function for NodeConfigResult (null iff node_config_fn is null)
     pub free_node_config_fn: Option<FreeNodeConfigFn>,
 
+    /// Node-config check (optional, ABI 12): may a node of this datatype take
+    /// a new config? Both configs are passed **by pointer**.
+    pub check_node_config_fn: Option<CheckNodeConfigFn>,
+
+    /// Free function for CheckNodeConfigResult (null iff check_node_config_fn is null)
+    pub free_check_node_config_fn: Option<FreeCheckNodeConfigFn>,
+
     /// List-display function (optional). Whether values display as a list of
     /// labels; the config is passed **by pointer**.
     pub display_as_list_fn: Option<DisplayAsListFn>,
@@ -1131,6 +1154,8 @@ impl TypeHandlerInfo {
             free_index_spec_fn: None,
             node_config_fn: None,
             free_node_config_fn: None,
+            check_node_config_fn: None,
+            free_check_node_config_fn: None,
             display_as_list_fn: None,
             fold_identity_fn: None,
             fold_fn: None,
@@ -1174,6 +1199,8 @@ impl TypeHandlerInfo {
             free_index_spec_fn: None,
             node_config_fn: None,
             free_node_config_fn: None,
+            check_node_config_fn: None,
+            free_check_node_config_fn: None,
             display_as_list_fn: None,
             fold_identity_fn: None,
             fold_fn: None,
@@ -1218,6 +1245,8 @@ impl TypeHandlerInfo {
             free_index_spec_fn: None,
             node_config_fn: None,
             free_node_config_fn: None,
+            check_node_config_fn: None,
+            free_check_node_config_fn: None,
             display_as_list_fn: None,
             fold_identity_fn: None,
             fold_fn: None,
@@ -1264,6 +1293,8 @@ impl TypeHandlerInfo {
             free_index_spec_fn: None,
             node_config_fn: None,
             free_node_config_fn: None,
+            check_node_config_fn: None,
+            free_check_node_config_fn: None,
             display_as_list_fn: None,
             fold_identity_fn: None,
             fold_fn: None,

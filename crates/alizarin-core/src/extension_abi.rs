@@ -15,12 +15,12 @@ use std::ffi::c_void;
 use std::sync::{Arc, RwLock};
 
 use alizarin_extension_api::{
-    abi_fingerprint, CacheEntriesFn, CoerceFn, DisplayAsListFn, FoldFn, FoldIdentityFn,
-    FoldMayMatchFn, FoldMergeFn, FoldRemoveFn, FoldResult, FreeCacheEntriesFn, FreeDisplayFn,
-    FreeFn, FreeFoldFn, FreeIndexSpecFn, FreeNodeConfigFn, FreeRenderSearchFn,
-    FreeResolveMarkersFn, FreeRewriteConceptsFn, FreeValidateFn, HostBytes, HostCacheLookups,
-    HostServices, IndexSpecFn, NodeConfigFn, RenderDisplayFn, RenderSearchFn, ResolveMarkersFn,
-    RewriteConceptsFn, TypeHandlerInfo, ValidateFn,
+    abi_fingerprint, CacheEntriesFn, CheckNodeConfigFn, CoerceFn, DisplayAsListFn, FoldFn,
+    FoldIdentityFn, FoldMayMatchFn, FoldMergeFn, FoldRemoveFn, FoldResult, FreeCacheEntriesFn,
+    FreeCheckNodeConfigFn, FreeDisplayFn, FreeFn, FreeFoldFn, FreeIndexSpecFn, FreeNodeConfigFn,
+    FreeRenderSearchFn, FreeResolveMarkersFn, FreeRewriteConceptsFn, FreeValidateFn, HostBytes,
+    HostCacheLookups, HostServices, IndexSpecFn, NodeConfigFn, RenderDisplayFn, RenderSearchFn,
+    ResolveMarkersFn, RewriteConceptsFn, TypeHandlerInfo, ValidateFn,
 };
 
 use crate::extension_type_registry::{
@@ -55,6 +55,9 @@ struct RegisteredHandler {
     /// Optional node-config supplier (raw config by pointer; returns JSON).
     node_config_fn: Option<NodeConfigFn>,
     free_node_config_fn: Option<FreeNodeConfigFn>,
+    /// Optional node-config check (old and new raw config by pointer).
+    check_node_config_fn: Option<CheckNodeConfigFn>,
+    free_check_node_config_fn: Option<FreeCheckNodeConfigFn>,
     /// Optional list-display test (raw config by pointer).
     display_as_list_fn: Option<DisplayAsListFn>,
     /// Optional fold (values by pointer; returns JSON summaries).
@@ -168,64 +171,34 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
                     self.type_name
                 )));
             };
-            let value_json = serde_json::to_string(value)
-                .map_err(|e| ExtensionError::new(format!("Failed to serialize value: {}", e)))?;
-
-            let config_json = match config {
-                Some(c) => serde_json::to_string(c).map_err(|e| {
-                    ExtensionError::new(format!("Failed to serialize config: {}", e))
-                })?,
-                None => "null".to_string(),
-            };
-
-            // SAFETY: Calling extension handler via FFI function pointers registered through
-            // PyCapsule. The handler owns the result memory and we free it via handler.free_fn
-            // before the result goes out of scope. Pointers are valid UTF-8 JSON produced by
-            // the extension's Rust code (same process, no IPC).
+            // SAFETY: the value and config are borrowed by pointer for the
+            // call (the ABI fingerprint confirmed both sides' serde_json at
+            // registration). The extension owns the result; it is read, then
+            // freed by its own free_fn on every path.
             unsafe {
-                let result = (coerce_fn)(
-                    value_json.as_ptr(),
-                    value_json.len(),
-                    config_json.as_ptr(),
-                    config_json.len(),
-                );
-
-                if result.error_ptr.is_null() {
-                    let tile_json = std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-                        result.json_ptr,
-                        result.json_len,
-                    ));
-
-                    let resolved_json = std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-                        result.resolved_ptr,
-                        result.resolved_len,
-                    ));
-
-                    let tile_data: serde_json::Value =
-                        serde_json::from_str(tile_json).map_err(|e| {
-                            ExtensionError::new(format!("Failed to parse tile_data: {}", e))
-                        })?;
-
-                    let display_value: serde_json::Value = serde_json::from_str(resolved_json)
-                        .map_err(|e| {
-                            ExtensionError::new(format!("Failed to parse display_value: {}", e))
-                        })?;
-
-                    // Free the result memory
-                    (free_fn)(result);
-
-                    Ok(crate::CoercionResult::success(tile_data, display_value))
+                let result = (coerce_fn)(value_ptr(Some(value)), value_ptr(config));
+                let read = if result.error_ptr.is_null() {
+                    let bytes = |ptr: *const u8, len: usize| std::slice::from_raw_parts(ptr, len);
+                    let parse = |what: &str, ptr, len| {
+                        serde_json::from_slice::<serde_json::Value>(bytes(ptr, len)).map_err(|e| {
+                            ExtensionError::new(format!("Failed to parse {what}: {e}"))
+                        })
+                    };
+                    parse("tile_data", result.json_ptr, result.json_len).and_then(|tile| {
+                        parse("display_value", result.resolved_ptr, result.resolved_len)
+                            .map(|display| crate::CoercionResult::success(tile, display))
+                    })
                 } else {
-                    let error_msg = std::str::from_utf8_unchecked(std::slice::from_raw_parts(
-                        result.error_ptr,
-                        result.error_len,
+                    Err(ExtensionError::new(
+                        String::from_utf8_lossy(std::slice::from_raw_parts(
+                            result.error_ptr,
+                            result.error_len,
+                        ))
+                        .into_owned(),
                     ))
-                    .to_string();
-
-                    (free_fn)(result);
-
-                    Err(ExtensionError::new(error_msg))
-                }
+                };
+                (free_fn)(result);
+                read
             }
         } else {
             // No handler - pass through
@@ -237,27 +210,26 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         &self,
         tile_data: &serde_json::Value,
         language: &str,
-        _ctx: Option<&crate::type_serialization::SerializationContext>,
+        ctx: Option<&crate::type_serialization::SerializationContext>,
     ) -> Result<Option<String>, ExtensionError> {
+        let config = ctx
+            .and_then(|c| c.node_config)
+            .and_then(|nc| nc.as_extension());
         let handlers = TYPE_HANDLERS.read().unwrap();
 
         if let Some(handler) = handlers.get(&self.type_name) {
             if let (Some(render_fn), Some(free_fn)) =
                 (handler.render_display_fn, handler.free_display_fn)
             {
-                let tile_json = serde_json::to_string(tile_data).map_err(|e| {
-                    ExtensionError::new(format!("Failed to serialize tile_data: {}", e))
-                })?;
-
-                // SAFETY: Calling render_display FFI function pointer registered via PyCapsule.
-                // The handler owns the result memory and we free it via free_fn before returning.
-                // Pointers are valid UTF-8 JSON produced by the extension's Rust code (same process).
+                // SAFETY: the value and config are borrowed by pointer for the
+                // call. The handler owns the result memory and we free it via
+                // free_fn before returning.
                 unsafe {
                     let result = render_fn(
-                        tile_json.as_ptr(),
-                        tile_json.len(),
+                        value_ptr(Some(tile_data)),
                         language.as_ptr(),
                         language.len(),
+                        value_ptr(config),
                     );
 
                     if result.error_ptr.is_null() {
@@ -519,6 +491,37 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
             };
             free_node_config_fn(result);
             parsed
+        }
+    }
+
+    fn check_node_config(
+        &self,
+        old: Option<&serde_json::Value>,
+        new: &serde_json::Value,
+    ) -> Result<(), String> {
+        let (check_fn, free_fn) = {
+            let handlers = TYPE_HANDLERS.read().unwrap();
+            match handlers
+                .get(&self.type_name)
+                .and_then(|h| h.check_node_config_fn.zip(h.free_check_node_config_fn))
+            {
+                Some(fns) => fns,
+                None => return Ok(()),
+            }
+        };
+        // SAFETY: both config pointers live for the call; the ext casts them
+        // back to the same type; the result is freed below.
+        unsafe {
+            let result = check_fn(value_ptr(old), value_ptr(Some(new)));
+            let refusal = (!result.error_ptr.is_null()).then(|| {
+                String::from_utf8_lossy(std::slice::from_raw_parts(
+                    result.error_ptr,
+                    result.error_len,
+                ))
+                .into_owned()
+            });
+            free_fn(result);
+            refusal.map_or(Ok(()), Err)
         }
     }
 
@@ -924,6 +927,8 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
             free_index_spec_fn: info.free_index_spec_fn,
             node_config_fn: info.node_config_fn,
             free_node_config_fn: info.free_node_config_fn,
+            check_node_config_fn: info.check_node_config_fn,
+            free_check_node_config_fn: info.free_check_node_config_fn,
             display_as_list_fn: info.display_as_list_fn,
             fold_identity_fn: info.fold_identity_fn,
             fold_fn: info.fold_fn,

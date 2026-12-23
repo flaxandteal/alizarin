@@ -33,21 +33,13 @@ unsafe fn value_arg<'a>(ptr: *const c_void) -> Option<&'a Value> {
 }
 
 unsafe extern "C" fn coerce_linked_text(
-    value_ptr: *const u8,
-    value_len: usize,
-    config_ptr: *const u8,
-    config_len: usize,
+    value_ptr: *const c_void,
+    config_ptr: *const c_void,
 ) -> CoerceResult {
-    let Some(value) = str_arg(value_ptr, value_len) else {
-        return CoerceResult::error("linked-text: value is not UTF-8".to_string());
+    let Some(value) = value_arg(value_ptr) else {
+        return CoerceResult::error("linked-text: null value pointer".to_string());
     };
-    let value: Value = match serde_json::from_str(value) {
-        Ok(v) => v,
-        Err(e) => return CoerceResult::error(format!("linked-text: invalid JSON value: {e}")),
-    };
-    let config: Option<Value> =
-        str_arg(config_ptr, config_len).and_then(|c| serde_json::from_str(c).ok());
-    match coerce(&value, config.as_ref()) {
+    match coerce(value, value_arg(config_ptr)) {
         Ok((tile, resolved)) => match (serde_json::to_vec(&tile), serde_json::to_vec(&resolved)) {
             (Ok(tile), Ok(resolved)) => CoerceResult::success(tile, resolved),
             (Err(e), _) | (_, Err(e)) => CoerceResult::error(format!("linked-text: {e}")),
@@ -57,19 +49,15 @@ unsafe extern "C" fn coerce_linked_text(
 }
 
 unsafe extern "C" fn render_linked_text_display(
-    resolved_ptr: *const u8,
-    resolved_len: usize,
+    value_ptr: *const c_void,
     lang_ptr: *const u8,
     lang_len: usize,
+    _config_ptr: *const c_void,
 ) -> RenderDisplayResult {
-    let Some(resolved) = str_arg(resolved_ptr, resolved_len) else {
-        return RenderDisplayResult::error("linked-text: value is not UTF-8".to_string());
+    let Some(resolved) = value_arg(value_ptr) else {
+        return RenderDisplayResult::error("linked-text: null value pointer".to_string());
     };
-    let resolved: Value = match serde_json::from_str(resolved) {
-        Ok(v) => v,
-        Err(e) => return RenderDisplayResult::error(format!("linked-text: invalid JSON: {e}")),
-    };
-    match render_display(&resolved, str_arg(lang_ptr, lang_len)) {
+    match render_display(resolved, str_arg(lang_ptr, lang_len)) {
         Ok(text) => RenderDisplayResult::success(text),
         Err(e) => RenderDisplayResult::error(e),
     }
@@ -161,6 +149,8 @@ pub fn linked_text_handler_type_info() -> *const TypeHandlerInfo {
                 free_index_spec_fn: Some(free_index_spec as FreeIndexSpecFn),
                 node_config_fn: None,
                 free_node_config_fn: None,
+                check_node_config_fn: None,
+                free_check_node_config_fn: None,
                 display_as_list_fn: None,
                 fold_identity_fn: None,
                 fold_fn: None,

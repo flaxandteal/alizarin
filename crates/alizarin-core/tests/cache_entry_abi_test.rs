@@ -14,13 +14,9 @@ use alizarin_extension_api::{
 };
 use serde_json::{json, Value};
 
-unsafe extern "C" fn coerce(
-    value_ptr: *const u8,
-    value_len: usize,
-    _config_ptr: *const u8,
-    _config_len: usize,
-) -> CoerceResult {
-    CoerceResult::success_same(std::slice::from_raw_parts(value_ptr, value_len).to_vec())
+unsafe extern "C" fn coerce(value_ptr: *const c_void, _config_ptr: *const c_void) -> CoerceResult {
+    let value = &*(value_ptr as *const Value);
+    CoerceResult::success_same(serde_json::to_vec(value).unwrap())
 }
 
 /// A styled map: `{styleId, near}`. Its style is kept by id, with the title
