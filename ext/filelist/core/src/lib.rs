@@ -14,7 +14,7 @@
 pub mod c_abi;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::collections::HashMap;
 #[cfg(feature = "core")]
 use std::sync::Arc;
@@ -245,12 +245,16 @@ pub fn coerce_filelist_value(value: &Value) -> Result<(Value, Value), String> {
                 resolved.push(item_resolved);
             }
 
-            Ok((json!(tile_data), json!(resolved)))
+            // Moved, not re-serialised as json!(vec) would.
+            Ok((Value::Array(tile_data), Value::Array(resolved)))
         }
 
         Value::Object(_) => {
             let (item_tile, item_resolved) = coerce_single_file(value, 0)?;
-            Ok((json!([item_tile]), json!([item_resolved])))
+            Ok((
+                Value::Array(vec![item_tile]),
+                Value::Array(vec![item_resolved]),
+            ))
         }
 
         Value::Null => Ok((Value::Null, Value::Null)),
@@ -262,8 +266,9 @@ pub fn coerce_filelist_value(value: &Value) -> Result<(Value, Value), String> {
 /// Coerce a single file value.
 pub fn coerce_single_file(value: &Value, index: usize) -> Result<(Value, Value), String> {
     match value {
-        Value::Object(obj) => {
-            let mut file: FileListItem = serde_json::from_value(Value::Object(obj.clone()))
+        Value::Object(_) => {
+            // Read from the borrowed value: no copy of the object first.
+            let mut file = FileListItem::deserialize(value)
                 .map_err(|e| format!("Invalid file object: {}", e))?;
 
             if file.index.is_none() {
@@ -408,6 +413,7 @@ pub fn register(registry: &mut alizarin_core::extension_type_registry::Extension
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn test_file_display_with_title() {

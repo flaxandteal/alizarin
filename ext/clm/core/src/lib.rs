@@ -39,6 +39,10 @@ use alizarin_extension_api::{IndexClass, IndexSpec};
 
 lazy_static::lazy_static! {
     static ref CLM_BASE_URI: RwLock<Option<String>> = RwLock::new(None);
+    /// Compiled once: building it is ~18µs, more than the rest of a coerce.
+    static ref UUID_REGEX: regex::Regex =
+        regex::Regex::new(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+            .expect("hardcoded UUID regex is valid");
 }
 
 pub fn set_clm_base_uri(uri: &str) {
@@ -202,12 +206,7 @@ pub fn coerce_reference_value(
             }
 
             Value::String(s) => {
-                let uuid_regex = regex::Regex::new(
-                    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-                )
-                .expect("hardcoded UUID regex is valid");
-
-                if uuid_regex.is_match(s) {
+                if is_uuid(s) {
                     Ok((
                         json!({"__needs_rdm_lookup": true, "uuid": s, "controlledList": config.controlled_list}),
                         json!({"__needs_rdm_lookup": true, "uuid": s, "controlledList": config.controlled_list}),
@@ -254,10 +253,7 @@ pub fn coerce_reference_value(
 // =============================================================================
 
 fn is_uuid(s: &str) -> bool {
-    let uuid_regex =
-        regex::Regex::new(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-            .expect("hardcoded UUID regex is valid");
-    uuid_regex.is_match(s)
+    UUID_REGEX.is_match(s)
 }
 
 /// Extract the list-item UUID(s) a reference tile value indexes on — the concept
