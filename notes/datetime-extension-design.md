@@ -1,6 +1,8 @@
 # Design: the datetime extension (`duration`, `relative-time`)
 
-Status: draft for markup, 2026-12-22. Nothing is built yet.
+Status: being built, 2026-12-23. Done: ABI 12, `ordered_bounds`, and the
+ext core (parser, formatter, config check, index spec) with host tests over
+the C ABI. To do: the bindings, parity tests, packaging.
 
 Source: `rm-bench-data/HANDOFF-alizarin-datetime.md` (RM side). This note
 checks that handoff against alizarin and Ros Madair (RM), and sets out the
@@ -43,10 +45,11 @@ maps, and nothing needs reading again at query time.
 }
 ```
 
-- `unit`: `second`, `hour`, `day`, `month` or `year`. On the fixed units
-  (`second`, `hour`, `day`) one tick is `10^-precision` of the unit;
-  `precision` is 0 to 15 and defaults to 0. Calendar units (`month`, `year`)
-  count whole units only and take no `precision`, because Temporal (see
+- `unit`: `second`, `hour`, `day`, `month` or `year`. One tick is
+  `10^-precision` of the unit; `precision` is −15 to 15 and defaults to 0. A
+  negative precision makes a tick a multiple of the unit: `year`/−3 counts
+  millennia, `year`/−6 millions of years. Calendar units (`month`, `year`)
+  take no precision above 0, because Temporal (see
   [Parsing](#parsing-jiff)) gives years and months no fractions. There is no separate
   microsecond or femtosecond unit: microseconds are `second`/6 and
   femtoseconds `second`/15. `hour` and `day` are there because 3600 and
@@ -127,6 +130,12 @@ The tile value is the only form that is not ISO.
 | `month`                   | 1 month   | 750 trillion years    |
 | `year`                    | 1 year    | 9 quadrillion years   |
 
+jiff caps what a node reads at ±19,998 years of input after the shift
+(`P19999Y`, `P7304485D` and `P239977M` are refused), whatever the tick
+count allows. So without a negative precision a value is at most about
+20,000 years; at `year`/−3 about 20 million, at `year`/−6 about 20 billion.
+Geological and astronomical spans need a negative precision.
+
 Precision engineering and optics use `second`/15 for pulse widths and
 similar. Spans over 9 seconds at that resolution do not fit, and that limit
 comes from WASM's numbers. Lifting it would mean storing ticks as strings in
@@ -168,6 +177,16 @@ How the extension uses it:
   The 2^53-tick cap (about 9 s) is about 9×10^6 s after the shift, well within
   what jiff holds (`P3000000D` parses). A parse error quotes the original
   string, with jiff's reason.
+- **Precision below 0: the shift the other way** (decided 2026-12-23). The
+  decimal point moves `−precision` places left, so on `year`/−3
+  `P1234000Y` reads as `P1234Y`, 1234 ticks. Moving it left makes
+  fractions, and jiff refuses those on years, months, weeks and days, so
+  `P1234567Y` becomes `P1234.567Y` and is refused. That value falls between
+  the node's ticks anyway. jiff's refusal is passed on with both strings:
+  the original, and the one read on the node's scale. A mixed input jiff
+  accepts after the shift (`P1000DT12H` on `day`/−3 is `P1DT0.012H`) is
+  caught by the between-ticks check. No shift between precision 0 and 9:
+  jiff reads the input as written.
 - **Calendar nodes** parse with jiff and take only the years and months.
   Any other component is refused.
 - **Output** comes from a small formatter of ours, from ticks to canonical
@@ -197,9 +216,49 @@ epochs add a config key without changing the tile shape.
 ## Epochs
 
 `relative-time` is a `duration` with an epoch. The two datatypes share the
-value shape, config and code. They stay two datatype names because the node's
-CIDOC class differs (E54 Dimension for `duration`; Q3 for `relative-time`),
-and the datatype is how an export knows which.
+value shape, config and code, but not their meaning:
+
+- **A duration is a length** (*how long*). Two durations add up to a duration.
+- **A relative time is a position** (*when*). A position minus a position is
+  a duration, and a position plus a duration is a position. Two positions
+  cannot be added.
+
+This is the split between points and displacements. jiff draws it with
+`civil::Date` and `Span` (`Date − Date` is a `Span`; there is no
+`Date + Date`), and Temporal with `PlainDate` and `Duration`. The datatype
+name is the only place a node says which it holds, so there are two names.
+
+### A value is a span one tick wide
+
+A `relative-time` value denotes the span **[ticks, ticks + 1)** at the node's
+resolution, not an instant. On a `day` node, `P7D` is that whole day, not
+midnight at its start. This matches CIDOC's P82 *at some time within*: a
+span the event falls inside. The index key stays `lo = hi = ticks`. Every
+value on a node is one tick wide, so ordering by the start loses nothing,
+and "on day 8" is the one tick with no special query rule (Q7).
+
+### Elapsed, not ordinal
+
+Values count **elapsed** units: `P0D` is the epoch's own day, and `P7D` is
+the eighth day. Labels count **ordinally**, from 1, so `P7D` is "day 8". This is
+jiff's convention (checked against 1.1.1): 8 March − 1 March is `P7D`, and
+`day_of_year` of 1 January is 1. Storage, ISO input and output, and queries
+are all elapsed. An ordinal label ("day 8") belongs to a later display
+renderer and never reaches stored values.
+
+### CIDOC (Q3)
+
+- **`duration`:** an E54 Dimension. P191 *had duration* takes one, from an
+  E52 Time-Span.
+- **`relative-time`:** an E52 Time-Span. Its P82 *at some time within* is
+  an E61 Time Primitive in the node's reference system: its epoch, unit and
+  precision, counting elapsed units. The precedents for a numeric position
+  from an origin are W3C OWL-Time's `time:TimePosition` in a `time:TRS`,
+  and radiocarbon BP (origin 1950). A value may also link to the epoch's
+  event with a qualitative relation (P176 *starts before the start of*), so a
+  reader who knows nothing of the reference system still gets the order.
+  The property numbers are from CRM 7.1.x and need checking against the
+  current release before a graph declares them.
 
 | config | tile `epoch` | meaning |
 |---|---|---|
@@ -226,13 +285,12 @@ silently.
 - **One reading for both sides.** Core gets
   `quantize::ordered_bounds(registry, datatype, raw, config) -> Option<(i64, i64)>`.
   It runs the handler's `coerce` and then its `index_spec` over the registry
-  that already exists, so the ABI stays at 11. RM's emitter and compiler both
+  that already exists, with no ABI of its own. RM's emitter and compiler both
   call it, as they call `date_bounds` today. This is neither of the handoff's
   options 1 and 2.
-- **A point, not a span.** For these datatypes `lower(X) = upper(X) = ticks`.
-  So "from day 8 to day 8" matches only 8.00, whereas `0812` on a date field
-  covers the whole year. "During day 8" is a range from day 8 to just before
-  day 9. Q7 asks whether that is what RM's query layer should present.
+- **Bounds.** For these datatypes `lower(X) = upper(X) = ticks`. A value is
+  one tick wide ([above](#a-value-is-a-span-one-tick-wide)), so "from `P7D` to
+  `P7D`" on a `day` node is that whole day. Matching ticks is enough.
 
 ## Downsides of the ticks model
 
@@ -246,8 +304,12 @@ silently.
      rewrites the config and every tile's ticks in one change, and refuses
      the change if any value would fall between ticks or out of range.
 
-   *To verify:* whether core lets an extension refuse a node-config edit to
-   its own datatype. If it does not, that hook is part of the work.
+   *Verified:* core had no such hook, and `node_config_fn` errors were
+   swallowed. ABI 12 adds `check_node_config` (decided 2026-12-22): graph
+   mutations ask the handler before adding a node, changing its config or
+   changing its datatype, and fail with its reason. The same ABI gives
+   display render the node's config, which it needs to write ticks as ISO,
+   and passes coerce's and render's arguments by pointer.
 2. **The scale is chosen per node, up front.** Choose it too coarse and
    inputs are refused; too fine and the range shrinks (the table above).
    `datetime.rescale` is the way out.
@@ -270,14 +332,15 @@ silently.
 - **Q1, one extension:** yes (recommended). One crate set, `ext/datetime/`.
 - **Q2, calendar units:** accepted only on `month` and `year` nodes, and
   never converted to or from days (above).
-- **Q3, CIDOC reading of `relative-time`:** open.
+- **Q3, CIDOC reading of `relative-time`:** an E52 whose P82 is an E61 in
+  the node's reference system ([above](#cidoc-q3), decided 2026-12-22).
 - **Q4, where epochs are named:** in node config (`epochDefault`), with an
   optional per-tile override. A resource to link to can come later, if
   two models need to share an epoch.
 - **Q5, ordering route:** the core `ordered_bounds` above.
 - **Q6, `edtf`:** left alone.
-- **Q7, point bounds:** should RM's query layer present "on day 8" as the
-  range from day 8 to before day 9, or leave that to the caller?
+- **Q7, point bounds:** settled by the one-tick span. Values count elapsed
+  units, and "day 8" is a label only (decided 2026-12-22).
 - **Femtoseconds:** kept, as `second`/15, for precision engineering and
   optics (decided 2026-12-22).
 - **Formats:** ISO 8601 is the only form read and written for now, apart

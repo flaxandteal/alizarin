@@ -1,0 +1,144 @@
+//! duration and relative-time through alizarin-core, as a native binding uses
+//! them: the handlers registered over the C ABI, a node's config checked by
+//! graph mutations, a tree converted to tiles, its values displayed with the
+//! node's config, and a query bound read on the node's scale.
+
+use serde_json::{json, Value};
+
+use alizarin_core::graph_mutator::{apply_mutations, create_skeleton_graph, MutatorOptions};
+use alizarin_core::json_conversion::{tree_to_tiles_from_json, TreeToTilesOptions};
+use alizarin_core::node_config::NodeConfigManager;
+use alizarin_core::type_serialization::SerializationContext;
+use alizarin_core::StaticGraph;
+use alizarin_datetime_core::c_abi;
+
+fn register() {
+    unsafe {
+        for info in [
+            c_abi::duration_handler_type_info(),
+            c_abi::relative_time_handler_type_info(),
+        ] {
+            alizarin_core::extension_abi::register_handler_from_ptr(info)
+                .expect("handler registers");
+        }
+    }
+}
+
+fn mutate(graph: &StaticGraph, mutations: Value) -> Result<StaticGraph, String> {
+    let options = MutatorOptions {
+        autocreate_widget: false,
+        ..MutatorOptions::default()
+    };
+    apply_mutations(graph, serde_json::from_value(mutations).unwrap(), options)
+        .map_err(|e| e.to_string())
+}
+
+fn add(alias: &str, datatype: &str, config: Value) -> Value {
+    json!({"AddNode": {
+        "parent_alias": "voyage", "alias": alias, "name": alias, "cardinality": "1",
+        "datatype": datatype, "ontology_class": null, "parent_property": "",
+        "description": null, "config": config, "options": {}
+    }})
+}
+
+/// A mutation giving the `length` node `config` (merged with what it has).
+fn update_length(config: Value) -> Value {
+    json!([{"UpdateNode": {
+        "node_id": "length", "config": config, "options": {}
+    }}])
+}
+
+/// A voyage: its length in quarter-days (precision 2 of a day), and the
+/// day it made landfall, counted from its departure.
+fn voyage() -> StaticGraph {
+    register();
+    let skeleton = create_skeleton_graph("Voyage", "voyage", true, None);
+    mutate(
+        &skeleton,
+        json!([
+            add("length", "duration", json!({"unit": "day", "precision": 2})),
+            add(
+                "landfall",
+                "relative-time",
+                json!({"unit": "day", "epochDefault": "departure"})
+            ),
+        ]),
+    )
+    .unwrap()
+}
+
+fn node_config(graph: &StaticGraph, alias: &str) -> Value {
+    let node = graph.find_node_by_alias(alias).unwrap();
+    serde_json::to_value(&node.config).unwrap()
+}
+
+#[test]
+fn a_nodes_config_is_checked_and_its_scale_fixed() {
+    let graph = voyage();
+    let refused = mutate(
+        &graph,
+        json!([add("bad", "duration", json!({"unit": "week"}))]),
+    )
+    .unwrap_err();
+    assert!(refused.contains("unknown unit 'week'"), "{refused}");
+
+    let refused = mutate(&graph, update_length(json!({"precision": 3}))).unwrap_err();
+    assert!(refused.contains("fixed once set"), "{refused}");
+    let labelled = mutate(&graph, update_length(json!({"label": "at sea"}))).unwrap();
+    assert_eq!(node_config(&labelled, "length")["label"], "at sea");
+}
+
+#[test]
+fn a_tree_converts_and_displays_on_its_nodes_scale() {
+    let graph = voyage();
+    let registry = alizarin_core::extension_abi::build_extension_registry_from_registered();
+    let tree = json!({"length": "P8DT6H", "landfall": "P7D"});
+    let converted = tree_to_tiles_from_json(
+        &tree.to_string(),
+        &graph,
+        &TreeToTilesOptions {
+            resource_id: None,
+            id_key: None,
+            from_camel: false,
+            strict: true,
+            random_ids: true,
+            scopes: None,
+            tile_namespace: None,
+        },
+        Some(&registry),
+        None,
+    )
+    .expect("tree converts");
+    let tiles = converted.business_data.resources[0].tiles.clone().unwrap();
+    let value = |alias: &str| -> Value {
+        let id = &graph.find_node_by_alias(alias).unwrap().nodeid;
+        tiles.iter().find_map(|t| t.data.get(id).cloned()).unwrap()
+    };
+    assert_eq!(value("length"), json!({"ticks": 825}));
+    assert_eq!(value("landfall"), json!({"ticks": 7}));
+
+    // Displayed through core, which hands the handler the node's config.
+    let node = graph.find_node_by_alias("length").unwrap();
+    let config = NodeConfigManager::config_for_node("duration", &node.config);
+    let ctx = SerializationContext {
+        node_config: config.as_ref(),
+        ..SerializationContext::empty()
+    };
+    let shown = registry.render_display("duration", &json!({"ticks": 36}), "en", Some(&ctx));
+    // 36 hundredths of a day.
+    assert_eq!(shown.unwrap(), Some("PT8H38M24S".to_string()));
+}
+
+#[test]
+fn a_query_bound_is_read_as_the_values_were() {
+    let graph = voyage();
+    let registry = alizarin_core::extension_abi::build_extension_registry_from_registered();
+    let config = node_config(&graph, "length");
+    let bounds = |raw: &str| {
+        alizarin_core::quantize::ordered_bounds(&registry, "duration", raw, Some(&config))
+    };
+    assert_eq!(bounds("P8DT6H"), Some((825, 825)));
+    assert_eq!(bounds("PT36H"), Some((150, 150)));
+    assert_eq!(bounds("PT1H"), None, "between ticks");
+    assert_eq!(bounds("P1M"), None, "a calendar unit");
+}
