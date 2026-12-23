@@ -143,7 +143,7 @@ fn deep_freeze(js: &JsValue, value: &Value) {
         }
         _ => return,
     }
-    js_sys::Object::freeze(js.unchecked_ref());
+    js_sys::Object::freeze(js.unchecked_ref::<js_sys::Object>());
 }
 
 /// A node's config for a JS handler, converted once and reused for every
