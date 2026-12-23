@@ -90,15 +90,17 @@ jobs:
       - name: Install maturin
         run: pip install maturin
 
+      # Out of the source tree: maturin 1.17.0 packs the crate's own dist/
+      # into the sdist it is writing there, until the disk fills.
       - name: Build sdist
         working-directory: crates/alizarin-python
-        run: maturin sdist --out dist
+        run: maturin sdist --out "$RUNNER_TEMP/sdist"
 
       - name: Upload sdist
         uses: actions/upload-artifact@v4
         with:
           name: sdist
-          path: crates/alizarin-python/dist/*.tar.gz
+          path: ${{ runner.temp }}/sdist/*.tar.gz
 
   # Build each extension's source distribution, so it installs where there is
   # no prebuilt wheel (e.g. Linux aarch64, musl), as alizarin itself does.
@@ -122,14 +124,15 @@ jobs:
           for ext_dir in ext/*/python/; do
             [ -f "${ext_dir}Cargo.toml" ] || continue
             echo "=== $ext_dir ==="
-            (cd "$ext_dir" && maturin sdist --out dist)
+            # Out of the source tree (see the alizarin sdist above).
+            (cd "$ext_dir" && maturin sdist --out "$RUNNER_TEMP/sdist-extensions")
           done
 
       - name: Upload extension sdists
         uses: actions/upload-artifact@v4
         with:
           name: sdist-extensions
-          path: ext/*/python/dist/*.tar.gz
+          path: ${{ runner.temp }}/sdist-extensions/*.tar.gz
 
   # Build extension wheels for all platforms (ABI3 means one wheel works for Python 3.10+)
   build-extensions:

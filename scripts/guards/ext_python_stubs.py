@@ -10,8 +10,8 @@ what the built module exports (`inspect.signature` over pyo3's
     python3 scripts/guards/ext_python_stubs.py            # every package under ext/*/python/python/
     python3 scripts/guards/ext_python_stubs.py alizarin_geo
 
-Each extension's tests/test_native_stub.py calls `differences` for its own
-package, after `maturin develop`.
+CI runs it once every extension is installed (python.yml). Locally, run it
+after `maturin develop` in each extension's python/ directory.
 """
 
 from __future__ import annotations

@@ -222,6 +222,12 @@ jobs:
         shell: bash
         run: pytest crates/alizarin-python/tests -v
 
+      # Each extension's _rust.pyi names what its installed build exports
+      # (every package under ext/*/python/python/, found from the tree).
+      - name: Check the extensions' native stubs
+        shell: bash
+        run: python scripts/guards/ext_python_stubs.py
+
       - name: Upload wheel artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -244,12 +250,14 @@ jobs:
       - name: Install maturin
         run: pip install maturin
 
+      # Out of the source tree: maturin 1.17.0 packs the crate's own dist/
+      # into the sdist it is writing there, until the disk fills.
       - name: Build sdist for alizarin
         working-directory: crates/alizarin-python
-        run: maturin sdist --out dist
+        run: maturin sdist --out "$RUNNER_TEMP/sdist"
 
       - name: Upload sdist
         uses: actions/upload-artifact@v4
         with:
           name: alizarin-sdist
-          path: crates/alizarin-python/dist/*.tar.gz
+          path: ${{ runner.temp }}/sdist/*.tar.gz
