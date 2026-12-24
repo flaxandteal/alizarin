@@ -1,6 +1,6 @@
 [package]
 name = "alizarin-datetime-core"
-version = "2.0.0-alpha.160"
+version = "2.0.0-alpha.161"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Shared duration and relative-time type logic for Alizarin: lengths and positions in time as whole ticks on a node's scale"
@@ -11,7 +11,7 @@ serde_json = "1.0"
 jiff = { version = "1", default-features = false, features = ["std"] }
 # C-ABI TypeHandlerInfo builders (shared by the python + napi bindings). No
 # alizarin-core (see notes/extension-interface-split.md).
-alizarin-extension-api = { path = "../../../crates/alizarin-extension-api", version = "=2.0.0-alpha.160" }
+alizarin-extension-api = { path = "../../../crates/alizarin-extension-api", version = "=2.0.0-alpha.161" }
 
 [dev-dependencies]
 # The host, to test registration over the C ABI.
