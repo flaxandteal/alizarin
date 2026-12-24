@@ -1,14 +1,16 @@
 # Design: the datetime extension (`duration`, `relative-time`)
 
-Status: being built, 2026-12-23. Done: ABI 12, `ordered_bounds`, and the
+Status: being built, 2026-12-24. Done: ABI 12, `ordered_bounds`, and the
 ext core (parser, formatter, config check, index spec) with host tests over
-the C ABI. To do: the bindings, parity tests, packaging.
+the C ABI. To do: the bindings, parity tests, packaging and first publish
+([Work](#work)).
 
 Source: `rm-bench-data/HANDOFF-alizarin-datetime.md` (RM side). This note
 checks that handoff against alizarin and Ros Madair (RM), and sets out the
 integer-ticks model proposed in review. It replaces the handoff's
-"Proposed datatypes" and "The main technical obstacle" sections. Its work
-list stands, with the additions under [Work](#work).
+"Proposed datatypes" and "The main technical obstacle" sections, and
+answers its open questions; where the handoff says ABI 11, read 12. Its
+work list stands, with the additions under [Work](#work).
 
 ## Checked against the code
 
@@ -358,10 +360,45 @@ The handoff's list applies, plus:
    jiff (with the shift and the integer sums); the formatter and its
    round-trip test; a check that jiff builds for `wasm32-unknown-unknown`
    without its `js` feature; parity tests on every binding; a typed Python
-   stub.
-3. **First publish on every registry before tagging:** npm (JS and napi),
-   crates.io (the ext core crate) and PyPI. Then a Trusted Publisher for
-   each. See the release memory.
+   stub. The JS package registers `coerceJson` and `renderDisplayJson` beside
+   `coerce` and `renderDisplay`, as linked-text's does, so values reach its
+   WASM as JSON text. Until these bindings exist, CI's extension-matrix guard
+   fails ("datetime has no wasm/python/napi binding"); that is expected.
+3. **First publish on every registry, then a Trusted Publisher for each**
+   (owner `flaxandteal`, repository `alizarin`), as linked-text did at
+   alpha.160 (decided 2026-12-24). Nothing can be published before step 2.
+
+   | Registry | Package | Workflow | Environment |
+   |---|---|---|---|
+   | crates.io | `alizarin-datetime-core` | `release.yml` | none |
+   | npm | `@alizarin/datetime` | `release.yml` | blank |
+   | npm | `@alizarin/datetime-napi` | `release-napi.yml` | blank |
+   | PyPI | `alizarin-datetime` | `release-python.yml` | `pypi` |
+
+   Two things fix the order. The core crate is built against ABI 12, which
+   reaches crates.io (`alizarin-extension-api` alpha.161) only in the tag's
+   own run, so it can't be published by hand before the tag. The napi
+   package bundles four platforms, so only CI builds it, and
+   `release-napi.yml` has no build-only mode. So:
+
+   1. Before the tag, at the release commit: dispatch `release-python.yml`
+      with `publish_pypi: false`, `twine upload` the `alizarin-datetime`
+      wheels and sdist from its artifacts by hand, and add the PyPI
+      publisher. A pending publisher doesn't work for an extension: the
+      shared OIDC token is scoped to the projects that already exist.
+   2. Tag. Everything already on a registry publishes; the crate and both
+      npm packages fail (crates.io: "Trusted Publishing tokens do not
+      support creating new crates"; npm: a misleading 404).
+   3. From the tag, by hand: `cargo publish` in `ext/datetime/core`, and
+      `npm publish <tarball> --tag alpha --access public` for each npm
+      package, with the tarballs CI built. npm needs a terminal, for the
+      passkey.
+   4. Add those three Trusted Publishers, then re-run the failed legs: each
+      finds its version already there, which the workflows accept.
+
+   The tag's run is red until then, and these first versions carry no
+   provenance, as linked-text's don't. From the next release on, all four
+   publish through OIDC.
 4. RM: `KeySpace::Ticks`; the emitter and compiler call `ordered_bounds`; a
    coverage count for values on another epoch. RM is on alpha.158 and needs
    the release that carries (1). cairn-world is on alpha.148.
