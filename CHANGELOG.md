@@ -5,6 +5,14 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Fixed
+- datetime: `duration` and `relative-time` give an `Ordered` index spec with
+  no keys for no value, and for a `relative-time` on another epoch than its
+  node's default. Before, they gave none, so a host classifying a field by a
+  null value's spec read it as `DetailOnly`, and refused range queries on it.
+
 ## 2.0.0-alpha.162
 
 No changes from 2.0.0-alpha.161.

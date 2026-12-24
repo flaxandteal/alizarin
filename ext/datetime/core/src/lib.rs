@@ -13,8 +13,9 @@
 //! - **Text**: ISO 8601 durations only, in and out. Parsing is jiff's (TC39
 //!   Temporal's rules); a precision above 9 or below 0 moves the decimal point
 //!   of every number first, so jiff reads the value on the node's scale.
-//! - **Index**: `Ordered`, one key, the ticks. A `relative-time` on another
-//!   epoch than the node's gets no key.
+//! - **Index**: `Ordered`, one key, the ticks. No value, and a
+//!   `relative-time` on another epoch than the node's, are `Ordered` with no
+//!   key: the class is the field's, whatever one value holds.
 
 use serde_json::{json, Value};
 
@@ -503,15 +504,16 @@ pub fn render_display_with(
     Ok(Some(format(ticks, config.scale)))
 }
 
-/// A value's `Ordered` index spec: its ticks. None for no value, or for a
-/// `relative-time` counted from another epoch than the node's.
+/// A value's `Ordered` index spec: its ticks. No value, or a `relative-time`
+/// counted from another epoch than the node's, is `Ordered` with no keys, so
+/// a host asking about a null value learns the field's class.
 pub fn index_spec(
     datatype: &str,
     value: &Value,
     raw_config: Option<&Value>,
 ) -> Result<Option<IndexSpec>, String> {
     if value.is_null() {
-        return Ok(None);
+        return Ok(Some(ordered(Vec::new())));
     }
     index_spec_with(datatype, value, &config(datatype, raw_config)?)
 }
@@ -523,16 +525,20 @@ pub fn index_spec_with(
     config: &Config,
 ) -> Result<Option<IndexSpec>, String> {
     if value.is_null() {
-        return Ok(None);
+        return Ok(Some(ordered(Vec::new())));
     }
     let (ticks, epoch) = read_tile(datatype, value)?;
     if epoch.is_some() && epoch != config.epoch_default {
-        return Ok(None);
+        return Ok(Some(ordered(Vec::new())));
     }
-    Ok(Some(IndexSpec {
+    Ok(Some(ordered(vec![ticks.to_string()])))
+}
+
+fn ordered(keys: Vec<String>) -> IndexSpec {
+    IndexSpec {
         class: IndexClass::Ordered,
-        keys: vec![ticks.to_string()],
-    }))
+        keys,
+    }
 }
 
 #[cfg(test)]
@@ -643,6 +649,21 @@ mod tests {
     }
 
     #[test]
+    fn no_value_is_ordered_with_no_keys() {
+        // A host classifies a field by a null value's spec, so both datatypes
+        // answer with their class, config or not.
+        for datatype in [DURATION, RELATIVE_TIME] {
+            for config in [None, Some(json!({"unit": "day"}))] {
+                assert_eq!(
+                    index_spec(datatype, &Value::Null, config.as_ref()).unwrap(),
+                    Some(ordered(Vec::new())),
+                    "{datatype} {config:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn relative_times_index_only_on_the_nodes_epoch() {
         let config = json!({"unit": "day", "epochDefault": "voyage"});
         let (tile, display) = coerce(RELATIVE_TIME, &json!("P7D"), Some(&config)).unwrap();
@@ -666,7 +687,7 @@ mod tests {
         );
         assert_eq!(
             index_spec(RELATIVE_TIME, &other, Some(&config)).unwrap(),
-            None
+            Some(ordered(Vec::new()))
         );
 
         let required = json!({"unit": "day", "epochRequired": true});

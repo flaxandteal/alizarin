@@ -11,6 +11,7 @@ use alizarin_core::node_config::NodeConfigManager;
 use alizarin_core::type_serialization::SerializationContext;
 use alizarin_core::StaticGraph;
 use alizarin_datetime_core::c_abi;
+use alizarin_extension_api::IndexClass;
 
 fn register() {
     unsafe {
@@ -147,4 +148,35 @@ fn a_query_bound_is_read_as_the_values_were() {
     assert_eq!(bounds("PT36H"), Some((150, 150)));
     assert_eq!(bounds("PT1H"), None, "between ticks");
     assert_eq!(bounds("P1M"), None, "a calendar unit");
+}
+
+#[test]
+fn a_field_is_ordered_whatever_one_value_holds() {
+    // A host classifies a field by asking for a null value's spec; without a
+    // class from the handler, core would fall back to DetailOnly.
+    let graph = voyage();
+    let registry = alizarin_core::extension_abi::build_extension_registry_from_registered();
+    let landfall = node_config(&graph, "landfall");
+    for (datatype, config) in [
+        ("duration", node_config(&graph, "length")),
+        ("relative-time", landfall.clone()),
+    ] {
+        let spec = alizarin_core::datatype_index_spec(
+            datatype,
+            &Value::Null,
+            Some(&config),
+            Some(&registry),
+        );
+        assert_eq!(spec.class, IndexClass::Ordered, "{datatype}");
+        assert!(spec.keys.is_empty(), "{datatype}");
+    }
+    // A value on another epoch than the node's: the field's class, no key.
+    let other = alizarin_core::datatype_index_spec(
+        "relative-time",
+        &json!({"ticks": 7, "epoch": "return"}),
+        Some(&landfall),
+        Some(&registry),
+    );
+    assert_eq!(other.class, IndexClass::Ordered);
+    assert!(other.keys.is_empty());
 }
