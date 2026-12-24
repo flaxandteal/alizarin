@@ -441,6 +441,10 @@ pub trait ExtensionTypeHandler: Send + Sync {
     ///   ([`ConceptSources::cache_for`](crate::label_resolution::ConceptSources::cache_for)):
     ///   the caller's cache, the global RDM cache, or a CSV build's collections
     ///
+    /// The result must depend only on these arguments: a batch conversion
+    /// resolves each distinct value of a node once and reuses the result for
+    /// every repeat.
+    ///
     /// # Returns
     /// The resolved tile data, or `None` if nothing changed (most values:
     /// nothing to copy or compare)
@@ -540,6 +544,14 @@ impl ExtensionTypeRegistry {
         self.handlers
             .get(datatype)
             .is_some_and(|h| h.capabilities().can_render_display)
+    }
+
+    /// Whether `datatype`'s handler resolves markers: what
+    /// [`Self::resolve_markers`] needs to give anything but `None`.
+    pub fn has_marker_resolver(&self, datatype: &str) -> bool {
+        self.handlers
+            .get(datatype)
+            .is_some_and(|h| h.capabilities().can_resolve_markers)
     }
 
     /// List all registered datatype names.

@@ -28,6 +28,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   results where they copied them. A native extension's display value, when
   it is its tile data, is parsed once. Together, `treeToTiles` over
   references and file lists is about twice as fast natively and on NAPI.
+- A batch conversion resolves each distinct extension value once, and
+  repeats reuse the result: a reference given as a label is about a quarter
+  faster to convert where a few list terms recur across many resources
+  (less in parallel, on Python). A handler's `resolve_markers` must give
+  the same result for the same value, node config, language and concepts.
 
 ### Changed
 - **Breaking:** extension ABI 12. Every native extension must be rebuilt

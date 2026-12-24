@@ -1787,6 +1787,26 @@ pub fn resolve_extension_markers(
     language: &str,
     concepts: &crate::label_resolution::ConceptSources,
 ) -> Result<(), String> {
+    resolve_extension_markers_cached(
+        resource,
+        graph,
+        registry,
+        language,
+        concepts,
+        &MarkerCache::default(),
+    )
+}
+
+/// As [`resolve_extension_markers`], with values already resolved in this
+/// batch taken from `cache`.
+fn resolve_extension_markers_cached(
+    resource: &mut StaticResource,
+    graph: &impl GraphLookup,
+    registry: &ExtensionTypeRegistry,
+    language: &str,
+    concepts: &crate::label_resolution::ConceptSources,
+    cache: &MarkerCache,
+) -> Result<(), String> {
     // Per value: the node by id and its config, both from the graph's indices
     // (built once per graph), the config lent to the handler; an unchanged
     // value is left alone.
@@ -1796,19 +1816,164 @@ pub fn resolve_extension_markers(
                 let Some(node) = graph.get_node_by_id(node_id) else {
                     continue;
                 };
-                if !registry.has(&node.datatype) {
+                if !registry.has_marker_resolver(&node.datatype) {
                     continue;
                 }
-                let config = graph.node_config_value(node_id);
-                if let Ok(Some(resolved)) =
-                    registry.resolve_markers(&node.datatype, value, language, config, concepts)
-                {
+                let key = MarkerCache::key(node_id, language, value);
+                let resolved = match cache.get(key, node_id, language, value) {
+                    Some(hit) => hit.map(|resolved| (*resolved).clone()),
+                    None => {
+                        let config = graph.node_config_value(node_id);
+                        let resolved = registry
+                            .resolve_markers(&node.datatype, value, language, config, concepts)
+                            .ok()
+                            .flatten();
+                        cache.insert(key, node_id, language, value, resolved.as_ref());
+                        resolved
+                    }
+                };
+                if let Some(resolved) = resolved {
                     *value = resolved;
                 }
             }
         }
     }
     Ok(())
+}
+
+/// Extension values resolved during one batch conversion: a node's distinct
+/// values are resolved once each and repeats take a copy. A handler's
+/// resolution depends only on the value, node, language and concepts; the
+/// concepts are fixed for the batch, and the rest is the key. A key is a
+/// structural hash, confirmed by equality, so a collision costs a resolve and
+/// nothing else. Holds at most [`MarkerCache::CAPACITY`] values.
+///
+/// One cache serves a whole batch, its workers included: per-worker caches
+/// would each resolve every value again, and in parallel they are too small
+/// to pay for themselves. It is split into locked shards, by key, so workers
+/// seldom wait on each other, and a hit holds its lock only to take a pointer.
+struct MarkerCache {
+    shards: Vec<std::sync::Mutex<HashMap<u64, Vec<MarkerEntry>>>>,
+    len: std::sync::atomic::AtomicUsize,
+}
+
+struct MarkerEntry {
+    node_id: String,
+    language: String,
+    value: Value,
+    resolved: Option<Arc<Value>>,
+}
+
+impl Default for MarkerCache {
+    fn default() -> Self {
+        MarkerCache {
+            shards: (0..Self::SHARDS).map(|_| Default::default()).collect(),
+            len: Default::default(),
+        }
+    }
+}
+
+impl MarkerCache {
+    /// Past this many values a batch's further values are resolved as they
+    /// come: a bound on what a batch of all-distinct values keeps.
+    const CAPACITY: usize = 4096;
+    const SHARDS: usize = 32;
+
+    fn shard(&self, key: u64) -> std::sync::MutexGuard<'_, HashMap<u64, Vec<MarkerEntry>>> {
+        // A worker that panicked mid-insert leaves whole entries or none.
+        self.shards[key as usize % Self::SHARDS]
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn key(node_id: &str, language: &str, value: &Value) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        node_id.hash(&mut h);
+        language.hash(&mut h);
+        hash_value(value, &mut h);
+        h.finish()
+    }
+
+    /// `Some(None)`: held, and the handler left it unchanged.
+    fn get(
+        &self,
+        key: u64,
+        node_id: &str,
+        language: &str,
+        value: &Value,
+    ) -> Option<Option<Arc<Value>>> {
+        self.shard(key)
+            .get(&key)?
+            .iter()
+            .find(|e| e.node_id == node_id && e.language == language && e.value == *value)
+            .map(|e| e.resolved.clone())
+    }
+
+    fn insert(
+        &self,
+        key: u64,
+        node_id: &str,
+        language: &str,
+        value: &Value,
+        resolved: Option<&Value>,
+    ) {
+        use std::sync::atomic::Ordering;
+        if self.len.load(Ordering::Relaxed) >= Self::CAPACITY {
+            return;
+        }
+        let mut shard = self.shard(key);
+        let entries = shard.entry(key).or_default();
+        // Another worker may have resolved the same value meanwhile.
+        if entries
+            .iter()
+            .any(|e| e.node_id == node_id && e.language == language && e.value == *value)
+        {
+            return;
+        }
+        entries.push(MarkerEntry {
+            node_id: node_id.to_string(),
+            language: language.to_string(),
+            value: value.clone(),
+            resolved: resolved.map(|r| Arc::new(r.clone())),
+        });
+        self.len.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Hash a JSON value by its structure, without serialising it.
+fn hash_value<H: std::hash::Hasher>(value: &Value, h: &mut H) {
+    use std::hash::Hash;
+    match value {
+        Value::Null => 0u8.hash(h),
+        Value::Bool(b) => {
+            1u8.hash(h);
+            b.hash(h);
+        }
+        Value::Number(n) => {
+            2u8.hash(h);
+            n.hash(h);
+        }
+        Value::String(s) => {
+            3u8.hash(h);
+            s.hash(h);
+        }
+        Value::Array(items) => {
+            4u8.hash(h);
+            items.len().hash(h);
+            for item in items {
+                hash_value(item, h);
+            }
+        }
+        Value::Object(map) => {
+            5u8.hash(h);
+            map.len().hash(h);
+            for (k, v) in map {
+                k.hash(h);
+                hash_value(v, h);
+            }
+        }
+    }
 }
 
 /// Convert a single JSON tree to a `StaticResource`, each value coerced by its
@@ -1872,6 +2037,39 @@ pub fn convert_single_tree_with_diagnostics(
     resolve_markers: bool,
     tile_namespace: Option<&str>,
 ) -> Result<(StaticResource, Vec<String>), String> {
+    convert_tree_cached(
+        tree,
+        graph,
+        graph_id,
+        id_key,
+        from_camel,
+        strict,
+        random_ids,
+        extension_registry,
+        concepts,
+        resolve_markers,
+        tile_namespace,
+        &MarkerCache::default(),
+    )
+}
+
+/// As [`convert_single_tree_with_diagnostics`], with extension values already
+/// resolved in this batch taken from `cache`.
+#[allow(clippy::too_many_arguments)]
+fn convert_tree_cached(
+    tree: &Value,
+    graph: &StaticGraph,
+    graph_id: &str,
+    id_key: Option<&str>,
+    from_camel: bool,
+    strict: bool,
+    random_ids: bool,
+    extension_registry: Option<&ExtensionTypeRegistry>,
+    concepts: &crate::label_resolution::ConceptSources,
+    resolve_markers: bool,
+    tile_namespace: Option<&str>,
+    cache: &MarkerCache,
+) -> Result<(StaticResource, Vec<String>), String> {
     let mut tree = tree.clone();
 
     if let Value::Object(ref mut map) = tree {
@@ -1933,7 +2131,14 @@ pub fn convert_single_tree_with_diagnostics(
     if resolve_markers {
         if let Some(registry) = extension_registry {
             let language = crate::get_current_language();
-            resolve_extension_markers(&mut resource, graph, registry, &language, concepts)?;
+            resolve_extension_markers_cached(
+                &mut resource,
+                graph,
+                registry,
+                &language,
+                concepts,
+                cache,
+            )?;
         }
     }
 
@@ -1999,6 +2204,10 @@ pub fn batch_convert_trees(
         }
     }
 
+    // A batch's values repeat (a few list terms across many resources), so
+    // each resolved value is kept for the rest of the batch, for every worker.
+    let cache = MarkerCache::default();
+
     // Each tree yields (resource, warnings) on success. Warnings are tree-tagged
     // so a caller can trace an advisory back to its input.
     let convert_one = |i: usize, tree: &Value| -> Result<(StaticResource, Vec<String>), String> {
@@ -2006,7 +2215,7 @@ pub fn batch_convert_trees(
             .id_keys
             .and_then(|keys| keys.get(i))
             .map(|s| s.as_str());
-        let (mut resource, warnings) = convert_single_tree_with_diagnostics(
+        let (mut resource, warnings) = convert_tree_cached(
             tree,
             graph,
             opts.graph_id,
@@ -2018,6 +2227,7 @@ pub fn batch_convert_trees(
             concepts,
             opts.resolve_markers,
             opts.tile_namespace,
+            &cache,
         )
         .map_err(|e| format!("Tree {}: {}", i, e))?;
         if let Some(scopes_val) = opts.scopes {
@@ -3390,6 +3600,107 @@ mod tests {
         };
         let err = batch_convert_trees(&trees, &graph, None, &concepts, &strict_opts).unwrap_err();
         assert!(err.contains("Duplicate slug"), "{}", err);
+    }
+
+    /// Resolves `"x"` to `{"resolved": "x"}` (but `"plain"` to no change),
+    /// counting its calls.
+    struct CountingResolver(std::sync::atomic::AtomicUsize);
+
+    impl crate::extension_type_registry::ExtensionTypeHandler for CountingResolver {
+        fn capabilities(&self) -> crate::extension_type_registry::HandlerCapabilities {
+            crate::extension_type_registry::HandlerCapabilities {
+                can_coerce: true,
+                can_render_display: false,
+                can_render_search: false,
+                can_resolve_markers: true,
+                can_index: false,
+                can_validate: false,
+            }
+        }
+
+        fn resolve_markers(
+            &self,
+            tile_data: &Value,
+            _language: &str,
+            _config: Option<&Value>,
+            _concepts: &crate::label_resolution::ConceptSources,
+        ) -> Result<Option<Value>, crate::extension_type_registry::ExtensionError> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok((tile_data != "plain").then(|| serde_json::json!({ "resolved": tile_data })))
+        }
+    }
+
+    #[test]
+    fn batch_convert_trees_resolves_each_distinct_value_once() {
+        let graph_json = serde_json::json!({
+            "graphid": "marker-graph",
+            "name": {"en": "Marker Graph"},
+            "root": {
+                "nodeid": "root-id", "name": "Root", "alias": "root",
+                "datatype": "semantic", "graph_id": "marker-graph", "istopnode": true
+            },
+            "nodes": [
+                {
+                    "nodeid": "root-id", "name": "Root", "alias": "root",
+                    "datatype": "semantic", "graph_id": "marker-graph", "istopnode": true
+                },
+                {
+                    "nodeid": "tag-node-id", "name": "Tag", "alias": "tag",
+                    "datatype": "test-marker", "nodegroup_id": "tag-ng",
+                    "graph_id": "marker-graph"
+                }
+            ],
+            "nodegroups": [{ "nodegroupid": "tag-ng", "cardinality": "1" }],
+            "edges": [{ "domainnode_id": "root-id", "rangenode_id": "tag-node-id" }]
+        });
+        let mut graph: StaticGraph = serde_json::from_value(graph_json).unwrap();
+        graph.build_indices();
+
+        let handler = Arc::new(CountingResolver(std::sync::atomic::AtomicUsize::new(0)));
+        let mut registry = ExtensionTypeRegistry::new();
+        registry.register("test-marker", handler.clone());
+
+        let tags = ["a", "b", "a", "plain", "a", "b", "plain"];
+        let trees: Vec<Value> = tags
+            .iter()
+            .map(|t| serde_json::json!({ "graph_id": "marker-graph", "tag": t }))
+            .collect();
+        let opts = BatchOptions {
+            graph_id: "marker-graph",
+            from_camel: false,
+            strict: false,
+            random_ids: true,
+            resolve_markers: true,
+            id_keys: None,
+            scopes: None,
+            tile_namespace: None,
+        };
+        let concepts = crate::label_resolution::ConceptSources::new(None, None);
+        let outcome =
+            batch_convert_trees(&trees, &graph, Some(&registry), &concepts, &opts).unwrap();
+
+        // Every repeat has its own value's result, resolved or left alone.
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        let got: Vec<Value> = outcome
+            .resources
+            .iter()
+            .map(|r| r.tiles.as_ref().unwrap()[0].data["tag-node-id"].clone())
+            .collect();
+        let want: Vec<Value> = tags
+            .iter()
+            .map(|t| match *t {
+                "plain" => serde_json::json!("plain"),
+                t => serde_json::json!({ "resolved": t }),
+            })
+            .collect();
+        assert_eq!(got, want);
+
+        // Each distinct value resolved once: once per worker when parallel.
+        let calls = handler.0.load(std::sync::atomic::Ordering::SeqCst);
+        #[cfg(not(feature = "parallel"))]
+        assert_eq!(calls, 3);
+        #[cfg(feature = "parallel")]
+        assert!((3..=tags.len()).contains(&calls), "{calls}");
     }
 
     #[test]

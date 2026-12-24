@@ -45,7 +45,9 @@ This document is the committed contract for 2.0. `ABI_VERSION` is **12**.
 >   `foldIdentity`, `indexSpec` or `cacheEntries` is required).
 >   `renderDisplay(value, language, config)` gets the node's config, as the
 >   native one does. `checkNodeConfig(old, new)` refuses a config by
->   returning a message or throwing. The node config a callback gets is
+>   returning a message or throwing. `resolveMarkers`, as natively, must give
+>   the same result for the same arguments: a batch reuses it for repeats.
+>   The node config a callback gets is
 >   converted once per node and shared by every call, so it is **frozen**: a
 >   handler reads it, never writes it. A handler whose logic is itself WASM can
 >   give `coerceJson(valueJson, configJson) => resultJson` and
@@ -70,7 +72,7 @@ which pointers are present.
 |---|---|---|
 | coerce | `coerce_fn` / `free_fn` | raw value + node config **by pointer** (null for none) → `CoerceResult` (tile + display, as JSON). `None` ⇒ core keeps coercion. |
 | display render | `render_display_fn` / `free_display_fn` | tile value **by pointer** + language + node config **by pointer** (null where the host has none) → display string |
-| resolve markers | `resolve_markers_fn` / `free_resolve_markers_fn` | value **by pointer** + node config **by pointer** (null for none) + language → the resolved value (a `Box<Value>` the extension frees) or *unchanged*; concepts come from the host's lookup callbacks, lent by pointer. Resolves `__needs_rdm_lookup` etc. after coercion, and a bare id in the node's collection |
+| resolve markers | `resolve_markers_fn` / `free_resolve_markers_fn` | value **by pointer** + node config **by pointer** (null for none) + language → the resolved value (a `Box<Value>` the extension frees) or *unchanged*; concepts come from the host's lookup callbacks, lent by pointer. Resolves `__needs_rdm_lookup` etc. after coercion, and a bare id in the node's collection. The result must depend only on the value, node config, language and concepts: a batch conversion resolves each distinct value of a node once and reuses the result for every repeat |
 | validate | `validate_fn` / `free_validate_fn` | value **by pointer** + config → `ValidationResult` |
 | search render | `render_search_fn` / `free_render_search_fn` | value **by pointer** + language → `Option<Value>` (search-indexable JSON) |
 | index spec | `index_spec_fn` / `free_index_spec_fn` | value **by pointer** + config → `Option<IndexSpec>` (semantic `IndexClass` + **raw** keys) |
