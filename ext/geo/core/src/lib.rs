@@ -5,7 +5,7 @@
 //! coordinate ranges, and polygon-ring integrity. This is the geo analogue of the
 //! CLM reference handler: checks the core datatype does not do today, moved to
 //! generation-time so the fixes currently living in post-processing (e.g. the
-//! polygon-nesting repair in Catalina's `fix_business_data.py`) surface at the
+//! polygon-nesting repair a downstream business-data fixer does) surface at the
 //! boundary instead.
 //!
 //! It also folds values into a geometry summary (bbox + geometry types, see

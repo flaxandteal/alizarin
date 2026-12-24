@@ -3236,8 +3236,13 @@ mod tests {
     /// Test using real Heritage Item graph structure (loaded from file if available)
     #[test]
     fn test_real_heritage_item_system_ref_numbers() {
-        // Try to load Heritage Item graph - skip test if not available
-        let heritage_item_path = PathBuf::from("/home/philtweir/Cód/Cliant/Quartz/tmp.quartz-starches-buildings-test/prebuild/graphs/resource_models/Heritage Item.json");
+        // Load the graph named by ALIZARIN_TEST_HERITAGE_ITEM_GRAPH - skip if unset
+        let Some(heritage_item_path) =
+            std::env::var_os("ALIZARIN_TEST_HERITAGE_ITEM_GRAPH").map(PathBuf::from)
+        else {
+            println!("ALIZARIN_TEST_HERITAGE_ITEM_GRAPH not set, skipping test");
+            return;
+        };
         let json_str = match fs::read_to_string(&heritage_item_path) {
             Ok(s) => s,
             Err(_) => {

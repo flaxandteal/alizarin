@@ -667,7 +667,7 @@ result_json = alizarin.build_graph_from_csv(mutation_csv)
 
 ### Using `load_graph` to Mutate Existing Graphs
 
-The `load_graph` action loads a previously registered graph and applies subsequent CSV rows as mutations. This is how projects like quartz-graphs modify upstream Arches graphs:
+The `load_graph` action loads a previously registered graph and applies subsequent CSV rows as mutations. This is how a project can modify upstream Arches graphs:
 
 ```csv
 action,subject,object,params.name,params.datatype,params.cardinality,params.ontology_class,params.parent_property,params.options.is_collector

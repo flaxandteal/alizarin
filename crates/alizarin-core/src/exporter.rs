@@ -115,8 +115,7 @@ fn wrap_graph_json(graph: &StaticGraph) -> Result<serde_json::Value, ExportError
 ///
 /// Uses the English name (else the lowest-keyed language's, else the
 /// graphid), sanitized for filesystem use, whatever the current language: the
-/// same graph always exports to the same file. Matches the behaviour of the
-/// quartz-graphs `run.py` exporter.
+/// same graph always exports to the same file.
 fn graph_filename(graph: &StaticGraph) -> String {
     let name = graph.name.get("en");
     let name = if name.is_empty() {

@@ -713,7 +713,7 @@ test("initialize() requires defaultAllowAllNodegroups, and get() requires initia
 test("a model built directly requires defaultAllow too", () => {
   const graph = Graph.fromJson(JSON.stringify(GroupJSON));
   const wkrm = createWKRM(GraphMeta.create({ graphid: graph.graphId, name: "Group", slug: "group" }));
-  // As Quartz's public reindex.ts wrote it, relying on a deny default.
+  // As a downstream reindex script wrote it, relying on a deny default.
   expect(() => new ResourceModelWrapper(wkrm, graph, null, undefined as any)).toThrow(/needs defaultAllow/);
   const denied = new ResourceModelWrapper(wkrm, graph, null, false);
   const nodegroupId = [...denied.getNodegroupObjects().keys()].find((id) => id);
