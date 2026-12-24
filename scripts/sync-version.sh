@@ -107,7 +107,9 @@ done
 # Update filelist Python extension pyproject.toml
 if [ -f "$ROOT_DIR/ext/filelist/python/pyproject.toml" ]; then
     sed -i "s/^version = .*/version = \"$PEP440_VERSION\"/" "$ROOT_DIR/ext/filelist/python/pyproject.toml"
-    sed -i "s/\"alizarin>=.*\"/\"alizarin>=$PEP440_VERSION\"/" "$ROOT_DIR/ext/filelist/python/pyproject.toml"
+    # Exact: an extension works only with the alizarin it was built against,
+    # and ">=" lets pip choose a 2.0 beta, which sorts above every alpha.
+    sed -i "s/\"alizarin\(>=\|==\).*\"/\"alizarin==$PEP440_VERSION\"/" "$ROOT_DIR/ext/filelist/python/pyproject.toml"
     echo "  ✓ ext/filelist/python/pyproject.toml (version + dependencies)"
 fi
 
@@ -147,7 +149,8 @@ for ext_dir in "$ROOT_DIR"/ext/*/; do
     # Python pyproject.toml
     if [ -f "$ext_dir/python/pyproject.toml" ]; then
         sed -i "s/^version = .*/version = \"$PEP440_VERSION\"/" "$ext_dir/python/pyproject.toml"
-        sed -i "s/\"alizarin>=.*\"/\"alizarin>=$PEP440_VERSION\"/" "$ext_dir/python/pyproject.toml"
+        # Exact, as filelist's above.
+        sed -i "s/\"alizarin\(>=\|==\).*\"/\"alizarin==$PEP440_VERSION\"/" "$ext_dir/python/pyproject.toml"
         echo "  ✓ ext/$ext_name/python/pyproject.toml (version + dependencies)"
     fi
 done

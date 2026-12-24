@@ -4,11 +4,11 @@ build-backend = "maturin"
 
 [project]
 name = "alizarin-clm"
-version = "2.0.0a162"
+version = "2.0.0a163"
 description = "CLM (Controlled List Manager) extension for Alizarin"
 requires-python = ">=3.10"
 dependencies = [
-    "alizarin>=2.0.0a162",
+    "alizarin==2.0.0a163",
 ]
 
 [project.optional-dependencies]

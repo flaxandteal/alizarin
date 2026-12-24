@@ -1,6 +1,6 @@
 [package]
 name = "alizarin-linked-text-core"
-version = "2.0.0-alpha.162"
+version = "2.0.0-alpha.163"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Shared linked-text type logic for Alizarin: text with links to resources and embedded node values"
@@ -12,7 +12,7 @@ regex-lite = "0.1"
 uuid = { version = "1.0", features = ["v5"] }
 # C-ABI TypeHandlerInfo and DeriveProviderInfo builders (shared by the python
 # + napi bindings). No alizarin-core (see notes/extension-interface-split.md).
-alizarin-extension-api = { path = "../../../crates/alizarin-extension-api", version = "=2.0.0-alpha.162" }
+alizarin-extension-api = { path = "../../../crates/alizarin-extension-api", version = "=2.0.0-alpha.163" }
 
 [dev-dependencies]
 # The host, to test registration and derivation over the C ABI.

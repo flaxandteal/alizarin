@@ -5,9 +5,13 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
-## Unreleased
+## 2.0.0-alpha.163
 
 ### Fixed
+- Python extensions require exactly their own `alizarin` release
+  (`alizarin==2.0.0a163`), not that release or later. With `>=`, pip could
+  choose an older 2.0 beta, which sorts above every alpha, and the extension
+  failed to register against its different ABI.
 - datetime: `duration` and `relative-time` give an `Ordered` index spec with
   no keys for no value, and for a `relative-time` on another epoch than its
   node's default. Before, they gave none, so a host classifying a field by a
