@@ -46,3 +46,8 @@ debug_*.js
 # Screenshots (accidental commits)
 Screenshot*.png
 *.node
+
+# Working notes stay local; the support matrix is a checked document
+# (scripts/guards/extension_matrix.py --check reads it).
+notes/*
+!notes/backend-support-matrix.md
