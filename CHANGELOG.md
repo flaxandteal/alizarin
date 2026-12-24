@@ -59,6 +59,12 @@ entries is tracked in `PARITY-RESEARCH.md`.
   a stub for each native module, so type checkers read their annotations.
 
 ### Fixed
+- A batch conversion that isn't strict reports each value it leaves out
+  because it can't be coerced (`name: value not stored: …`) in its
+  `warnings`, on every binding, where it dropped them without a word. A
+  reference given in the form `tilesToTree` writes it, with its labels, is
+  one: a tiles-to-tree-to-tiles round trip loses its references, and now
+  says so.
 - Python's `GraphManager.getResource` raises a clear `ValueError` for a registered
   resource with no graph id, where it passed `None` on to `load_graph`.
 

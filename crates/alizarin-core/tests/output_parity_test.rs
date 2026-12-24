@@ -33,6 +33,9 @@ const ACTIVE: &str = "f75bb034-36e3-4ab4-8167-f520cf0b4c58";
 const RETIRED: &str = "d95d9c0e-0e2c-4450-93a3-d788b91abcc8";
 /// Fixes the ids `tree_to_tiles` gives cardinality-n tiles.
 const TILE_NAMESPACE: &str = "0d0d0d0d-0000-4000-8000-000000000001";
+/// A tree whose `name` (a string node) can't be coerced: `tiles:batch:dropped`.
+const DROPPED_TREES: &str =
+    r#"[{"resourceinstanceid": "0e0e0e0e-0000-4000-8000-000000000001", "name": true}]"#;
 /// The RDM namespace the CSV fixtures' graph is built in.
 const CSV_NAMESPACE: &str = "https://example.org/parity";
 /// The values `realign:propose` proposes a Map for (the same literal in the
@@ -197,6 +200,20 @@ fn outputs() -> BTreeMap<String, String> {
     let trees = format!("[{tree}]");
     let tiles = alizarin_core::batch_trees_to_tiles_from_json(&trees, &graph, &batch, None, None);
     put("tiles:batch".into(), canonical(&tiles.unwrap()));
+    // Not strict, a value that can't be coerced is left out, with a warning.
+    let lenient = alizarin_core::BatchOptions {
+        graph_id: &graph.graphid,
+        from_camel: false,
+        strict: false,
+        random_ids: false,
+        resolve_markers: false,
+        id_keys: None,
+        scopes: None,
+        tile_namespace: Some(TILE_NAMESPACE),
+    };
+    let dropped =
+        alizarin_core::batch_trees_to_tiles_from_json(DROPPED_TREES, &graph, &lenient, None, None);
+    put("tiles:batch:dropped".into(), canonical(&dropped.unwrap()));
     let layer_json = read("resource-layer.json");
     // Batch merging unifies single-valued tiles by the registered graph, as
     // each binding has it registered.

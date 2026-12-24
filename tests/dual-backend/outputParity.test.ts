@@ -84,6 +84,8 @@ const ACTIVE = "f75bb034-36e3-4ab4-8167-f520cf0b4c58";
 const RETIRED = "d95d9c0e-0e2c-4450-93a3-d788b91abcc8";
 /** Fixes the ids treeToTiles gives cardinality-n tiles. */
 const TILE_NAMESPACE = "0d0d0d0d-0000-4000-8000-000000000001";
+/** A tree whose `name` (a string node) can't be coerced, as in output_parity_test.rs. */
+const DROPPED_TREES = '[{"resourceinstanceid": "0e0e0e0e-0000-4000-8000-000000000001", "name": true}]';
 /** The RDM namespace the CSV fixtures' graph is built in. */
 const CSV_NAMESPACE = "https://example.org/parity";
 
@@ -244,6 +246,12 @@ function routes(): [string, string, () => any][] {
     "batchTreesToTiles",
     "tiles:batch",
     () => batchTreesToTiles(`[${treeText()}]`, graph.graphid, null, false, true, false, false, null, false, TILE_NAMESPACE),
+  ]);
+  // Not strict, a value that can't be coerced is left out, with a warning.
+  out.push([
+    "batchTreesToTiles (not strict)",
+    "tiles:batch:dropped",
+    () => batchTreesToTiles(DROPPED_TREES, graph.graphid, null, false, false, false, false, null, false, TILE_NAMESPACE),
   ]);
   // Deterministic ids from fixed inputs, in the CSV fixtures' namespace.
   out.push([

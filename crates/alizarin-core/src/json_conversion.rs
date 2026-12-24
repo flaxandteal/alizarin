@@ -851,9 +851,10 @@ pub fn tree_to_tiles(
 ///   When provided, extension handlers are consulted for unknown datatypes during coercion.
 /// * `validation` - Controls the post-build value-validation pass (see [`ValidationMode`]).
 ///
-/// Returns the built wrapper together with the validation diagnostics (empty
-/// unless `validation` gathers any); `FailFast` instead returns an `Err` on the
-/// first invalid value.
+/// Returns the built wrapper together with its diagnostics: a warning for each
+/// value left out as it could not be coerced (only when not `strict`, which
+/// fails on one instead), then what `validation` gathers; `FailFast` instead
+/// returns an `Err` on the first invalid value.
 #[allow(clippy::too_many_arguments)]
 pub fn tree_to_tiles_with_options(
     json: &Value,
@@ -915,6 +916,7 @@ pub fn tree_to_tiles_with_namespace(
     let model = crate::get_model(&graph.graphid);
 
     let mut resources = Vec::new();
+    let mut dropped = Vec::new();
 
     for tree in trees {
         let mut resource = single_tree_to_resource(
@@ -928,6 +930,7 @@ pub fn tree_to_tiles_with_namespace(
             extension_registry,
             tile_namespace,
             concepts,
+            &mut dropped,
         )?;
 
         // Filter tiles by the model's permissions, if a model is registered:
@@ -956,8 +959,14 @@ pub fn tree_to_tiles_with_namespace(
     let wrapper = BusinessDataWrapper {
         business_data: BusinessData { resources },
     };
-    let diagnostics = validate_business_data(&wrapper, graph, extension_registry, validation)?;
-    Ok((wrapper, diagnostics))
+    // What was left out, then what the handlers found in what was kept.
+    dropped.extend(validate_business_data(
+        &wrapper,
+        graph,
+        extension_registry,
+        validation,
+    )?);
+    Ok((wrapper, dropped))
 }
 
 /// Extract tree resources from input (array or single object)
@@ -988,6 +997,7 @@ fn single_tree_to_resource(
     extension_registry: Option<&ExtensionTypeRegistry>,
     tile_namespace: Option<&str>,
     concepts: Option<&crate::label_resolution::ConceptSources>,
+    dropped: &mut Vec<ValidationDiagnostic>,
 ) -> Result<StaticResource, String> {
     let obj = json
         .as_object()
@@ -1068,6 +1078,7 @@ fn single_tree_to_resource(
         has_extension_handlers,
         extension_registry,
         concepts,
+        dropped,
     )?;
 
     // Track visited aliases to prevent O(n²) duplicate traversal
@@ -1309,7 +1320,23 @@ pub(crate) fn cardinality_one(graph: &StaticGraph) -> impl Fn(&str) -> bool + '_
     }
 }
 
-/// Build PseudoValueCore tree from JSON and populate pseudo_cache
+/// A value left out because it could not be coerced to its node's datatype,
+/// as a warning: where strict conversion fails, the rest reports what it drops.
+fn dropped_value(node: &StaticNode, error: &str) -> ValidationDiagnostic {
+    ValidationDiagnostic {
+        nodegroup_id: node.nodegroup_id.clone().unwrap_or_default(),
+        node_id: node.nodeid.clone(),
+        node_alias: node.alias.clone(),
+        warning: true,
+        message: format!(
+            "value not stored: it could not be coerced to {}: {}",
+            node.datatype, error
+        ),
+    }
+}
+
+/// Build PseudoValueCore tree from JSON and populate pseudo_cache. Each value
+/// left out as it could not be coerced is added to `dropped`.
 #[allow(clippy::too_many_arguments)]
 fn build_pseudo_values_from_json(
     json_obj: &Map<String, Value>,
@@ -1325,6 +1352,7 @@ fn build_pseudo_values_from_json(
     has_extension_handlers: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
     concepts: Option<&crate::label_resolution::ConceptSources>,
+    dropped: &mut Vec<ValidationDiagnostic>,
 ) -> Result<(), String> {
     let child_ids = edges.get(&current_node.nodeid).cloned().unwrap_or_default();
 
@@ -1503,6 +1531,7 @@ fn build_pseudo_values_from_json(
                             sortorder,
                             extension_registry,
                             concepts,
+                            dropped,
                         );
 
                         values.push(pv);
@@ -1521,6 +1550,7 @@ fn build_pseudo_values_from_json(
                             has_extension_handlers,
                             extension_registry,
                             concepts,
+                            dropped,
                         )?;
                     }
                 } else {
@@ -1542,6 +1572,7 @@ fn build_pseudo_values_from_json(
                         has_extension_handlers,
                         extension_registry,
                         concepts,
+                        dropped,
                     )?;
                     values.push(pv);
                 }
@@ -1582,6 +1613,7 @@ fn build_pseudo_values_from_json(
                 Some(0),
                 extension_registry,
                 concepts,
+                dropped,
             );
 
             values.push(pv);
@@ -1600,6 +1632,7 @@ fn build_pseudo_values_from_json(
                 has_extension_handlers,
                 extension_registry,
                 concepts,
+                dropped,
             )?;
         } else {
             // Single leaf value gets sortorder 0 (primary)
@@ -1621,6 +1654,7 @@ fn build_pseudo_values_from_json(
                 has_extension_handlers,
                 extension_registry,
                 concepts,
+                dropped,
             )?;
             values.push(pv);
         }
@@ -1656,6 +1690,7 @@ fn create_pseudo_value_from_json(
     sortorder: Option<i32>,
     extension_registry: Option<&ExtensionTypeRegistry>,
     concepts: Option<&crate::label_resolution::ConceptSources>,
+    dropped: &mut Vec<ValidationDiagnostic>,
 ) -> (PseudoValueCore, Arc<StaticTile>) {
     let tile = shared_tile.unwrap_or_else(|| {
         let tile_id = uuid::Uuid::new_v4().to_string();
@@ -1679,6 +1714,9 @@ fn create_pseudo_value_from_json(
                 extension_registry,
                 concepts,
             );
+            if let Some(ref error) = coerced.error {
+                dropped.push(dropped_value(node, error));
+            }
             if !coerced.is_null() && coerced.error.is_none() {
                 coerced.tile_data
             } else {
@@ -1713,6 +1751,7 @@ fn create_pseudo_value_from_leaf(
     has_extension_handlers: bool,
     extension_registry: Option<&ExtensionTypeRegistry>,
     concepts: Option<&crate::label_resolution::ConceptSources>,
+    dropped: &mut Vec<ValidationDiagnostic>,
 ) -> Result<(PseudoValueCore, Arc<StaticTile>), String> {
     let tile = shared_tile.unwrap_or_else(|| {
         let tile_id = uuid::Uuid::new_v4().to_string();
@@ -1759,6 +1798,10 @@ fn create_pseudo_value_from_leaf(
         }
     }
 
+    // Not strict, or it would have failed above.
+    if let Some(ref error) = coerced.error {
+        dropped.push(dropped_value(node, error));
+    }
     let tile_data = if !coerced.is_null() && coerced.error.is_none() {
         Some(coerced.tile_data)
     } else {
@@ -2018,9 +2061,10 @@ pub fn convert_single_tree(
     .map(|(resource, _warnings)| resource)
 }
 
-/// As [`convert_single_tree`], but also returns the advisory validation warnings
-/// gathered during conversion (empty unless `strict`, which enables the
-/// extension validation pass). Errors still fail the conversion in `strict`;
+/// As [`convert_single_tree`], but also returns the advisory warnings gathered
+/// during conversion: not `strict`, each value left out as it could not be
+/// coerced; `strict`, the extension validation pass's. Errors still fail the
+/// conversion in `strict`;
 /// warnings are non-fatal and surfaced to the caller so bindings can report them
 /// alongside other batch diagnostics.
 #[allow(clippy::too_many_arguments)]
@@ -2169,8 +2213,8 @@ pub struct BatchOptions<'a> {
 }
 
 /// Result of a batch conversion: the produced resources, any per-tree errors
-/// (non-fatal in non-strict mode), and advisory validation warnings gathered
-/// during conversion (strict only — see [`convert_single_tree_with_diagnostics`]).
+/// (non-fatal in non-strict mode), and advisory warnings gathered during
+/// conversion (see [`convert_single_tree_with_diagnostics`]).
 #[derive(Debug)]
 pub struct BatchOutcome {
     pub resources: Vec<StaticResource>,
@@ -3603,7 +3647,7 @@ mod tests {
     }
 
     /// Resolves `"x"` to `{"resolved": "x"}` (but `"plain"` to no change),
-    /// counting its calls.
+    /// counting its calls; refuses to coerce `"bad"`.
     struct CountingResolver(std::sync::atomic::AtomicUsize);
 
     impl crate::extension_type_registry::ExtensionTypeHandler for CountingResolver {
@@ -3618,6 +3662,19 @@ mod tests {
             }
         }
 
+        fn coerce(
+            &self,
+            value: &Value,
+            _config: Option<&Value>,
+        ) -> Result<crate::CoercionResult, crate::extension_type_registry::ExtensionError> {
+            if value == "bad" {
+                return Err(crate::extension_type_registry::ExtensionError::new(
+                    "not a tag",
+                ));
+            }
+            Ok(crate::CoercionResult::success(value.clone(), value.clone()))
+        }
+
         fn resolve_markers(
             &self,
             tile_data: &Value,
@@ -3630,8 +3687,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn batch_convert_trees_resolves_each_distinct_value_once() {
+    /// A root with one node, `tag`, of the test datatype `test-marker`.
+    fn marker_graph() -> StaticGraph {
         let graph_json = serde_json::json!({
             "graphid": "marker-graph",
             "name": {"en": "Marker Graph"},
@@ -3655,7 +3712,25 @@ mod tests {
         });
         let mut graph: StaticGraph = serde_json::from_value(graph_json).unwrap();
         graph.build_indices();
+        graph
+    }
 
+    fn marker_opts(strict: bool) -> BatchOptions<'static> {
+        BatchOptions {
+            graph_id: "marker-graph",
+            from_camel: false,
+            strict,
+            random_ids: true,
+            resolve_markers: true,
+            id_keys: None,
+            scopes: None,
+            tile_namespace: None,
+        }
+    }
+
+    #[test]
+    fn batch_convert_trees_resolves_each_distinct_value_once() {
+        let graph = marker_graph();
         let handler = Arc::new(CountingResolver(std::sync::atomic::AtomicUsize::new(0)));
         let mut registry = ExtensionTypeRegistry::new();
         registry.register("test-marker", handler.clone());
@@ -3665,16 +3740,7 @@ mod tests {
             .iter()
             .map(|t| serde_json::json!({ "graph_id": "marker-graph", "tag": t }))
             .collect();
-        let opts = BatchOptions {
-            graph_id: "marker-graph",
-            from_camel: false,
-            strict: false,
-            random_ids: true,
-            resolve_markers: true,
-            id_keys: None,
-            scopes: None,
-            tile_namespace: None,
-        };
+        let opts = marker_opts(false);
         let concepts = crate::label_resolution::ConceptSources::new(None, None);
         let outcome =
             batch_convert_trees(&trees, &graph, Some(&registry), &concepts, &opts).unwrap();
@@ -3701,6 +3767,57 @@ mod tests {
         assert_eq!(calls, 3);
         #[cfg(feature = "parallel")]
         assert!((3..=tags.len()).contains(&calls), "{calls}");
+    }
+
+    #[test]
+    fn non_strict_batch_reports_each_value_it_drops() {
+        let graph = marker_graph();
+        let mut registry = ExtensionTypeRegistry::new();
+        registry.register(
+            "test-marker",
+            Arc::new(CountingResolver(std::sync::atomic::AtomicUsize::new(0))),
+        );
+        let concepts = crate::label_resolution::ConceptSources::new(None, None);
+        let trees: Vec<Value> = ["a", "bad"]
+            .iter()
+            .map(|t| serde_json::json!({ "graph_id": "marker-graph", "tag": t }))
+            .collect();
+
+        // Converted without it, and the drop said where and why.
+        let outcome = batch_convert_trees(
+            &trees,
+            &graph,
+            Some(&registry),
+            &concepts,
+            &marker_opts(false),
+        )
+        .unwrap();
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        assert_eq!(outcome.resources.len(), 2);
+        let kept = outcome.resources[1]
+            .tiles
+            .iter()
+            .flatten()
+            .any(|t| t.data.contains_key("tag-node-id"));
+        assert!(!kept, "the bad value was not stored");
+        assert_eq!(
+            outcome.warnings,
+            vec![
+                "Tree 1: tag: value not stored: it could not be coerced to test-marker: not a tag"
+                    .to_string()
+            ]
+        );
+
+        // Strict still refuses the tree instead.
+        let err = batch_convert_trees(
+            &trees,
+            &graph,
+            Some(&registry),
+            &concepts,
+            &marker_opts(true),
+        )
+        .unwrap_err();
+        assert!(err.contains("not a tag"), "{err}");
     }
 
     #[test]

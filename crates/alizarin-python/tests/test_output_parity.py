@@ -48,6 +48,8 @@ MONUMENT_GRAPH = load("../models/Monument.json")["graph"][0]
 MONUMENT_RESOURCES = load("../monument/business_data.json")["business_data"]["resources"]
 # Arches' own test exports (scripts/fixtures/arches_upstream.py).
 UPSTREAM_CASES = ["data_types", "jsonld", "resource_export", "spatial_views"]
+# A tree whose `name` (a string node) can't be coerced, as in output_parity_test.rs.
+DROPPED_TREES = '[{"resourceinstanceid": "0e0e0e0e-0000-4000-8000-000000000001", "name": true}]'
 # resource.json with its descriptors in Arches' per-language form: its own
 # (flat, so "en") under "en", the slug beside, and a name under "de"; every
 # language is kept (the golden's "resource:by_language", as output_parity_test.rs
@@ -376,6 +378,16 @@ def routes():
             "tiles:batch",
             lambda: alizarin.batch_trees_to_tiles(
                 f"[{tree_text()}]", GRAPH["graphid"], strict=True, resolve_markers=False, tile_namespace=tile_namespace
+            ),
+        )
+    )
+    # Not strict, a value that can't be coerced is left out, with a warning.
+    out.append(
+        (
+            "batch_trees_to_tiles (not strict)",
+            "tiles:batch:dropped",
+            lambda: alizarin.batch_trees_to_tiles(
+                DROPPED_TREES, GRAPH["graphid"], strict=False, resolve_markers=False, tile_namespace=tile_namespace
             ),
         )
     )
