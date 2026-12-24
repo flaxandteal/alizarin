@@ -251,6 +251,69 @@ tiles = alizarin.batch_trees_to_tiles(trees_json, graph_id, from_camel=True)
 merged = alizarin.batch_merge_resources([batch1_json, batch2_json])  # list of JSON strings
 ```
 
+## Extensions
+
+Some datatypes come from **extension packages**, not the base packages.
+Importing the package registers its handlers, and no other call is needed.
+Without it, alizarin has no handler for the datatype: it doesn't coerce, check
+or render that datatype's values, and may pass them through raw, so import
+the extension before loading a graph that uses it. The versions match the
+base package's.
+
+| Extension | Adds | JS (WASM) | NAPI peer | Python (PyPI → import) |
+|---|---|---|---|---|
+| clm | `reference` datatype, `clm.reference_change_collection` mutation | `@alizarin/clm` | `@alizarin/clm-napi` | `alizarin-clm` → `alizarin_clm` |
+| filelist | `file-list` datatype | `@alizarin/filelist` | `@alizarin/filelist-napi` | `alizarin-filelist` → `alizarin_filelist` |
+| geo | `geojson-feature-collection` validation and folding, `utm` derive provider | `@alizarin/geo` | `@alizarin/geo-napi` | `alizarin-geo` → `alizarin_geo` |
+| linked-text | `linked-text` datatype, `linked-text` derive provider | `@alizarin/linked-text` | `@alizarin/linked-text-napi` | `alizarin-linked-text` → `alizarin_linked_text` |
+| datetime | `duration` and `relative-time` datatypes | `@alizarin/datetime` | `@alizarin/datetime-napi` | `alizarin-datetime` → `alizarin_datetime` |
+| pg | PostgreSQL COPY output (`batch_trees_to_pg_copy`) | — | — | `alizarin-pg` → `alizarin_pg` |
+
+```bash
+npm install alizarin@alpha @alizarin/datetime@alpha
+npm install @alizarin/napi@alpha @alizarin/datetime-napi@alpha  # NAPI backend: add the native peer too
+pip install "alizarin==2.0.0a162" "alizarin-datetime==2.0.0a162"
+```
+
+```typescript
+import 'alizarin';
+import '@alizarin/datetime'; // registers on wasmReady; with the NAPI peer installed, wires NAPI too
+```
+
+```python
+import alizarin
+import alizarin_datetime  # registers duration and relative-time
+assert alizarin.has_extension_handler("duration")
+```
+
+**datetime** (`duration`, `relative-time`). A value is a whole number of ticks
+on the node's scale, set by its config:
+- `unit` is required: `second`, `hour` or `day`, or the calendar units `month`
+  and `year`. The two families never convert into each other.
+- `precision` is a whole number from -15 to 15, default 0. One tick is
+  10^-precision units, so `{"unit": "day", "precision": 2}` counts hundredths
+  of a day.
+- `relative-time` also takes `epochDefault` (a name) and `epochRequired`
+  (a bool).
+
+The tree value is an ISO 8601 duration string (`"P8DT6H"`) or a tile value
+`{"ticks": n, "epoch"?: "<name>"}`. It is stored as `{"ticks": n}`, with
+`epoch` only when that isn't the node's `epochDefault`. It is displayed as a
+canonical ISO 8601 duration (`P8DT6H`).
+
+Conversion refuses:
+- a value between the node's ticks (`PT1H` on hundredths of a day);
+- a value that mixes the families (`P1Y` on a `day` node);
+- a missing epoch where the node requires one.
+
+Mutations refuse to change a node's unit, precision or `epochDefault` once
+set. An epoch is only a label: alizarin never converts a `relative-time` to
+a date, so for calendar dates use `date` or `edtf`. To show a single value
+outside the ORM, pass the node's config: `extensionRenderDisplay(datatype,
+tileValue, language, config)`. Python's `extension_render_display` takes the
+value and config as JSON strings. Details:
+[Extension types](/docs/types/extensions).
+
 ## Graph Mutation CSV Format
 
 Alizarin accepts graph mutations as CSV with a triple-like structure. This is the most portable way to define resource models programmatically.
@@ -269,7 +332,7 @@ add_node,heritage_item,description,Description,string,1,E62_String,P3_has_note
 - `object`: The new element's alias
 - `params.*`: Mutation-specific parameters (name, datatype, cardinality, ontology_class, parent_property, config, description, publication_id, alias_prefix, name_prefix). Supports **dot-notation** for nested values (e.g., `params.options.is_collector` becomes `{"options": {"is_collector": true}}`).
 
-**Supported datatypes:** `string`, `number`, `date`, `boolean`, `concept`, `concept-list`, `resource-instance`, `resource-instance-list`, `geojson-feature-collection`, `url`, `edtf`, `file-list`, `domain-value`, `domain-value-list`, `semantic` (grouping node), `reference`
+**Supported datatypes:** `string`, `number`, `date`, `boolean`, `concept`, `concept-list`, `resource-instance`, `resource-instance-list`, `geojson-feature-collection`, `url`, `edtf`, `domain-value`, `domain-value-list`, `semantic` (grouping node). From [extensions](#extensions), once imported: `reference`, `file-list`, `linked-text`, `duration`, `relative-time`
 
 **Cardinality:** `1` (single value) or `n` (repeatable)
 

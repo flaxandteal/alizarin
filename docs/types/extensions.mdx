@@ -1,6 +1,6 @@
 ---
 title: Extension types
-description: reference (CLM), file-list (images), geojson and linked-text via out-of-tree handlers
+description: reference (CLM), file-list (images), geojson, linked-text, duration and relative-time via out-of-tree handlers
 ---
 
 import AlizarinComponent from '@/app/alizarin.tsx';
@@ -17,6 +17,7 @@ import '@alizarin/clm';       // registers the `reference` datatype
 import '@alizarin/filelist';  // registers the `file-list` datatype
 import '@alizarin/geo';       // registers `geojson-feature-collection` validation, folding and the UTM derive
 import '@alizarin/linked-text'; // registers the `linked-text` datatype and its render derive
+import '@alizarin/datetime';  // registers the `duration` and `relative-time` datatypes
 ```
 
 The docs harness imports `@alizarin/clm` and `@alizarin/filelist`, so the reference
@@ -25,7 +26,7 @@ and file-list demos below run live.
 > **Backends.** These are the *browser/Node WASM* packages — they register over
 > the JS callback surface. On the **NAPI** backend, add the matching native peer
 > (`@alizarin/clm-napi`, `@alizarin/filelist-napi`, `@alizarin/geo-napi`,
-> `@alizarin/linked-text-napi`) and the
+> `@alizarin/linked-text-napi`, `@alizarin/datetime-napi`) and the
 > *same* `import '@alizarin/<x>'` wires both backends — see
 > [Extension ABI → Packaging](/docs/extension-abi#packaging-npm). The base
 > `alizarin` / `@alizarin/napi` packages carry no extensions; you always opt in.
@@ -98,6 +99,72 @@ holding the source text.
  "sources": ["<linked-text node's nodegroup>"],
  "nodes": {"source": "description", "rendered": "description_rendered"}}
 ```
+
+## duration and relative-time (datetime)
+
+`@alizarin/datetime` adds two datatypes: `duration`, a length of time, and
+`relative-time`, a position counted from a named epoch ("7 days after
+departure"). Neither is a calendar date: for those use `date` or
+[`edtf`](/docs/types/dates-edtf).
+
+Both hold a value as a whole number of **ticks** on the node's **scale**, set
+in its config:
+
+| Config key | Values | Meaning |
+|---|---|---|
+| `unit` | `second`, `hour`, `day` (fixed); `month`, `year` (calendar) | Required. |
+| `precision` | whole number, -15 to 15; default 0 | One tick is 10<sup>-precision</sup> units: `{"unit": "day", "precision": 2}` counts hundredths of a day, `{"unit": "year", "precision": -3}` thousands of years. Above 0 only for fixed units. |
+| `epochDefault` | a name | `relative-time` only: the epoch a value without one is counted from. |
+| `epochRequired` | `true` / `false`; default `false` | `relative-time` only: every value must name an epoch, if there is no `epochDefault`. |
+
+- **Input** is an ISO 8601 duration (`"P8DT6H"`, `"-P1D"`), or a
+  tile value. Text can't name an epoch: for a `relative-time` on another
+  epoch than the node's default, give the tile value. Null or `""` is no
+  value.
+- **Tile value**: `{"ticks": n}`, plus `"epoch": "<name>"` on a
+  `relative-time` counted from other than `epochDefault` (a value on the
+  default doesn't store it). `n` stays within ±(2<sup>53</sup> − 1).
+- **Display** is the canonical ISO 8601 duration: `P1DT12H`, not `PT36H`, on a
+  fixed unit; `P1Y6M`, not `P18M`, on a calendar one. It doesn't show the
+  epoch.
+- **Refused**, as conversion errors: a value between the node's ticks (`PT1H`
+  on hundredths of a day), one mixing the families (`P1Y` on a `day` node:
+  months and years never convert to days), a `relative-time` without an epoch
+  on an `epochRequired` node with no default, and a `duration` with an epoch.
+- **Search** indexes the ticks, ordered, so ranges work. A `relative-time` on
+  another epoch than the node's default isn't indexed.
+- **The scale and `epochDefault` are fixed once set**: a graph mutation that
+  changes either is refused, as it would reinterpret every stored value. An
+  unknown unit or out-of-range precision is refused when the node is added.
+
+An epoch is only a name: alizarin doesn't know when `departure` was, so it
+never turns a `relative-time` into a date.
+
+For example, on a voyage graph with three nodes:
+
+```json
+[{"AddNode": {"parent_alias": "voyage", "alias": "length", "datatype": "duration",
+              "config": {"unit": "day", "precision": 2}, "...": "..."}},
+ {"AddNode": {"parent_alias": "voyage", "alias": "landfall", "datatype": "relative-time",
+              "config": {"unit": "day", "epochDefault": "departure"}, "...": "..."}},
+ {"AddNode": {"parent_alias": "voyage", "alias": "age", "datatype": "relative-time",
+              "config": {"unit": "year", "precision": -3, "epochRequired": true}, "...": "..."}}]
+```
+
+| Node | Tree value | Stored | Display |
+|---|---|---|---|
+| `length` | `"P8DT6H"` | `{"ticks": 825}` | `P8DT6H` |
+| `landfall` | `{"ticks": 7, "epoch": "departure"}` | `{"ticks": 7}` | `P7D` |
+| `age` | `{"ticks": 1234, "epoch": "accession"}` | `{"ticks": 1234, "epoch": "accession"}` | `P1234000Y` |
+
+To show a single value, the display renderer needs the node's config:
+`extensionRenderDisplay("duration", {"ticks": 36}, "en", {"unit": "day",
+"precision": 2})` is `"PT8H38M24S"`, on WASM or NAPI. Python's
+`alizarin.extension_render_display` takes the value and config as JSON text.
+
+**Packages**: `@alizarin/datetime` (WASM), `@alizarin/datetime-napi` (its
+NAPI peer), and `alizarin-datetime` on PyPI, where `import alizarin_datetime`
+registers both datatypes.
 
 ## Live example
 
