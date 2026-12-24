@@ -27,5 +27,12 @@
     "derive": ["linked-text"],
     "lists": [],
     "widgets": {}
+  },
+  "datetime": {
+    "handlers": ["duration", "relative-time"],
+    "mutations": [],
+    "derive": [],
+    "lists": [],
+    "widgets": {}
   }
 }

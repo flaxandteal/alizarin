@@ -5029,6 +5029,10 @@
         [
           "language",
           false
+        ],
+        [
+          "config",
+          true
         ]
       ]
     },

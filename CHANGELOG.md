@@ -21,6 +21,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
   on the way in and out. clm, filelist and linked-text give them;
   `treeToTiles` over references and file lists is about a third faster on
   WASM.
+- The datetime extension (`@alizarin/datetime`, `@alizarin/datetime-napi`,
+  `alizarin-datetime`): the `duration` and `relative-time` datatypes, a
+  length of time and a position counted from a named epoch. A value is
+  whole ticks on its node's scale (config `unit`, `precision`; for
+  `relative-time`, `epochRequired` and `epochDefault`), read and shown as an
+  ISO 8601 duration, and indexed as `Ordered`. A node's scale and default
+  epoch are fixed once set.
+- `extensionRenderDisplay` / `extension_render_display` take the node's
+  config as an optional last argument, for a datatype whose display depends
+  on it, as `duration` and `relative-time` do.
 
 ### Performance
 - clm compiles its UUID check once, where it compiled a regex for every value

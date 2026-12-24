@@ -348,11 +348,12 @@ export declare function transitionResourceLifecycle(resourceJson: string, lifecy
  */
 export declare function extensionCoerce(datatype: string, value: any, config?: any): any | null
 /**
- * Render a display string for tile data using the extension handler.
+ * Render a display string for tile data using the extension handler, given
+ * the node's `config` if its display depends on it.
  *
  * Returns the display string, or null if no handler or no display.
  */
-export declare function extensionRenderDisplay(datatype: string, tileData: any, language: string): string | null
+export declare function extensionRenderDisplay(datatype: string, tileData: any, language: string, config?: any): string | null
 /**
  * Resolve markers in tile data using the extension handler, given the node's
  * `config` (where a bare id's collection is), if any.

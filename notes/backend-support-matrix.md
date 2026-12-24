@@ -58,6 +58,7 @@ with the host (the same on every binding). Generated: regenerate with
 | Extension | WASM (browser) | Python (notebooks/ETL) | NAPI (Node ETL/builder) | Registers on import |
 |---|:--:|:--:|:--:|---|
 | clm | `@alizarin/clm` | `alizarin-clm` | `@alizarin/clm-napi` | datatype `reference` (a list); mutation `clm.reference_change_collection`; widgets for `reference`, `reference-list` |
+| datetime | `@alizarin/datetime` | `alizarin-datetime` | `@alizarin/datetime-napi` | datatype `duration`; datatype `relative-time` |
 | filelist | `@alizarin/filelist` | `alizarin-filelist` | `@alizarin/filelist-napi` | datatype `file-list` (a list) |
 | geo | `@alizarin/geo` | `alizarin-geo` | `@alizarin/geo-napi` | datatype `geojson-feature-collection`; derive provider `utm` |
 | linked-text | `@alizarin/linked-text` | `alizarin-linked-text` | `@alizarin/linked-text-napi` | datatype `linked-text`; derive provider `linked-text` |

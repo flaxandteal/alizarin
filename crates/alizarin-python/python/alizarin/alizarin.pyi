@@ -2452,11 +2452,11 @@ def extension_coerce(datatype: builtins.str, value: builtins.str, config: typing
     extensionCoerce), or None if no handler can coerce; raises if it fails.
     """
 
-def extension_render_display(datatype: builtins.str, tile_data: builtins.str, language: builtins.str) -> typing.Optional[builtins.str]:
+def extension_render_display(datatype: builtins.str, tile_data: builtins.str, language: builtins.str, config: typing.Optional[builtins.str] = None) -> typing.Optional[builtins.str]:
     r"""
     Render tile data (JSON) to a display string using a registered extension
-    handler
-    
+    handler, given the node's `config` (JSON) if its display depends on it
+
     Returns the display string, or None if no handler renders it (as WASM's
     and NAPI's extensionRenderDisplay); raises if the handler fails.
     """

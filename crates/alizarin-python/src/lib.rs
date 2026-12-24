@@ -164,23 +164,28 @@ fn unregister_extension_handler(datatype: &str) -> bool {
 }
 
 /// Render tile data (JSON) to a display string using a registered extension
-/// handler
+/// handler, given the node's `config` (JSON) if its display depends on it
 ///
 /// Returns the display string, or None if no handler renders it (as WASM's
 /// and NAPI's extensionRenderDisplay); raises if the handler fails.
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(name = "extension_render_display")]
+#[pyo3(name = "extension_render_display", signature = (datatype, tile_data, language, config=None))]
 fn render_display_with_extension(
     datatype: &str,
     tile_data: &str,
     language: &str,
+    config: Option<&str>,
 ) -> PyResult<Option<String>> {
-    let tile_data: serde_json::Value = serde_json::from_str(tile_data).map_err(|e| {
-        PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
-    })?;
+    let parse = |json: &str| {
+        serde_json::from_str::<serde_json::Value>(json).map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid JSON: {}", e))
+        })
+    };
+    let tile_data = parse(tile_data)?;
+    let config = config.map(parse).transpose()?;
     build_extension_registry()
-        .render_display(datatype, &tile_data, language, None)
+        .render_display_with_config(datatype, &tile_data, language, config.as_ref())
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 

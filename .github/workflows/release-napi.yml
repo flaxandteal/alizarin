@@ -192,14 +192,14 @@ jobs:
 
             Native Node.js bindings for alizarin-core, plus the native extension
             handlers (`@alizarin/clm-napi`, `@alizarin/filelist-napi`,
-            `@alizarin/geo-napi`, `@alizarin/linked-text-napi`).
+            `@alizarin/geo-napi`, `@alizarin/linked-text-napi`, `@alizarin/datetime-napi`).
 
             ### Installation
 
             ```bash
             npm install @alizarin/napi
             # native extension handlers (optional peers of @alizarin/clm etc.):
-            npm install @alizarin/clm-napi @alizarin/filelist-napi @alizarin/geo-napi @alizarin/linked-text-napi
+            npm install @alizarin/clm-napi @alizarin/filelist-napi @alizarin/geo-napi @alizarin/linked-text-napi @alizarin/datetime-napi
             ```
 
             Each `@alizarin/<ext>-napi` is a monolithic tarball carrying every

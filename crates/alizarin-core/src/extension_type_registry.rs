@@ -628,6 +628,31 @@ impl ExtensionTypeRegistry {
         }
     }
 
+    /// [`render_display`](Self::render_display), given the node's raw
+    /// `config` (a node's `config` object), for a datatype whose display
+    /// depends on it: every binding's `extension_render_display`.
+    pub fn render_display_with_config(
+        &self,
+        datatype: &str,
+        tile_data: &Value,
+        language: &str,
+        config: Option<&Value>,
+    ) -> Result<Option<String>, ExtensionError> {
+        let Some(config) = config else {
+            return self.render_display(datatype, tile_data, language, None);
+        };
+        let raw: HashMap<String, Value> = match config {
+            Value::Object(map) => map.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+            _ => HashMap::new(),
+        };
+        let node_config = crate::node_config::NodeConfigManager::config_for_node(datatype, &raw);
+        let ctx = SerializationContext {
+            node_config: node_config.as_ref(),
+            ..SerializationContext::empty()
+        };
+        self.render_display(datatype, tile_data, language, Some(&ctx))
+    }
+
     /// Render a search value using the registered handler, if any.
     ///
     /// # Returns

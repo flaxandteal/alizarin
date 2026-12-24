@@ -1440,7 +1440,8 @@ pub fn extension_coerce(
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 
-/// Render a display string for tile data using the extension handler.
+/// Render a display string for tile data using the extension handler, given
+/// the node's `config` if its display depends on it.
 ///
 /// Returns the display string, or null if no handler or no display.
 #[napi(js_name = "extensionRenderDisplay")]
@@ -1448,10 +1449,12 @@ pub fn extension_render_display(
     datatype: String,
     #[napi(ts_arg_type = "any")] tile_data: JsonArg,
     language: String,
+    #[napi(ts_arg_type = "any")] config: Option<JsonArg>,
 ) -> Result<Option<String>> {
     let registry = extension_registry();
+    let config = config.map(|c| c.0);
     registry
-        .render_display(&datatype, &tile_data.0, &language, None)
+        .render_display_with_config(&datatype, &tile_data.0, &language, config.as_ref())
         .map_err(|e| napi::Error::from_reason(e.message))
 }
 

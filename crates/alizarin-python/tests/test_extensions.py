@@ -198,9 +198,13 @@ def test_unregistering_a_handler_removes_it_until_registered_again():
 REGISTRATIONS = os.path.join(
     os.path.dirname(__file__), "../../../tests/data/extension-registrations.json"
 )
+with open(REGISTRATIONS) as f:
+    # Every extension with handlers (scripts/guards/extension_matrix.py checks
+    # this against ext/).
+    EXTENSIONS = [name for name in json.load(f) if not name.startswith("_")]
 
 
-@pytest.mark.parametrize("extension", ["clm", "filelist", "geo", "linked-text"])
+@pytest.mark.parametrize("extension", EXTENSIONS)
 def test_importing_an_extension_registers_what_it_does_on_every_binding(extension):
     # The same fixture tests/dual-backend/extensions.test.ts reads on WASM and NAPI.
     import importlib

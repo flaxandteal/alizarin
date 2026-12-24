@@ -293,6 +293,11 @@ jobs:
             pip install alizarin-linked-text
             ```
 
+            **alizarin-datetime** - Durations and times relative to an epoch, as whole ticks on a node's scale:
+            ```bash
+            pip install alizarin-datetime
+            ```
+
             ## Installation from Release
 
             Download the appropriate wheel for your platform and Python version:

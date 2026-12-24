@@ -188,17 +188,23 @@ jobs:
             npm install https://github.com/${{ github.repository }}/releases/download/${{ steps.get_version.outputs.version }}/alizarin-linked-text-${{ steps.get_version.outputs.version }}.tgz
             ```
 
+            **@alizarin/datetime** - Durations and times relative to an epoch, as whole ticks on a node's scale (the duration and relative-time datatypes):
+            ```bash
+            npm install https://github.com/${{ github.repository }}/releases/download/${{ steps.get_version.outputs.version }}/alizarin-datetime-${{ steps.get_version.outputs.version }}.tgz
+            ```
+
             Then import to register:
             ```typescript
             import '@alizarin/clm';
             import '@alizarin/filelist';
             import '@alizarin/geo';
             import '@alizarin/linked-text';
+            import '@alizarin/datetime';
             ```
 
             Native (NAPI) backends for these extensions ship from the companion
             `release-napi` workflow as `@alizarin/clm-napi`, `@alizarin/filelist-napi`,
-            `@alizarin/geo-napi` and `@alizarin/linked-text-napi`.
+            `@alizarin/geo-napi`, `@alizarin/linked-text-napi` and `@alizarin/datetime-napi`.
 
             ## What's Included
 

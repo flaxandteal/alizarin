@@ -541,17 +541,20 @@ pub fn extension_coerce(
 }
 
 /// Render tile data to a display string with the extension handler for
-/// `datatype`, or null if none renders it.
+/// `datatype`, given the node's `config` if its display depends on it, or
+/// null if none renders it.
 #[wasm_bindgen(js_name = extensionRenderDisplay, unchecked_return_type = "string | null")]
 pub fn extension_render_display(
     datatype: &str,
     tile_data: JsValue,
     language: &str,
+    config: Option<js_sys::Object>,
 ) -> Result<JsValue, JsError> {
     let tile_data: Value =
         crate::js_json::from_value(tile_data).map_err(|e| JsError::new(&e.to_string()))?;
+    let config = config.and_then(|c| js_to_json(&c));
     let display = build_extension_registry()
-        .render_display(datatype, &tile_data, language, None)
+        .render_display_with_config(datatype, &tile_data, language, config.as_ref())
         .map_err(|e| JsError::new(&e.message))?;
     Ok(crate::js_json::or_null(display))
 }

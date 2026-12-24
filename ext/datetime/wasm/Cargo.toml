@@ -1,0 +1,17 @@
+[package]
+name = "alizarin-datetime-wasm"
+version = "2.0.0-alpha.160"
+edition = "2021"
+description = "WASM bindings for alizarin-datetime-core"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# No alizarin-core: an extension links the extension API only.
+alizarin-datetime-core = { path = "../core" }
+# Its cycle-safe js_json for arguments from JavaScript.
+alizarin-extension-api = { path = "../../../crates/alizarin-extension-api", version = "=2.0.0-alpha.160", features = ["wasm"] }
+wasm-bindgen = "0.2.84"
+serde = "1.0"
+serde_json = "1.0"

@@ -1,0 +1,61 @@
+{
+  "_comment": "The datetime extension's duration and relative-time datatypes, end to end on every binding: tests/dual-backend/datetime.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_datetime.py read this. `mutations` builds a voyage: `length` in hundredths of a day, `landfall` in days counted from the node's default epoch, `age` in thousands of years, every value naming its epoch. `tree` converts to `stored` (each node's tile value, by alias; a value on the node's default epoch drops it), which `display` shows through the ORM, on each node's scale. `render` is extensionRenderDisplay given a node's config. `refused` are trees conversion refuses, with what the error says; `refused_mutations`, graph edits. The expected values are from the ISO 8601 durations by hand: P8DT6H is 8.25 days, 825 hundredths; 1234 thousands of years is P1234000Y.",
+  "mutations": {
+    "mutations": [
+      {"CreateGraph": {"name": "Voyage", "is_resource": true, "root_alias": "voyage",
+                       "root_ontology_class": "http://example.org/Voyage",
+                       "graph_id": "da7e0000-0000-4000-8000-000000000001"}},
+      {"AddNode": {"parent_alias": "voyage", "alias": "length", "name": "Length", "cardinality": "1",
+                   "datatype": "duration", "ontology_class": "http://example.org/Length",
+                   "parent_property": "http://example.org/has_length", "options": {},
+                   "config": {"unit": "day", "precision": 2}}},
+      {"AddNode": {"parent_alias": "voyage", "alias": "landfall", "name": "Landfall", "cardinality": "1",
+                   "datatype": "relative-time", "ontology_class": "http://example.org/Landfall",
+                   "parent_property": "http://example.org/has_landfall", "options": {},
+                   "config": {"unit": "day", "epochDefault": "departure"}}},
+      {"AddNode": {"parent_alias": "voyage", "alias": "age", "name": "Age", "cardinality": "1",
+                   "datatype": "relative-time", "ontology_class": "http://example.org/Age",
+                   "parent_property": "http://example.org/has_age", "options": {},
+                   "config": {"unit": "year", "precision": -3, "epochRequired": true}}}
+    ],
+    "options": {"autocreate_card": true, "autocreate_widget": false}
+  },
+  "tree": {
+    "resourceinstanceid": "da7e0000-0000-4000-8000-0000000000aa",
+    "length": "P8DT6H",
+    "landfall": {"ticks": 7, "epoch": "departure"},
+    "age": {"ticks": 1234, "epoch": "accession"}
+  },
+  "stored": {
+    "length": {"ticks": 825},
+    "landfall": {"ticks": 7},
+    "age": {"ticks": 1234, "epoch": "accession"}
+  },
+  "display": {
+    "length": "P8DT6H",
+    "landfall": "P7D",
+    "age": "P1234000Y"
+  },
+  "render": [
+    {"datatype": "duration", "value": {"ticks": 36}, "config": {"unit": "day", "precision": 2},
+     "expected": "PT8H38M24S"},
+    {"datatype": "duration", "value": {"ticks": -100}, "config": {"unit": "day", "precision": 2},
+     "expected": "-P1D"},
+    {"datatype": "relative-time", "value": {"ticks": 36}, "config": {"unit": "hour"},
+     "expected": "P1DT12H"}
+  ],
+  "refused": [
+    {"tree": {"length": "PT1H"}, "error": "between this node's ticks"},
+    {"tree": {"length": "P1Y"}, "error": "never convert"},
+    {"tree": {"age": "P1000Y"}, "error": "needs an epoch on every value"}
+  ],
+  "refused_mutations": [
+    {"mutation": {"UpdateNode": {"node_id": "length", "config": {"precision": 3}, "options": {}}},
+     "error": "fixed once set"},
+    {"mutation": {"AddNode": {"parent_alias": "voyage", "alias": "span", "name": "Span", "cardinality": "1",
+                              "datatype": "duration", "ontology_class": "http://example.org/Span",
+                              "parent_property": "http://example.org/has_span", "options": {},
+                              "config": {"unit": "week"}}},
+     "error": "unknown unit 'week'"}
+  ]
+}

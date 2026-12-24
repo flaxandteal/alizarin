@@ -127,6 +127,12 @@ fn a_tree_converts_and_displays_on_its_nodes_scale() {
     let shown = registry.render_display("duration", &json!({"ticks": 36}), "en", Some(&ctx));
     // 36 hundredths of a day.
     assert_eq!(shown.unwrap(), Some("PT8H38M24S".to_string()));
+
+    // As every binding's extension_render_display: the node's raw config.
+    let raw = node_config(&graph, "length");
+    let shown =
+        registry.render_display_with_config("duration", &json!({"ticks": 36}), "en", Some(&raw));
+    assert_eq!(shown.unwrap(), Some("PT8H38M24S".to_string()));
 }
 
 #[test]
