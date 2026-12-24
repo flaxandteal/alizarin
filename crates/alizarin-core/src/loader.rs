@@ -875,170 +875,6 @@ impl PrebuildLoader {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::graph::StaticGraph;
-    use std::path::PathBuf;
-
-    #[test]
-    fn test_loader_not_found() {
-        let result = PrebuildLoader::new("/nonexistent/path");
-        assert!(matches!(result, Err(LoaderError::NotFound(_))));
-    }
-
-    /// Collect `(offset, element_bytes)` from the streaming scanner over an
-    /// in-memory wrapper file.
-    fn scan(json: &str) -> Vec<(u64, String)> {
-        let mut out = Vec::new();
-        stream_business_data_resources(json.as_bytes(), |off, bytes| {
-            out.push((off, String::from_utf8(bytes.to_vec()).unwrap()));
-            Ok(())
-        })
-        .unwrap();
-        out
-    }
-
-    #[test]
-    fn stream_offsets_roundtrip_and_are_seekable() {
-        // Three resources; the middle one carries nested arrays/objects (tiles),
-        // an escaped quote AND structural chars inside a string value, and a
-        // multi-byte UTF-8 char — none of which may break element boundaries.
-        let json = r#"{ "business_data" : { "resources" : [
-            {"resourceinstance":{"resourceinstanceid":"a","graph_id":"g","name":"A"}},
-            {"resourceinstance":{"resourceinstanceid":"b","graph_id":"g","name":"say \"}]{,\" ø fada"},"tiles":[{"nodegroup_id":"ng","resourceinstance_id":"b","data":{"n":[1,2,{"k":"v"}]}}]},
-            {"resourceinstance":{"resourceinstanceid":"c","graph_id":"g","name":"C"}}
-        ] } }"#;
-
-        let elems = scan(json);
-        assert_eq!(elems.len(), 3, "exactly three elements");
-
-        // Each recorded offset+len must slice out that exact element from the
-        // ORIGINAL bytes (the seek-back invariant the second emit pass relies on).
-        let bytes = json.as_bytes();
-        let ids = ["a", "b", "c"];
-        for ((off, elem), want_id) in elems.iter().zip(ids) {
-            let sliced = &bytes[*off as usize..*off as usize + elem.len()];
-            assert_eq!(sliced, elem.as_bytes(), "offset/len slices the element");
-            let r = parse_business_data_resource_bytes(sliced).unwrap();
-            assert_eq!(r.resourceinstance.resourceinstanceid, want_id);
-        }
-
-        // The tricky middle name survives intact through a real parse.
-        let mid = parse_business_data_resource_bytes(elems[1].1.as_bytes()).unwrap();
-        assert_eq!(mid.resourceinstance.name, r#"say "}]{," ø fada"#);
-        assert!(mid.tiles.is_some());
-    }
-
-    #[test]
-    fn stream_handles_empty_and_missing_array() {
-        assert_eq!(
-            scan(r#"{"business_data":{"resources":[]}}"#).len(),
-            0,
-            "empty array yields nothing"
-        );
-        assert_eq!(
-            scan(r#"{"business_data":{}}"#).len(),
-            0,
-            "absent resources array yields nothing, not an error"
-        );
-    }
-
-    #[test]
-    fn stream_matches_whole_file_parse() {
-        // The streaming element set must equal the ids the whole-file parser
-        // produces, in the same order.
-        let json = r#"{"business_data":{"resources":[
-            {"resourceinstance":{"resourceinstanceid":"x1","graph_id":"g","name":"n1"}},
-            {"resourceinstance":{"resourceinstanceid":"x2","graph_id":"g","name":"n2"}}
-        ]}}"#;
-        let whole = parse_business_data_bytes(json.as_bytes()).unwrap();
-        let streamed: Vec<String> = scan(json)
-            .iter()
-            .map(|(_, e)| {
-                parse_business_data_resource_bytes(e.as_bytes())
-                    .unwrap()
-                    .resourceinstance
-                    .resourceinstanceid
-            })
-            .collect();
-        let whole_ids: Vec<String> = whole
-            .iter()
-            .map(|r| r.resourceinstance.resourceinstanceid.clone())
-            .collect();
-        assert_eq!(streamed, whole_ids);
-    }
-
-    #[test]
-    fn test_parse_coral_format_json() {
-        // Test parsing JSON without the new Arches-HER 2.0+ fields
-        let manifest_dir = env!("CARGO_MANIFEST_DIR");
-        let test_path = PathBuf::from(manifest_dir)
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .join("tests/data/models/Person.json");
-
-        let content = std::fs::read_to_string(&test_path).expect("Failed to read test JSON file");
-
-        let data: serde_json::Value = serde_json::from_str(&content).expect("Failed to parse JSON");
-
-        let graph_json = &data["graph"][0];
-
-        // Verify the old format doesn't have the new fields
-        assert!(
-            graph_json.get("source_identifier_id").is_none()
-                || graph_json["source_identifier_id"].is_null()
-        );
-
-        // Parse as StaticGraph - this should succeed with defaults for missing fields
-        let graph: StaticGraph = serde_json::from_value(graph_json.clone())
-            .expect("Failed to parse StaticGraph from Coral format");
-
-        assert!(!graph.graphid.is_empty());
-        assert!(graph.source_identifier_id.is_none()); // Defaults to None
-        assert!(graph.is_active.is_none()); // Defaults to None
-        assert!(!graph.nodes.is_empty());
-    }
-
-    #[test]
-    fn test_parse_arches_her_format_json() {
-        // Test parsing JSON with the new Arches-HER 2.0+ fields
-        let json = r#"{
-            "graphid": "test-graph-id",
-            "name": {"en": "Test Graph"},
-            "nodes": [],
-            "edges": [],
-            "nodegroups": [],
-            "cards": [],
-            "cards_x_nodes_x_widgets": [],
-            "functions_x_graphs": [],
-            "root": {
-                "nodeid": "root-node-id",
-                "name": "Root Node",
-                "datatype": "semantic",
-                "graph_id": "test-graph-id"
-            },
-            "source_identifier_id": "some-source-id",
-            "is_active": true,
-            "has_unpublished_changes": false,
-            "is_copy_immutable": false
-        }"#;
-
-        let graph: StaticGraph =
-            serde_json::from_str(json).expect("Failed to parse StaticGraph with Arches-HER fields");
-
-        assert_eq!(graph.graphid, "test-graph-id");
-        assert_eq!(
-            graph.source_identifier_id,
-            Some("some-source-id".to_string())
-        );
-        assert_eq!(graph.is_active, Some(true));
-        assert_eq!(graph.has_unpublished_changes, Some(false));
-    }
-}
-
 // =============================================================================
 // Standalone helpers for WASM / napi callers
 // =============================================================================
@@ -1480,4 +1316,168 @@ pub fn import_prebuild(
         ontology_validators,
         ontology_configs,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graph::StaticGraph;
+    use std::path::PathBuf;
+
+    #[test]
+    fn test_loader_not_found() {
+        let result = PrebuildLoader::new("/nonexistent/path");
+        assert!(matches!(result, Err(LoaderError::NotFound(_))));
+    }
+
+    /// Collect `(offset, element_bytes)` from the streaming scanner over an
+    /// in-memory wrapper file.
+    fn scan(json: &str) -> Vec<(u64, String)> {
+        let mut out = Vec::new();
+        stream_business_data_resources(json.as_bytes(), |off, bytes| {
+            out.push((off, String::from_utf8(bytes.to_vec()).unwrap()));
+            Ok(())
+        })
+        .unwrap();
+        out
+    }
+
+    #[test]
+    fn stream_offsets_roundtrip_and_are_seekable() {
+        // Three resources; the middle one carries nested arrays/objects (tiles),
+        // an escaped quote AND structural chars inside a string value, and a
+        // multi-byte UTF-8 char — none of which may break element boundaries.
+        let json = r#"{ "business_data" : { "resources" : [
+            {"resourceinstance":{"resourceinstanceid":"a","graph_id":"g","name":"A"}},
+            {"resourceinstance":{"resourceinstanceid":"b","graph_id":"g","name":"say \"}]{,\" ø fada"},"tiles":[{"nodegroup_id":"ng","resourceinstance_id":"b","data":{"n":[1,2,{"k":"v"}]}}]},
+            {"resourceinstance":{"resourceinstanceid":"c","graph_id":"g","name":"C"}}
+        ] } }"#;
+
+        let elems = scan(json);
+        assert_eq!(elems.len(), 3, "exactly three elements");
+
+        // Each recorded offset+len must slice out that exact element from the
+        // ORIGINAL bytes (the seek-back invariant the second emit pass relies on).
+        let bytes = json.as_bytes();
+        let ids = ["a", "b", "c"];
+        for ((off, elem), want_id) in elems.iter().zip(ids) {
+            let sliced = &bytes[*off as usize..*off as usize + elem.len()];
+            assert_eq!(sliced, elem.as_bytes(), "offset/len slices the element");
+            let r = parse_business_data_resource_bytes(sliced).unwrap();
+            assert_eq!(r.resourceinstance.resourceinstanceid, want_id);
+        }
+
+        // The tricky middle name survives intact through a real parse.
+        let mid = parse_business_data_resource_bytes(elems[1].1.as_bytes()).unwrap();
+        assert_eq!(mid.resourceinstance.name, r#"say "}]{," ø fada"#);
+        assert!(mid.tiles.is_some());
+    }
+
+    #[test]
+    fn stream_handles_empty_and_missing_array() {
+        assert_eq!(
+            scan(r#"{"business_data":{"resources":[]}}"#).len(),
+            0,
+            "empty array yields nothing"
+        );
+        assert_eq!(
+            scan(r#"{"business_data":{}}"#).len(),
+            0,
+            "absent resources array yields nothing, not an error"
+        );
+    }
+
+    #[test]
+    fn stream_matches_whole_file_parse() {
+        // The streaming element set must equal the ids the whole-file parser
+        // produces, in the same order.
+        let json = r#"{"business_data":{"resources":[
+            {"resourceinstance":{"resourceinstanceid":"x1","graph_id":"g","name":"n1"}},
+            {"resourceinstance":{"resourceinstanceid":"x2","graph_id":"g","name":"n2"}}
+        ]}}"#;
+        let whole = parse_business_data_bytes(json.as_bytes()).unwrap();
+        let streamed: Vec<String> = scan(json)
+            .iter()
+            .map(|(_, e)| {
+                parse_business_data_resource_bytes(e.as_bytes())
+                    .unwrap()
+                    .resourceinstance
+                    .resourceinstanceid
+            })
+            .collect();
+        let whole_ids: Vec<String> = whole
+            .iter()
+            .map(|r| r.resourceinstance.resourceinstanceid.clone())
+            .collect();
+        assert_eq!(streamed, whole_ids);
+    }
+
+    #[test]
+    fn test_parse_coral_format_json() {
+        // Test parsing JSON without the new Arches-HER 2.0+ fields
+        let manifest_dir = env!("CARGO_MANIFEST_DIR");
+        let test_path = PathBuf::from(manifest_dir)
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("tests/data/models/Person.json");
+
+        let content = std::fs::read_to_string(&test_path).expect("Failed to read test JSON file");
+
+        let data: serde_json::Value = serde_json::from_str(&content).expect("Failed to parse JSON");
+
+        let graph_json = &data["graph"][0];
+
+        // Verify the old format doesn't have the new fields
+        assert!(
+            graph_json.get("source_identifier_id").is_none()
+                || graph_json["source_identifier_id"].is_null()
+        );
+
+        // Parse as StaticGraph - this should succeed with defaults for missing fields
+        let graph: StaticGraph = serde_json::from_value(graph_json.clone())
+            .expect("Failed to parse StaticGraph from Coral format");
+
+        assert!(!graph.graphid.is_empty());
+        assert!(graph.source_identifier_id.is_none()); // Defaults to None
+        assert!(graph.is_active.is_none()); // Defaults to None
+        assert!(!graph.nodes.is_empty());
+    }
+
+    #[test]
+    fn test_parse_arches_her_format_json() {
+        // Test parsing JSON with the new Arches-HER 2.0+ fields
+        let json = r#"{
+            "graphid": "test-graph-id",
+            "name": {"en": "Test Graph"},
+            "nodes": [],
+            "edges": [],
+            "nodegroups": [],
+            "cards": [],
+            "cards_x_nodes_x_widgets": [],
+            "functions_x_graphs": [],
+            "root": {
+                "nodeid": "root-node-id",
+                "name": "Root Node",
+                "datatype": "semantic",
+                "graph_id": "test-graph-id"
+            },
+            "source_identifier_id": "some-source-id",
+            "is_active": true,
+            "has_unpublished_changes": false,
+            "is_copy_immutable": false
+        }"#;
+
+        let graph: StaticGraph =
+            serde_json::from_str(json).expect("Failed to parse StaticGraph with Arches-HER fields");
+
+        assert_eq!(graph.graphid, "test-graph-id");
+        assert_eq!(
+            graph.source_identifier_id,
+            Some("some-source-id".to_string())
+        );
+        assert_eq!(graph.is_active, Some(true));
+        assert_eq!(graph.has_unpublished_changes, Some(false));
+    }
 }
