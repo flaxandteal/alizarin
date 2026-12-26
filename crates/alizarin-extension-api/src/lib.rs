@@ -26,6 +26,7 @@ pub mod graph;
 pub mod handler;
 pub mod js_number;
 pub mod mutation;
+pub mod rendered;
 pub mod serde_helpers;
 pub mod sorted_serde;
 pub use derive::{

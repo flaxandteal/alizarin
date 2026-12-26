@@ -295,11 +295,28 @@ on the node's scale, set by its config:
   of a day.
 - `relative-time` also takes `epochDefault` (a name) and `epochRequired`
   (a bool).
+- `display` is `iso` (the default), `friendly:verbose`, `friendly:short` or
+  `friendly:compact`. It changes only how values are shown, so it may change
+  at any time.
 
 The tree value is an ISO 8601 duration string (`"P8DT6H"`) or a tile value
 `{"ticks": n, "epoch"?: "<name>"}`. It is stored as `{"ticks": n}`, with
 `epoch` only when that isn't the node's `epochDefault`. It is displayed as a
-canonical ISO 8601 duration (`P8DT6H`).
+canonical ISO 8601 duration (`P8DT6H`), or with a `friendly:` display as
+`8 days 6 hours`, `8days 6hrs` or `8d 6h` (English only; a value beyond
+19,998 years stays ISO).
+
+A `linked-text` embed (`{{#.length}}`) of any datatype is shown as that
+node's display: a `duration` in its `display` form, a boolean or domain
+value as its label, a concept or reference as its label from the display's
+RdmCache, a resource-instance as the linked resource's name. A link written
+without a label (`[[place/culmore]]`) shows its target's name in the
+display's language. A name needs the target in the display's resource
+registry (loading a resource's `__cache` puts its related resources there);
+otherwise the link shows `place/culmore`. An embed the display can't show
+(an unresolved id, a geometry) is left as written. The rendered node is a
+`string` whose entries carry these as `parts`; display shows them, and its
+`value` is the text as written.
 
 Conversion refuses:
 - a value between the node's ticks (`PT1H` on hundredths of a day);

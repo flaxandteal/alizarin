@@ -46,7 +46,8 @@ pub use rdm::{serialize_concept, serialize_concept_list};
 pub use resources::{serialize_resource_instance, serialize_resource_instance_list};
 pub use scalars::{serialize_date, serialize_edtf, serialize_number};
 pub use strings::{
-    serialize_geojson, serialize_non_localized_string, serialize_string, serialize_url,
+    display_entry, serialize_geojson, serialize_non_localized_string, serialize_string,
+    serialize_url,
 };
 
 // =============================================================================

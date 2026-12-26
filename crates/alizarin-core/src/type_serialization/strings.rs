@@ -16,27 +16,11 @@ pub fn serialize_string(tile_data: &Value, options: &SerializationOptions) -> Se
 
         Value::Object(lang_map) => {
             if options.is_display_like() {
-                // Display/SearchData mode - extract a single language value,
-                // walking the controlled preference chain (primary language then
-                // each fallback) before an arbitrary first-available pick.
-                for lang in options.language_chain() {
-                    if let Some(val) = lang_map.get(lang) {
-                        return SerializationResult::success(extract_string_value(val));
-                    }
-                    let base_lang = lang.split('-').next().unwrap_or(lang);
-                    if base_lang != lang {
-                        if let Some(val) = lang_map.get(base_lang) {
-                            return SerializationResult::success(extract_string_value(val));
-                        }
-                    }
+                // Display/SearchData mode - extract a single language value.
+                match display_entry(lang_map, options) {
+                    Some(val) => SerializationResult::success(extract_string_value(val)),
+                    None => SerializationResult::success(Value::String(String::new())),
                 }
-
-                // No preference matched - fall back to first available language
-                if let Some((_, val)) = lang_map.iter().next() {
-                    return SerializationResult::success(extract_string_value(val));
-                }
-
-                SerializationResult::success(Value::String(String::new()))
             } else {
                 // TileData mode - return full language map
                 if options.include_all_languages {
@@ -74,6 +58,27 @@ pub fn serialize_string(tile_data: &Value, options: &SerializationOptions) -> Se
             SerializationResult::error(format!("Expected string language map, got {:?}", tile_data))
         }
     }
+}
+
+/// The language entry a display shows of a localized string: walking the
+/// controlled preference chain (primary language then each fallback, each
+/// then its base language) before an arbitrary first-available pick.
+pub fn display_entry<'v>(
+    lang_map: &'v serde_json::Map<String, Value>,
+    options: &SerializationOptions,
+) -> Option<&'v Value> {
+    for lang in options.language_chain() {
+        if let Some(val) = lang_map.get(lang) {
+            return Some(val);
+        }
+        let base_lang = lang.split('-').next().unwrap_or(lang);
+        if base_lang != lang {
+            if let Some(val) = lang_map.get(base_lang) {
+                return Some(val);
+            }
+        }
+    }
+    lang_map.values().next()
 }
 
 /// Extract the string value from a language entry.

@@ -55,6 +55,9 @@ def document():
     converted = alizarin.tree_to_tiles(json.dumps(FIXTURE["tree"]), graph["graphid"])
     resource = converted["business_data"]["resources"][0]
     gm.register_resource(resource)
+    # What the display names a related resource from.
+    for related in FIXTURE["related"]:
+        gm.register_resource(related)
     viewContext.graphManager = gm
     yield gm, graph, resource
     viewContext.graphManager = None
@@ -64,7 +67,7 @@ async def _display(gm, graph, resource, language):
     asset = await gm.getResource(resource["resourceinstance"]["resourceinstanceid"], lazy=False)
     ncm = alizarin._alizarin_rust.RustNodeConfigManager()
     ncm.load_graph_json(json.dumps(graph))
-    return asset._i._rust_core.to_display_json(ncm, language)
+    return asset._i._rust_core.to_display_json(ncm, language, gm.registry)
 
 
 def test_its_render_function_is_registered():

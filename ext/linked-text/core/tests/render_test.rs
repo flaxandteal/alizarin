@@ -118,6 +118,43 @@ fn loaded() -> (
     (core, model, graph, fixture)
 }
 
+/// The resources a display names related resources from: the fixture's
+/// `related`, in a registry as a binding's resource store holds them.
+fn names(fixture: &Value) -> alizarin_core::StaticResourceRegistry {
+    let related: Vec<alizarin_core::StaticResource> =
+        serde_json::from_value(fixture["related"].clone()).expect("related resources");
+    let mut registry = alizarin_core::StaticResourceRegistry::new();
+    registry.merge_from_resources(&related, false, false);
+    registry
+}
+
+/// A rendered value in `lang` as a binding's display shows it: each value
+/// part by its node's config, naming resources from `names`.
+fn shown(
+    value: &Value,
+    lang: &str,
+    graph: &StaticGraph,
+    names: Option<&alizarin_core::StaticResourceRegistry>,
+) -> String {
+    let mut configs = alizarin_core::node_config::NodeConfigManager::new();
+    configs.build_from_graph(graph);
+    let extensions = alizarin_core::extension_abi::build_extension_registry_from_registered();
+    let ctx = alizarin_core::type_serialization::SerializationContext {
+        resource_resolver: names
+            .map(|n| n as &dyn alizarin_core::type_serialization::ResourceDisplayResolver),
+        extension_registry: Some(&extensions),
+        ..alizarin_core::type_serialization::SerializationContext::empty()
+    };
+    let options = alizarin_core::SerializationOptions::display(lang);
+    alizarin_core::rendered_text::show(value, &options, &ctx, Some(&configs)).unwrap_or_else(|| {
+        alizarin_core::type_serialization::serialize_value("string", value, &options, None)
+            .value
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    })
+}
+
 fn rendered<'a>(core: &'a ResourceInstanceWrapperCore, node: &str) -> Vec<&'a Value> {
     core.tiles()
         .map(|t| t.values().filter_map(|tile| tile.data.get(node)).collect())
@@ -134,16 +171,21 @@ fn rendering_waits_for_human_readable_output() {
     );
 
     core.derive_on_render(&model);
+    let names = names(&fixture);
     let expected = &fixture["expected"];
     let found = rendered(&core, &description);
     assert_eq!(found.len(), 1);
     for (lang, text) in expected["description_rendered"].as_object().unwrap() {
-        assert_eq!(found[0][lang]["value"], *text, "description in {lang}");
+        assert_eq!(
+            shown(found[0], lang, &graph, Some(&names)),
+            *text,
+            "description in {lang}"
+        );
     }
 
-    let mut notes: Vec<&str> = rendered(&core, &node_id(&graph, "note_rendered"))
+    let mut notes: Vec<String> = rendered(&core, &node_id(&graph, "note_rendered"))
         .iter()
-        .map(|v| v["en"]["value"].as_str().unwrap())
+        .map(|v| shown(v, "en", &graph, Some(&names)))
         .collect();
     notes.sort();
     let mut want: Vec<&str> = expected["note_rendered"]
@@ -160,6 +202,29 @@ fn rendering_waits_for_human_readable_output() {
         .stored_tiles()
         .iter()
         .all(|t| !t.data.contains_key(&description)));
+}
+
+/// Given no resources to name: an unlabelled link shows `model/key`, and a
+/// resource-instance embed is left as written, never as an id. Read as a
+/// plain string, the rendered value is the same: text as written.
+#[test]
+fn without_names_links_show_their_keys() {
+    let (mut core, model, graph, _) = loaded();
+    core.derive_on_render(&model);
+    let description = rendered(&core, &node_id(&graph, "description_rendered"));
+    let en = shown(description[0], "en", &graph, None);
+    assert!(en.contains("walled, near {{#.site}};"), "{en}");
+    let as_written = description[0]["en"]["value"].as_str().unwrap();
+    assert!(as_written.contains("near {{#.site}};"), "{as_written}");
+    assert!(description[0]["en"]["parts"].is_array());
+    let notes: Vec<String> = rendered(&core, &node_id(&graph, "note_rendered"))
+        .iter()
+        .map(|v| shown(v, "en", &graph, None))
+        .collect();
+    assert!(
+        notes.contains(&"Mapped by Thomas Phillips near place/culmore".to_string()),
+        "{notes:?}"
+    );
 }
 
 #[test]

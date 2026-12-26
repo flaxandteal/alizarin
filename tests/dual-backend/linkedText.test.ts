@@ -33,6 +33,7 @@ import type { ResourceInstanceWrapper } from "../../js/graphManager";
 import { ResourceInstanceViewModel } from "../../js/viewModels/ResourceInstanceViewModel";
 import { Graph, GraphMeta, Resource } from "../../js/static-types";
 import { nodeConfigManager } from "../../js/nodeConfig";
+import { staticStore } from "../../js/staticStore";
 import FIXTURE from "../data/linked-text/fixture.json";
 
 const COMPUTE_TILES = "60000000-0000-0000-0000-000000000002";
@@ -89,6 +90,9 @@ async function documentResource(): Promise<{ asset: any; graphId: string; resour
   const resources = parseStaticResources(JSON.stringify({
     business_data: { resources: [{ ...resource, tiles_loaded: true }] },
   }));
+  // What the display names a related resource from.
+  const related = parseStaticResources(JSON.stringify({ business_data: { resources: FIXTURE.related } }));
+  staticStore.registry.mergeFromResources(related.map((r: any) => new Resource(r)), false, false);
   return {
     asset: await wrapper.fromStaticResource(new Resource(resources[0]), false, false),
     graphId: graph.graphId,

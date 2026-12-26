@@ -1073,6 +1073,25 @@ where
     V: PseudoValueLike,
     L: PseudoListLike<Value = V>,
 {
+    // Rendered text (a string with value parts) shows each part as its own
+    // datatype, by its own node's config.
+    if value.datatype() == "string" && ctx.serialization_options.is_display_like() {
+        let shown = value
+            .tile()
+            .as_ref()
+            .and_then(|tile| tile.data.get(&value.node().nodeid))
+            .and_then(|data| {
+                crate::rendered_text::show(
+                    data,
+                    &ctx.serialization_options,
+                    &ctx.serialization_context,
+                    ctx.node_config_manager,
+                )
+            });
+        if let Some(text) = shown {
+            return Value::String(text);
+        }
+    }
     let node_config = ctx
         .node_config_manager
         .and_then(|ncm| ncm.get(&value.node().nodeid));

@@ -12,33 +12,31 @@
 //!  "nodes": {"source": "<linked-text alias>", "rendered": "<string alias>"}}
 //! ```
 //!
-//! An embed whose path names no node, takes a step that isn't down the graph,
-//! or ends at a node whose values have no text form, is left as written, so a
-//! reader sees what to fix. A valid path with no value renders as nothing.
-//! Several values are joined with ", ".
+//! The rendered text leaves links and embedded values for the host to show
+//! when it displays the node (rendered text's value parts,
+//! [`alizarin_extension_api::rendered`]), as only it can: a link as its
+//! label, else its target's name (`[[place/derry]]` as "Derry"), else
+//! `model/key`; a value as its datatype shows it, by its node's config (a
+//! boolean's label, a concept's, a linked resource's name, another
+//! extension's display), else the embed as written. `string` and
+//! `linked-text` values it reads itself, a linked-text's links again left
+//! to the host. An embed whose path names no node, or takes a step that
+//! isn't down the graph, is left as written, so a reader sees what to fix. A
+//! valid path with no value renders as nothing. Several values are joined
+//! with ", ".
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
+use alizarin_extension_api::rendered::{RenderedText, ValuePart};
 use alizarin_extension_api::{DeriveConfig, DeriveLookup, ExtDeriveProvider, StaticTile};
 
-use crate::{entries, pick, plain_text, render_links, substitute_embeds, DATATYPE_NAME};
+use crate::{entries, pick, pieces, resource_id, Piece, DATATYPE_NAME};
 
 /// The provider key a declaration names to select this Derive function.
 pub const PROVIDER_KEY: &str = "linked-text";
-
-/// Datatypes whose values an embed can show, besides `string` and
-/// `linked-text`: their stored value is its own text.
-const SCALAR_DATATYPES: [&str; 6] = [
-    "number",
-    "boolean",
-    "non-localized-string",
-    "date",
-    "edtf",
-    "url",
-];
 
 /// The `linked-text` Derive function.
 pub struct RenderProvider;
@@ -90,6 +88,7 @@ impl ExtDeriveProvider for RenderProvider {
             source_nodegroup: &source_nodegroup,
             nodes: RefCell::new(HashMap::new()),
             parents: RefCell::new(HashMap::new()),
+            models: RefCell::new(HashMap::new()),
         };
         let mut derived = Vec::new();
         for tile in tiles {
@@ -103,15 +102,24 @@ impl ExtDeriveProvider for RenderProvider {
                 continue;
             };
             let subtree = subtree(tiles, tile_id);
-            let mut out = serde_json::Map::new();
+            let mut out = Map::new();
             for (lang, entry) in &texts {
-                let text = substitute_embeds(&render_links(&entry.value), |path| {
-                    paths.resolve(path, lang, tiles, &subtree)
-                });
-                out.insert(
-                    lang.clone(),
-                    json!({"value": text, "direction": entry.direction}),
-                );
+                let mut text = RenderedText::default();
+                for piece in pieces(&entry.value) {
+                    match piece {
+                        Piece::Text(plain) => text.push_text(plain),
+                        Piece::Link { target, label } => {
+                            paths.link(&mut text, &source.nodeid, target, label)
+                        }
+                        Piece::Embed { path, written } => {
+                            match paths.resolve(path, written, lang, tiles, &subtree) {
+                                Some(found) => text.extend(found),
+                                None => text.push_text(written),
+                            }
+                        }
+                    }
+                }
+                out.insert(lang.clone(), text.entry(&json!(entry.direction)));
             }
             derived.push(StaticTile {
                 data: BTreeMap::from([(rendered.nodeid.clone(), Value::Object(out))]),
@@ -159,9 +167,38 @@ struct Paths<'a> {
     source_nodegroup: &'a str,
     nodes: RefCell<HashMap<String, Option<Named>>>,
     parents: RefCell<HashMap<String, Option<String>>>,
+    /// Each linked-text node's `models` (model name to graph id), by node id.
+    models: RefCell<HashMap<String, Map<String, Value>>>,
 }
 
 impl Paths<'_> {
+    /// A link in a linked-text node's text: a resource-instance part for the
+    /// host to show (its label, else the target's name), if the node's
+    /// config maps its model to a graph; else its label, or `model/key`.
+    fn link(&self, text: &mut RenderedText, node_id: &str, target: &str, label: Option<&str>) {
+        let id = target.split_once('/').and_then(|(model, key)| {
+            let mut models = self.models.borrow_mut();
+            let models = models.entry(node_id.to_string()).or_insert_with(|| {
+                self.graph
+                    .node(node_id)
+                    .and_then(|n| n.config.get("models").and_then(Value::as_object).cloned())
+                    .unwrap_or_default()
+            });
+            let graph_id = models.get(model.trim())?.as_str()?;
+            Some(resource_id(graph_id, key.trim()))
+        });
+        match id {
+            Some(id) => text.push_value(ValuePart {
+                datatype: "resource-instance".into(),
+                value: json!([{"resourceId": id}]),
+                node: None,
+                label: label.map(str::to_string),
+                fallback: target.to_string(),
+            }),
+            None => text.push_text(label.unwrap_or(target)),
+        }
+    }
+
     fn node(&self, alias: &str) -> Option<Named> {
         if let Some(found) = self.nodes.borrow().get(alias) {
             return found.clone();
@@ -237,22 +274,18 @@ impl Paths<'_> {
         node
     }
 
-    /// `path`'s text in `lang`, from every tile for an absolute path, or from
-    /// `subtree` for a relative one; `None` to leave the embed as written.
+    /// `path`'s values in `lang`, from every tile for an absolute path, or
+    /// from `subtree` for a relative one, joined with ", "; `None` to leave
+    /// the embed (`written`) as written.
     fn resolve(
         &self,
         path: &str,
+        written: &str,
         lang: &str,
         tiles: &[StaticTile],
         subtree: &HashSet<String>,
-    ) -> Option<String> {
+    ) -> Option<RenderedText> {
         let node = self.target(path)?;
-        if node.datatype != "string"
-            && node.datatype != DATATYPE_NAME
-            && !SCALAR_DATATYPES.contains(&node.datatype.as_str())
-        {
-            return None;
-        }
         let relative = path.starts_with('.');
         let mut found: Vec<&StaticTile> = tiles
             .iter()
@@ -260,30 +293,58 @@ impl Paths<'_> {
             .filter(|t| t.data.get(&node.nodeid).is_some_and(|v| !v.is_null()))
             .collect();
         found.sort_by_key(|t| t.sortorder.unwrap_or(0));
-        let texts: Vec<String> = found
-            .iter()
-            .filter_map(|t| text(&t.data[&node.nodeid], &node.datatype, lang))
-            .filter(|t| !t.is_empty())
-            .collect();
-        Some(texts.join(", "))
+        let mut out = RenderedText::default();
+        for tile in found {
+            let value = &tile.data[&node.nodeid];
+            // Text it reads itself (nothing in `lang` shows nothing); any
+            // other value the host shows.
+            let shown = match node.datatype.as_str() {
+                "string" | DATATYPE_NAME => self.text(value, &node, lang),
+                _ => {
+                    let mut part = RenderedText::default();
+                    part.push_value(ValuePart {
+                        datatype: node.datatype.clone(),
+                        value: value.clone(),
+                        node: Some(node.nodeid.clone()),
+                        label: None,
+                        fallback: written.to_string(),
+                    });
+                    part
+                }
+            };
+            if shown.0.is_empty() {
+                continue;
+            }
+            if !out.0.is_empty() {
+                out.push_text(", ");
+            }
+            out.extend(shown);
+        }
+        Some(out)
     }
-}
 
-/// A stored value's text in `lang`, by its node's datatype.
-fn text(value: &Value, datatype: &str, lang: &str) -> Option<String> {
-    match datatype {
-        "string" => entries(value)
+    /// A text datatype's stored value in `lang`: a `string` as it is, a
+    /// `linked-text` with its links left to the host and its embeds dropped.
+    fn text(&self, value: &Value, node: &Named, lang: &str) -> RenderedText {
+        let mut out = RenderedText::default();
+        let Some(entry) = entries(value)
             .ok()
-            .and_then(|e| pick(&e, Some(lang)).map(|e| e.value.clone())),
-        DATATYPE_NAME => entries(value)
-            .ok()
-            .and_then(|e| pick(&e, Some(lang)).map(|e| plain_text(&e.value))),
-        _ => match value {
-            Value::String(s) => Some(s.clone()),
-            Value::Number(n) => Some(n.to_string()),
-            Value::Bool(b) => Some(b.to_string()),
-            _ => None,
-        },
+            .and_then(|e| pick(&e, Some(lang)).cloned())
+        else {
+            return out;
+        };
+        if node.datatype != DATATYPE_NAME {
+            out.push_text(&entry.value);
+            return out;
+        }
+        for piece in pieces(&entry.value) {
+            match piece {
+                Piece::Text(plain) => out.push_text(plain),
+                Piece::Link { target, label } => self.link(&mut out, &node.nodeid, target, label),
+                Piece::Embed { .. } => {}
+            }
+        }
+        out
     }
 }
 

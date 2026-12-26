@@ -411,6 +411,19 @@ impl NodeConfigManager {
         self.configs.get(nodeid)
     }
 
+    /// Add one node's config, from its datatype and raw config, as
+    /// [`build_from_graph`](Self::build_from_graph) does for each node.
+    pub fn add_node(
+        &mut self,
+        nodeid: &str,
+        datatype: &str,
+        config: &HashMap<String, serde_json::Value>,
+    ) {
+        if let Some(config) = self.build_config_for_node(datatype, config) {
+            self.configs.insert(nodeid.to_string(), config);
+        }
+    }
+
     /// Clear all cached configs
     pub fn clear(&mut self) {
         self.configs.clear();

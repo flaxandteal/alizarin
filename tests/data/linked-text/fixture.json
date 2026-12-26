@@ -1,5 +1,5 @@
 {
-  "_comment": "The linked-text extension, end to end on every binding: tests/dual-backend/linkedText.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_linked_text.py read this. `mutations` builds the graph; `functions` are its on-render Derive declarations, with aliases where the graph has ids (target: the rendered node's nodegroup; sources: those nodes' nodegroups); `tree` is a resource; `expected` is what rendering gives, and `linked` each node's link targets' resource ids (UUIDv5 of the key under alizarin's namespace for resource/<graph id>, computed apart from alizarin). `description` is a top-level linked-text node with children in its own tile (`year`) and in child nodegroups (`caption`, cardinality n); `note_text` is a linked-text subnode of the cardinality-n `notes`, with a sibling in its tile (`note_author`) and a child nodegroup (`note_sources`).",
+  "_comment": "The linked-text extension, end to end on every binding: tests/dual-backend/linkedText.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_linked_text.py read this. `mutations` builds the graph; `functions` are its on-render Derive declarations, with aliases where the graph has ids (target: the rendered node's nodegroup; sources: those nodes' nodegroups); `related` is a resource the test's resource registry holds when displaying, so the unlabelled `[[place/culmore]]` and the `site` embed show its name; `tree` is a resource; `expected` is what rendering gives, and `linked` each node's link targets' resource ids (UUIDv5 of the key under alizarin's namespace for resource/<graph id>, computed apart from alizarin). `description` is a top-level linked-text node with children in its own tile (`year`; `walled`, a boolean whose labels only the host's renderer knows; `site`, a resource-instance, named as `related` names it) and in child nodegroups (`caption`, cardinality n); `note_text` is a linked-text subnode of the cardinality-n `notes`, with a sibling in its tile (`note_author`) and a child nodegroup (`note_sources`).",
   "mutations": {
     "mutations": [
       {"CreateGraph": {"name": "Document", "is_resource": true, "root_alias": "document",
@@ -16,6 +16,14 @@
       {"AddNode": {"parent_alias": "description", "alias": "year", "name": "Year", "cardinality": "1",
                    "datatype": "number", "ontology_class": "http://example.org/Year",
                    "parent_property": "http://example.org/has_year", "options": {}}},
+      {"AddNode": {"parent_alias": "description", "alias": "walled", "name": "Walled", "cardinality": "1",
+                   "datatype": "boolean", "ontology_class": "http://example.org/Walled",
+                   "parent_property": "http://example.org/is_walled", "options": {},
+                   "config": {"trueLabel": {"en": "walled", "ga": "le múr"},
+                              "falseLabel": {"en": "open", "ga": "oscailte"}}}},
+      {"AddNode": {"parent_alias": "description", "alias": "site", "name": "Site", "cardinality": "1",
+                   "datatype": "resource-instance", "ontology_class": "http://example.org/Site",
+                   "parent_property": "http://example.org/has_site", "options": {}}},
       {"AddNode": {"parent_alias": "description", "alias": "caption", "name": "Caption", "cardinality": "n",
                    "datatype": "string", "ontology_class": "http://example.org/Caption",
                    "parent_property": "http://example.org/has_caption", "options": {}}},
@@ -48,15 +56,23 @@
     {"id": "fxg-note", "provider": "linked-text", "mode": "on_render", "target": "note_rendered",
      "sources": ["notes", "note_sources"], "nodes": {"source": "note_text", "rendered": "note_rendered"}}
   ],
+  "related": [
+    {"resourceinstance": {"resourceinstanceid": "7c135419-df13-58b0-9ffe-a862d8c189c0",
+                          "graph_id": "91ace000-0000-4000-8000-000000000001", "name": "Culmore",
+                          "descriptors": {"en": {"name": "Culmore"}, "ga": {"name": "An Chúil Mhór"}}},
+     "tiles": []}
+  ],
   "tree": {
     "resourceinstanceid": "d0c00000-0000-4000-8000-0000000000aa",
     "title": "The Walls",
     "description": {
       "_": {
-        "en": "Built in {{#.year}} around [[place/derry|Derry]]; gates: {{#.caption}}. Part of {{#title}}, surveyed by {{#notes.note_author}}. {{#.title}} {{#nowhere}}",
-        "ga": "Tógtha i {{#.year}} timpeall [[place/derry|Doire]]"
+        "en": "Built in {{#.year}} around [[place/derry|Derry]], {{#.walled}}, near {{#.site}}; gates: {{#.caption}}. Part of {{#title}}, surveyed by {{#notes.note_author}}. {{#.title}} {{#nowhere}}",
+        "ga": "Tógtha i {{#.year}} timpeall [[place/derry|Doire]], {{#.walled}}, gar do {{#.site}}"
       },
       "year": 1613,
+      "walled": true,
+      "site": "7c135419-df13-58b0-9ffe-a862d8c189c0",
       "caption": ["Bishop's Gate", "Ferryquay Gate"]
     },
     "notes": [
@@ -69,14 +85,14 @@
   },
   "expected": {
     "description_rendered": {
-      "en": "Built in 1613 around Derry; gates: Bishop's Gate, Ferryquay Gate. Part of The Walls, surveyed by Thomas Raven, Thomas Phillips. {{#.title}} {{#nowhere}}",
-      "ga": "Tógtha i 1613 timpeall Doire"
+      "en": "Built in 1613 around Derry, walled, near Culmore; gates: Bishop's Gate, Ferryquay Gate. Part of The Walls, surveyed by Thomas Raven, Thomas Phillips. {{#.title}} {{#nowhere}}",
+      "ga": "Tógtha i 1613 timpeall Doire, le múr, gar do An Chúil Mhór"
     },
     "note_rendered": [
       "Surveyed by Thomas Raven for the Irish Society, after Raven 1622",
-      "Mapped by Thomas Phillips near place/culmore"
+      "Mapped by Thomas Phillips near Culmore"
     ],
-    "description_display": "Built in {{#.year}} around Derry; gates: {{#.caption}}. Part of {{#title}}, surveyed by {{#notes.note_author}}. {{#.title}} {{#nowhere}}",
+    "description_display": "Built in {{#.year}} around Derry, {{#.walled}}, near {{#.site}}; gates: {{#.caption}}. Part of {{#title}}, surveyed by {{#notes.note_author}}. {{#.title}} {{#nowhere}}",
     "linked": {
       "description": {"place/derry": "00837007-8cd3-5dd9-b312-6bf6df798ca3"},
       "note_text": {"company/irish-society": "d5f5a2b1-7ec0-5413-b568-0fd481cfb60d",

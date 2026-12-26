@@ -85,9 +85,24 @@ holding the source text.
   Links are cached as related resources, as a resource-instance node's are.
 - **Embeds**: `{{#a.b}}` is node `b`'s value, reached from the root through
   `a`; `{{#.a.b}}` is relative, from the linked-text node down: its own tile
-  and the tiles under it, child nodegroups included. Several values are joined
-  with ", ". An embed whose path names no node or doesn't lead down the graph
-  is left as written.
+  and the tiles under it, child nodegroups included. A value is shown as its
+  node displays: a boolean's or domain value's label, a concept's or
+  reference's label (from the display's RdmCache, in the node's
+  collection), a resource-instance as the linked resource's name, a
+  `duration` in its node's `display` form, any other extension's datatype
+  through its own handler. Several values are joined with ", ". An embed
+  whose path names no node or doesn't lead down the graph, or whose value
+  the display can't show (an id it can't resolve, a geometry), is left as
+  written.
+- **Rendered links**: a link without a label shows its target's name (its
+  name descriptor in the display's language, else its name) when the
+  display's resource registry holds it, as it does for a related resource
+  once the resource's `__cache` is loaded; else `model/key`.
+- The rendered node is **rendered text**: a `string` whose entries keep the
+  links and embedded values as value parts (`parts`, beside `value`), shown
+  when the node is displayed, as only display has the node configs,
+  reference data and resource names. Its `value` is the text as written, for
+  anything reading it as a plain string.
 - **Display** shows links as their labels and embeds as written; **search** is
   plain text without the embeds.
 - A **`linked-text` derive provider** renders the node, embeds resolved, into a
@@ -116,6 +131,7 @@ in its config:
 | `precision` | whole number, -15 to 15; default 0 | One tick is 10<sup>-precision</sup> units: `{"unit": "day", "precision": 2}` counts hundredths of a day, `{"unit": "year", "precision": -3}` thousands of years. Above 0 only for fixed units. |
 | `epochDefault` | a name | `relative-time` only: the epoch a value without one is counted from. |
 | `epochRequired` | `true` / `false`; default `false` | `relative-time` only: every value must name an epoch, if there is no `epochDefault`. |
+| `display` | `iso` (default), `friendly:verbose`, `friendly:short`, `friendly:compact` | How a value is displayed: `PT8H38M24S`, `8 hours 38 minutes 24 seconds`, `8hrs 38mins 24secs` or `8h 38m 24s`. Changes nothing stored, so it may change at any time. |
 
 - **Input** is an ISO 8601 duration (`"P8DT6H"`, `"-P1D"`), or a
   tile value. Text can't name an epoch: for a `relative-time` on another
@@ -126,7 +142,10 @@ in its config:
   default doesn't store it). `n` stays within ±(2<sup>53</sup> − 1).
 - **Display** is the canonical ISO 8601 duration: `P1DT12H`, not `PT36H`, on a
   fixed unit; `P1Y6M`, not `P18M`, on a calendar one. It doesn't show the
-  epoch.
+  epoch. A `friendly:` display is jiff's friendly form of it, in English
+  whatever the language asked for, with a sign for a negative value (`-1h
+  30m`); a value jiff can't hold (beyond 19,998 years, or finer than a
+  nanosecond) is shown as ISO.
 - **Refused**, as conversion errors: a value between the node's ticks (`PT1H`
   on hundredths of a day), one mixing the families (`P1Y` on a `day` node:
   months and years never convert to days), a `relative-time` without an epoch

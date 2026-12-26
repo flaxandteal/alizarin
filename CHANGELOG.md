@@ -5,6 +5,46 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Added
+- Rendered text: a Derive function can write a `string` value whose
+  language entries carry value parts (`parts`, beside `value`; types in
+  `alizarin_extension_api::rendered`), and display shows each part as its
+  datatype shows: by its node's config, with the display's RdmCache,
+  resource registry and extension handlers, falling back to the text as
+  written where it can't (still a bare id, or no text form). `value` holds
+  the text as written, for anything reading it as a plain string. On every
+  binding (core's display).
+- `NodeConfigManager::add_node`: one node's config from its datatype and
+  raw config, as `build_from_graph` gives it.
+- linked-text: rendered text leaves links and embedded values to display.
+  A link without a label shows its target's name in the display's language
+  (from the resource registry, which a resource's `__cache` fills), else
+  `model/key`; an embed shows as its node does: a boolean's or domain
+  value's label, a concept's or reference's label, a linked resource's
+  name, a `duration` in its `display` form. Before, a link showed
+  `model/key`, and only `number`, `boolean`, `date`, `edtf`, `url` and
+  `non-localized-string` embeds were shown, as stored; the rest were left
+  as written.
+- datetime: node config `display`, `iso` (the default),
+  `friendly:verbose`, `friendly:short` or `friendly:compact`, shows values
+  as `8 hours 38 minutes 24 seconds`, `8hrs 38mins 24secs` or `8h 38m 24s`
+  (English; ISO beyond what jiff holds). It may change once set.
+- Layer composition warns when a layer's tile in a single-valued nodegroup
+  hides a lower layer's value for a node it leaves empty. An override of a
+  value is still silent.
+
+### Changed
+- Layer composition: a layer's tile with no values in a single-valued
+  nodegroup no longer overrides the tile below it.
+
+### Fixed
+- JS (WASM and NAPI): node configs load for another graph under an id
+  already loaded (the model with a layer's nodes added, or mutated), and
+  `wrapper.graph = …` loads them. Before, the second graph was skipped, so a
+  layer's new nodes had no config (a boolean showed no label).
+
 ## 2.0.0-alpha.163
 
 ### Fixed

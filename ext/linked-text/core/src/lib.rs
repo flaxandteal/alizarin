@@ -17,6 +17,9 @@
 //!   value in this entry's tile, or in the tiles under it (child nodegroups,
 //!   at any depth). Embeds are resolved by the `linked-text` Derive function
 //!   ([`render`]), in `on_render` mode: only human-readable output pays for it.
+//! - **Rendering** ([`render`]) leaves each link and each embedded value for
+//!   the host to show (rendered text's value parts): a link without a label
+//!   as its target's name, a value as its datatype's display.
 //! - **Display** renders links as their labels and leaves embeds as written:
 //!   the rendered node holds the resolved text. **Search** is plain text,
 //!   links as labels and embeds dropped, so embedded values stay out of this
@@ -148,6 +151,63 @@ pub fn render_links(text: &str) -> String {
                 .to_string()
         })
         .into_owned()
+}
+
+/// A piece of linked text, in order: text as it is, a link, or an embed.
+#[derive(Debug, PartialEq)]
+pub enum Piece<'t> {
+    Text(&'t str),
+    /// `[[target|label]]`: `target` (`model/key`) and `label` trimmed.
+    Link {
+        target: &'t str,
+        label: Option<&'t str>,
+    },
+    /// `{{#path}}`: `path` trimmed, and the embed as written.
+    Embed {
+        path: &'t str,
+        written: &'t str,
+    },
+}
+
+/// `text` as its pieces, in order.
+pub fn pieces(text: &str) -> Vec<Piece<'_>> {
+    let mut found: Vec<(usize, usize, Piece)> = link_pattern()
+        .captures_iter(text)
+        .map(|caps| {
+            let whole = caps.get(0).expect("a match");
+            let link = Piece::Link {
+                target: caps.get(1).map_or("", |m| m.as_str()).trim(),
+                label: caps.get(2).map(|m| m.as_str().trim()),
+            };
+            (whole.start(), whole.end(), link)
+        })
+        .chain(embed_pattern().captures_iter(text).map(|caps| {
+            let whole = caps.get(0).expect("a match");
+            let embed = Piece::Embed {
+                path: caps.get(1).map_or("", |m| m.as_str()).trim(),
+                written: whole.as_str(),
+            };
+            (whole.start(), whole.end(), embed)
+        }))
+        .collect();
+    found.sort_by_key(|(start, _, _)| *start);
+    let mut pieces = Vec::new();
+    let mut at = 0;
+    for (start, end, piece) in found {
+        // Links and embeds can't nest; a match inside another is text.
+        if start < at {
+            continue;
+        }
+        if start > at {
+            pieces.push(Piece::Text(&text[at..start]));
+        }
+        pieces.push(piece);
+        at = end;
+    }
+    if at < text.len() {
+        pieces.push(Piece::Text(&text[at..]));
+    }
+    pieces
 }
 
 /// `text` with every embed removed.
@@ -284,6 +344,32 @@ mod tests {
 
     fn config() -> Value {
         json!({"models": {"place": "aaaaaaaa-0000-0000-0000-000000000001"}})
+    }
+
+    #[test]
+    fn text_splits_into_links_embeds_and_text_in_order() {
+        assert_eq!(
+            pieces("Near [[ place/derry | Derry ]], {{# .year }}; [[place/culmore]]"),
+            [
+                Piece::Text("Near "),
+                Piece::Link {
+                    target: "place/derry",
+                    label: Some("Derry")
+                },
+                Piece::Text(", "),
+                Piece::Embed {
+                    path: ".year",
+                    written: "{{# .year }}"
+                },
+                Piece::Text("; "),
+                Piece::Link {
+                    target: "place/culmore",
+                    label: None
+                },
+            ]
+        );
+        assert_eq!(pieces(""), []);
+        assert_eq!(pieces("plain"), [Piece::Text("plain")]);
     }
 
     #[test]

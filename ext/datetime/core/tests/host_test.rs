@@ -136,6 +136,45 @@ fn a_tree_converts_and_displays_on_its_nodes_scale() {
     assert_eq!(shown.unwrap(), Some("PT8H38M24S".to_string()));
 }
 
+/// A value embedded in rendered text (linked-text's `{{#.length}}`) is shown
+/// as its node shows it: this extension's handler, by the node's display,
+/// which may change once set.
+#[test]
+fn a_value_in_rendered_text_is_shown_by_its_node() {
+    let graph = mutate(
+        &voyage(),
+        update_length(json!({"display": "friendly:verbose"})),
+    )
+    .expect("the display may change");
+    let mut configs = alizarin_core::node_config::NodeConfigManager::new();
+    configs.build_from_graph(&graph);
+    let registry = alizarin_core::extension_abi::build_extension_registry_from_registered();
+    let ctx = SerializationContext {
+        extension_registry: Some(&registry),
+        ..SerializationContext::empty()
+    };
+    // Stored values, as tree conversion gives them (see above).
+    let part = |alias: &str, ticks: u32| {
+        let node = graph.find_node_by_alias(alias).unwrap();
+        json!({"datatype": node.datatype, "value": {"ticks": ticks},
+               "fallback": format!("{{{{#.{alias}}}}}"), "node": node.nodeid})
+    };
+    let text = json!({"en": {"value": "as written", "direction": "ltr", "parts": [
+        "lasting ", part("length", 825), ", landing at ", part("landfall", 7),
+    ]}});
+    let shown = alizarin_core::rendered_text::show(
+        &text,
+        &alizarin_core::SerializationOptions::display("en"),
+        &ctx,
+        Some(&configs),
+    );
+    // `landfall` has no display set: ISO.
+    assert_eq!(
+        shown.as_deref(),
+        Some("lasting 8 days 6 hours, landing at P7D")
+    );
+}
+
 #[test]
 fn a_query_bound_is_read_as_the_values_were() {
     let graph = voyage();

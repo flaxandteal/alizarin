@@ -1554,4 +1554,53 @@ mod tests {
         let marker = json!({"__needs_rdm_label_lookup": true, "label": "Fort"});
         assert_eq!(rewrite_reference_concepts(&marker, &drop).unwrap(), None);
     }
+
+    /// A reference embedded in rendered text (linked-text's `{{#.licence}}`)
+    /// shows as a reference node does: by this handler, against the
+    /// display's RdmCache in its node's collection, else as written.
+    #[test]
+    fn a_reference_in_rendered_text_is_shown_as_its_node_shows_it() {
+        use alizarin_core::extension_type_registry::ExtensionTypeRegistry;
+        use alizarin_core::node_config::NodeConfigManager;
+        use alizarin_core::type_serialization::SerializationContext;
+
+        struct Rdm;
+        impl ExternalResolver for Rdm {
+            fn resolve_concept(&self, collection: &str, id: &str, _: &str) -> Option<String> {
+                (collection == "licences" && id == "9239cbe9-9571-4e5a-9c7f-000000000001")
+                    .then(|| "CC BY-SA 4.0".to_string())
+            }
+        }
+        let mut registry = ExtensionTypeRegistry::new();
+        registry.register("reference", std::sync::Arc::new(ReferenceTypeHandler));
+        let mut configs = NodeConfigManager::new();
+        configs.add_node(
+            "licence",
+            "reference",
+            &[("controlledList".to_string(), json!("licences"))].into(),
+        );
+        let part = |id: &str| {
+            json!({"datatype": "reference", "value": [id], "node": "licence",
+                   "fallback": "{{#.licence}}"})
+        };
+        let text = json!({"en": {"value": "as written", "direction": "ltr", "parts": [
+            "under ", part("9239cbe9-9571-4e5a-9c7f-000000000001"),
+            ", not ", part("deadbeef-0000-0000-0000-000000000000"),
+        ]}});
+        let ctx = SerializationContext {
+            external_resolver: Some(&Rdm),
+            extension_registry: Some(&registry),
+            ..SerializationContext::empty()
+        };
+        let shown = alizarin_core::rendered_text::show(
+            &text,
+            &alizarin_core::SerializationOptions::display("en"),
+            &ctx,
+            Some(&configs),
+        );
+        assert_eq!(
+            shown.as_deref(),
+            Some("under CC BY-SA 4.0, not {{#.licence}}")
+        );
+    }
 }

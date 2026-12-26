@@ -45,6 +45,7 @@ pub mod rdm_editing;
 pub mod rdm_namespace;
 pub mod realign;
 pub mod registry;
+pub mod rendered_text;
 pub mod resource_edit;
 pub mod row_sink_abi;
 pub use resource_edit::{EditOp, ResourceEdit, TileDelta, TileRef};
