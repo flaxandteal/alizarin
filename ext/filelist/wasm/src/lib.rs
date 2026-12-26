@@ -98,3 +98,17 @@ pub fn render_file_list_display_json(
         Some(display).filter(|d| !d.is_empty()),
     ))
 }
+
+/// A node's file-list values' render leaves (each a list of `file` leaves,
+/// or null), over JSON text: `valuesJson` is the values' array. As the NAPI
+/// and Python handlers' `render_leaves`; the host's `renderLeavesJson`, so
+/// no JS object is built on either side.
+#[wasm_bindgen(js_name = fileListRenderLeavesJson)]
+pub fn file_list_render_leaves_json(values_json: &str, language: &str) -> Result<String, JsError> {
+    let values: Vec<serde_json::Value> = serde_json::from_str(values_json)
+        .map_err(|e| JsError::new(&format!("Failed to parse values: {e}")))?;
+    let values: Vec<&serde_json::Value> = values.iter().collect();
+    let leaves = alizarin_filelist_core::filelist_render_leaves(&values, Some(language));
+    serde_json::to_string(&leaves)
+        .map_err(|e| JsError::new(&format!("Failed to serialize render leaves: {e}")))
+}

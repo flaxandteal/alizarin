@@ -305,6 +305,31 @@ def routes():
 
     out.append(("render_markdown_fragment", "markdown:fragments", markdown_fragments))
 
+    # A render tree with every leaf kind, against the registered graph:
+    # templates, then one callback answering by kind (as core's test).
+    render_options = {
+        "templates": {"resource": {"*": "/resource/{id}"}, "node": "/node/{alias}"},
+        "resourceId": "eeeeeeee-1111-2222-3333-444444444444",
+    }
+
+    def by_kind(asks):
+        return [f"/{ask['kind']}" for ask in asks]
+
+    def markdown_tree():
+        from alizarin.alizarin import render_markdown_tree
+
+        tree = json.dumps(load("render-tree.json"))
+        return render_markdown_tree(tree, GRAPH["graphid"], render_options, by_kind)
+
+    def flat_markdown_tree():
+        from alizarin.alizarin import render_flat_markdown_tree
+
+        tree = json.dumps(load("render-tree.json"))
+        return render_flat_markdown_tree(tree, GRAPH["graphid"], render_options, by_kind)
+
+    out.append(("render_markdown_tree", "render:markdown_tree", markdown_tree))
+    out.append(("render_flat_markdown_tree", "render:flat_markdown_tree", flat_markdown_tree))
+
     def edtf_bounds():
         from alizarin.alizarin import quantize_edtf
 

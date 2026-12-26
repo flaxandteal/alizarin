@@ -2495,7 +2495,8 @@ impl StaticResourceRegistry {
         strict: Option<bool>,
         recompute_descriptors: Option<bool>,
     ) -> Result<JsValue, JsValue> {
-        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
+        let graph = alizarin_core::registered_static_graph(graph_id, "populating its caches")
+            .map_err(|e| JsValue::from_str(&e))?;
         let output = self
             .0
             .populate_caches_from_json(
@@ -2564,7 +2565,8 @@ impl StaticResourceRegistry {
         graph_id: &str,
         node_identifier: &str,
     ) -> Result<JsValue, JsValue> {
-        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
+        let graph = alizarin_core::registered_static_graph(graph_id, "indexing its resources")
+            .map_err(|e| JsValue::from_str(&e))?;
         let index = self
             .0
             .get_node_values_index(&graph, node_identifier)
@@ -2596,7 +2598,8 @@ impl StaticResourceRegistry {
         node_identifier: &str,
         flatten_localized: Option<bool>,
     ) -> Result<JsValue, JsValue> {
-        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
+        let graph = alizarin_core::registered_static_graph(graph_id, "indexing its resources")
+            .map_err(|e| JsValue::from_str(&e))?;
         // Extension datatypes render through the JS-registered handlers, as
         // NAPI's through its registered ones.
         let ext_registry = crate::extension_registry::build_extension_registry();
@@ -2632,7 +2635,8 @@ impl StaticResourceRegistry {
         flatten_localized: Option<bool>,
         required_scope: Option<String>,
     ) -> Result<JsValue, JsValue> {
-        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
+        let graph = alizarin_core::registered_static_graph(graph_id, "filtering its resources")
+            .map_err(|e| JsValue::from_str(&e))?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = crate::extension_registry::build_extension_registry();
         let ctx = alizarin_core::type_serialization::SerializationContext {

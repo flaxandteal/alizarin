@@ -9,6 +9,7 @@
 //! - `TileData`: Output suitable for storage (UUIDs, language maps)
 //! - `Display`: Human-readable output (resolved labels, extracted strings)
 //! - `SearchData`: Search-indexable output (resolved JSON values, falls back to Display)
+//! - `Render`: The render tree, each value a leaf for core's renderers (`render`)
 //!
 //! ## Extension Support
 //!
@@ -27,6 +28,7 @@
 mod domain;
 mod options;
 mod rdm;
+pub mod render;
 mod resources;
 mod scalars;
 mod strings;
@@ -71,6 +73,31 @@ pub trait ExternalResolver: Send + Sync {
         concept_id: &str,
         language: &str,
     ) -> Option<String>;
+
+    /// The concept a tile's concept value (`id`, a value id or concept id)
+    /// names, with its label in `language`: what a render leaf links by.
+    /// `None` if this resolver can't say; the leaf then has no concept id.
+    fn resolve_concept_value(
+        &self,
+        _collection_id: &str,
+        _id: &str,
+        _language: &str,
+    ) -> Option<ConceptValueInfo> {
+        None
+    }
+}
+
+/// A concept value as a render leaf names it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConceptValueInfo {
+    /// The value id (the label's own id).
+    pub value_id: String,
+    pub concept_id: String,
+    /// The concept's URI, if it has one.
+    pub concept_source: Option<String>,
+    /// The label the id names. A render leaf shows display's text where it
+    /// has one, so the two never disagree.
+    pub text: String,
 }
 
 /// Trait for resolving resource-instance UUIDs to display names.
@@ -85,6 +112,12 @@ pub trait ResourceDisplayResolver: Send + Sync {
     /// * `resource_id` - The resource instance UUID
     /// * `language` - Language code for the display name
     fn resolve_resource_display(&self, resource_id: &str, language: &str) -> Option<String>;
+
+    /// The graph a resource belongs to: what a render leaf links by. `None`
+    /// if this resolver doesn't know the resource.
+    fn resolve_resource_graph(&self, _resource_id: &str) -> Option<String> {
+        None
+    }
 }
 
 // =============================================================================
@@ -167,6 +200,11 @@ pub fn serialize_value(
 ) -> SerializationResult {
     let empty_ctx = SerializationContext::empty();
     let ctx = ctx.unwrap_or(&empty_ctx);
+
+    // The render tree: each value as its leaf, with display's text.
+    if options.is_render() {
+        return render::render_value(datatype, tile_data, options, ctx);
+    }
 
     // Check extension registry for custom datatypes.
     // Try context-provided registry first, then fall back to the global registry.

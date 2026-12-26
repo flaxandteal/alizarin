@@ -27,6 +27,7 @@ mod layered_graph;
 mod lifecycle;
 mod meta;
 mod prune;
+mod registered_graph;
 mod resources;
 mod static_graph;
 mod tile;
@@ -78,6 +79,7 @@ pub use lifecycle::{
 };
 pub use meta::StaticGraphMeta;
 pub use prune::{build_backedges, find_root_node, prune_graph, PruneError};
+pub use registered_graph::RegisteredGraph;
 pub use resources::{
     batch_merge_resources, batch_merge_resources_from_json, compose_resource_across_layers,
     compose_resource_layers_from_json, merge_resources, merge_resources_from_json,

@@ -201,11 +201,11 @@ pub fn alias_to_collection_map_from_json(
 /// config keys. Every datatype with a handler in `registry` is resolvable,
 /// alongside [`DEFAULT_RESOLVABLE_DATATYPES`].
 pub fn alias_to_collection_for_graph(
-    graph: &crate::graph::StaticGraph,
+    graph: &impl crate::graph::GraphLookup,
     registry: Option<&crate::extension_type_registry::ExtensionTypeRegistry>,
 ) -> HashMap<String, String> {
     let mut alias_to_collection = HashMap::new();
-    for node in &graph.nodes {
+    for node in graph.nodes_slice() {
         let Some(alias) = &node.alias else { continue };
         let handler = registry.and_then(|r| r.get(&node.datatype));
         if handler.is_none() && !DEFAULT_RESOLVABLE_DATATYPES.contains(&node.datatype.as_str()) {
@@ -443,7 +443,7 @@ pub struct ConceptValidation {
 /// global RDM cache. Nodes without an `rdmCollection` are not checked.
 pub fn validate_concept_values(
     resources: &[crate::graph::StaticResource],
-    graph: &crate::graph::StaticGraph,
+    graph: &impl crate::graph::GraphLookup,
     supplied: Option<&crate::rdm_cache::RdmCache>,
 ) -> ConceptValidation {
     let sources = ConceptSources::new(supplied, None);

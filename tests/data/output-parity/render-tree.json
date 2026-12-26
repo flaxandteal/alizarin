@@ -1,0 +1,24 @@
+{
+  "name": {"@kind": "text", "text": "Ráth <b>Mór</b>"},
+  "part": [
+    {
+      "part_label": {"@kind": "rendered_text", "parts": [
+        "Built by ",
+        {"@kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-555555555555", "graph_id": "0a0a0a0a-0000-4000-8000-000000000001", "title": "Ó *Néill*"},
+        " near ",
+        {"@kind": "concept_value", "id": "9c1cd7cb-74af-51fe-8226-b80a59d1c1cc", "concept_id": "3010ab13-c542-5833-8961-b904e33352b3", "concept_source": "http://example.org/fort", "text": "Fort"}
+      ]}
+    },
+    {
+      "part_label": [
+        {"@kind": "domain_value", "id": "6dbde4c3-eeab-4fab-9106-718af3bba238", "text": "Accepted"},
+        {"@kind": "date", "text": "2020-01-31"},
+        {"@kind": "url", "text": "Example", "href": "https://example.org"},
+        {"@kind": "geojson", "value": {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [-6.26, 53.35]}}]}},
+        {"@kind": "file", "text": "ráth.jpg", "url": "/files/rath.jpg", "alt_text": "The ringfort", "image": true},
+        {"@kind": "file", "text": "survey.pdf", "url": null, "alt_text": null, "image": false},
+        {"@kind": "concept_value", "id": "55636b71-cfd7-5837-ac9b-180aa21f9ea4", "concept_id": null, "concept_source": null, "text": "Ringfort"}
+      ]
+    }
+  ]
+}

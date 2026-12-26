@@ -41,6 +41,7 @@ import {
   loadTiles,
   parseStaticResources,
   renderMarkdownFragment,
+  renderMarkdownTree,
   quantizeEdtf,
   createStaticResourceFromSummary,
   summaryToMetadata,
@@ -637,6 +638,25 @@ function routes(): [string, string, () => any][] {
     "markdown:fragments",
     () => JSON.parse(read("markdown-fragments.json")).map((input: any) => renderMarkdownFragment(input)),
   ]);
+  {
+    // A render tree with every leaf kind, against the registered graph:
+    // templates, then one callback answering by kind (as core's test).
+    const options = {
+      templates: { resource: { "*": "/resource/{id}" }, node: "/node/{alias}" },
+      resourceId: "eeeeeeee-1111-2222-3333-444444444444",
+    };
+    const byKind = (asks: any[]) => asks.map((ask) => `/${ask.kind}`);
+    out.push([
+      "renderMarkdownTree",
+      "render:markdown_tree",
+      () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options, byKind),
+    ]);
+    out.push([
+      "renderFlatMarkdownTree",
+      "render:flat_markdown_tree",
+      () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options, byKind, true),
+    ]);
+  }
   out.push([
     "quantizeEdtf",
     "edtf:bounds",

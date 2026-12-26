@@ -462,6 +462,30 @@
           "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache. The ORM passes the global caches on every backend (decided 13 Dec 2026)"
         },
         {
+          "wasm": "toRenderJson",
+          "napi": "toRenderJson",
+          "python": "to_render_json",
+          "params_why": "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's node configs, options and registry are required; NAPI takes the node configs and options required; Python takes all optional. Every binding resolves concepts through core's global RDM cache"
+        },
+        {
+          "wasm": "renderMarkdown",
+          "napi": "renderMarkdown",
+          "python": "render_markdown",
+          "params_why": "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's node configs, options and registry are required; NAPI takes the node configs and options required; Python takes all optional. Every binding resolves concepts through core's global RDM cache"
+        },
+        {
+          "wasm": "renderFlatMarkdown",
+          "napi": "renderFlatMarkdown",
+          "python": "render_flat_markdown",
+          "params_why": "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's node configs, options and registry are required; NAPI takes the node configs and options required; Python takes all optional. Every binding resolves concepts through core's global RDM cache"
+        },
+        {
+          "wasm": "renderValue",
+          "napi": "renderValue",
+          "python": "render_value",
+          "params_why": "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's node configs, options and registry are required; NAPI takes the node configs and options required; Python takes all optional. Every binding resolves concepts through core's global RDM cache"
+        },
+        {
           "wasm": "toJson",
           "napi": "toJson",
           "python": "to_json",
@@ -497,6 +521,24 @@
           "params": [
             [
               "graph",
+              false
+            ],
+            [
+              "default_allow",
+              false
+            ]
+          ]
+        },
+        {
+          "wasm": "forRegisteredGraph",
+          "napi": "forRegisteredGraph",
+          "python": null,
+          "why": {
+            "python": "ecosystem: Python's constructor takes a registered graph's id, and registers nothing"
+          },
+          "params": [
+            [
+              "graph_id",
               false
             ],
             [
@@ -936,6 +978,17 @@
           "why": {
             "python": "ecosystem: len(manager)"
           }
+        },
+        {
+          "wasm": "loadRegisteredGraph",
+          "napi": "loadRegisteredGraph",
+          "python": "load_registered_graph",
+          "params": [
+            [
+              "graph_id",
+              false
+            ]
+          ]
         },
         {
           "wasm": "lookupDomainValue",
@@ -5202,6 +5255,17 @@
         ]
       ]
     },
+    "get_graph_meta": {
+      "wasm": "getGraphMeta",
+      "napi": "getGraphMeta",
+      "python": "get_graph_meta",
+      "params": [
+        [
+          "graph_id",
+          false
+        ]
+      ]
+    },
     "get_graph_schema": {
       "wasm": "getGraphSchema",
       "napi": "getGraphSchema",
@@ -5794,6 +5858,21 @@
         ]
       ]
     },
+    "register_layered_graph": {
+      "wasm": "registerLayeredGraph",
+      "napi": "registerLayeredGraph",
+      "python": "register_layered_graph",
+      "params": [
+        [
+          "base_json",
+          false
+        ],
+        [
+          "overlays_json",
+          false
+        ]
+      ]
+    },
     "register_list_datatype": {
       "wasm": "registerListDatatype",
       "napi": "registerListDatatype",
@@ -5860,6 +5939,29 @@
         ]
       ]
     },
+    "render_flat_markdown_tree": {
+      "wasm": "renderFlatMarkdownTree",
+      "napi": "renderFlatMarkdownTree",
+      "python": "render_flat_markdown_tree",
+      "params": [
+        [
+          "tree_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "options",
+          false
+        ],
+        [
+          "link_callback",
+          true
+        ]
+      ]
+    },
     "render_markdown_fragment": {
       "wasm": "renderMarkdownFragment",
       "napi": "renderMarkdownFragment",
@@ -5868,6 +5970,29 @@
         [
           "input_json",
           false
+        ]
+      ]
+    },
+    "render_markdown_tree": {
+      "wasm": "renderMarkdownTree",
+      "napi": "renderMarkdownTree",
+      "python": "render_markdown_tree",
+      "params": [
+        [
+          "tree_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "options",
+          false
+        ],
+        [
+          "link_callback",
+          true
         ]
       ]
     },

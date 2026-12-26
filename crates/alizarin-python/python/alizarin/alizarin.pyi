@@ -80,6 +80,7 @@ __all__ = [
     "get_descriptor_languages",
     "get_global_rdm_cache",
     "get_graph_json",
+    "get_graph_meta",
     "get_graph_schema",
     "get_mutation_schema",
     "get_rdm_namespace",
@@ -122,12 +123,15 @@ __all__ = [
     "register_extension_handler",
     "register_extension_mutation",
     "register_graph",
+    "register_layered_graph",
     "register_list_datatype",
     "register_widget",
     "register_widget_for_datatype",
     "registered_widgets",
     "remove_from_global_rdm_cache",
+    "render_flat_markdown_tree",
     "render_markdown_fragment",
+    "render_markdown_tree",
     "resource_lifecycle_state",
     "resources_from_business_data_json",
     "set_current_language",
@@ -306,7 +310,8 @@ class PyResourceModelWrapper:
     @property
     def graph(self) -> typing.Any:
         r"""
-        The model's graph, as a dict. As WASM's and NAPI's `graph` getter.
+        The model's graph, as a dict. As WASM's and NAPI's `graph` getter, a
+        ValueError for a layered model, which has no one graph.
         """
     def __new__(cls, graph_id: builtins.str, default_allow: builtins.bool) -> PyResourceModelWrapper:
         r"""
@@ -703,6 +708,11 @@ class RustNodeConfigManager:
     def load_graph_json(self, graph_json: builtins.str) -> None:
         r"""
         Build configs from a graph JSON string
+        """
+    def load_registered_graph(self, graph_id: builtins.str) -> None:
+        r"""
+        Build configs from a registered graph, plain or layered (every
+        layer's nodes), by its id. As WASM's and NAPI's loadRegisteredGraph.
         """
     def get_boolean(self, nodeid: builtins.str) -> typing.Optional[RustNodeConfigBoolean]:
         r"""
@@ -1793,6 +1803,31 @@ class RustResourceInstanceWrapperCore:
             node_config_manager: Optional PyNodeConfigManager for domain/boolean lookups
             language: Language code for display labels (defaults to "en")
         """
+    def to_render_json(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
+        r"""
+        The render tree (core's `serialize_tree` in Render mode): each value
+        a leaf `{"@kind", ...}`. `options` is core's `RenderRequest` (`node`,
+        `tile`, `max_depth`, `language`, ...; None for the whole tree).
+        Concepts resolve through the global RDM cache. As NAPI's and WASM's
+        `toRenderJson`.
+        """
+    def render_markdown(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None, link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        Core's `render_markdown`: the tree (or `options["node"]`'s subtree)
+        as markdown in its shape. `link_callback(requests) -> list[str | None]`
+        is asked once with every link no template gives. As NAPI's and WASM's
+        `renderMarkdown`.
+        """
+    def render_flat_markdown(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None, link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
+        string. As `render_markdown`.
+        """
+    def render_value(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None, link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+        r"""
+        `options["node"]`'s own value as one `{text, clean}` fragment, or
+        None. As `render_markdown`.
+        """
     def to_json(self) -> typing.Any:
         r"""
         The resource as a node-hierarchy tree of raw tile values. Populates
@@ -2456,7 +2491,7 @@ def extension_render_display(datatype: builtins.str, tile_data: builtins.str, la
     r"""
     Render tile data (JSON) to a display string using a registered extension
     handler, given the node's `config` (JSON) if its display depends on it
-
+    
     Returns the display string, or None if no handler renders it (as WASM's
     and NAPI's extensionRenderDisplay); raises if the handler fails.
     """
@@ -2579,6 +2614,12 @@ def get_graph_json(graph_id: builtins.str) -> builtins.str:
     Example:
         graph_json = get_graph_json("12345678-1234-1234-1234-123456789012")
         data = json.loads(graph_json)
+    """
+
+def get_graph_meta(graph_id: builtins.str) -> typing.Any:
+    r"""
+    A registered graph's metadata, as a dict (a layered graph's base's, with
+    the merged counts), for a model's WKRM. As WASM's and NAPI's getGraphMeta.
     """
 
 def get_graph_schema(graph_id: builtins.str) -> typing.Any:
@@ -2986,6 +3027,20 @@ def register_graph(graph_json: builtins.str) -> builtins.str:
         The graph_id that was registered
     """
 
+def register_layered_graph(base_json: builtins.str, overlays_json: builtins.str) -> builtins.str:
+    r"""
+    Register a base graph and its overlays as one layered graph under the
+    base's id, replacing what was registered there, as WASM's and NAPI's
+    registerLayeredGraph.
+    
+    Args:
+        base_json: The base graph as JSON (the graph, or {"graph": [...]})
+        overlays_json: A JSON array of overlay graphs, lowest first
+    
+    Returns:
+        The base's graph_id
+    """
+
 def register_list_datatype(datatype: builtins.str) -> None:
     r"""
     Register a datatype as a list type.
@@ -3045,10 +3100,24 @@ def remove_from_global_rdm_cache(collection_id: builtins.str) -> builtins.bool:
     Remove a collection from the global RDM cache: whether it was there.
     """
 
+def render_flat_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any], link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+    r"""
+    render_markdown_tree as FlatMarkdownRenderer's one block (a str), as
+    WASM and NAPI give it.
+    """
+
 def render_markdown_fragment(input_json: builtins.str) -> typing.Any:
     r"""
     The markdown renderers' markup for one value (`{kind, ...}`): core's
     `{text, clean}`, as WASM and NAPI give it.
+    """
+
+def render_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any], link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+    r"""
+    A render tree (as to_render_json gives it) of a resource of registered
+    graph `graph_id` as markdown in its shape: core's render_tree, as WASM and
+    NAPI give it. `options` is a render request (`node`: the tree's top node;
+    templates, ...), `link_callback` the links no template gives.
     """
 
 def resource_lifecycle_state(resource_json: builtins.str, lifecycle_json: builtins.str) -> typing.Any:

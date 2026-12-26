@@ -98,24 +98,28 @@ impl SliceSource for BusinessDataFileSlice {
     }
 }
 
-/// Where an Aggregate looks up the graphs of a slice's members, to resolve paths.
+/// Where an Aggregate looks up the graphs of a slice's members, to resolve
+/// paths: the graph, or why it isn't available.
 pub trait GraphSource {
-    fn graph(&self, graph_id: &str) -> Option<Arc<StaticGraph>>;
+    fn graph(&self, graph_id: &str) -> Result<Arc<StaticGraph>, String>;
 }
 
-/// The graphs registered in this process (`register_graph`).
+/// The graphs registered in this process (`register_graph`). A member graph
+/// registered in layers isn't resolved (register the member's model alone).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RegisteredGraphs;
 
 impl GraphSource for RegisteredGraphs {
-    fn graph(&self, graph_id: &str) -> Option<Arc<StaticGraph>> {
-        crate::get_graph(graph_id)
+    fn graph(&self, graph_id: &str) -> Result<Arc<StaticGraph>, String> {
+        crate::registry::registered_static_graph(graph_id, "an aggregate's member graph")
     }
 }
 
 /// Graphs supplied directly, by graph id.
 impl GraphSource for HashMap<String, Arc<StaticGraph>> {
-    fn graph(&self, graph_id: &str) -> Option<Arc<StaticGraph>> {
-        self.get(graph_id).cloned()
+    fn graph(&self, graph_id: &str) -> Result<Arc<StaticGraph>, String> {
+        self.get(graph_id)
+            .cloned()
+            .ok_or_else(|| format!("graph {graph_id} is not available"))
     }
 }

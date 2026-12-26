@@ -129,6 +129,15 @@ class ReferenceDataManager:
             add_to_global_rdm_cache_from_skos_json(json.dumps([_skos_dict(c) for c in collections]))
         return ids
 
+    async def add_to_global_cache(self) -> None:
+        """Put every collection added here that core's global RDM cache
+        doesn't hold yet into it, for core's own lookups (its renderers, as
+        `load_collections_for_tree` does for tree to tiles). As TypeScript's
+        `RDM.addToGlobalCache`."""
+        missing = [c for cid, c in self._collections.items() if not global_rdm_has_collection(cid)]
+        if missing:
+            add_to_global_rdm_cache_from_skos_json(json.dumps([_skos_dict(c) for c in missing]))
+
     # TypeScript's names, as the view models were written with them.
     addCollection = add_collection
     hasCollection = has_collection

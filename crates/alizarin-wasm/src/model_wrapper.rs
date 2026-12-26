@@ -6,7 +6,7 @@ use crate::graph::StaticGraph as WasmStaticGraph;
 use crate::graph::StaticNode as WasmStaticNode;
 use crate::graph::StaticNodegroup as WasmStaticNodegroup;
 // Use core types for internal storage
-use alizarin_core::{StaticGraph, StaticNode, StaticNodegroup, StaticTile};
+use alizarin_core::{StaticNode, StaticNodegroup, StaticTile};
 // Permission rules from core
 use alizarin_core::GraphModelAccess;
 pub use alizarin_core::PermissionRule;
@@ -39,7 +39,7 @@ impl ResourceModelWrapperCore {
     pub(crate) fn for_graph(id: &str) -> Result<Self, String> {
         let model_access = alizarin_core::get_model(id)
             .ok_or_else(|| format!("No shared model registered for graph {id}"))?;
-        let graph_id = model_access.get_graph_arc().graph_id().to_string();
+        let graph_id = alizarin_core::GraphLookup::graph_id(model_access.get_graph()).to_string();
         let wkrm = MODEL_REGISTRY
             .with(|registry| registry.borrow().get(&graph_id).cloned())
             .ok_or_else(|| format!("Model not found in registry: {graph_id}"))?;
@@ -156,7 +156,7 @@ impl ResourceModelWrapperCore {
         &self.wkrm
     }
 
-    pub fn get_graph(&self) -> &StaticGraph {
+    pub fn get_graph(&self) -> &alizarin_core::RegisteredGraph {
         self.model_access.get_graph()
     }
 }
@@ -253,6 +253,28 @@ impl WASMResourceModelWrapper {
 
         // A lightweight wrapper holding its own model's id.
         WASMResourceModelWrapper { graph_id: model_id }
+    }
+
+    /// A new model over the graph registered under `graphId`, plain or
+    /// layered, without registering it again (the constructor registers the
+    /// graph it is given, which would replace a layered one). Its WKRM is
+    /// read from the graph's metadata (a layered graph's base's).
+    #[wasm_bindgen(js_name = forRegisteredGraph)]
+    pub fn for_registered_graph(
+        graph_id: &str,
+        default_allow: bool,
+    ) -> Result<WASMResourceModelWrapper, JsValue> {
+        let graph = alizarin_core::registered_graph(graph_id).map_err(|e| JsValue::from_str(&e))?;
+        let meta =
+            alizarin_core::registered_graph_meta(graph_id).map_err(|e| JsValue::from_str(&e))?;
+        let (model_id, _) = alizarin_core::register_model_with_id(graph, default_allow)
+            .map_err(|e| JsValue::from_str(&e))?;
+        MODEL_REGISTRY.with(|registry| {
+            registry
+                .borrow_mut()
+                .insert(graph_id.to_string(), Rc::new(WKRM::from_meta(meta)));
+        });
+        Ok(WASMResourceModelWrapper { graph_id: model_id })
     }
 
     /// This wrapper's core model id: instance wrappers made with it use this
@@ -564,9 +586,19 @@ impl WASMResourceModelWrapper {
     }
 
     // Getters
+    /// The model's graph; throws for a layered model, which has no one graph
+    /// (as NAPI's getter).
     #[wasm_bindgen(getter = graph)]
     pub fn get_graph(&self) -> WasmStaticGraph {
-        self.with_core(|core| WasmStaticGraph(core.get_graph().clone()))
+        let graph = self.with_core(|core| {
+            core.get_graph()
+                .require_static("its graph")
+                .map(|graph| WasmStaticGraph((**graph).clone()))
+        });
+        match graph {
+            Ok(graph) => graph,
+            Err(e) => wasm_bindgen::throw_str(&e),
+        }
     }
 
     /// Replace the model's graph, rebuilding its indices: core's, as NAPI's
@@ -618,6 +650,68 @@ pub fn render_markdown_fragment(input_json: &str) -> Result<JsValue, JsValue> {
     let fragment = alizarin_core::markdown::render_fragment_from_json(input_json)
         .map_err(|e| JsValue::from_str(&e))?;
     crate::js_json::to_value(&fragment).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// A render tree (as `toRenderJson` gives it) of a resource of registered
+/// graph `graphId` as markdown in its shape: core's `render_tree`, as NAPI
+/// and Python give it. `options` is a render request (`node`: the tree's top
+/// node; templates, ...), `linkCallback` the links no template gives.
+#[wasm_bindgen(js_name = renderMarkdownTree)]
+pub fn render_markdown_tree(
+    tree_json: &str,
+    graph_id: &str,
+    options: JsValue,
+    link_callback: Option<js_sys::Function>,
+) -> Result<JsValue, JsValue> {
+    render_tree_as(
+        alizarin_core::renderers::RenderFormat::Markdown,
+        (tree_json, graph_id),
+        options,
+        link_callback,
+    )
+}
+
+/// [`render_markdown_tree`] as `FlatMarkdownRenderer`'s one block (a
+/// string), as NAPI and Python give it.
+#[wasm_bindgen(js_name = renderFlatMarkdownTree)]
+pub fn render_flat_markdown_tree(
+    tree_json: &str,
+    graph_id: &str,
+    options: JsValue,
+    link_callback: Option<js_sys::Function>,
+) -> Result<JsValue, JsValue> {
+    render_tree_as(
+        alizarin_core::renderers::RenderFormat::FlatMarkdown,
+        (tree_json, graph_id),
+        options,
+        link_callback,
+    )
+}
+
+fn render_tree_as(
+    format: alizarin_core::renderers::RenderFormat,
+    (tree_json, graph_id): (&str, &str),
+    options: JsValue,
+    link_callback: Option<js_sys::Function>,
+) -> Result<JsValue, JsValue> {
+    let options: serde_json::Value = if options.is_undefined() || options.is_null() {
+        serde_json::Value::Null
+    } else {
+        crate::js_json::from_value(options)
+            .map_err(|e| JsValue::from_str(&format!("Invalid render options: {e}")))?
+    };
+    let links = |requests: &[serde_json::Value]| match &link_callback {
+        Some(callback) => crate::instance_wrapper::host_links(callback, requests),
+        None => Err("no link callback".to_string()),
+    };
+    let links: Option<&alizarin_core::renderers::LinkCallback> = link_callback
+        .as_ref()
+        .map(|_| &links as &alizarin_core::renderers::LinkCallback);
+    let rendered = alizarin_core::renderers::render_tree_from_json(
+        tree_json, graph_id, format, options, links,
+    )
+    .map_err(|e| JsValue::from_str(&e))?;
+    Ok(crate::js_json::to_value(&rendered)?)
 }
 
 /// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,

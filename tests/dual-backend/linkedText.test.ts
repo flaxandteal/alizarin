@@ -25,6 +25,7 @@ import {
   hasDeriveProvider,
   loadTiles,
   parseStaticResources,
+  registerLayeredGraph,
   treeToTiles,
 } from "../../js/backend";
 import { wasmReady } from "../../js/_wasm";
@@ -147,6 +148,43 @@ describe(`linked-text [${backend} backend]`, () => {
         .sort();
       expect(found).toEqual(Object.values(targets as Record<string, string>).sort());
     }
+  });
+
+  test("a layered graph runs its render function with every layer's sources", () => {
+    // Its own id: the registries are process-wide.
+    const base = graphJson();
+    base.graphid = "d0c00000-0000-4000-8000-0000000000a1";
+    const nodegroup = (alias: string) => base.nodes.find((n: any) => n.alias === alias).nodegroup_id;
+    // An overlay declaring the description's function again, its text
+    // embedding the title, so with the title as a source.
+    const overlay = (change: (config: any) => void = () => {}) => {
+      const layer = JSON.parse(JSON.stringify(base));
+      layer.graphid = "d0c00000-0000-4000-8000-0000000000a2";
+      const declaration = layer.functions_x_graphs.find((f: any) => f.id === "fxg-description");
+      declaration.config.sources = [nodegroup("title")];
+      change(declaration.config);
+      layer.functions_x_graphs = [declaration];
+      return layer;
+    };
+    // What a lazy resource fetches before rendering the description.
+    const toFetch = (): string[] => {
+      const model = ResourceModelWrapper.fromGraphId(base.graphid, true);
+      const wrapper = createInstanceWrapperForModel(model.modelId, "d0c00000-0000-4000-8000-0000000000a3");
+      wrapper.setLazy(true);
+      return wrapper.nodegroupsToFetch(nodegroup("description_rendered"));
+    };
+
+    registerLayeredGraph(JSON.stringify(base), JSON.stringify([overlay()]));
+    expect(toFetch()).toEqual(expect.arrayContaining(
+      [nodegroup("title"), nodegroup("description"), nodegroup("caption")],
+    ));
+    // The overlay toggled off: the base's own.
+    registerLayeredGraph(JSON.stringify(base), "[]");
+    expect(toFetch()).not.toContain(nodegroup("title"));
+    // Declarations that disagree on more than their sources don't register.
+    const disagreeing = overlay((config) => { config.nodes.source = "note_text"; });
+    expect(() => registerLayeredGraph(JSON.stringify(base), JSON.stringify([disagreeing])))
+      .toThrow(/fxg-description.*differ in `nodes`/);
   });
 
   test("a link without a model the node's config maps fails conversion", () => {

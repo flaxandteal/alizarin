@@ -140,3 +140,16 @@ pub fn linked_text_derive(
     .map_err(|e| JsError::new(&e))?;
     to_js(&derived)
 }
+
+/// The render Derive function's declarations from a graph's layers merged
+/// (topmost first), for `registerDeriveProvider`'s `mergeDeclarations`.
+#[wasm_bindgen(js_name = linkedTextMergeDeclarations)]
+pub fn linked_text_merge_declarations(configs: JsValue) -> Result<JsValue, JsError> {
+    let configs = from_js(configs, "declarations")?;
+    let configs = configs
+        .as_array()
+        .ok_or_else(|| JsError::new("declarations: not an array"))?;
+    let merged = alizarin_linked_text_core::render::merge_declarations(configs)
+        .map_err(|e| JsError::new(&e))?;
+    to_js(&merged)
+}

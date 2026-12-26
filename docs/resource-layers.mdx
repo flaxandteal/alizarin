@@ -107,6 +107,41 @@ The `overlayGraphs` argument stacks **model** overlays under a
 tweak to a type), not just data. Overlays are listed **bottom-to-top** (the last
 is topmost); `[]` composes against the base model alone.
 
+## Registering a layered graph
+
+To use a composed record as a resource (wrap it, display it, render it), register
+its model's layers as one graph under the base's id:
+
+```ts
+graphManager.registerLayeredGraph(base, [timeLayer, computedLayer]); // TS ORM
+registerLayeredGraph(baseJson, JSON.stringify([timeJson, computedJson])); // WASM / NAPI
+```
+
+```python
+graph_manager.register_layered_graph(base, [time_layer, computed_layer])
+alizarin.register_layered_graph(base_json, json.dumps([time_json, computed_json]))
+```
+
+Overlays are bottom-to-top, as above. The registration's model reads every
+layer's nodes, nodegroups, cards and node configs, with the base's root,
+metadata (`getGraphMeta` / `get_graph_meta`) and descriptors. What needs one
+concrete graph refuses it, naming it "registered in layers": export, the schema,
+mutation, pruning, converting a tree to tiles, the registry's indices and a
+model's `graph`. Export or mutate a layer instead, and register again.
+
+**Toggling a layer** is registering again under the same id: that replaces the
+graph, and the managers drop their model of it (TS keeps the model's view model
+class). With no overlays the base registers alone, as a plain graph, so
+everything works on it again. One layer stack per id at a time.
+
+**A function more than one layer declares** (the same `functions_x_graphs` id)
+runs as its provider merges the declarations: linked-text unions their
+`sources`, so text that embeds a field from another layer has it loaded, and
+refuses the registration if they differ in anything else. A provider without a
+merge runs the topmost layer's declaration. Register providers before the
+layered graph. (The same function declared under two ids runs twice.) See the
+[extension ABI](/docs/extension-abi#merging-layers-declarations).
+
 ## Layer-isolated tile ids — required
 
 > **Give each layer its own `uuidNamespace`.** Tile ids are derived

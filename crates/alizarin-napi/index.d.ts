@@ -279,6 +279,17 @@ export declare function buildGraphFromCsvWithOntology(csvText: string, options: 
 export declare function buildGraphFromInstructions(instructionsJson: string): GraphHandle
 /** Parse a graph (the graph, or `{graph: [graph]}`) and register it: its id. */
 export declare function registerGraph(graphJson: string): string
+/**
+ * Parse a base graph and a JSON array of overlay graphs (lowest first) and
+ * register them as one layered graph under the base's id, replacing what was
+ * registered there: the base's id.
+ */
+export declare function registerLayeredGraph(baseJson: string, overlaysJson: string): string
+/**
+ * A registered graph's metadata (a layered graph's base's, with the merged
+ * counts), for a model's WKRM.
+ */
+export declare function getGraphMeta(graphId: string): unknown
 /** Every registered graph's id. */
 export declare function getRegisteredGraphIds(): Array<string>
 /** A registered graph as pretty JSON, its keys sorted. */
@@ -496,6 +507,18 @@ export declare function labelsToDeterministicString(labels: Record<string, strin
  */
 export declare function renderMarkdownFragment(inputJson: string): any
 /**
+ * A render tree (as `toRenderJson` gives it) of a resource of registered
+ * graph `graphId` as markdown in its shape: core's `render_tree`, as WASM
+ * and Python give it. `options` is a render request (`node`: the tree's top
+ * node; templates, ...), `linkCallback` the links no template gives.
+ */
+export declare function renderMarkdownTree(treeJson: string, graphId: string, options: JsonArg, linkCallback?: (...args: any[]) => any | undefined | null): any
+/**
+ * [`render_markdown_tree`] as `FlatMarkdownRenderer`'s one block (a
+ * string), as WASM and Python give it.
+ */
+export declare function renderFlatMarkdownTree(treeJson: string, graphId: string, options: JsonArg, linkCallback?: (...args: any[]) => any | undefined | null): any
+/**
  * An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
  * uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
  * end), or `null` if it can't be read, as WASM and Python give it.
@@ -687,6 +710,11 @@ export declare class NapiNodeConfigManager {
   buildFromGraphJson(graphJson: string): void
   /** Build node configs from a GraphHandle. */
   buildFromGraph(graph: GraphHandle): void
+  /**
+   * Build node configs from a registered graph, plain or layered (every
+   * layer's nodes), by its id. As WASM's.
+   */
+  loadRegisteredGraph(graphId: string): void
   /** Boolean config for a node, or null. */
   getBoolean(nodeid: string): NapiNodeConfigBoolean | null
   /** Concept config for a node, or null. */
@@ -933,6 +961,31 @@ export declare class NapiResourceInstanceWrapper {
    */
   toDisplayJson(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
+   * The render tree (core's `serialize_tree` in Render mode): each value
+   * a leaf `{"@kind", ...}`. `options` is core's `RenderRequest` (`node`,
+   * `tile`, `maxDepth`, `language`, ...; null for the whole tree).
+   * Concepts resolve through core's global RDM cache. As on WASM and
+   * Python.
+   */
+  toRenderJson(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
+  /**
+   * Core's `render_markdown`: the tree (or `options.node`'s subtree) as
+   * markdown in its shape. `linkCallback(requests) => (string | null)[]`
+   * is asked once with every link no template gives. As on WASM and
+   * Python.
+   */
+  renderMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null, linkCallback?: (...args: any[]) => any | undefined | null): any
+  /**
+   * Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
+   * string. As `renderMarkdown`.
+   */
+  renderFlatMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null, linkCallback?: (...args: any[]) => any | undefined | null): any
+  /**
+   * `options.node`'s own value as one `{text, clean}` fragment, or null.
+   * As `renderMarkdown`.
+   */
+  renderValue(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null, linkCallback?: (...args: any[]) => any | undefined | null): any
+  /**
    * Serialize card `cardId` from the pseudo cache (populate the nodegroups
    * `nodegroupIdsForCard` lists first). `maxDepth`: null for unlimited, 0
    * for this card only.
@@ -1021,11 +1074,21 @@ export declare class NapiResourceModelWrapper {
   constructor(graphJson: string, defaultAllow: boolean)
   /** Create from an already-loaded GraphHandle. */
   static fromGraph(graph: GraphHandle, defaultAllow: boolean): NapiResourceModelWrapper
+  /**
+   * A new model over the graph registered under `graphId`, plain or
+   * layered, without registering it again (the constructor and
+   * `fromGraph` register the graph they are given, which would replace a
+   * layered one). As WASM's.
+   */
+  static forRegisteredGraph(graphId: string, defaultAllow: boolean): NapiResourceModelWrapper
   /** The registered model for `graphId`, or null. As on WASM and Python. */
   static getModelByGraphId(graphId: string): NapiResourceModelWrapper | null
   /** Whether a model is registered for `graphId`. As on WASM and Python. */
   static isModelRegistered(graphId: string): boolean
-  /** The model's graph, as a `GraphHandle` (as WASM gives its StaticGraph). */
+  /**
+   * The model's graph, as a `GraphHandle` (as WASM gives its StaticGraph);
+   * an error for a layered model, which has no one graph.
+   */
   get graph(): GraphHandle
   set graph(graphJson: string)
   /** Get the root node of the graph. */

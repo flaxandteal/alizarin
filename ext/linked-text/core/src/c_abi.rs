@@ -163,6 +163,8 @@ pub fn linked_text_handler_type_info() -> *const TypeHandlerInfo {
                 cache_entries_fn: None,
                 free_cache_entries_fn: None,
                 set_host_fn: None,
+                render_leaves_fn: None,
+                free_render_leaves_fn: None,
                 declarations_ptr: DECLARATIONS.as_ptr(),
                 declarations_len: DECLARATIONS.len(),
                 abi: abi_fingerprint(),
@@ -189,10 +191,20 @@ unsafe extern "C" fn render_derive(
     )
 }
 
+unsafe extern "C" fn render_merge_declarations(
+    configs_ptr: *const c_void,
+) -> alizarin_extension_api::DeriveResult {
+    alizarin_extension_api::merge_declarations_with(&crate::render::RenderProvider, configs_ptr)
+}
+
 /// Pointer to the render Derive function's process-static `DeriveProviderInfo`.
 pub fn render_derive_provider_info() -> *const DeriveProviderInfo {
     static INFO: OnceLock<DeriveProviderInfo> = OnceLock::new();
     INFO.get_or_init(|| {
-        alizarin_extension_api::derive_provider_info(crate::render::PROVIDER_KEY, render_derive)
+        alizarin_extension_api::derive_provider_info_with_merge(
+            crate::render::PROVIDER_KEY,
+            render_derive,
+            render_merge_declarations,
+        )
     })
 }

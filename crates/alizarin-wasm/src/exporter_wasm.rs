@@ -54,6 +54,22 @@ pub fn register_graph(graph_json: &str) -> Result<String, JsError> {
     alizarin_core::register_graph_from_json(graph_json).map_err(|e| JsError::new(&e))
 }
 
+/// Parse a base graph and a JSON array of overlay graphs (lowest first) and
+/// register them as one layered graph under the base's id, replacing what was
+/// registered there: the base's id.
+#[wasm_bindgen(js_name = registerLayeredGraph)]
+pub fn register_layered_graph(base_json: &str, overlays_json: &str) -> Result<String, JsError> {
+    alizarin_core::register_layered_graph_from_json(base_json, overlays_json)
+        .map_err(|e| JsError::new(&e))
+}
+
+/// A registered graph's metadata (a layered graph's base's, with the merged
+/// counts), for a model's WKRM.
+#[wasm_bindgen(js_name = getGraphMeta)]
+pub fn get_graph_meta(graph_id: &str) -> Result<JsValue, JsError> {
+    to_js(&alizarin_core::registered_graph_meta(graph_id).map_err(|e| JsError::new(&e))?)
+}
+
 /// A registered graph as pretty JSON, its keys sorted.
 #[wasm_bindgen(js_name = getGraphJson)]
 pub fn get_graph_json(graph_id: &str) -> Result<String, JsError> {

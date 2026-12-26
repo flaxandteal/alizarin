@@ -17,6 +17,7 @@ import {
   renderLinkedTextSearch,
   linkedTextIndexSpec,
   linkedTextDerive,
+  linkedTextMergeDeclarations,
   linkedTextDeclarations,
 } from "../../wasm/pkg/alizarin_linked_text_wasm";
 import wasmBytes from "../../wasm/pkg/alizarin_linked_text_wasm_bg.wasm";
@@ -42,6 +43,8 @@ export function linkedTextHandler() {
 export const linkedTextProvider = {
   derive: (resourceId: string, tiles: unknown, config: unknown, lookup: (kind: number, key: string) => unknown) =>
     linkedTextDerive(resourceId, tiles, config, lookup as any),
+  // A layered graph's layers' declarations: their sources unioned.
+  mergeDeclarations: (configs: unknown[]) => linkedTextMergeDeclarations(configs),
 };
 
 // On the NAPI backend the native ext registers both (below): a JS derive

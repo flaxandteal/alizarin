@@ -1,6 +1,6 @@
 ---
 title: Extension ABI
-description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v12)
+description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v13)
 ---
 
 Out-of-tree datatype extensions plug into alizarin through a small C ABI. An
@@ -40,13 +40,17 @@ This document is the committed contract for 2.0. `ABI_VERSION` is **12**.
 >   pointers): `registerExtensionHandler(datatype, { coerce, renderDisplay,
 >   resolveMarkers, validate, nodeConfig, checkNodeConfig, displayAsList,
 >   foldIdentity, fold, foldMerge, foldRemove, foldMayMatch, rewriteConcepts,
->   indexSpec, cacheEntries })`, each optional (at least one of `coerce`,
+>   indexSpec, cacheEntries, renderLeavesJson })`, each optional (at least one of `coerce`,
 >   `renderDisplay`, `resolveMarkers`, `validate`, `nodeConfig`,
 >   `foldIdentity`, `indexSpec` or `cacheEntries` is required).
 >   `renderDisplay(value, language, config)` gets the node's config, as the
 >   native one does. `checkNodeConfig(old, new)` refuses a config by
 >   returning a message or throwing. `resolveMarkers`, as natively, must give
 >   the same result for the same arguments: a batch reuses it for repeats.
+>   `renderLeavesJson(valuesJson, language, configJson)` gives a node's
+>   values' render leaves (as `render_leaves` below) as JSON text: an array,
+>   one entry per value, null for display's text. JSON only, so a handler
+>   whose logic is WASM builds no JS objects; asked once per node per render.
 >   The node config a callback gets is
 >   converted once per node and shared by every call, so it is **frozen**: a
 >   handler reads it, never writes it. A handler whose logic is itself WASM can
@@ -75,6 +79,7 @@ which pointers are present.
 | resolve markers | `resolve_markers_fn` / `free_resolve_markers_fn` | value **by pointer** + node config **by pointer** (null for none) + language → the resolved value (a `Box<Value>` the extension frees) or *unchanged*; concepts come from the host's lookup callbacks, lent by pointer. Resolves `__needs_rdm_lookup` etc. after coercion, and a bare id in the node's collection. The result must depend only on the value, node config, language and concepts: a batch conversion resolves each distinct value of a node once and reuses the result for every repeat |
 | validate | `validate_fn` / `free_validate_fn` | value **by pointer** + config → `ValidationResult` |
 | search render | `render_search_fn` / `free_render_search_fn` | value **by pointer** + language → `Option<Value>` (search-indexable JSON) |
+| render leaves | `render_leaves_fn` / `free_render_leaves_fn` | one node's values (an array of pointers, as fold's batch) + node config **by pointer** (null for none) + language → `Vec<Option<Value>>`, one per value in order: the value as the host's render tree shows it, a leaf `{"@kind", ...}` (e.g. `concept_value` with `id`, `concept_id`, `concept_source`, `text`) or a list of them, for core's renderers to link. `null`, or anything that isn't a leaf, ⇒ a `text` leaf from display render. A render asks before its walk, once per node, each distinct value once |
 | index spec | `index_spec_fn` / `free_index_spec_fn` | value **by pointer** + config → `Option<IndexSpec>` (semantic `IndexClass` + **raw** keys) |
 | node config | `node_config_fn` / `free_node_config_fn` | raw node config **by pointer** → the datatype's normalised config (`null` for none); core models only its own datatypes' configs |
 | node config check | `check_node_config_fn` / `free_check_node_config_fn` | the node's current config (null for a new node, or one changing to this datatype) + the new one **by pointer** → an error message refuses it. Graph mutations ask before adding a node, changing its config or changing its datatype, and fail with the message, e.g. for a change that would reinterpret stored values |
@@ -111,7 +116,7 @@ structural knowledge into the handler.
 
 ```rust
 AbiFingerprint {
-    version: ABI_VERSION,                          // 12
+    version: ABI_VERSION,                          // 13
     value_size: size_of::<serde_json::Value>(),
     handler_info_size: size_of::<TypeHandlerInfo>(),
     derive_info_size: size_of::<DeriveProviderInfo>(),
@@ -181,6 +186,10 @@ and cut a coordinated release.
   **by pointer**, where they took JSON bytes; display render gets the node's
   config. Added `check_node_config`, so a datatype can refuse a node config
   (graph mutations ask it).
+- **13** — added `render_leaves` (a node's values' render leaves, in one
+  batch, for core's renderers to link an extension value as they link
+  core's own), and `DeriveProviderInfo`'s optional `merge_fn` (layers'
+  declarations of one function merged, for a layered graph).
 
 ## Derive providers
 
@@ -225,6 +234,25 @@ registers the same provider in-process. Each binding registers it:
 
 `hasDeriveProvider(providerId)` (`has_derive_provider` in Python) reports
 whether one is registered.
+
+### Merging layers' declarations
+
+A [layered graph](/docs/resource-layers#registering-a-layered-graph) can have one function (the
+same `functions_x_graphs` id) declared in more than one of its layers, each
+with its own config. Without help, the topmost layer's runs. A provider that
+knows how they combine exports a `merge_fn` (ABI 13): it gets the
+declarations' configs as a JSON array, topmost first, by pointer, and returns
+the merged config, or an error, which refuses the registration. On the
+extension side, implement `ExtDeriveProvider::merge_declarations` (it
+returns `None` by default: the topmost) and export it with
+`merge_declarations_with` and `derive_provider_info_with_merge(id, derive_fn,
+merge_fn)`. On WASM, give `registerDeriveProvider` a
+`mergeDeclarations(configs)` beside `derive`. The host merges when the
+layered graph is registered, so register the providers first.
+
+linked-text merges its render function's declarations by unioning their
+`sources`, the topmost layer's first, so text that embeds a field from
+another layer has it loaded; every other key must be the same in each.
 
 ## Graph mutations
 

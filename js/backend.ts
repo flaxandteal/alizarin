@@ -12,6 +12,7 @@
 
 import type { ResourceHandle } from "../pkg/alizarin";
 import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
+import type { RenderRequest, LinkCallback } from "./interfaces";
 import { GraphMeta } from "./static/wrappers";
 
 export type BackendType = 'wasm' | 'napi';
@@ -450,7 +451,10 @@ export function registerExtensionHandler(datatype: string, handler: any): void {
  *
  * - WASM: `provider` is `{ derive(resourceId, tiles, config, lookup) }`, called
  *   synchronously; `lookup(kind, key)` answers from the graph during the call
- *   (0 root, 1 node by alias, 2 node by id, 3 nodegroup by id).
+ *   (0 root, 1 node by alias, 2 node by id, 3 nodegroup by id). Optionally
+ *   `mergeDeclarations(configs)`: the declarations a layered graph's layers
+ *   make of one of its functions (topmost first) merged into the one that
+ *   runs, throwing if they can't be; without it the topmost runs.
  * - NAPI: `provider` is the extension's `DeriveProviderInfo` pointer, as a
  *   BigInt from its native module; `providerId` is checked against it.
  *
@@ -554,6 +558,37 @@ export function createResourceModelWrapper(wkrm: WKRM, graph: any, defaultAllow:
   // WASM's model wrapper registers its own WKRM, read from the same metadata.
   const { WASMResourceModelWrapper, WKRM: WasmWKRM } = getWasmModule();
   return new WASMResourceModelWrapper(new WasmWKRM(wkrm.meta.toJSON()), graph, defaultAllow);
+}
+
+/**
+ * A model wrapper backend over the graph registered under `graphId`, plain
+ * or layered, without registering it again (`createResourceModelWrapper`
+ * registers the graph it is given, which would replace a layered one).
+ */
+export function createResourceModelWrapperForRegisteredGraph(graphId: string, defaultAllow: boolean): any {
+  if (_backend === 'napi') {
+    const napi = getNapiModule();
+    if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
+    return napi.NapiResourceModelWrapper.forRegisteredGraph(graphId, defaultAllow);
+  }
+  return getWasmModule().WASMResourceModelWrapper.forRegisteredGraph(graphId, defaultAllow);
+}
+
+/**
+ * Register a base graph and its overlays (lowest first), as JSON, as one
+ * layered graph under the base's id, replacing what was registered there:
+ * the base's id. Core does the work, on either backend.
+ */
+export function registerLayeredGraph(baseJson: string, overlaysJson: string): string {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.registerLayeredGraph(baseJson, overlaysJson);
+}
+
+/** A registered graph's metadata (a layered graph's base's, with the merged
+ *  counts): core's, on either backend. */
+export function getGraphMeta(graphId: string): StaticGraphMetaJson {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.getGraphMeta(graphId);
 }
 
 // ============================================================================
@@ -849,6 +884,27 @@ export function quantizeEdtf(
 export function renderMarkdownFragment(input: {[key: string]: any}): { text: string; clean: string } {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
   return module.renderMarkdownFragment(JSON.stringify(input));
+}
+
+/**
+ * A render tree (as `toRenderJson` gives it) of a resource of registered
+ * graph `graphId`, rendered by core on either backend: as markdown in its
+ * shape (`{text, clean}` fragments, a node's own value under `"_"`), or
+ * `flat` as `FlatMarkdownRenderer`'s one block. `options` is a render
+ * request (`node`: the tree's top node; `templates`, ...); `linkCallback`
+ * answers, in one call, the links no template gives.
+ */
+export function renderMarkdownTree(
+  tree: object | string,
+  graphId: string,
+  options: RenderRequest = {},
+  linkCallback?: LinkCallback,
+  flat = false,
+): any {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  const treeJson = typeof tree === 'string' ? tree : JSON.stringify(tree);
+  const render = flat ? module.renderFlatMarkdownTree : module.renderMarkdownTree;
+  return render(treeJson, graphId, options, linkCallback);
 }
 
 /**

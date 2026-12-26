@@ -2530,9 +2530,12 @@ fn validate_node_targets(
                     .iter()
                     .find(|g| g.graphid == id)
                     .cloned()
+                    .map(crate::graph::RegisteredGraph::from)
                     .or_else(|| crate::registry::get_graph(&id));
                 let root_classes = match (&found, id == graph.graphid) {
-                    (Some(model), _) => model.get_root().ontologyclass.clone(),
+                    (Some(model), _) => crate::graph::GraphLookup::get_root(model)
+                        .ontologyclass
+                        .clone(),
                     (None, true) => graph.get_root().ontologyclass.clone(),
                     (None, false) => {
                         unknown("model", &id)?;
@@ -6103,7 +6106,10 @@ impl GraphInstruction {
                     self.object
                 ))
             })?;
-            (*graph).clone()
+            let graph = graph
+                .require_static("grafting it as a branch")
+                .map_err(MutationError::InvalidSubgraph)?;
+            (**graph).clone()
         } else {
             return Err(MutationError::InvalidSubgraph(
                 "add_subgraph/update_subgraph requires either 'subgraph' param or a branch graph ID as object".to_string(),
@@ -6688,13 +6694,13 @@ pub fn build_graph_from_instructions_with_extensions(
 
     let graph = if first.action == "load_graph" {
         let graph_id = &first.subject;
-        let arc = crate::registry::get_graph(graph_id).ok_or_else(|| {
+        let registered = crate::registry::get_graph(graph_id).ok_or_else(|| {
             format!(
                 "Graph '{}' not found in registry. Call register_graph() first.",
                 graph_id
             )
         })?;
-        (*arc).clone()
+        (**registered.require_static("mutating it")?).clone()
     } else {
         first.to_skeleton_graph().map_err(|e| e.to_string())?
     };

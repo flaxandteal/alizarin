@@ -391,6 +391,64 @@ fn render_reference_display_with(
     }
 }
 
+/// A node's reference values as the host's render tree shows them
+/// (`render_leaves`): each value's [`reference_render_leaf`], in order.
+pub fn reference_render_leaves(
+    values: &[&Value],
+    config: Option<&Value>,
+    lang: Option<&str>,
+) -> Vec<Option<Value>> {
+    values
+        .iter()
+        .map(|value| reference_render_leaf(value, config, lang))
+        .collect()
+}
+
+/// A reference value as the host's render tree shows it: each reference a
+/// `concept_value` leaf, its list item's id as `id` and
+/// `concept_id`, its URI as `concept_source` and its label (as display
+/// gives it) as `text`. A multi-valued node's value is a list of them; any
+/// other, its one reference's leaf. `None` if any reference is unresolved
+/// (a marker): the host then shows display's text, which can resolve it.
+pub fn reference_render_leaf(
+    value: &Value,
+    config: Option<&Value>,
+    lang: Option<&str>,
+) -> Option<Value> {
+    let leaf = |item: &Value| -> Option<Value> {
+        // A reference stored as a JSON string (some tile data is stringified)
+        let parsed;
+        let item = match item {
+            Value::String(s) => {
+                parsed = serde_json::from_str::<Value>(s).ok()?;
+                &parsed
+            }
+            other => other,
+        };
+        let reference: StaticReference = serde_json::from_value(item.clone()).ok()?;
+        let item_id = reference.labels.first()?.list_item_id.clone();
+        Some(json!({
+            alizarin_extension_api::rendered::KIND: "concept_value",
+            "id": item_id,
+            "concept_id": item_id,
+            "concept_source": (!reference.uri.is_empty()).then_some(&reference.uri),
+            "text": reference.to_display_string(lang),
+        }))
+    };
+    let items: Vec<Value> = match value {
+        Value::Array(items) => items.iter().map(leaf).collect::<Option<_>>()?,
+        Value::Null => return None,
+        other => vec![leaf(other)?],
+    };
+    let multi = config
+        .and_then(|c| serde_json::from_value::<ReferenceNodeConfig>(c.clone()).ok())
+        .is_some_and(|c| c.is_multi_value());
+    match items.len() {
+        1 if !multi => items.into_iter().next(),
+        _ => Some(Value::Array(items)),
+    }
+}
+
 /// Render display text from **tile data**, with nothing to resolve ids
 /// through (see [`render_reference_display_with`]).
 ///
@@ -834,6 +892,19 @@ impl ExtensionTypeHandler for ReferenceTypeHandler {
         }
     }
 
+    fn can_render_leaves(&self) -> bool {
+        true
+    }
+
+    fn render_leaves(
+        &self,
+        values: &[&Value],
+        language: &str,
+        config: Option<&Value>,
+    ) -> Result<Vec<Option<Value>>, ExtensionError> {
+        Ok(reference_render_leaves(values, config, Some(language)))
+    }
+
     fn resolve_markers(
         &self,
         tile_data: &Value,
@@ -937,6 +1008,49 @@ mod tests {
 
     fn lock_base_uri() -> std::sync::MutexGuard<'static, ()> {
         BASE_URI_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn stone(lang: &str, label: &str) -> Value {
+        json!({
+            "labels": [{"id": "label-1", "language_id": lang, "list_item_id": "item-1",
+                        "value": label, "valuetype_id": "prefLabel"}],
+            "list_id": "list-1",
+            "uri": "http://example.org/item-1",
+        })
+    }
+
+    #[test]
+    fn a_reference_renders_as_a_concept_value_leaf() {
+        let leaf = json!({"@kind": "concept_value", "id": "item-1", "concept_id": "item-1",
+                          "concept_source": "http://example.org/item-1", "text": "Stone"});
+        assert_eq!(
+            reference_render_leaf(&json!([stone("en", "Stone")]), None, Some("en")),
+            Some(leaf.clone())
+        );
+        // A multi-valued node's value stays a list; a stringified reference
+        // is read as the reference.
+        let multi = json!({"multiValue": true});
+        let stringified = Value::String(stone("en", "Stone").to_string());
+        assert_eq!(
+            reference_render_leaf(&json!([stringified]), Some(&multi), Some("en")),
+            Some(json!([leaf]))
+        );
+    }
+
+    #[test]
+    fn an_unresolved_reference_has_no_leaf() {
+        let marker = json!({"__needs_rdm_lookup": true, "uuid": "item-2"});
+        assert_eq!(
+            reference_render_leaf(&json!([stone("en", "Stone"), marker]), None, Some("en")),
+            None
+        );
+        assert_eq!(reference_render_leaf(&Value::Null, None, Some("en")), None);
+        // A batch: one entry per value, in order.
+        let (stone, null) = (json!([stone("en", "Stone")]), Value::Null);
+        let leaves = reference_render_leaves(&[&null, &stone], None, Some("en"));
+        assert_eq!(leaves.len(), 2);
+        assert_eq!(leaves[0], None);
+        assert_eq!(leaves[1].as_ref().unwrap()["text"], "Stone");
     }
 
     #[test]

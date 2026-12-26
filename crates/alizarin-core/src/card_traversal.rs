@@ -13,7 +13,7 @@ use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
 use crate::graph::card_index::{CardIndex, CardRef};
-use crate::graph::StaticGraph;
+use crate::graph::GraphLookup;
 use crate::json_conversion::{
     build_pseudo_cache_from_tiles, extract_resources, parse_resource_json, registered_graph_for,
     resource_for_tree,
@@ -33,7 +33,7 @@ pub struct CardSerializationParams<'a> {
 struct TraversalCtx<'a> {
     card_index: &'a CardIndex,
     pseudo_cache: &'a HashMap<String, PseudoListCore>,
-    graph: &'a StaticGraph,
+    graph: &'a dyn GraphLookup,
     params: CardSerializationParams<'a>,
 }
 
@@ -45,7 +45,7 @@ struct TraversalCtx<'a> {
 ///
 /// The output groups data by cards (UI structure) rather than by node edges (data structure).
 /// Each card contains its widgets' values and nested child cards.
-pub fn cards_to_tree(input: &Value, graph: &StaticGraph) -> Result<Value, String> {
+pub fn cards_to_tree(input: &Value, graph: &impl GraphLookup) -> Result<Value, String> {
     let card_index = graph
         .card_index()
         .ok_or_else(|| "Graph has no card index — cards may not be loaded".to_string())?;
@@ -85,7 +85,10 @@ pub fn cards_to_tree(input: &Value, graph: &StaticGraph) -> Result<Value, String
 /// One resource (see [`resource_for_tree`]) as a card tree:
 /// `{resourceinstance, cards}`, with `resourceinstanceid` and `graph_id` at
 /// its root too.
-pub fn cards_to_tree_from_json(resource_json: &str, graph: &StaticGraph) -> Result<Value, String> {
+pub fn cards_to_tree_from_json(
+    resource_json: &str,
+    graph: &impl GraphLookup,
+) -> Result<Value, String> {
     let resource = resource_for_tree(&parse_resource_json(resource_json)?, graph)?;
     let input = serde_json::to_value(&resource)
         .map_err(|e| format!("Failed to serialize resource: {e}"))?;
@@ -127,7 +130,7 @@ pub fn cards_to_tree_from_json_registered(resource_json: &str) -> Result<Value, 
 pub fn serialize_root_cards(
     card_index: &CardIndex,
     pseudo_cache: &HashMap<String, PseudoListCore>,
-    graph: &StaticGraph,
+    graph: &dyn GraphLookup,
     max_depth: Option<usize>,
     params: Option<CardSerializationParams>,
 ) -> Vec<Value> {
@@ -186,7 +189,7 @@ pub fn serialize_card(
     pseudo_cache: &HashMap<String, PseudoListCore>,
     parent_tile_id: Option<&str>,
     parent_nodegroup_id: Option<&str>,
-    graph: &StaticGraph,
+    graph: &dyn GraphLookup,
     max_depth: Option<usize>,
     params: Option<CardSerializationParams>,
 ) -> Result<Value, String> {
@@ -423,7 +426,7 @@ fn find_matching_tile_ids(
     parent_tile_id: Option<&str>,
     parent_nodegroup_id: Option<&str>,
     pseudo_cache: &HashMap<String, PseudoListCore>,
-    graph: &impl crate::GraphLookup,
+    graph: &dyn GraphLookup,
 ) -> Vec<Option<String>> {
     // Find any PseudoList for a node in this nodegroup
     let nodes_in_ng = graph.get_nodes_in_nodegroup(nodegroup_id);
@@ -519,6 +522,7 @@ fn get_widget_value(node_alias: &str, tile_id: Option<&str>, ctx: &TraversalCtx)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graph::StaticGraph;
     use serde_json::json;
 
     fn name(pairs: &[(&str, &str)]) -> crate::StaticTranslatableString {

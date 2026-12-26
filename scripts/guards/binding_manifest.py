@@ -197,10 +197,25 @@ _NO_OPTIONAL_OBJECTS = (
     "before them; NAPI takes the caches required; Python uses the global RDM cache. "
     "The ORM passes the global caches on every backend (decided 13 Dec 2026)"
 )
+_RENDER_NO_OPTIONAL_OBJECTS = (
+    "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's "
+    "node configs, options and registry are required; NAPI takes the node configs and "
+    "options required; Python takes all optional. Every binding resolves concepts "
+    "through core's global RDM cache"
+)
 METHOD_SIGNATURE_REASONS = {
     "instanceWrapper.serialize_card_display": _NO_OPTIONAL_OBJECTS,
     "instanceWrapper.serialize_root_cards_display": _NO_OPTIONAL_OBJECTS,
     "instanceWrapper.to_display_json": _NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.to_render_json": _RENDER_NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.render_markdown": _RENDER_NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.render_flat_markdown": _RENDER_NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.render_value": _RENDER_NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.value_cache": (
+        "ecosystem: wasm-bindgen can't take an optional JsValue (no OptionFromWasmAbi; "
+        "checked at 0.2.104), so WASM's existing cache is required (null for none); NAPI "
+        "and Python take it optional"
+    ),
     "resourceRegistry.get_value_to_resources_index": (
         "ecosystem: NAPI alone takes an optional rdm_cache to resolve concept labels; "
         "wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104) "

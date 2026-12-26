@@ -9,11 +9,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::graph::prune_graph as core_prune_graph;
-use crate::graph::{StaticEdge, StaticGraph, StaticNode, StaticNodegroup, StaticTile};
+use crate::graph::{
+    GraphLookup, RegisteredGraph, StaticEdge, StaticGraph, StaticNode, StaticNodegroup, StaticTile,
+};
 use crate::instance_wrapper_core::{ChildNodes, ModelAccess};
 use crate::permissions::PermissionRule;
 
-/// ModelAccess implementation built from a StaticGraph.
+/// ModelAccess implementation built from a registered graph, plain or
+/// layered (read through [`GraphLookup`]).
 ///
 /// Indices are lazily built on first access via [`ensure_built`] and
 /// stored as `Arc`-wrapped maps for cheap cloning.
@@ -25,7 +28,7 @@ use crate::permissions::PermissionRule;
 /// - [`GraphModelAccess::from_graph`] — backward-compat eager constructor
 #[derive(Clone)]
 pub struct GraphModelAccess {
-    graph: Arc<StaticGraph>,
+    graph: RegisteredGraph,
 
     // Lazy caches, Arc-wrapped for cheap sharing
     nodes: Option<Arc<HashMap<String, Arc<StaticNode>>>>,
@@ -54,9 +57,9 @@ pub struct GraphModelAccess {
 impl GraphModelAccess {
     /// Create a new lazy `GraphModelAccess`. Caches are not built until
     /// [`ensure_built`] is called (or a mutable accessor triggers it).
-    pub fn new(graph: Arc<StaticGraph>, default_allow: bool) -> Self {
+    pub fn new(graph: impl Into<RegisteredGraph>, default_allow: bool) -> Self {
         GraphModelAccess {
-            graph,
+            graph: graph.into(),
             nodes: None,
             nodes_by_alias: None,
             edges: None,
@@ -73,7 +76,7 @@ impl GraphModelAccess {
     }
 
     /// Create a `GraphModelAccess` with caches built immediately.
-    pub fn new_eager(graph: Arc<StaticGraph>, default_allow: bool) -> Self {
+    pub fn new_eager(graph: impl Into<RegisteredGraph>, default_allow: bool) -> Self {
         let mut access = Self::new(graph, default_allow);
         // build_indices cannot fail for valid graphs, but we unwrap to
         // surface malformed graphs early
@@ -131,7 +134,7 @@ impl GraphModelAccess {
         let mut root_node_id = String::new();
 
         // Build node index
-        for node in &graph.nodes {
+        for node in graph.nodes_slice() {
             let mut node_copy = node.clone();
             // Ensure root node (node without nodegroup_id) has alias set
             if (node_copy.nodegroup_id.is_none()
@@ -171,6 +174,20 @@ impl GraphModelAccess {
             }
         }
 
+        // A layered graph's root is its base's: each overlay can carry its own
+        // top node (an Arches export does), which the scan above can't tell
+        // from the base's. Nor can the alias index's `""`, which only the
+        // root may hold.
+        if graph.is_layered() {
+            root_node_id = graph.get_root().nodeid.clone();
+            nodes_by_alias.retain(|alias, node| !alias.is_empty() || node.nodeid == root_node_id);
+            if let Some(root) = nodes.get(&root_node_id) {
+                if root.alias.as_deref().is_none_or(str::is_empty) {
+                    nodes_by_alias.insert(String::new(), Arc::clone(root));
+                }
+            }
+        }
+
         // Fallback root detection for graphs without istopnode
         if root_node_id.is_empty() {
             for node in nodes.values() {
@@ -188,7 +205,7 @@ impl GraphModelAccess {
         }
 
         // Build edge indices
-        for edge in &graph.edges {
+        for edge in graph.edges_slice() {
             let parent_id = edge.domainnode_id.clone();
             let child_id = edge.rangenode_id.clone();
 
@@ -204,7 +221,7 @@ impl GraphModelAccess {
         }
 
         // Build nodegroup index — first from nodes, then merge actual nodegroups
-        for node in &graph.nodes {
+        for node in graph.nodes_slice() {
             if let Some(ref ng_id) = node.nodegroup_id {
                 if !ng_id.is_empty() && !nodegroups.contains_key(ng_id) {
                     nodegroups.insert(
@@ -221,7 +238,7 @@ impl GraphModelAccess {
                 }
             }
         }
-        for ng in &graph.nodegroups {
+        for ng in graph.nodegroups_slice() {
             nodegroups.insert(ng.nodegroupid.clone(), Arc::new(ng.clone()));
         }
 
@@ -471,14 +488,9 @@ impl GraphModelAccess {
     // Graph access
     // =========================================================================
 
-    /// Get a reference to the underlying graph.
-    pub fn get_graph(&self) -> &StaticGraph {
+    /// The underlying graph, plain or layered (cheap to clone).
+    pub fn get_graph(&self) -> &RegisteredGraph {
         &self.graph
-    }
-
-    /// Get an Arc clone of the underlying graph.
-    pub fn get_graph_arc(&self) -> Arc<StaticGraph> {
-        Arc::clone(&self.graph)
     }
 
     /// Get the default_allow setting.
@@ -491,38 +503,39 @@ impl GraphModelAccess {
     // =========================================================================
 
     /// Replace the graph and invalidate all caches.
-    pub fn set_graph(&mut self, graph: Arc<StaticGraph>) {
-        self.graph = graph;
+    pub fn set_graph(&mut self, graph: impl Into<RegisteredGraph>) {
+        self.graph = graph.into();
         self.invalidate_caches();
+    }
+
+    /// A copy of the plain graph changed by `change`, the caches invalidated;
+    /// an error for a layered one (change a layer and register it again).
+    fn change_graph(&mut self, change: impl FnOnce(&mut StaticGraph)) -> Result<(), String> {
+        let mut graph = (**self.graph.require_static("changing its parts")?).clone();
+        change(&mut graph);
+        self.graph = RegisteredGraph::Plain(Arc::new(graph));
+        self.invalidate_caches();
+        Ok(())
     }
 
     /// Replace graph nodes and invalidate caches.
-    pub fn set_graph_nodes(&mut self, nodes: Vec<StaticNode>) {
-        let mut graph = (*self.graph).clone();
-        graph.nodes = nodes;
-        self.graph = Arc::new(graph);
-        self.invalidate_caches();
+    pub fn set_graph_nodes(&mut self, nodes: Vec<StaticNode>) -> Result<(), String> {
+        self.change_graph(|graph| graph.nodes = nodes)
     }
 
     /// Replace graph edges and invalidate caches.
-    pub fn set_graph_edges(&mut self, edges: Vec<StaticEdge>) {
-        let mut graph = (*self.graph).clone();
-        graph.edges = edges;
-        self.graph = Arc::new(graph);
-        self.invalidate_caches();
+    pub fn set_graph_edges(&mut self, edges: Vec<StaticEdge>) -> Result<(), String> {
+        self.change_graph(|graph| graph.edges = edges)
     }
 
     /// Replace graph nodegroups and invalidate caches.
-    pub fn set_graph_nodegroups(&mut self, nodegroups: Vec<StaticNodegroup>) {
-        let mut graph = (*self.graph).clone();
-        graph.nodegroups = nodegroups;
-        self.graph = Arc::new(graph);
-        self.invalidate_caches();
+    pub fn set_graph_nodegroups(&mut self, nodegroups: Vec<StaticNodegroup>) -> Result<(), String> {
+        self.change_graph(|graph| graph.nodegroups = nodegroups)
     }
 
-    /// Rebuild indices from a new graph, preserving permissions.
+    /// Rebuild indices from a new (plain) graph, preserving permissions.
     pub fn rebuild_from_graph(&mut self, graph: &StaticGraph) {
-        self.graph = Arc::new(graph.clone());
+        self.graph = RegisteredGraph::Plain(Arc::new(graph.clone()));
         self.invalidate_caches();
         // Eagerly rebuild — matches the old behavior where callers expected
         // indices to be available immediately after rebuild.
@@ -603,7 +616,7 @@ impl GraphModelAccess {
     ) -> bool {
         // Nesting can't be deeper than the nodegroup count: the bound stops a
         // malformed cycle (of nodegroups, or of parent tiles) looping forever.
-        let bound = self.graph.nodegroups.len();
+        let bound = self.graph.nodegroups_slice().len();
         let mut nodegroup = self.graph.get_nodegroup_by_id(&tile.nodegroup_id);
         for _ in 0..bound {
             let Some(parent) = nodegroup.and_then(|ng| ng.parentnodegroup_id.as_deref()) else {
@@ -675,9 +688,10 @@ impl GraphModelAccess {
     /// Updates the graph and rebuilds caches.
     pub fn prune_graph(&mut self, keep_functions: Option<&[String]>) -> Result<(), String> {
         let is_permitted = |ng_id: &str| self.is_nodegroup_permitted(ng_id);
-        let pruned = core_prune_graph(&self.graph, is_permitted, keep_functions)
-            .map_err(|e| e.to_string())?;
-        self.graph = Arc::new(pruned);
+        let graph = self.graph.require_static("pruning it")?;
+        let pruned =
+            core_prune_graph(graph, is_permitted, keep_functions).map_err(|e| e.to_string())?;
+        self.graph = RegisteredGraph::Plain(Arc::new(pruned));
         self.invalidate_caches();
         self.ensure_built()?;
         Ok(())
@@ -741,7 +755,7 @@ impl ModelAccess for GraphModelAccess {
 }
 
 /// The on-load Derive declarations `graph` makes, in declaration order.
-fn on_load_functions_of(graph: &StaticGraph) -> Vec<crate::DeriveConfig> {
+fn on_load_functions_of(graph: &dyn GraphLookup) -> Vec<crate::DeriveConfig> {
     crate::derive_functions(graph)
         .into_iter()
         .filter(|f| {
@@ -1032,7 +1046,7 @@ mod tests {
             .filter(|e| e.rangenode_id != "child-a-id")
             .cloned()
             .collect();
-        access.set_graph_edges(edges);
+        access.set_graph_edges(edges).unwrap();
         access.ensure_built().unwrap();
 
         let after = access.get_child_nodes("root-id");
@@ -1262,7 +1276,7 @@ mod tests {
             .filter(|n| n.istopnode)
             .cloned()
             .collect();
-        access.set_graph_nodes(root_only);
+        access.set_graph_nodes(root_only).unwrap();
         // Caches invalidated
         assert!(!access.is_built());
         // Rebuild

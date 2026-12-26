@@ -414,10 +414,7 @@ fn plan(
     context: &AggregateContext<'_>,
 ) -> Result<Plan, String> {
     // Paths resolve against the graph's own cached indices: nothing to build.
-    let member_graph = context
-        .graphs
-        .graph(&item.graph)
-        .ok_or_else(|| format!("graph {} is not available", item.graph))?;
+    let member_graph = context.graphs.graph(&item.graph)?;
 
     let node = resolve(&member_graph, &item.path)?;
     if node.datatype != item.datatype {

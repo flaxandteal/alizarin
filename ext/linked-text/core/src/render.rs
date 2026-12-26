@@ -133,6 +133,55 @@ impl ExtDeriveProvider for RenderProvider {
         }
         Ok(derived)
     }
+
+    fn merge_declarations(&self, configs: &[Value]) -> Option<Result<Value, String>> {
+        Some(merge_declarations(configs))
+    }
+}
+
+/// The declaration that runs when a graph's layers each declare this
+/// function (`configs`, topmost first): one with every layer's `sources`
+/// (the topmost's first, then each lower layer's new ones), so text that
+/// embeds a field from another layer has it loaded. Every other key must
+/// be the same in each, else an error naming it: picking one would hide a
+/// modelling mistake.
+pub fn merge_declarations(configs: &[Value]) -> Result<Value, String> {
+    let objects = configs
+        .iter()
+        .map(|config| {
+            config
+                .as_object()
+                .ok_or("linked-text: a declaration is not an object")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(topmost) = objects.first() else {
+        return Err("linked-text: no declarations to merge".to_string());
+    };
+    let mut merged = (*topmost).clone();
+    let mut sources: Vec<Value> = Vec::new();
+    for config in &objects {
+        if let Some(listed) = config.get("sources") {
+            let listed = listed
+                .as_array()
+                .ok_or("linked-text: a declaration's `sources` is not a list")?;
+            for source in listed {
+                if !sources.contains(source) {
+                    sources.push(source.clone());
+                }
+            }
+        }
+        for key in config.keys().chain(topmost.keys()) {
+            if key != "sources" && config.get(key) != topmost.get(key) {
+                return Err(format!(
+                    "linked-text: the layers' declarations differ in `{key}`"
+                ));
+            }
+        }
+    }
+    if objects.iter().any(|config| config.contains_key("sources")) {
+        merged.insert("sources".to_string(), Value::Array(sources));
+    }
+    Ok(Value::Object(merged))
 }
 
 /// The ids of `root` and of every tile under it.

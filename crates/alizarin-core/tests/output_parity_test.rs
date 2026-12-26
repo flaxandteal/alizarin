@@ -440,7 +440,8 @@ fn outputs() -> BTreeMap<String, String> {
             tile_namespace: Some(TILE_NAMESPACE),
             ..Default::default()
         };
-        let registered = alizarin_core::registry::get_graph(&graph_id).unwrap();
+        let registered =
+            alizarin_core::registry::registered_static_graph(&graph_id, "a test").unwrap();
         let tiles = alizarin_core::json_conversion::tree_to_tiles_from_json(
             &tree.to_string(),
             &registered,
@@ -910,6 +911,39 @@ fn outputs() -> BTreeMap<String, String> {
             })
             .collect();
         put("markdown:fragments".into(), canonical(&fragments));
+    }
+
+    // A render tree with every leaf kind (rendered text, an extension's file
+    // leaves), rendered against the registered graph: in its shape and flat,
+    // with URL templates and a link callback answering the rest by kind (the
+    // same callback in the WASM, NAPI and Python tests).
+    {
+        use alizarin_core::renderers::{render_tree_from_json, RenderFormat};
+        let tree = read("render-tree.json");
+        let options = serde_json::json!({
+            "templates": {"resource": {"*": "/resource/{id}"}, "node": "/node/{alias}"},
+            "resourceId": "eeeeeeee-1111-2222-3333-444444444444",
+        });
+        let by_kind = |asks: &[serde_json::Value]| {
+            Ok(asks
+                .iter()
+                .map(|ask| Some(format!("/{}", ask["kind"].as_str().unwrap_or(""))))
+                .collect())
+        };
+        for (label, format) in [
+            ("render:markdown_tree", RenderFormat::Markdown),
+            ("render:flat_markdown_tree", RenderFormat::FlatMarkdown),
+        ] {
+            let rendered = render_tree_from_json(
+                &tree,
+                &graph.graphid,
+                format,
+                options.clone(),
+                Some(&by_kind),
+            )
+            .unwrap();
+            put(label.into(), canonical(&rendered));
+        }
     }
 
     // EDTF values' bounds and qualifiers (`null` for one that can't be read).

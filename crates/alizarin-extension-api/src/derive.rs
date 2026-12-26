@@ -23,8 +23,8 @@ use serde_json::Value;
 
 use crate::graph::{StaticNode, StaticNodegroup, StaticTile};
 use crate::{
-    abi_fingerprint, DeriveFn, DeriveProviderInfo, DeriveResult, HostGraph, LOOKUP_NODEGROUP_BY_ID,
-    LOOKUP_NODE_BY_ALIAS, LOOKUP_NODE_BY_ID, LOOKUP_ROOT,
+    abi_fingerprint, DeriveFn, DeriveProviderInfo, DeriveResult, HostGraph, MergeDeclarationsFn,
+    LOOKUP_NODEGROUP_BY_ID, LOOKUP_NODE_BY_ALIAS, LOOKUP_NODE_BY_ID, LOOKUP_ROOT,
 };
 
 /// When a Derive declaration runs.
@@ -172,6 +172,14 @@ pub trait ExtDeriveProvider: Send + Sync {
         tiles: &[StaticTile],
         config: &DeriveConfig,
     ) -> Result<Vec<StaticTile>, String>;
+
+    /// Merge the declarations a graph's layers make of one function (the
+    /// same `functions_x_graphs` id), topmost layer first, into the config
+    /// that runs; an error is why they can't be merged. `None` (the
+    /// default): the topmost layer's declaration runs.
+    fn merge_declarations(&self, _configs: &[Value]) -> Option<Result<Value, String>> {
+        None
+    }
 }
 
 /// Run `provider` for one [`DeriveFn`] call: what an extension's exported
@@ -212,6 +220,35 @@ pub unsafe fn derive_with<P: ExtDeriveProvider + ?Sized>(
     }
 }
 
+/// Run `provider`'s [`merge_declarations`](ExtDeriveProvider::merge_declarations)
+/// for one [`MergeDeclarationsFn`](crate::MergeDeclarationsFn) call: what an
+/// extension's exported `merge_fn` does with its argument. A provider with
+/// no merge gives back the topmost declaration; an error or panic comes back
+/// as the result's error.
+///
+/// # Safety
+/// `configs_ptr` is a `MergeDeclarationsFn`'s, from the host: live for the call.
+pub unsafe fn merge_declarations_with<P: ExtDeriveProvider + ?Sized>(
+    provider: &P,
+    configs_ptr: *const c_void,
+) -> DeriveResult {
+    let run = || -> Result<Vec<u8>, String> {
+        let configs = (*(configs_ptr as *const Value))
+            .as_array()
+            .ok_or("declarations: not a JSON array")?;
+        let merged = match provider.merge_declarations(configs) {
+            Some(merged) => merged?,
+            None => configs.first().cloned().ok_or("no declarations to merge")?,
+        };
+        serde_json::to_vec(&merged).map_err(|e| format!("serialize declaration: {e}"))
+    };
+    match catch_unwind(AssertUnwindSafe(run)) {
+        Ok(Ok(json)) => DeriveResult::success(json),
+        Ok(Err(error)) => DeriveResult::error(error),
+        Err(_) => DeriveResult::error("the derive provider panicked".to_string()),
+    }
+}
+
 /// Free a [`DeriveResult`] made by [`derive_with`]: an extension's `free_fn`.
 ///
 /// # Safety
@@ -232,7 +269,8 @@ pub unsafe extern "C" fn free_derive_result(result: DeriveResult) {
 }
 
 /// The [`DeriveProviderInfo`] an extension exports for `derive_fn` (which
-/// calls [`derive_with`]) under `provider_id`.
+/// calls [`derive_with`]) under `provider_id`. Layers' declarations of one
+/// of its functions aren't merged: the topmost runs.
 pub fn derive_provider_info(provider_id: &'static str, derive_fn: DeriveFn) -> DeriveProviderInfo {
     DeriveProviderInfo {
         abi: abi_fingerprint(),
@@ -240,5 +278,19 @@ pub fn derive_provider_info(provider_id: &'static str, derive_fn: DeriveFn) -> D
         provider_id_len: provider_id.len(),
         derive_fn,
         free_fn: free_derive_result,
+        merge_fn: None,
+    }
+}
+
+/// [`derive_provider_info`], with `merge_fn` (which calls
+/// [`merge_declarations_with`]) to merge layers' declarations.
+pub fn derive_provider_info_with_merge(
+    provider_id: &'static str,
+    derive_fn: DeriveFn,
+    merge_fn: MergeDeclarationsFn,
+) -> DeriveProviderInfo {
+    DeriveProviderInfo {
+        merge_fn: Some(merge_fn),
+        ..derive_provider_info(provider_id, derive_fn)
     }
 }

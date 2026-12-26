@@ -243,6 +243,28 @@ pub trait ExtensionTypeHandler: Send + Sync {
         Ok(None)
     }
 
+    /// Whether [`render_leaves`](Self::render_leaves) is implemented, so a
+    /// render collects this datatype's values for it.
+    fn can_render_leaves(&self) -> bool {
+        false
+    }
+
+    /// Render a batch of one node's tile values as their render leaves
+    /// (`{"@kind", ...}`, or a list of them), so core's renderers can link
+    /// them: e.g. a reference as a `concept_value` with its item's id and URI.
+    /// One entry per value, in order; `None` gives that value a `text` leaf
+    /// from [`render_display`](Self::render_display). `config` is the node's
+    /// raw config. A render asks once per node, each distinct value once, so
+    /// a handler across a boundary (WASM's JS) is crossed once per node.
+    fn render_leaves(
+        &self,
+        values: &[&Value],
+        _language: &str,
+        _config: Option<&Value>,
+    ) -> Result<Vec<Option<Value>>, ExtensionError> {
+        Ok(vec![None; values.len()])
+    }
+
     /// Produce an index spec (index class + keys) for a tile value.
     ///
     /// The handler owns the mapping from its datatype's tile value to a

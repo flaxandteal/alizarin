@@ -921,8 +921,8 @@ impl StaticResourceRegistry {
     /// name from the graph registry, if its graph is registered.
     pub fn related_entry(&self, id: &str) -> Option<RelatedResourceEntry> {
         let entry = self.resources.get(id)?;
-        let model_class_name =
-            crate::get_graph(entry.graph_id()).and_then(|g| g.get_model_class_name());
+        let model_class_name = crate::get_graph(entry.graph_id())
+            .and_then(|g| super::graph_lookup::GraphLookup::get_model_class_name(&g));
         Some(RelatedResourceEntry::from_resource_entry(
             entry,
             model_class_name.as_deref(),
@@ -1368,6 +1368,12 @@ impl crate::type_serialization::ResourceDisplayResolver for StaticResourceRegist
         } else {
             None
         }
+    }
+
+    fn resolve_resource_graph(&self, resource_id: &str) -> Option<String> {
+        self.get_graph_id(resource_id)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string)
     }
 }
 
@@ -1883,7 +1889,6 @@ pub fn batch_merge_resources(
     strict: bool,
 ) -> BatchMergeResult {
     use crate::registry::get_graph;
-    use crate::StaticGraph;
     use std::collections::BTreeMap;
 
     // Group all resources by resourceinstanceid
@@ -1899,9 +1904,9 @@ pub fn batch_merge_resources(
     let mut merged_resources = Vec::new();
     let mut all_warnings = Vec::new();
 
-    // Cache each model's StaticGraph by graph_id, so a batch touching many
-    // resources of one model fetches/clones its graph once, not per resource.
-    let mut graph_cache: BTreeMap<String, StaticGraph> = BTreeMap::new();
+    // Cache each model's registered graph by graph_id, so a batch touching
+    // many resources of one model fetches its graph once, not per resource.
+    let mut graph_cache: BTreeMap<String, super::RegisteredGraph> = BTreeMap::new();
 
     // Merge each group
     for (resource_id, resources) in grouped {
@@ -1917,7 +1922,7 @@ pub fn batch_merge_resources(
 
                 if !graph_cache.contains_key(&graph_id) {
                     if let Some(graph) = get_graph(&graph_id) {
-                        graph_cache.insert(graph_id.clone(), (*graph).clone());
+                        graph_cache.insert(graph_id.clone(), graph);
                     }
                 }
 
@@ -1960,7 +1965,8 @@ pub fn batch_merge_resources(
                         let cache = crate::value_cache::ValueCache::of(resource.cache.as_ref());
                         let languages =
                             resource.resourceinstance.descriptors.languages_to_compute();
-                        let descriptors = cached_graph.build_descriptors_with_diagnostics(
+                        // A layered graph's descriptors are its base's.
+                        let descriptors = cached_graph.base().build_descriptors_with_diagnostics(
                             tiles,
                             &mut descriptor_warnings,
                             Some(&cache),

@@ -54,6 +54,31 @@ pub fn reference_index_spec(value: JsValue, config: JsValue) -> Result<JsValue, 
         .map_err(|e| JsError::new(&format!("Failed to serialize index spec: {e}")))
 }
 
+/// A node's reference values' render leaves (each a `concept_value`, a list
+/// of them, or null), over JSON text: `valuesJson` is the values' array,
+/// `configJson` the node's config (null for none). As the NAPI and Python
+/// handlers' `render_leaves`; the host's `renderLeavesJson`, so no JS
+/// object is built on either side.
+#[wasm_bindgen(js_name = referenceRenderLeavesJson)]
+pub fn reference_render_leaves_json(
+    values_json: &str,
+    language: &str,
+    config_json: Option<String>,
+) -> Result<String, JsError> {
+    let values: Vec<serde_json::Value> = serde_json::from_str(values_json)
+        .map_err(|e| JsError::new(&format!("Failed to parse values: {e}")))?;
+    let config: Option<serde_json::Value> = config_json
+        .as_deref()
+        .map(serde_json::from_str)
+        .transpose()
+        .map_err(|e| JsError::new(&format!("Failed to parse node config: {e}")))?;
+    let values: Vec<&serde_json::Value> = values.iter().collect();
+    let leaves =
+        alizarin_clm_core::reference_render_leaves(&values, config.as_ref(), Some(language));
+    serde_json::to_string(&leaves)
+        .map_err(|e| JsError::new(&format!("Failed to serialize render leaves: {e}")))
+}
+
 /// Set the base URI reference item URIs are built on, as Python's
 /// `set_clm_base_uri` does (e.g. Arches' `PUBLIC_SERVER_ADDRESS` +
 /// `plugins/controlled-list-manager/item/`).

@@ -80,6 +80,10 @@ impl<P: ExtDeriveProvider> DeriveProvider for InProcess<P> {
         coerce_derived_tiles(graph, &mut derived)?;
         Ok(derived)
     }
+
+    fn merge_declarations(&self, configs: &[Value]) -> Option<Result<Value, String>> {
+        self.0.merge_declarations(configs)
+    }
 }
 
 /// Coerce each value a provider outside this host derived (across the C
@@ -168,6 +172,7 @@ unsafe extern "C" fn host_lookup(
 struct AbiDeriveProvider {
     derive_fn: DeriveFn,
     free_fn: alizarin_extension_api::FreeDeriveFn,
+    merge_fn: Option<alizarin_extension_api::MergeDeclarationsFn>,
 }
 
 impl DeriveProvider for AbiDeriveProvider {
@@ -205,6 +210,38 @@ impl DeriveProvider for AbiDeriveProvider {
             Ok(derived)
         }
     }
+
+    fn merge_declarations(&self, configs: &[Value]) -> Option<Result<Value, String>> {
+        let merge_fn = self.merge_fn?;
+        let configs = Value::Array(configs.to_vec());
+        // SAFETY: as for `derive`; `configs` lives for the call.
+        Some(unsafe {
+            let result = merge_fn(&configs as *const Value as *const c_void);
+            let outcome = read_json(&result);
+            (self.free_fn)(result);
+            outcome.and_then(|merged| {
+                merged.ok_or_else(|| "the provider merged to nothing".to_string())
+            })
+        })
+    }
+}
+
+/// The JSON in `result`, `None` if it has none, or its error.
+///
+/// # Safety
+/// `result` came from the extension and hasn't been freed.
+unsafe fn read_json(result: &DeriveResult) -> Result<Option<Value>, String> {
+    if !result.error_ptr.is_null() {
+        let bytes = std::slice::from_raw_parts(result.error_ptr, result.error_len);
+        return Err(String::from_utf8_lossy(bytes).into_owned());
+    }
+    if result.json_ptr.is_null() {
+        return Ok(None);
+    }
+    let bytes = std::slice::from_raw_parts(result.json_ptr, result.json_len);
+    serde_json::from_slice(bytes)
+        .map(Some)
+        .map_err(|e| format!("provider result: {e}"))
 }
 
 /// The derived tiles in `result`, or its error.
@@ -212,15 +249,10 @@ impl DeriveProvider for AbiDeriveProvider {
 /// # Safety
 /// `result` came from a [`DeriveFn`] and hasn't been freed.
 unsafe fn read_result(result: &DeriveResult) -> Result<Vec<StaticTile>, String> {
-    if !result.error_ptr.is_null() {
-        let bytes = std::slice::from_raw_parts(result.error_ptr, result.error_len);
-        return Err(String::from_utf8_lossy(bytes).into_owned());
+    match read_json(result)? {
+        Some(tiles) => serde_json::from_value(tiles).map_err(|e| format!("derived tiles: {e}")),
+        None => Ok(Vec::new()),
     }
-    if result.json_ptr.is_null() {
-        return Ok(Vec::new());
-    }
-    let bytes = std::slice::from_raw_parts(result.json_ptr, result.json_len);
-    serde_json::from_slice(bytes).map_err(|e| format!("derived tiles: {e}"))
 }
 
 /// Register an extension's derive provider from its [`DeriveProviderInfo`]
@@ -255,6 +287,7 @@ pub unsafe fn register_derive_provider_from_ptr(
     let provider = AbiDeriveProvider {
         derive_fn: info.derive_fn,
         free_fn: info.free_fn,
+        merge_fn: info.merge_fn,
     };
     crate::with_global_functions_registry_mut(|registry: &mut FunctionsRegistry| {
         registry.register(
@@ -271,7 +304,9 @@ mod tests {
     use super::*;
     use std::sync::OnceLock;
 
-    use alizarin_extension_api::{derive_provider_info, derive_with};
+    use alizarin_extension_api::{
+        derive_provider_info, derive_provider_info_with_merge, derive_with, merge_declarations_with,
+    };
     use serde_json::json;
 
     const PROVIDER: &str = "derive-abi-test-label";
@@ -302,6 +337,20 @@ mod tests {
                 .insert(output.nodeid.clone(), json!(value.to_uppercase()));
             Ok(vec![tile])
         }
+
+        /// The topmost, counting the declarations; refused if one says so.
+        fn merge_declarations(&self, configs: &[Value]) -> Option<Result<Value, String>> {
+            if configs.iter().any(|c| c.get("refuse").is_some()) {
+                return Some(Err("a declaration refuses".to_string()));
+            }
+            let mut merged = configs[0].clone();
+            merged["merged"] = json!(configs.len());
+            Some(Ok(merged))
+        }
+    }
+
+    unsafe extern "C" fn label_merge(configs_ptr: *const c_void) -> DeriveResult {
+        merge_declarations_with(&Label, configs_ptr)
     }
 
     unsafe extern "C" fn label_derive(
@@ -323,7 +372,7 @@ mod tests {
 
     fn info() -> &'static DeriveProviderInfo {
         static INFO: OnceLock<DeriveProviderInfo> = OnceLock::new();
-        INFO.get_or_init(|| derive_provider_info(PROVIDER, label_derive))
+        INFO.get_or_init(|| derive_provider_info_with_merge(PROVIDER, label_derive, label_merge))
     }
 
     fn graph() -> crate::StaticGraph {
@@ -419,6 +468,31 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("no source value"), "{err}");
+    }
+
+    #[test]
+    fn declarations_merge_across_the_abi() {
+        unsafe { register_derive_provider_from_ptr(info()) }.expect("register");
+        let registry = crate::get_global_functions_registry();
+        let provider = registry.derive(PROVIDER).expect("registered");
+        let merged = provider
+            .merge_declarations(&[json!({"id": "top"}), json!({"id": "lower"})])
+            .expect("it merges")
+            .expect("merged");
+        assert_eq!(merged, json!({"id": "top", "merged": 2}));
+        let error = provider
+            .merge_declarations(&[json!({}), json!({"refuse": true})])
+            .expect("it merges")
+            .unwrap_err();
+        assert_eq!(error, "a declaration refuses");
+
+        // A provider exported without a merge keeps the default.
+        let plain = AbiDeriveProvider {
+            derive_fn: label_derive,
+            free_fn: alizarin_extension_api::free_derive_result,
+            merge_fn: None,
+        };
+        assert!(plain.merge_declarations(&[json!({})]).is_none());
     }
 
     #[test]

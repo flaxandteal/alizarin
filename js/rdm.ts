@@ -62,6 +62,23 @@ class ReferenceDataManager {
   }
 
   /**
+   * Put every collection retrieved or added that core's global RDM cache
+   * doesn't hold yet into it, for core's own lookups (its renderers, as
+   * `loadCollectionsForTree` does for tree to tiles).
+   */
+  async addToGlobalCache(): Promise<void> {
+    const ids = [...this.collections.keys()].filter((id) => !globalRdmHasCollection(id));
+    if (ids.length === 0) {
+      return;
+    }
+    const collections = await Promise.all(ids.map((id) => this.collections.get(id)!));
+    // Alizarin's collection JSON, without StaticCollection's own indexes.
+    addToGlobalRdmCacheFromSkosJson(
+      JSON.stringify(collections, (key, value) => (key.startsWith("__") ? undefined : value)),
+    );
+  }
+
+  /**
    * Add a pre-loaded collection to the cache.
    */
   addCollection(collection: StaticCollection): void {

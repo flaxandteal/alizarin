@@ -135,9 +135,12 @@ pub fn export_graphs(graph_ids: &[String]) -> Result<Vec<ExportFile>, ExportErro
     let mut files = Vec::new();
 
     for graph_id in graph_ids {
-        let graph = get_graph(graph_id).ok_or_else(|| {
+        let registered = get_graph(graph_id).ok_or_else(|| {
             ExportError::RegistryError(format!("Graph '{}' not registered", graph_id))
         })?;
+        let graph = registered
+            .require_static("exporting it")
+            .map_err(ExportError::RegistryError)?;
 
         let subdir = if graph.isresource.unwrap_or(false) {
             "resource_models"
@@ -145,8 +148,8 @@ pub fn export_graphs(graph_ids: &[String]) -> Result<Vec<ExportFile>, ExportErro
             "branches"
         };
 
-        let filename = graph_filename(&graph);
-        let wrapped = wrap_graph_json(&graph)?;
+        let filename = graph_filename(graph);
+        let wrapped = wrap_graph_json(graph)?;
         let content = serde_json::to_string_pretty(&wrapped)?;
 
         files.push(ExportFile {

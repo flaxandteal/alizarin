@@ -54,6 +54,7 @@ struct JsHandlerCallbacks {
     rewrite_concepts_fn: Option<js_sys::Function>,
     index_spec_fn: Option<js_sys::Function>,
     cache_entries_fn: Option<js_sys::Function>,
+    render_leaves_json_fn: Option<js_sys::Function>,
 }
 
 /// An argument to a JS callback: a value converted for this call, or the
@@ -376,6 +377,13 @@ fn callback_error(thrown: &JsValue, callback: &str) -> ExtensionError {
 ///   when the id is reported as an unknown reference; `lookups.byId` and
 ///   `lookups.byLabel` are `resolveMarkers`'. Throwing is a warning and no
 ///   entries.
+/// - `renderLeavesJson(valuesJson, language, configJson) => leavesJson` -
+///   optional, over JSON text only: a node's values (an array) as core's
+///   render tree shows them, one entry each, in order: a leaf
+///   (`{"@kind", ...}`, e.g. a `concept_value`) or a list of them, for the
+///   renderers to link, or null for a text leaf from `renderDisplay`. A
+///   render calls it once per node with each distinct value once, so it is
+///   crossed once per node, not per value.
 ///
 /// @param datatype - The datatype name (e.g., "reference")
 /// @param options - Object with callback functions
@@ -430,6 +438,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
     let rewrite_concepts_fn = optional_callback(&options, "rewriteConcepts")?;
     let index_spec_fn = optional_callback(&options, "indexSpec")?;
     let cache_entries_fn = optional_callback(&options, "cacheEntries")?;
+    let render_leaves_json_fn = optional_callback(&options, "renderLeavesJson")?;
 
     if fold_identity_fn.is_some() && (fold_fn.is_none() || fold_merge_fn.is_none()) {
         return Err(JsValue::from_str(
@@ -487,6 +496,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
                 rewrite_concepts_fn,
                 index_spec_fn,
                 cache_entries_fn,
+                render_leaves_json_fn,
             },
         );
     });
@@ -1054,6 +1064,58 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                 .call1(&JsValue::NULL, &js_config)
                 .is_ok_and(|result| result.is_truthy())
         })
+    }
+
+    fn can_render_leaves(&self) -> bool {
+        JS_TYPE_HANDLERS.with(|handlers| {
+            handlers
+                .borrow()
+                .get(&self.datatype)
+                .is_some_and(|cbs| cbs.render_leaves_json_fn.is_some())
+        })
+    }
+
+    fn render_leaves(
+        &self,
+        values: &[&Value],
+        language: &str,
+        config: Option<&Value>,
+    ) -> Result<Vec<Option<Value>>, ExtensionError> {
+        let callback = JS_TYPE_HANDLERS.with(|handlers| {
+            handlers
+                .borrow()
+                .get(&self.datatype)
+                .and_then(|cbs| cbs.render_leaves_json_fn.clone())
+        });
+        let Some(callback) = callback else {
+            return Ok(vec![None; values.len()]);
+        };
+        let values_text = serde_json::to_string(values)
+            .map_err(|e| ExtensionError::new(format!("Failed to serialize values: {e}")))?;
+        // Called outside the handlers' borrow: the callback may reach the
+        // registry itself.
+        let result = callback
+            .call3(
+                &JsValue::NULL,
+                &JsValue::from_str(&values_text),
+                &JsValue::from_str(language),
+                &json_text(config)?,
+            )
+            .map_err(|e| callback_error(&e, "renderLeavesJson"))?;
+        let text = result.as_string().ok_or_else(|| {
+            ExtensionError::new("renderLeavesJson must return JSON text".to_string())
+        })?;
+        let leaves: Vec<Option<Value>> = serde_json::from_str(&text).map_err(|e| {
+            ExtensionError::new(format!("Failed to parse renderLeavesJson's result: {e}"))
+        })?;
+        if leaves.len() != values.len() {
+            return Err(ExtensionError::new(format!(
+                "renderLeavesJson gave {} leaves for {} values",
+                leaves.len(),
+                values.len()
+            )));
+        }
+        Ok(leaves)
     }
 
     fn index_spec(

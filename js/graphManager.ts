@@ -29,10 +29,13 @@ import {
   createInstanceWrapperForResource,
   createInstanceWrapperForModel,
   createResourceModelWrapper,
+  createResourceModelWrapperForRegisteredGraph,
   createWKRM,
   createStaticResourceFromSummary,
   applyGraphMutations,
   getBackend,
+  getGraphMeta,
+  registerLayeredGraph,
   loadTilesFromResource,
   safeStringify,
 } from "./backend";
@@ -834,6 +837,10 @@ class GraphMutator {
   }
 }
 
+/** A backend `ResourceModelWrapper.fromGraphId` built, for the constructor it
+ *  calls next to take (synchronously) in place of building one from a graph. */
+let backendForNextModel: IModelWrapperBackend | null = null;
+
 /**
  * ResourceModelWrapper — graph schema access with backend delegation.
  *
@@ -872,10 +879,39 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
       );
     }
     this.wkrm = wkrm;
-    this._backend = createResourceModelWrapper(wkrm, graphHandle(graph, 'new ResourceModelWrapper'), defaultAllow);
+    const backend = backendForNextModel;
+    backendForNextModel = null;
+    this._backend = backend ?? createResourceModelWrapper(wkrm, graphHandle(graph, 'new ResourceModelWrapper'), defaultAllow);
     this.pruneTiles = !defaultAllow;
     this.viewModelClass = viewModelClass ?? undefined;
     this.staticStore = store;
+  }
+
+  /** A model of the graph registered under `graphId`, plain or layered
+   *  (`graphManager.registerLayeredGraph`), without registering it again; its
+   *  WKRM from the graph's metadata (a layered graph's base's). As Python's
+   *  `from_graph_id`. A layered model has no one graph: `graph`, and what
+   *  reads it (`getEdgeObjects`), throw. */
+  static fromGraphId<RIVM extends IRIVM<RIVM>>(
+    graphId: string,
+    defaultAllow: boolean,
+    viewModelClass?: ResourceInstanceViewModelConstructor<RIVM> | null,
+    store: StaticStore = staticStore,
+  ): ResourceModelWrapper<RIVM> {
+    if (typeof defaultAllow !== 'boolean') {
+      throw Error(
+        'ResourceModelWrapper.fromGraphId(graphId, defaultAllow) needs defaultAllow: ' +
+        'true (every nodegroup readable) or false (each denied until granted)',
+      );
+    }
+    const wkrm = createWKRM(getGraphMeta(graphId));
+    backendForNextModel = createResourceModelWrapperForRegisteredGraph(graphId, defaultAllow);
+    try {
+      // The graph argument is unread: the constructor takes the backend.
+      return new ResourceModelWrapper<RIVM>(wkrm, undefined as unknown as Graph, viewModelClass, defaultAllow, store);
+    } finally {
+      backendForNextModel = null;
+    }
   }
 
   // =========================================================================
@@ -1264,6 +1300,17 @@ function makeResourceModelWrapper<T extends IRIVM<T>>(
   defaultAllow: boolean,
   store: StaticStore = staticStore
 ): ResourceInstanceViewModelConstructor<T> {
+  const vmc = viewModelClassFor(viewModelClass, wkrm);
+  const wrapper = new ResourceModelWrapper<T>(wkrm, graph, vmc, defaultAllow, store);
+  vmc.prototype.__ = wrapper;
+  return vmc;
+}
+
+/** `viewModelClass`, or a class for the model named after its WKRM. */
+function viewModelClassFor<T extends IRIVM<T>>(
+  viewModelClass: ResourceInstanceViewModelConstructor<T> | undefined,
+  wkrm: IWKRM,
+): ResourceInstanceViewModelConstructor<T> {
   let vmc: ResourceInstanceViewModelConstructor<T>;
   if (!viewModelClass) {
     // @ts-expect-error It may be possible to correct this, but TS does not know that
@@ -1278,9 +1325,6 @@ function makeResourceModelWrapper<T extends IRIVM<T>>(
   } else {
     vmc = viewModelClass;
   }
-
-  const wrapper = new ResourceModelWrapper<T>(wkrm, graph, vmc, defaultAllow, store);
-  vmc.prototype.__ = wrapper;
   return vmc;
 }
 
@@ -1423,6 +1467,43 @@ class GraphManager {
 
     this.graphs.set(graph.graphId, model.prototype.__);
     return model.prototype.__;
+  }
+
+  /** Register a base graph with overlays (lowest first) as one layered graph
+   *  under the base's id, replacing what was registered there and this
+   *  manager's model of it, as Python's `register_layered_graph`: the base's
+   *  id. `get`/`loadGraph` then give its model (every layer's nodes and node
+   *  configs; the base's root, metadata and descriptors), built now, with
+   *  `defaultAllow` (else `initialize`'s), keeping the view model class a
+   *  model of that id had. A layered model has no one graph to export or
+   *  mutate. Re-register to toggle a layer. */
+  registerLayeredGraph(base: Graph, overlays: Graph[], defaultAllow?: boolean): string {
+    graphHandle(base, 'registerLayeredGraph');
+    overlays.forEach((overlay) => graphHandle(overlay, 'registerLayeredGraph'));
+    const graphId = registerLayeredGraph(
+      safeStringify(base.toJSON()),
+      safeStringify(overlays.map((overlay) => overlay.toJSON())),
+    );
+
+    // Everything derived from what was registered under the id goes.
+    const previous = this.graphs.get(graphId);
+    for (const [name, wkrm] of [...this.wkrms]) {
+      if (wkrm.graphId === graphId) this.wkrms.delete(name);
+    }
+    nodeConfigManager.loadRegisteredGraph(graphId);
+
+    const model = ResourceModelWrapper.fromGraphId<any>(
+      graphId,
+      defaultAllow ?? this.defaultAllow,
+      undefined,
+      this.staticStore,
+    );
+    const vmc = viewModelClassFor(previous?.viewModelClass, model.wkrm);
+    model.viewModelClass = vmc;
+    vmc.prototype.__ = model;
+    this.wkrms.set(model.wkrm.modelClassName, model.wkrm);
+    this.graphs.set(graphId, model);
+    return graphId;
   }
 
   async get<RIVM extends IRIVM<RIVM>>(modelClass: ResourceInstanceViewModelConstructor<RIVM> | string, defaultAllow?: boolean): Promise<ResourceModelWrapper<RIVM>> {

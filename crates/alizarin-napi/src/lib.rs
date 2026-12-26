@@ -746,7 +746,8 @@ impl RegistryHandle {
         flatten_localized: Option<bool>,
         rdm_cache: Option<&NapiRdmCache>,
     ) -> Result<HashMap<String, Vec<String>>> {
-        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
+        let graph = alizarin_core::registered_static_graph(&graph_id, "indexing its resources")
+            .map_err(napi::Error::from_reason)?;
         let ext_registry = extension_registry();
         let ctx = SerializationContext {
             extension_registry: Some(&ext_registry),
@@ -779,7 +780,8 @@ impl RegistryHandle {
         flatten_localized: Option<bool>,
         required_scope: Option<String>,
     ) -> Result<crate::js::Value> {
-        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
+        let graph = alizarin_core::registered_static_graph(&graph_id, "filtering its resources")
+            .map_err(napi::Error::from_reason)?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = extension_registry();
         let ctx = SerializationContext {
@@ -810,7 +812,8 @@ impl RegistryHandle {
         graph_id: String,
         node_identifier: String,
     ) -> Result<crate::js::Value> {
-        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
+        let graph = alizarin_core::registered_static_graph(&graph_id, "indexing its resources")
+            .map_err(napi::Error::from_reason)?;
         let index = self
             .inner
             .get_node_values_index(&graph, &node_identifier)
@@ -1012,7 +1015,8 @@ impl RegistryHandle {
         strict: Option<bool>,
         recompute_descriptors: Option<bool>,
     ) -> Result<crate::js::Value> {
-        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
+        let graph = alizarin_core::registered_static_graph(&graph_id, "populating its caches")
+            .map_err(napi::Error::from_reason)?;
         let output = self
             .inner
             .populate_caches_from_json(
@@ -1251,6 +1255,23 @@ pub fn build_graph_from_instructions(instructions_json: String) -> Result<GraphH
 #[napi]
 pub fn register_graph(graph_json: String) -> Result<String> {
     alizarin_core::register_graph_from_json(&graph_json).map_err(napi::Error::from_reason)
+}
+
+/// Parse a base graph and a JSON array of overlay graphs (lowest first) and
+/// register them as one layered graph under the base's id, replacing what was
+/// registered there: the base's id.
+#[napi]
+pub fn register_layered_graph(base_json: String, overlays_json: String) -> Result<String> {
+    alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json)
+        .map_err(napi::Error::from_reason)
+}
+
+/// A registered graph's metadata (a layered graph's base's, with the merged
+/// counts), for a model's WKRM.
+#[napi]
+pub fn get_graph_meta(env: Env, graph_id: String) -> Result<napi::JsUnknown> {
+    let meta = alizarin_core::registered_graph_meta(&graph_id).map_err(napi::Error::from_reason)?;
+    crate::json_arg::to_js(&env, &meta)
 }
 
 /// Every registered graph's id.
@@ -2006,6 +2027,65 @@ pub fn render_markdown_fragment(input_json: String) -> Result<crate::js::Value> 
     serde_json::to_value(fragment)
         .map_err(|e| napi::Error::from_reason(e.to_string()))
         .map(crate::js::Value)
+}
+
+/// A render tree (as `toRenderJson` gives it) of a resource of registered
+/// graph `graphId` as markdown in its shape: core's `render_tree`, as WASM
+/// and Python give it. `options` is a render request (`node`: the tree's top
+/// node; templates, ...), `linkCallback` the links no template gives.
+#[napi]
+pub fn render_markdown_tree(
+    env: Env,
+    tree_json: String,
+    graph_id: String,
+    options: crate::json_arg::JsonArg,
+    link_callback: Option<JsFunction>,
+) -> Result<crate::js::Value> {
+    render_tree_as(
+        &env,
+        alizarin_core::renderers::RenderFormat::Markdown,
+        (&tree_json, &graph_id),
+        options,
+        link_callback,
+    )
+}
+
+/// [`render_markdown_tree`] as `FlatMarkdownRenderer`'s one block (a
+/// string), as WASM and Python give it.
+#[napi]
+pub fn render_flat_markdown_tree(
+    env: Env,
+    tree_json: String,
+    graph_id: String,
+    options: crate::json_arg::JsonArg,
+    link_callback: Option<JsFunction>,
+) -> Result<crate::js::Value> {
+    render_tree_as(
+        &env,
+        alizarin_core::renderers::RenderFormat::FlatMarkdown,
+        (&tree_json, &graph_id),
+        options,
+        link_callback,
+    )
+}
+
+fn render_tree_as(
+    env: &Env,
+    format: alizarin_core::renderers::RenderFormat,
+    (tree_json, graph_id): (&str, &str),
+    options: crate::json_arg::JsonArg,
+    link_callback: Option<JsFunction>,
+) -> Result<crate::js::Value> {
+    let links = |requests: &[serde_json::Value]| match &link_callback {
+        Some(callback) => crate::instance_wrapper_napi::host_links(env, callback, requests),
+        None => Err("no link callback".to_string()),
+    };
+    let links: Option<&alizarin_core::renderers::LinkCallback> = link_callback
+        .as_ref()
+        .map(|_| &links as &alizarin_core::renderers::LinkCallback);
+    alizarin_core::renderers::render_tree_from_json(tree_json, graph_id, format, options.0, links)
+        .map(crate::js::Value)
+        .map_err(napi::Error::from_reason)
 }
 
 /// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,

@@ -6,6 +6,7 @@ import {
   coerceFileListJson,
   renderFileListDisplay,
   renderFileListDisplayJson,
+  fileListRenderLeavesJson,
   fileListDeclarations,
 } from "../../wasm/pkg/alizarin_filelist_wasm";
 import wasmBytes from "../../wasm/pkg/alizarin_filelist_wasm_bg.wasm";
@@ -192,6 +193,11 @@ wasmReady.then(() => {
     coerceJson: (value: string) => coerceFileListJson(value),
     renderDisplayJson: (tileData: string | null, language: string) =>
       renderFileListDisplayJson(tileData, language) ?? null,
+    // Each file as a `file` leaf (its URL, alt text, whether an image) for
+    // core's renderers, as the native handlers' render_leaves gives it: a
+    // node's values in one call, as JSON text.
+    renderLeavesJson: (valuesJson: string, language: string) =>
+      fileListRenderLeavesJson(valuesJson, language),
     // A file-list value is a list. The native handlers' own declarations
     // (alizarin_filelist_core::DECLARATIONS).
     declarations: fileListDeclarations(),

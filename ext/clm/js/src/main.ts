@@ -12,6 +12,7 @@ import {
   renderReferenceDisplayJson,
   resolveReferenceMarkers,
   referenceIndexSpec,
+  referenceRenderLeavesJson,
   buildItemUri,
   referenceChangeCollection,
   setClmBaseUri as setWasmClmBaseUri,
@@ -172,6 +173,11 @@ wasmReady.then(() => {
     // Its concepts, as the native handlers' index_spec gives them: core caches
     // them in a resource's __cache from it.
     indexSpec: (value: unknown, config: unknown) => referenceIndexSpec(value, config ?? null),
+    // Each reference as a concept_value leaf for core's renderers to link, as
+    // the native handlers' render_leaves gives it: a node's values in one
+    // call, as JSON text from core's WASM to CLM's and back.
+    renderLeavesJson: (valuesJson: string, language: string, configJson: string | null) =>
+      referenceRenderLeavesJson(valuesJson, language, configJson ?? undefined),
     // A realignment that deletes or relabels a list item rewrites the
     // references holding it, as the native handlers' rewrite_concepts does.
     rewriteConcepts: (value: unknown, _config: unknown, rewrite: unknown) =>

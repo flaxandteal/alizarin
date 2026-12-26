@@ -59,7 +59,7 @@ class ResourceModelWrapper(Generic[RIVM]):
 
     __slots__ = (
         "wkrm",
-        "graph",
+        "_graph",
         "nodes",
         "edges",
         "nodegroups",
@@ -90,7 +90,8 @@ class ResourceModelWrapper(Generic[RIVM]):
                 "readable) or False (each denied until granted)"
             )
         self.wkrm: IWKRM = wkrm
-        self.graph: StaticGraph = graph
+        # None until read, for a model of a registered graph (from_graph_id).
+        self._graph: Optional[StaticGraph] = graph
         self._default_allow = default_allow
 
         # Caches
@@ -110,9 +111,23 @@ class ResourceModelWrapper(Generic[RIVM]):
         the Rust-side wrapper.
         """
         from . import register_graph, PyResourceModelWrapper
+        assert self._graph is not None  # the constructor's graph
         # Ensure graph is registered (idempotent if already registered)
-        register_graph(json.dumps(self.graph.to_dict()))
-        self._rust_model = PyResourceModelWrapper(self.graph.graphid, self._default_allow)
+        register_graph(json.dumps(self._graph.to_dict()))
+        self._rust_model = PyResourceModelWrapper(self._graph.graphid, self._default_allow)
+
+    @property
+    def graph(self) -> StaticGraph:
+        """The model's graph (pruned, if pruned). A ValueError for a model of
+        a layered graph, which has no one graph, as TypeScript's `graph`."""
+        if self._graph is None:
+            from .static_types import StaticGraph, from_core
+            self._graph = from_core(StaticGraph, self._rust_model.graph)
+        return self._graph
+
+    @graph.setter
+    def graph(self, graph: StaticGraph) -> None:
+        self._graph = graph
 
     @property
     def model_id(self) -> str:
@@ -146,8 +161,13 @@ class ResourceModelWrapper(Generic[RIVM]):
         Returns:
             A fully initialized ResourceModelWrapper with nodes built
 
+        The graph may be plain or layered (register_layered_graph): it is not
+        registered again, and its WKRM is read from its metadata (a layered
+        graph's base's). A layered model has no one graph, so `graph` and
+        what reads it (edge objects) raise.
+
         Raises:
-            ValueError: If the graph ID is not found
+            KeyError: If the graph ID is not registered
 
         Example:
             >>> import alizarin
@@ -155,40 +175,59 @@ class ResourceModelWrapper(Generic[RIVM]):
             >>> model = ResourceModelWrapper.from_graph_id(graph_id, True)
             >>> # model is ready to use - nodes are already built
         """
-        from . import get_graph_json
-        from .static_types import StaticGraph, from_core
+        from . import PyResourceModelWrapper, get_graph_meta
+        from .static_types import StaticGraphMeta, from_core
         from .graph_manager import WKRM
 
-        graph_json_str = get_graph_json(graph_id)
-        if graph_json_str is None:
-            raise ValueError(f"Graph not found for ID: {graph_id}")
-
-        graph_data = json.loads(graph_json_str)
-        graph = from_core(StaticGraph, graph_data)
-        wkrm = WKRM.from_meta(graph.meta)
-
-        model = cls(wkrm, graph, default_allow)
+        if not isinstance(default_allow, bool):
+            raise TypeError(
+                "ResourceModelWrapper.from_graph_id needs default_allow=True (every "
+                "nodegroup readable) or False (each denied until granted)"
+            )
+        wkrm = WKRM.from_meta(from_core(StaticGraphMeta, get_graph_meta(graph_id)))
+        model = cls.__new__(cls)
+        model.wkrm = wkrm
+        model._graph = None
+        model._default_allow = default_allow
+        model.nodes = None
+        model.edges = None
+        model.nodegroups = None
+        model._nodes_by_alias = None
+        model._rust_model = PyResourceModelWrapper(graph_id, default_allow)
         model.build_nodes()
         return model
 
     def build_nodes(self) -> None:
-        """Build node, edge, and nodegroup caches."""
-        self.nodes = {node.nodeid: node for node in self.graph.nodes}
-        self._nodes_by_alias = {
-            node.alias: node
-            for node in self.graph.nodes
-            if node.alias
-        }
+        """Build node and nodegroup caches: from the graph, or for a model of
+        a registered graph not yet read (from_graph_id; a layered one, which
+        has no one graph), from core's model. The edge cache is built from
+        the graph: now if held, else when first read (get_edges)."""
+        from .static_types import StaticNode, StaticNodegroup, from_core
 
-        # Build edges map (domain_node_id -> list of edges)
-        self.edges = {}
+        if self._graph is None:
+            nodes = [
+                from_core(StaticNode, node)
+                for node in self._rust_model.get_node_objects().values()
+            ]
+            nodegroups = [
+                from_core(StaticNodegroup, nodegroup)
+                for nodegroup in self._rust_model.get_nodegroup_objects().values()
+            ]
+        else:
+            nodes = list(self._graph.nodes)
+            nodegroups = list(self._graph.nodegroups)
+        self.nodes = {node.nodeid: node for node in nodes}
+        self._nodes_by_alias = {node.alias: node for node in nodes if node.alias}
+        self.nodegroups = {ng.nodegroupid: ng for ng in nodegroups}
+        # From the graph if held; else when first read (raising, if layered).
+        self.edges = None if self._graph is None else self._build_edges()
+
+    def _build_edges(self) -> Dict[str, List[StaticEdge]]:
+        """The edge cache (domain_node_id -> list of edges), from the graph."""
+        edges: Dict[str, List[StaticEdge]] = {}
         for edge in self.graph.edges:
-            if edge.domainnode_id not in self.edges:
-                self.edges[edge.domainnode_id] = []
-            self.edges[edge.domainnode_id].append(edge)
-
-        # Build nodegroups map
-        self.nodegroups = {ng.nodegroupid: ng for ng in self.graph.nodegroups}
+            edges.setdefault(edge.domainnode_id, []).append(edge)
+        return edges
 
     def get_node_objects(self) -> Dict[str, StaticNode]:
         """
@@ -240,8 +279,8 @@ class ResourceModelWrapper(Generic[RIVM]):
             Dictionary mapping domain node ID to list of edges
         """
         if self.edges is None:
-            self.build_nodes()
-        return self.edges or {}
+            self.edges = self._build_edges()
+        return self.edges
 
     def get_child_nodes(self, parent_node_id: str) -> Dict[str, StaticNode]:
         """
@@ -564,7 +603,7 @@ class ResourceModelWrapper(Generic[RIVM]):
         from .static_types import StaticResource, from_core
 
         registry = self._registry()
-        resource_ids = registry.get_full_ids_for_graph(self.graph.graphid)
+        resource_ids = registry.get_full_ids_for_graph(self.wkrm.graph_id)
         limit = (params or {}).get("limit")
         if limit:
             resource_ids = resource_ids[:limit]

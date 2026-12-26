@@ -16,10 +16,11 @@ use alizarin_extension_api::{
     abi_fingerprint, alizarin_free_coerce_result, alizarin_free_render_display_result,
     alizarin_free_resolve_markers_result, CoerceFn, CoerceResult, ConceptLookupByIdFn,
     ConceptLookupByLabelFn, DisplayAsListFn, FreeConceptJsonFn, FreeDisplayFn, FreeFn,
-    FreeIndexSpecFn, FreeNodeConfigFn, FreeResolveMarkersFn, FreeRewriteConceptsFn,
-    HasCollectionFn, IndexSpecFn, IndexSpecResult, NodeConfigFn, NodeConfigResult, RenderDisplayFn,
-    RenderDisplayResult, ResolveMarkersFn, ResolveMarkersResult, RewriteConceptsFn,
-    RewriteConceptsResult, TypeHandlerInfo,
+    FreeIndexSpecFn, FreeNodeConfigFn, FreeRenderLeavesFn, FreeResolveMarkersFn,
+    FreeRewriteConceptsFn, HasCollectionFn, IndexSpecFn, IndexSpecResult, NodeConfigFn,
+    NodeConfigResult, RenderDisplayFn, RenderDisplayResult, RenderLeavesFn, RenderLeavesResult,
+    ResolveMarkersFn, ResolveMarkersResult, RewriteConceptsFn, RewriteConceptsResult,
+    TypeHandlerInfo,
 };
 
 use crate::{
@@ -271,6 +272,55 @@ unsafe extern "C" fn rewrite_reference_concepts(
     }
 }
 
+/// C ABI render-leaves function (ABI 13): a node's values' render leaves
+/// ([`crate::reference_render_leaves`]), one each, `null` for none. Values
+/// and config by pointer (config null for none).
+unsafe extern "C" fn render_reference_leaves(
+    values_ptr: *const *const c_void,
+    values_len: usize,
+    config_ptr: *const c_void,
+    lang_ptr: *const u8,
+    lang_len: usize,
+) -> RenderLeavesResult {
+    if values_ptr.is_null() && values_len > 0 {
+        return RenderLeavesResult::error("null values pointer".to_string());
+    }
+    let pointers = if values_len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(values_ptr, values_len)
+    };
+    if pointers.iter().any(|ptr| ptr.is_null()) {
+        return RenderLeavesResult::error("null value pointer".to_string());
+    }
+    let values: Vec<&Value> = pointers
+        .iter()
+        .map(|ptr| &*(*ptr as *const Value))
+        .collect();
+    let config = (!config_ptr.is_null()).then(|| &*(config_ptr as *const Value));
+    let lang = std::str::from_utf8(std::slice::from_raw_parts(lang_ptr, lang_len)).ok();
+    match serde_json::to_vec(&crate::reference_render_leaves(&values, config, lang)) {
+        Ok(json) => RenderLeavesResult::success(json),
+        Err(e) => RenderLeavesResult::error(format!("Failed to serialize render leaves: {e}")),
+    }
+}
+
+/// Free a [`RenderLeavesResult`] allocated by [`render_reference_leaves`].
+unsafe extern "C" fn free_render_reference_leaves(result: RenderLeavesResult) {
+    if !result.json_ptr.is_null() {
+        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            result.json_ptr,
+            result.json_len,
+        ));
+    }
+    if !result.error_ptr.is_null() {
+        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            result.error_ptr,
+            result.error_len,
+        ));
+    }
+}
+
 unsafe extern "C" fn display_reference_as_list(config_ptr: *const c_void) -> bool {
     if config_ptr.is_null() {
         return false;
@@ -325,6 +375,8 @@ pub fn reference_handler_type_info() -> *const TypeHandlerInfo {
             cache_entries_fn: None,
             free_cache_entries_fn: None,
             set_host_fn: None,
+            render_leaves_fn: Some(render_reference_leaves as RenderLeavesFn),
+            free_render_leaves_fn: Some(free_render_reference_leaves as FreeRenderLeavesFn),
             declarations_ptr: crate::DECLARATIONS.as_ptr(),
             declarations_len: crate::DECLARATIONS.len(),
             abi: abi_fingerprint(),

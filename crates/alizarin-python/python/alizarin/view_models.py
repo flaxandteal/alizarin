@@ -889,6 +889,57 @@ class ResourceInstanceViewModel:
             result["root"] = self._i.to_display_json(language)
         return result
 
+    async def _loaded(self) -> Any:
+        """The resource's wrapper, retrieved and its tiles loaded, for core's
+        renderers, with the collections RDM holds in core's global RDM cache
+        (which they resolve concepts through). As TypeScript's renderWith."""
+        from .rdm import RDM
+
+        if not self._i:
+            await self.retrieve()
+            if not self._i:
+                raise ValueError("Could not retrieve resource")
+        await self._i.ensure_tiles_loaded()
+        await RDM.add_to_global_cache()
+        return self._i
+
+    async def to_render_json(self, options: Optional[Dict[str, Any]] = None) -> Any:
+        """The render tree (each value a leaf `{"@kind", ...}`): the whole
+        resource or `options["node"]`'s subtree. As TypeScript's
+        toRenderJson."""
+        return (await self._loaded()).to_render_json(options)
+
+    async def render_markdown(
+        self,
+        options: Optional[Dict[str, Any]] = None,
+        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
+    ) -> Any:
+        """Core's markdown in the tree's shape. As TypeScript's
+        renderMarkdown."""
+        return (await self._loaded()).render_markdown(options, link_callback)
+
+    async def render_flat_markdown(
+        self,
+        options: Optional[Dict[str, Any]] = None,
+        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
+    ) -> str:
+        """Core's FlatMarkdownRenderer block. As TypeScript's
+        renderFlatMarkdown."""
+        wrapper = await self._loaded()
+        rendered: str = wrapper.render_flat_markdown(options, link_callback)
+        return rendered
+
+    async def render_value(
+        self,
+        options: Dict[str, Any],
+        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
+    ) -> Optional[Dict[str, str]]:
+        """`options["node"]`'s own value as one `{text, clean}` fragment, or
+        None. As TypeScript's renderValue."""
+        wrapper = await self._loaded()
+        fragment: Optional[Dict[str, str]] = wrapper.render_value(options, link_callback)
+        return fragment
+
     def describe_field(self) -> Optional[Any]:
         return self.__parentPseudo.describe_field() if self.__parentPseudo else None
 

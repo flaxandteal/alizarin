@@ -44,7 +44,7 @@ pub fn create_static_resource(
     resourceinstanceid: String,
     graph_id: String,
     tiles: Vec<StaticTile>,
-    graph: &StaticGraph,
+    graph: &impl GraphLookup,
 ) -> StaticResource {
     let descriptors = graph.build_descriptors(&tiles);
 
@@ -283,7 +283,7 @@ pub fn build_tree_from_tiles(
         lifecycle_state_conflict: Vec::new(),
     };
 
-    resource_tiles_to_tree(tiles, &metadata, &*graph)
+    resource_tiles_to_tree(tiles, &metadata, &graph)
 }
 
 /// The graph id a resource names: `resourceinstance.graph_id`, or a flat
@@ -301,12 +301,15 @@ pub fn resource_graph_id(resource: &Value) -> Option<&str> {
 /// (descriptors then built from `graph`). A graph id it names must be
 /// `graph`'s. Its id is its own, else its tiles' `resourceinstance_id`; with
 /// neither, it is an error (no id is invented).
-pub fn resource_for_tree(resource: &Value, graph: &StaticGraph) -> Result<StaticResource, String> {
+pub fn resource_for_tree(
+    resource: &Value,
+    graph: &impl GraphLookup,
+) -> Result<StaticResource, String> {
     if let Some(named) = resource_graph_id(resource) {
-        if named != graph.graphid {
+        if named != graph.graph_id() {
             return Err(format!(
                 "Resource is of graph '{named}', not '{}'",
-                graph.graphid
+                graph.graph_id()
             ));
         }
     }
@@ -333,7 +336,7 @@ pub fn resource_for_tree(resource: &Value, graph: &StaticGraph) -> Result<Static
         .ok_or_else(|| "Resource has no resourceinstanceid, nor do its tiles".to_string())?;
     Ok(create_static_resource(
         resource_id,
-        graph.graphid.clone(),
+        graph.graph_id().to_string(),
         tiles,
         graph,
     ))
@@ -345,7 +348,9 @@ pub(crate) fn parse_resource_json(resource_json: &str) -> Result<Value, String> 
 
 /// The registered graph a resource names, for bindings that hold graphs in
 /// core's registry.
-pub(crate) fn registered_graph_for(resource: &Value) -> Result<Arc<StaticGraph>, String> {
+pub(crate) fn registered_graph_for(
+    resource: &Value,
+) -> Result<crate::graph::RegisteredGraph, String> {
     let graph_id = resource_graph_id(resource).ok_or("Missing graph_id in resource")?;
     crate::get_graph(graph_id)
         .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
@@ -379,7 +384,11 @@ pub fn orphaned_tiles_from_json(resource_json: &str) -> Result<Vec<StaticTile>, 
 /// One resource (see [`resource_for_tree`]) as a node tree, its root carrying
 /// `resourceinstanceid` and `graph_id`. Strict, an orphaned tile
 /// ([`orphaned_tiles`]) is an error; otherwise the tree leaves it out.
-fn resource_to_tree(resource: &Value, graph: &StaticGraph, strict: bool) -> Result<Value, String> {
+fn resource_to_tree(
+    resource: &Value,
+    graph: &impl GraphLookup,
+    strict: bool,
+) -> Result<Value, String> {
     let resource = resource_for_tree(resource, graph)?;
     let tiles = resource
         .tiles
@@ -399,14 +408,17 @@ fn resource_to_tree(resource: &Value, graph: &StaticGraph, strict: bool) -> Resu
 
 /// One resource's JSON (see [`resource_for_tree`]) as a node tree, its root
 /// carrying `resourceinstanceid` and `graph_id`.
-pub fn tiles_to_tree_from_json(resource_json: &str, graph: &StaticGraph) -> Result<Value, String> {
+pub fn tiles_to_tree_from_json(
+    resource_json: &str,
+    graph: &impl GraphLookup,
+) -> Result<Value, String> {
     resource_to_tree(&parse_resource_json(resource_json)?, graph, false)
 }
 
 /// [`tiles_to_tree_from_json`] against the registered graph the resource names.
 pub fn tiles_to_tree_from_json_registered(resource_json: &str) -> Result<Value, String> {
     let resource = parse_resource_json(resource_json)?;
-    resource_to_tree(&resource, &*registered_graph_for(&resource)?, false)
+    resource_to_tree(&resource, &registered_graph_for(&resource)?, false)
 }
 
 /// What the bindings' batch tiles-to-trees returns. Every key is always
@@ -435,7 +447,7 @@ pub fn batch_tiles_to_trees_from_json(
     let convert_one = |i: usize, resource: &Value| -> Result<Value, String> {
         match graph {
             Some(graph) => resource_to_tree(resource, graph, strict),
-            None => resource_to_tree(resource, &*registered_graph_for(resource)?, strict),
+            None => resource_to_tree(resource, &registered_graph_for(resource)?, strict),
         }
         .map_err(|e| format!("Resource {i}: {e}"))
     };
@@ -2444,10 +2456,10 @@ pub fn batch_trees_to_tiles_from_json(
     })
 }
 
-/// The graph registered as `graph_id`, or why there is none.
+/// The plain graph registered as `graph_id` to convert trees into, or why
+/// there is none. A layered registration is refused: convert into a layer.
 fn registered_graph(graph_id: &str) -> Result<Arc<StaticGraph>, String> {
-    crate::registry::get_graph(graph_id)
-        .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
+    crate::registry::registered_static_graph(graph_id, "converting trees into it")
 }
 
 /// [`tree_to_tiles_from_json`] against registered graph `graph_id`: every

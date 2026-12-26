@@ -24,6 +24,12 @@ use serde_json::Value;
 /// The key of a `string` language entry's parts.
 pub const PARTS: &str = "parts";
 
+/// The key a render leaf's kind is under, in the host's render tree and in
+/// what an extension's `render_leaf` returns (e.g. `{"@kind":
+/// "concept_value", "id", "concept_id", "concept_source", "text"}`). A node
+/// alias can't contain `@`, so a leaf never clashes with a node's children.
+pub const KIND: &str = "@kind";
+
 /// A piece of rendered text: text as it is, or a value the host shows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]

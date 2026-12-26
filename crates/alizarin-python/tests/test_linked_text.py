@@ -127,3 +127,46 @@ def test_a_link_without_a_model_the_node_config_maps_fails_conversion():
         convert("See [[derry]]")
     with pytest.raises(Exception, match="no model 'person'"):
         convert("See [[person/ann]]")
+
+
+def test_a_layered_graph_runs_its_render_function_with_every_layers_sources():
+    from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
+    from alizarin.model_wrapper import ResourceModelWrapper
+
+    # Its own id: the registries are process-wide.
+    base = _graph()
+    base["graphid"] = "d0c00000-0000-4000-8000-0000000000a1"
+    nodegroup = {n["alias"]: n["nodegroup_id"] for n in base["nodes"] if n.get("alias")}
+
+    def overlay(change=lambda config: None):
+        """An overlay declaring the description's function again, its text
+        embedding the title, so with the title as a source."""
+        layer = json.loads(json.dumps(base))
+        layer["graphid"] = "d0c00000-0000-4000-8000-0000000000a2"
+        declaration = next(f for f in layer["functions_x_graphs"] if f["id"] == "fxg-description")
+        declaration["config"]["sources"] = [nodegroup["title"]]
+        change(declaration["config"])
+        layer["functions_x_graphs"] = [declaration]
+        return layer
+
+    def to_fetch():
+        """What a lazy resource fetches before rendering the description."""
+        model = ResourceModelWrapper.from_graph_id(base["graphid"], True)
+        wrapper = RustResourceInstanceWrapperCore(model.model_id)
+        wrapper.set_lazy(True)
+        return wrapper.nodegroups_to_fetch(nodegroup["description_rendered"])
+
+    alizarin.register_layered_graph(json.dumps(base), json.dumps([overlay()]))
+    fetched = to_fetch()
+    for source in ("title", "description", "caption"):
+        assert nodegroup[source] in fetched, source
+    # The overlay toggled off: the base's own.
+    alizarin.register_layered_graph(json.dumps(base), "[]")
+    assert nodegroup["title"] not in to_fetch()
+
+    # Declarations that disagree on more than their sources don't register.
+    def disagree(config):
+        config["nodes"]["source"] = "note_text"
+
+    with pytest.raises(Exception, match="fxg-description.*differ in `nodes`"):
+        alizarin.register_layered_graph(json.dumps(base), json.dumps([overlay(disagree)]))

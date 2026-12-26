@@ -11,10 +11,11 @@ use serde_json::Value;
 
 use alizarin_extension_api::{
     abi_fingerprint, alizarin_free_coerce_result, alizarin_free_render_display_result, CoerceFn,
-    CoerceResult, FreeDisplayFn, FreeFn, RenderDisplayFn, RenderDisplayResult, TypeHandlerInfo,
+    CoerceResult, FreeDisplayFn, FreeFn, FreeRenderLeavesFn, RenderDisplayFn, RenderDisplayResult,
+    RenderLeavesFn, RenderLeavesResult, TypeHandlerInfo,
 };
 
-use crate::{coerce_filelist_value, render_filelist_display_value};
+use crate::{coerce_filelist_value, filelist_render_leaves, render_filelist_display_value};
 
 /// C ABI coercion function for file-list type.
 unsafe extern "C" fn coerce_filelist(
@@ -64,6 +65,54 @@ unsafe extern "C" fn render_filelist_display(
     }
 }
 
+/// C ABI render-leaves function (ABI 13): a node's values' render leaves
+/// ([`filelist_render_leaves`]), one each, `null` for none. Values by
+/// pointer; the config is unused.
+unsafe extern "C" fn render_filelist_leaves(
+    values_ptr: *const *const c_void,
+    values_len: usize,
+    _config_ptr: *const c_void,
+    lang_ptr: *const u8,
+    lang_len: usize,
+) -> RenderLeavesResult {
+    if values_ptr.is_null() && values_len > 0 {
+        return RenderLeavesResult::error("null values pointer".to_string());
+    }
+    let pointers = if values_len == 0 {
+        &[][..]
+    } else {
+        std::slice::from_raw_parts(values_ptr, values_len)
+    };
+    if pointers.iter().any(|ptr| ptr.is_null()) {
+        return RenderLeavesResult::error("null value pointer".to_string());
+    }
+    let values: Vec<&Value> = pointers
+        .iter()
+        .map(|ptr| &*(*ptr as *const Value))
+        .collect();
+    let lang = std::str::from_utf8(std::slice::from_raw_parts(lang_ptr, lang_len)).ok();
+    match serde_json::to_vec(&filelist_render_leaves(&values, lang)) {
+        Ok(json) => RenderLeavesResult::success(json),
+        Err(e) => RenderLeavesResult::error(format!("Failed to serialize render leaves: {e}")),
+    }
+}
+
+/// Free a [`RenderLeavesResult`] allocated by [`render_filelist_leaves`].
+unsafe extern "C" fn free_render_filelist_leaves(result: RenderLeavesResult) {
+    if !result.json_ptr.is_null() {
+        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            result.json_ptr,
+            result.json_len,
+        ));
+    }
+    if !result.error_ptr.is_null() {
+        let _ = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            result.error_ptr,
+            result.error_len,
+        ));
+    }
+}
+
 static mut HANDLER_INFO: Option<TypeHandlerInfo> = None;
 static INIT: Once = Once::new();
 
@@ -103,6 +152,8 @@ pub fn filelist_handler_type_info() -> *const TypeHandlerInfo {
             cache_entries_fn: None,
             free_cache_entries_fn: None,
             set_host_fn: None,
+            render_leaves_fn: Some(render_filelist_leaves as RenderLeavesFn),
+            free_render_leaves_fn: Some(free_render_filelist_leaves as FreeRenderLeavesFn),
             declarations_ptr: crate::DECLARATIONS.as_ptr(),
             declarations_len: crate::DECLARATIONS.len(),
             abi: abi_fingerprint(),

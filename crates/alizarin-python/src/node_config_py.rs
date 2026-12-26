@@ -280,6 +280,14 @@ impl PyNodeConfigManager {
             .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
     }
 
+    /// Build configs from a registered graph, plain or layered (every
+    /// layer's nodes), by its id. As WASM's and NAPI's loadRegisteredGraph.
+    fn load_registered_graph(&mut self, graph_id: &str) -> PyResult<()> {
+        self.inner
+            .build_from_registered(graph_id)
+            .map_err(PyErr::new::<pyo3::exceptions::PyKeyError, _>)
+    }
+
     /// Get boolean config for a node
     fn get_boolean(&self, nodeid: &str) -> Option<PyNodeConfigBoolean> {
         self.inner

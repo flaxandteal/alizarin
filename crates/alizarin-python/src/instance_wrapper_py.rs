@@ -10,6 +10,8 @@ use pyo3_stub_gen::derive::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use alizarin_core::renderers::{render_resource, LinkCallback, RenderFormat, RenderRequest};
+use alizarin_core::GraphLookup;
 use alizarin_core::{
     GraphModelAccess, PermissionRule, PopulateResult as CorePopulateResult, PseudoListCore,
     ResourceInstanceWrapperCore, SemanticChildError, SemanticChildResult, StaticTile,
@@ -90,6 +92,21 @@ fn sc_err(e: SemanticChildError) -> PyErr {
         }
         SemanticChildError::Other(msg) => PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(msg),
     }
+}
+
+/// The host's links for core's renderers: the requests as one list into
+/// `callback`, a list of URLs (or None) back.
+pub(crate) fn host_links(
+    py: Python,
+    callback: &Bound<'_, PyAny>,
+    requests: &[serde_json::Value],
+) -> Result<Vec<Option<String>>, String> {
+    let arg = pythonize::pythonize(py, requests).map_err(|e| e.to_string())?;
+    let answer = callback
+        .call1((arg,))
+        .map_err(|e| format!("link_callback failed: {e}"))?;
+    pythonize::depythonize(&answer)
+        .map_err(|e| format!("link_callback must return a list of str or None: {e}"))
 }
 
 /// Python wrapper for ResourceInstanceWrapperCore.
@@ -187,6 +204,61 @@ impl PyResourceInstanceWrapperCore {
             })
     }
 
+    /// Core's `render_resource` as `format`, after the on-render derives:
+    /// the one call every render method makes.
+    fn render_as(
+        &mut self,
+        py: Python,
+        format: RenderFormat,
+        (node_config_manager, resource_registry): (
+            Option<&crate::node_config_py::PyNodeConfigManager>,
+            Option<&crate::ResourceRegistry>,
+        ),
+        options: Option<Bound<'_, PyAny>>,
+        link_callback: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+        let model = self.model()?;
+        self.inner.derive_on_render(&model);
+        let options: serde_json::Value = match &options {
+            Some(options) if !options.is_none() => pythonize::depythonize(options)
+                .map_err(|e| value_error(format!("Invalid render options: {e}")))?,
+            _ => serde_json::Value::Null,
+        };
+        let request = RenderRequest::from_json(options).map_err(value_error)?;
+        let global_rdm = alizarin_core::get_global_rdm_cache_arc();
+        let ext_registry = crate::build_extension_registry();
+        let ser_ctx = alizarin_core::type_serialization::SerializationContext {
+            node_config: None,
+            external_resolver: global_rdm
+                .as_deref()
+                .map(|c| c as &dyn alizarin_core::type_serialization::ExternalResolver),
+            concept_lookup: None,
+            resource_resolver: resource_registry.map(|r| {
+                r.inner() as &dyn alizarin_core::type_serialization::ResourceDisplayResolver
+            }),
+            extension_registry: Some(&ext_registry),
+        };
+        let links = |requests: &[serde_json::Value]| match &link_callback {
+            Some(callback) => host_links(py, callback, requests),
+            None => Err("no link callback".to_string()),
+        };
+        let links: Option<&LinkCallback> = link_callback.as_ref().map(|_| &links as &LinkCallback);
+        let rendered = render_resource(
+            &self.inner,
+            &model,
+            format,
+            &request,
+            ser_ctx,
+            node_config_manager.map(|m| m.inner()),
+            links,
+        )
+        .map_err(value_error)?;
+        pythonize::pythonize(py, &rendered)
+            .map(Bound::unbind)
+            .map_err(|e| value_error(format!("Failed to convert to Python: {e}")))
+    }
+
     /// Serialise the resource as a node-hierarchy tree with `options`,
     /// populating from the loaded tiles first if needed: what `to_json` and
     /// `to_display_json` share. `resolve` resolves concept labels through the
@@ -199,9 +271,10 @@ impl PyResourceInstanceWrapperCore {
         resource_registry: Option<&alizarin_core::StaticResourceRegistry>,
         resolve: bool,
     ) -> PyResult<Py<PyAny>> {
-        // The model's graph: the registered one, or as pruned since.
+        // The model's graph: the registered one (plain or layered), or as
+        // pruned since.
         let model = self.model()?;
-        let graph = model.get_graph_arc();
+        let graph = model.get_graph().clone();
 
         // Populated from the loaded tiles first if needed, as on NAPI and WASM.
         self.inner
@@ -254,6 +327,7 @@ impl PyResourceInstanceWrapperCore {
             node_config_manager,
             matches: Default::default(),
             nodes_by_id: Default::default(),
+            render_leaves: None,
         };
 
         let json = root_list.to_json(&ctx);
@@ -666,10 +740,12 @@ impl PyResourceInstanceWrapperCore {
         let descriptors = self
             .inner
             .descriptors(recompute, || {
-                let graph = model_for(&model_id)
-                    .map_err(|e| e.to_string())?
-                    .get_graph_arc();
-                Ok((graph, crate::build_extension_registry()))
+                // A layered model's descriptors are its base's.
+                let model = model_for(&model_id).map_err(|e| e.to_string())?;
+                Ok((
+                    model.get_graph().base_arc().clone(),
+                    crate::build_extension_registry(),
+                ))
             })
             .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
         pythonize::pythonize(py, &descriptors)
@@ -893,6 +969,80 @@ impl PyResourceInstanceWrapperCore {
             resource_registry.map(|r| r.inner()),
             true,
         )
+    }
+
+    /// The render tree (core's `serialize_tree` in Render mode): each value
+    /// a leaf `{"@kind", ...}`. `options` is core's `RenderRequest` (`node`,
+    /// `tile`, `max_depth`, `language`, ...; None for the whole tree).
+    /// Concepts resolve through the global RDM cache. As NAPI's and WASM's
+    /// `toRenderJson`.
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None))]
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "rendering runs the on-render Derive functions, which add tiles"
+    )]
+    fn to_render_json(
+        &mut self,
+        py: Python,
+        node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
+        options: Option<Bound<'_, PyAny>>,
+        resource_registry: Option<&crate::ResourceRegistry>,
+    ) -> PyResult<Py<PyAny>> {
+        let render = (node_config_manager, resource_registry);
+        self.render_as(py, RenderFormat::Tree, render, options, None)
+    }
+
+    /// Core's `render_markdown`: the tree (or `options["node"]`'s subtree)
+    /// as markdown in its shape. `link_callback(requests) -> list[str | None]`
+    /// is asked once with every link no template gives. As NAPI's and WASM's
+    /// `renderMarkdown`.
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None, link_callback=None))]
+    fn render_markdown(
+        &mut self,
+        py: Python,
+        node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
+        options: Option<Bound<'_, PyAny>>,
+        resource_registry: Option<&crate::ResourceRegistry>,
+        link_callback: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let render = (node_config_manager, resource_registry);
+        self.render_as(py, RenderFormat::Markdown, render, options, link_callback)
+    }
+
+    /// Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
+    /// string. As `render_markdown`.
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None, link_callback=None))]
+    fn render_flat_markdown(
+        &mut self,
+        py: Python,
+        node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
+        options: Option<Bound<'_, PyAny>>,
+        resource_registry: Option<&crate::ResourceRegistry>,
+        link_callback: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let render = (node_config_manager, resource_registry);
+        self.render_as(
+            py,
+            RenderFormat::FlatMarkdown,
+            render,
+            options,
+            link_callback,
+        )
+    }
+
+    /// `options["node"]`'s own value as one `{text, clean}` fragment, or
+    /// None. As `render_markdown`.
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None, link_callback=None))]
+    fn render_value(
+        &mut self,
+        py: Python,
+        node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
+        options: Option<Bound<'_, PyAny>>,
+        resource_registry: Option<&crate::ResourceRegistry>,
+        link_callback: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let render = (node_config_manager, resource_registry);
+        self.render_as(py, RenderFormat::Value, render, options, link_callback)
     }
 
     /// The resource as a node-hierarchy tree of raw tile values. Populates

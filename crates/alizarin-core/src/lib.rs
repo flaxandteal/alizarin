@@ -46,6 +46,7 @@ pub mod rdm_namespace;
 pub mod realign;
 pub mod registry;
 pub mod rendered_text;
+pub mod renderers;
 pub mod resource_edit;
 pub mod row_sink_abi;
 pub use resource_edit::{EditOp, ResourceEdit, TileDelta, TileRef};
@@ -125,6 +126,7 @@ pub use graph::{
     PopulateCachesResult,
     PruneError,
     RegisteredFunction,
+    RegisteredGraph,
     RelatedResourceEntry,
     ResolvedNode,
     ResourceEntry,
@@ -303,7 +305,7 @@ pub use instance_wrapper_core::{
     is_node_single_cardinality_with, matches_semantic_child, resolve_and_filter_tiles,
     values_from_resource_nodegroup, ChildNodes, EnsureNodegroupResult, LoadState, ModelAccess,
     PopulateResult, ResourceInstanceWrapperCore, SemanticChildError, SemanticChildResult,
-    TileStore, ValuesFromNodegroupResult,
+    TileStore, TreeSelector, ValuesFromNodegroupResult,
 };
 
 // Platform-agnostic ModelAccess from StaticGraph (used by Python, NAPI, etc.)
@@ -413,8 +415,9 @@ pub use ontology::{OntologyConfig, OntologyError, OntologyValidationDetail, Onto
 pub use registry::{
     clear_registry, get_graph, get_registered_graph_ids, is_graph_registered,
     override_registered_graph_descriptor_template, register_graph, register_graph_from_json,
-    register_graph_owned, registered_graph, registered_graph_json, registered_graph_schema,
-    registry_size, unregister_graph,
+    register_graph_owned, register_layered_graph, register_layered_graph_from_json,
+    registered_graph, registered_graph_json, registered_graph_meta, registered_graph_schema,
+    registered_static_graph, registry_size, unregister_graph,
 };
 
 // Model registry: a model per model wrapper, by id; a graph id names its latest

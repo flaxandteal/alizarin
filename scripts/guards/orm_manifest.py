@@ -163,6 +163,9 @@ REASONS = [
     ("op:NodeConfigManager.loadFromGraph", {"python": "ecosystem: TS loads each graph's configs into the "
                                                       "backend's manager; Python's builds a node's config from "
                                                       "the node"}),
+    ("op:NodeConfigManager.loadRegisteredGraph", {"python": "ecosystem: TS loads each graph's configs into the "
+                                                            "backend's manager; Python's builds a node's config "
+                                                            "from the node"}),
     ("op:NodeConfigManager.wasmManager", {"python": "ecosystem: TS's backend manager, which toDisplayJson takes; "
                                                     "Python builds core's per call"}),
     ("op:NodeConfigManager.cache", {"ts": "ecosystem: TS's cache is private"}),
@@ -192,6 +195,8 @@ REASONS = [
     ("op:ResourceInstanceWrapper.set_tile_loader", {"ts": ECO_BACKEND}),
     ("op:ResourceInstanceWrapper.semantic_child", {"ts": ECO_BACKEND}),
     ("op:ResourceInstanceWrapper.to_display_json", {"ts": ECO_BACKEND}),
+    ("op:ResourceInstanceWrapper.to_render_json", {"ts": ECO_BACKEND}),
+    ("op:ResourceInstanceWrapper.render_*", {"ts": ECO_BACKEND}),
     # Card traversal.
     ("op:*Card*ViewModel.$card*", {"python": ECO_CARD_INFO}),
     ("op:*Card*ViewModel.then", {"python": "ecosystem: TS's guard against being taken for a promise when "
@@ -208,8 +213,6 @@ REASONS = [
     ("op:ResourceModelWrapper.viewModelClass", {"python": "ecosystem: TS's per-model view model class, which "
                                                           "makeInstance builds; Python's is "
                                                           "ResourceInstanceViewModel"}),
-    ("op:ResourceModelWrapper.from_graph_id", {"ts": "ecosystem: Python's constructor from a registered graph; "
-                                                     "TS's model wrappers come from GraphManager.get"}),
     # View models.
     ("op:BooleanViewModel.__str__", {"ts": "ecosystem: TS's BooleanViewModel is a Boolean, whose own toString it "
                                            "keeps"}),

@@ -5,6 +5,8 @@ import {
   IViewModel,
   IPseudo,
   IRIVM,
+  type RenderRequest,
+  type LinkCallback,
 } from "../interfaces";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
@@ -13,6 +15,7 @@ import { AttrPromise } from "../utils";
 import { recordNativeTiming } from '../wasmTiming';
 import { getGlobalWasmRdmCache } from '../_wasm';
 import { getRdmCache, getBackend } from '../backend';
+import { RDM } from '../rdm';
 import { nodeConfigManager } from '../nodeConfig';
 import { staticStore } from '../staticStore';
 import { viewContext, DEFAULT_LANGUAGE } from "./types";
@@ -237,6 +240,72 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
         root: rootJson
       };
     }
+  }
+
+  /**
+   * One call into core's renderers (`toRenderJson`, `renderMarkdown`,
+   * `renderFlatMarkdown`, `renderValue` on the native handle), after
+   * retrieving the resource and loading its tiles: the options with the
+   * current language if they give none. Concepts resolve through core's
+   * global RDM cache (as on Python), so the collections `RDM` holds go
+   * there first.
+   */
+  private async renderWith<T>(
+    method: "toRenderJson" | "renderMarkdown" | "renderFlatMarkdown" | "renderValue",
+    options: RenderRequest,
+    linkCallback?: LinkCallback,
+  ): Promise<T> {
+    if (!this.$) {
+      await this.retrieve();
+      if (!this.$) {
+        throw new Error("Could not retrieve resource");
+      }
+    }
+    if (!this.$.handle.tilesLoaded()) {
+      await this.$.ensureTilesLoaded();
+    }
+    await RDM.addToGlobalCache();
+    const request = { ...options, language: options.language ?? DEFAULT_LANGUAGE };
+    const args = [nodeConfigManager.wasmManager, request, staticStore.registry.handle];
+    if (method !== "toRenderJson") {
+      args.push(linkCallback);
+    }
+    return this.$.handle[method](...args);
+  }
+
+  /**
+   * The render tree: each value a leaf `{"@kind", ...}` (core's Render
+   * serialisation), the whole resource or `options.node`'s subtree (`tile`
+   * where the node repeats), to `options.maxDepth`.
+   */
+  async toRenderJson(options: RenderRequest = {}): Promise<any> {
+    return this.renderWith("toRenderJson", options);
+  }
+
+  /**
+   * Core's markdown in the tree's shape: each value a `{text, clean}`
+   * fragment, a node's own value under `"_"`. Links come from
+   * `options.templates`, else `linkCallback`, asked once with every other
+   * link's request (`{kind, ...}`), returning a URL or null for each.
+   */
+  async renderMarkdown(options: RenderRequest = {}, linkCallback?: LinkCallback): Promise<any> {
+    return this.renderWith("renderMarkdown", options, linkCallback);
+  }
+
+  /** Core's FlatMarkdownRenderer block, as `renderMarkdown`. */
+  async renderFlatMarkdown(options: RenderRequest = {}, linkCallback?: LinkCallback): Promise<string> {
+    return this.renderWith("renderFlatMarkdown", options, linkCallback);
+  }
+
+  /**
+   * `options.node`'s own value as one `{text, clean}` fragment, or null if
+   * it has none.
+   */
+  async renderValue(
+    options: RenderRequest,
+    linkCallback?: LinkCallback,
+  ): Promise<{ text: string; clean: string } | null> {
+    return this.renderWith("renderValue", options, linkCallback);
   }
 
   async retrieve(): Promise<[IInstanceWrapper<RIVM>, IModelWrapper<RIVM>]> {

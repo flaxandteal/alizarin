@@ -234,14 +234,26 @@ use alizarin_core::{
     StaticResourceSummary as CoreStaticResourceSummary,
 };
 
-/// Helper to get a graph from the registry
-fn get_registered_graph(graph_id: &str) -> PyResult<std::sync::Arc<AlizarinCoreStaticGraph>> {
+/// Helper to get a graph, plain or layered, from the registry
+fn get_registered_graph(graph_id: &str) -> PyResult<alizarin_core::RegisteredGraph> {
     alizarin_core::get_graph(graph_id).ok_or_else(|| {
         PyErr::new::<pyo3::exceptions::PyKeyError, _>(format!(
             "Graph '{}' not registered. Call register_graph() first.",
             graph_id
         ))
     })
+}
+
+/// A registered plain graph, for `what` only one concrete graph can do: a
+/// KeyError if none is registered, a ValueError if it is layered.
+fn get_registered_static_graph(
+    graph_id: &str,
+    what: &str,
+) -> PyResult<std::sync::Arc<AlizarinCoreStaticGraph>> {
+    get_registered_graph(graph_id)?
+        .require_static(what)
+        .cloned()
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
 }
 
 /// Convert tiled resource to nested JSON tree
@@ -589,7 +601,7 @@ fn batch_trees_to_row_sink(
     skip_extensions: bool,
     tile_namespace: Option<String>,
 ) -> PyResult<Py<PyAny>> {
-    let graph = get_registered_graph(&graph_id)?;
+    let graph = get_registered_static_graph(&graph_id, "converting trees into it")?;
     let opts = alizarin_core::BatchOptions {
         graph_id: &graph_id,
         from_camel,
@@ -676,6 +688,79 @@ fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<Py<PyAny>>
     pythonize::pythonize(py, &fragment)
         .map(Bound::unbind)
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+}
+
+/// A render tree (as to_render_json gives it) of a resource of registered
+/// graph `graph_id` as markdown in its shape: core's render_tree, as WASM and
+/// NAPI give it. `options` is a render request (`node`: the tree's top node;
+/// templates, ...), `link_callback` the links no template gives.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (tree_json, graph_id, options, link_callback=None))]
+fn render_markdown_tree(
+    py: Python,
+    tree_json: &str,
+    graph_id: &str,
+    options: Option<Bound<'_, PyAny>>,
+    link_callback: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    render_tree_as(
+        py,
+        alizarin_core::renderers::RenderFormat::Markdown,
+        (tree_json, graph_id),
+        options,
+        link_callback,
+    )
+}
+
+/// render_markdown_tree as FlatMarkdownRenderer's one block (a str), as
+/// WASM and NAPI give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (tree_json, graph_id, options, link_callback=None))]
+fn render_flat_markdown_tree(
+    py: Python,
+    tree_json: &str,
+    graph_id: &str,
+    options: Option<Bound<'_, PyAny>>,
+    link_callback: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    render_tree_as(
+        py,
+        alizarin_core::renderers::RenderFormat::FlatMarkdown,
+        (tree_json, graph_id),
+        options,
+        link_callback,
+    )
+}
+
+fn render_tree_as(
+    py: Python,
+    format: alizarin_core::renderers::RenderFormat,
+    (tree_json, graph_id): (&str, &str),
+    options: Option<Bound<'_, PyAny>>,
+    link_callback: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let options: serde_json::Value = match &options {
+        Some(options) if !options.is_none() => pythonize::depythonize(options)
+            .map_err(|e| value_error(format!("Invalid render options: {e}")))?,
+        _ => serde_json::Value::Null,
+    };
+    let links = |requests: &[serde_json::Value]| match &link_callback {
+        Some(callback) => instance_wrapper_py::host_links(py, callback, requests),
+        None => Err("no link callback".to_string()),
+    };
+    let links: Option<&alizarin_core::renderers::LinkCallback> = link_callback
+        .as_ref()
+        .map(|_| &links as &alizarin_core::renderers::LinkCallback);
+    let rendered = alizarin_core::renderers::render_tree_from_json(
+        tree_json, graph_id, format, options, links,
+    )
+    .map_err(value_error)?;
+    pythonize::pythonize(py, &rendered)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
 }
 
 /// An EDTF value's days and qualifiers: core's {lower, upper, approximate,
@@ -1262,7 +1347,7 @@ impl ResourceRegistry {
         strict: bool,
         recompute_descriptors: bool,
     ) -> PyResult<Py<PyAny>> {
-        let graph = get_registered_graph(graph_id)?;
+        let graph = get_registered_static_graph(graph_id, "populating its caches")?;
         let output = self
             .inner
             .populate_caches_from_json(
@@ -1306,7 +1391,7 @@ impl ResourceRegistry {
         graph_id: &str,
         node_identifier: &str,
     ) -> PyResult<Py<PyAny>> {
-        let graph = get_registered_graph(graph_id)?;
+        let graph = get_registered_static_graph(graph_id, "indexing its resources")?;
 
         let index = self
             .inner
@@ -1346,7 +1431,7 @@ impl ResourceRegistry {
         node_identifier: &str,
         flatten_localized: bool,
     ) -> PyResult<Py<PyAny>> {
-        let graph = get_registered_graph(graph_id)?;
+        let graph = get_registered_static_graph(graph_id, "indexing its resources")?;
 
         // Extension datatypes render through the registered handlers, as on
         // WASM and NAPI.
@@ -1391,7 +1476,7 @@ impl ResourceRegistry {
         flatten_localized: bool,
         required_scope: Option<&str>,
     ) -> PyResult<Py<PyAny>> {
-        let graph = get_registered_graph(graph_id)?;
+        let graph = get_registered_static_graph(graph_id, "filtering its resources")?;
         let filter_refs: Vec<&str> = filter_values.iter().map(|s| s.as_str()).collect();
         let ext_registry = build_extension_registry();
         let ctx = alizarin_core::type_serialization::SerializationContext {
@@ -1471,7 +1556,7 @@ impl TreeToTilesIterator {
         tile_namespace: Option<String>,
     ) -> PyResult<Self> {
         // Get graph from registry
-        let graph = get_registered_graph(&graph_id)?;
+        let graph = get_registered_static_graph(&graph_id, "converting trees into it")?;
 
         // Parse scopes if provided
         let scopes_value: Option<serde_json::Value> = scopes
@@ -2124,12 +2209,16 @@ impl PyResourceModelWrapper {
         })
     }
 
-    /// The model's graph, as a dict. As WASM's and NAPI's `graph` getter.
+    /// The model's graph, as a dict. As WASM's and NAPI's `graph` getter, a
+    /// ValueError for a layered model, which has no one graph.
     #[getter]
     fn graph(&self, py: Python) -> PyResult<Py<PyAny>> {
         let model = self.model()?;
-        let graph = model.get_graph();
-        pythonize::pythonize(py, graph)
+        let graph = model
+            .get_graph()
+            .require_static("its graph")
+            .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+        pythonize::pythonize(py, &**graph)
             .map(Bound::unbind)
             .map_err(|e| {
                 PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
@@ -2187,6 +2276,37 @@ fn validate_concept_values(
 fn register_graph(graph_json: String) -> PyResult<String> {
     alizarin_core::register_graph_from_json(&graph_json)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+}
+
+/// Register a base graph and its overlays as one layered graph under the
+/// base's id, replacing what was registered there, as WASM's and NAPI's
+/// registerLayeredGraph.
+///
+/// Args:
+///     base_json: The base graph as JSON (the graph, or {"graph": [...]})
+///     overlays_json: A JSON array of overlay graphs, lowest first
+///
+/// Returns:
+///     The base's graph_id
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (base_json, overlays_json))]
+fn register_layered_graph(base_json: String, overlays_json: String) -> PyResult<String> {
+    alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+}
+
+/// A registered graph's metadata, as a dict (a layered graph's base's, with
+/// the merged counts), for a model's WKRM. As WASM's and NAPI's getGraphMeta.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (graph_id,))]
+fn get_graph_meta(py: Python, graph_id: String) -> PyResult<Py<PyAny>> {
+    let meta = alizarin_core::registered_graph_meta(&graph_id)
+        .map_err(PyErr::new::<pyo3::exceptions::PyKeyError, _>)?;
+    pythonize::pythonize(py, &meta)
+        .map(Bound::unbind)
+        .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
 /// Run a resource's Aggregate functions over a business-data file, streamed one
@@ -2430,7 +2550,7 @@ fn get_graph_json(graph_id: String) -> PyResult<String> {
 #[pyfunction]
 #[pyo3(signature = (graph_id,))]
 fn get_graph_schema(py: Python, graph_id: String) -> PyResult<Py<PyAny>> {
-    let graph = get_registered_graph(&graph_id)?;
+    let graph = get_registered_static_graph(&graph_id, "its schema")?;
     let schema = graph.get_schema();
     pythonize::pythonize(py, &schema)
         .map(Bound::unbind)
@@ -2759,6 +2879,8 @@ pyo3_stub_gen::define_stub_info_gatherer!(stub_info);
 fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Graph registry (for batch_merge_resources descriptor computation)
     m.add_function(wrap_pyfunction!(register_graph, m)?)?;
+    m.add_function(wrap_pyfunction!(register_layered_graph, m)?)?;
+    m.add_function(wrap_pyfunction!(get_graph_meta, m)?)?;
     m.add_function(wrap_pyfunction!(apply_aggregate_functions_from_file, m)?)?;
     m.add_function(wrap_pyfunction!(fold_may_match, m)?)?;
     m.add_function(wrap_pyfunction!(get_graph_json, m)?)?;
@@ -2806,6 +2928,8 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(number_display, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field, m)?)?;
     m.add_function(wrap_pyfunction!(render_markdown_fragment, m)?)?;
+    m.add_function(wrap_pyfunction!(render_markdown_tree, m)?)?;
+    m.add_function(wrap_pyfunction!(render_flat_markdown_tree, m)?)?;
     m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;

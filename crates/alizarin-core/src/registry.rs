@@ -16,6 +16,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::extension_type_registry::ExtensionTypeRegistry;
 use crate::graph::FunctionsRegistry;
+use crate::graph::{GraphLookup, LayeredGraph, RegisteredGraph};
 use crate::graph_model_access::GraphModelAccess;
 use crate::permissions::PermissionRule;
 use crate::rdm_cache::RdmCache;
@@ -23,10 +24,10 @@ use crate::skos::{parse_skos_to_collections, SkosCollection};
 use crate::StaticGraph;
 
 lazy_static::lazy_static! {
-    /// Registry mapping graph_id -> StaticGraph
-    /// Uses Arc for cheap cloning when retrieving graphs
-    /// Uses RwLock for thread-safe access across parallel threads
-    static ref GRAPH_REGISTRY: RwLock<HashMap<String, Arc<StaticGraph>>> =
+    /// Registry mapping graph_id -> its graph, plain or layered (under the
+    /// base's id). Each holds an Arc, for cheap cloning when retrieving
+    /// graphs; RwLock for thread-safe access across parallel threads
+    static ref GRAPH_REGISTRY: RwLock<HashMap<String, RegisteredGraph>> =
         RwLock::new(HashMap::new());
 
     /// Every registered model by its id, and each graph's latest; see
@@ -111,10 +112,111 @@ impl RegisteredWidget {
 /// node but the root has no alias ([`StaticGraph::check_aliases`])
 pub fn register_graph(graph_id: &str, graph: Arc<StaticGraph>) -> Result<(), String> {
     graph.check_aliases()?;
+    insert_graph(graph_id, RegisteredGraph::Plain(graph));
+    Ok(())
+}
+
+/// Register `base` with `overlays` (lowest first) as one layered graph under
+/// the base's id, replacing what was registered there: what a resource of the
+/// base model reads as when its record is composed from those layers. With
+/// no overlays, the base registers alone, as a plain graph (every layer
+/// toggled off). A function more than one layer declares (the same
+/// `functions_x_graphs` id) runs as its provider merges the declarations
+/// (`DeriveProvider::merge_declarations`), so register the providers first;
+/// without a merge, the topmost layer's runs. An error, registering nothing,
+/// if a layer has a node but the root without an alias, or a function's
+/// declarations don't merge. The base's id.
+pub fn register_layered_graph(
+    base: Arc<StaticGraph>,
+    overlays: Vec<Arc<StaticGraph>>,
+) -> Result<String, String> {
+    let graph_id = base.graph_id().to_string();
+    let layered = if overlays.is_empty() {
+        RegisteredGraph::Plain(base)
+    } else {
+        let layered = LayeredGraph::new(base, overlays);
+        layered.check_function_declarations()?;
+        RegisteredGraph::Layered(Arc::new(layered))
+    };
+    check_aliases(&layered)?;
+    insert_graph(&graph_id, layered);
+    Ok(graph_id)
+}
+
+/// Parse a base graph and a JSON array of overlay graphs (lowest first; each
+/// the graph, or `{"graph": [graph]}`) and register them with
+/// [`register_layered_graph`]: the base's id. Every binding's
+/// `register_layered_graph`.
+pub fn register_layered_graph_from_json(
+    base_json: &str,
+    overlays_json: &str,
+) -> Result<String, String> {
+    let base = StaticGraph::from_json_string(base_json)
+        .map_err(|e| format!("Failed to parse base graph: {e}"))?;
+    let overlays: Vec<serde_json::Value> = serde_json::from_str(overlays_json)
+        .map_err(|e| format!("Failed to parse overlay graphs (a JSON array): {e}"))?;
+    let overlays = overlays
+        .iter()
+        .enumerate()
+        .map(|(index, overlay)| {
+            StaticGraph::from_json_string(&overlay.to_string())
+                .map(Arc::new)
+                .map_err(|e| format!("Failed to parse overlay graph {index}: {e}"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    register_layered_graph(Arc::new(base), overlays)
+}
+
+/// A registered graph's metadata, as a graph's JSON reads as a
+/// [`StaticGraphMeta`](crate::StaticGraphMeta): a layered graph's is its
+/// base's, with the merged graph's counts. Every binding's `get_graph_meta`,
+/// for a model's WKRM where the graph itself can't be exported.
+pub fn registered_graph_meta(graph_id: &str) -> Result<crate::StaticGraphMeta, String> {
+    let graph = registered_graph(graph_id)?;
+    let mut value = serde_json::to_value(graph.base())
+        .map_err(|e| format!("Failed to serialize graph: {e}"))?;
+    // A meta's publication holds strings (its id, time, notes); an Arches
+    // export's has others too (`user_id: 1`), which it can't hold.
+    if let Some(publication) = value
+        .get_mut("publication")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        publication.retain(|_, v| v.is_string() || v.is_null());
+    }
+    let mut meta: crate::StaticGraphMeta =
+        serde_json::from_value(value).map_err(|e| format!("Failed to read graph meta: {e}"))?;
+    if graph.is_layered() {
+        let count = |n: usize| Some(u32::try_from(n).unwrap_or(u32::MAX));
+        meta.nodes = count(graph.nodes_slice().len());
+        meta.nodegroups = count(graph.nodegroups_slice().len());
+        meta.edges = count(graph.edges_slice().len());
+        // Cards stay absent only if no layer has any.
+        let cards = graph.cards_slice().len();
+        if meta.cards.is_some() || cards > 0 {
+            meta.cards = count(cards);
+        }
+        let cxnxw = graph.cards_x_nodes_x_widgets_slice().len();
+        if meta.cards_x_nodes_x_widgets.is_some() || cxnxw > 0 {
+            meta.cards_x_nodes_x_widgets = count(cxnxw);
+        }
+    }
+    Ok(meta)
+}
+
+/// [`StaticGraph::check_aliases`] on the graph, or on each of its layers.
+fn check_aliases(graph: &RegisteredGraph) -> Result<(), String> {
+    match graph {
+        RegisteredGraph::Plain(graph) => graph.check_aliases(),
+        RegisteredGraph::Layered(layered) => std::iter::once(layered.base())
+            .chain(layered.overlays().iter().map(|g| g.as_ref()))
+            .try_for_each(|g| g.check_aliases()),
+    }
+}
+
+fn insert_graph(graph_id: &str, graph: RegisteredGraph) {
     if let Ok(mut registry) = GRAPH_REGISTRY.write() {
         registry.insert(graph_id.to_string(), graph);
     }
-    Ok(())
 }
 
 /// Register a graph from an owned StaticGraph (wraps in Arc)
@@ -123,8 +225,8 @@ pub fn register_graph_owned(graph: StaticGraph) -> Result<(), String> {
     register_graph(&graph_id, Arc::new(graph))
 }
 
-/// Get a graph from the registry by graph_id
-pub fn get_graph(graph_id: &str) -> Option<Arc<StaticGraph>> {
+/// Get a graph from the registry by graph_id, plain or layered
+pub fn get_graph(graph_id: &str) -> Option<RegisteredGraph> {
     GRAPH_REGISTRY
         .read()
         .ok()
@@ -141,7 +243,7 @@ pub fn is_graph_registered(graph_id: &str) -> bool {
 }
 
 /// Unregister a graph from the registry
-pub fn unregister_graph(graph_id: &str) -> Option<Arc<StaticGraph>> {
+pub fn unregister_graph(graph_id: &str) -> Option<RegisteredGraph> {
     GRAPH_REGISTRY
         .write()
         .ok()
@@ -176,9 +278,16 @@ pub fn get_registered_graph_ids() -> Vec<String> {
 // The bindings' graph registry functions: each a one-liner over these.
 
 /// A registered graph, or the error every binding gives for one that isn't.
-pub fn registered_graph(graph_id: &str) -> Result<Arc<StaticGraph>, String> {
+pub fn registered_graph(graph_id: &str) -> Result<RegisteredGraph, String> {
     get_graph(graph_id)
         .ok_or_else(|| format!("Graph '{graph_id}' not registered. Call register_graph() first."))
+}
+
+/// A registered plain graph, for `what` only one concrete graph can do:
+/// the error for one that isn't registered, or is layered
+/// ([`RegisteredGraph::require_static`]).
+pub fn registered_static_graph(graph_id: &str, what: &str) -> Result<Arc<StaticGraph>, String> {
+    registered_graph(graph_id)?.require_static(what).cloned()
 }
 
 /// Parse a graph (the graph, or `{"graph": [graph]}`) and register it: its
@@ -194,7 +303,7 @@ pub fn register_graph_from_json(graph_json: &str) -> Result<String, String> {
 /// A registered graph as pretty JSON, its keys sorted: every binding's
 /// `get_graph_json`.
 pub fn registered_graph_json(graph_id: &str) -> Result<String, String> {
-    let value = serde_json::to_value(&*registered_graph(graph_id)?)
+    let value = serde_json::to_value(&*registered_static_graph(graph_id, "exporting it")?)
         .map_err(|e| format!("Failed to serialize graph: {e}"))?;
     serde_json::to_string_pretty(&crate::sort_json_keys(value))
         .map_err(|e| format!("Failed to serialize graph: {e}"))
@@ -203,21 +312,28 @@ pub fn registered_graph_json(graph_id: &str) -> Result<String, String> {
 /// A registered graph's schema ([`StaticGraph::get_schema`]): every binding's
 /// `get_graph_schema`.
 pub fn registered_graph_schema(graph_id: &str) -> Result<serde_json::Value, String> {
-    Ok(registered_graph(graph_id)?.get_schema())
+    Ok(registered_static_graph(graph_id, "its schema")?.get_schema())
 }
 
 /// Override a registered graph's `descriptor_type` template in place,
 /// registering the changed graph: every binding's
-/// `override_descriptor_template`. A migration's change is the
-/// `SetDescriptorTemplate` mutation.
+/// `override_descriptor_template`. A layered graph's descriptors are its
+/// base's, so the base's template changes and the layers are registered again
+/// over it. A migration's change is the `SetDescriptorTemplate` mutation.
 pub fn override_registered_graph_descriptor_template(
     graph_id: &str,
     descriptor_type: &str,
     template: &str,
 ) -> Result<(), String> {
-    let mut graph = (*registered_graph(graph_id)?).clone();
-    graph.set_descriptor_template(descriptor_type, template)?;
-    register_graph_owned(graph)
+    let registered = registered_graph(graph_id)?;
+    let mut base = registered.base().clone();
+    base.set_descriptor_template(descriptor_type, template)?;
+    match registered {
+        RegisteredGraph::Plain(_) => register_graph_owned(base),
+        RegisteredGraph::Layered(layered) => {
+            register_layered_graph(Arc::new(base), layered.overlays().to_vec()).map(|_| ())
+        }
+    }
 }
 
 // ============================================================================
@@ -244,22 +360,25 @@ impl Models {
     }
 }
 
-/// Register a model for `graph`: the graph itself (sharing this `Arc`, as
-/// [`register_graph`] stores it) and a [`GraphModelAccess`] over it, built
-/// now, with `default_allow` and no explicit permission rules. Each call makes
-/// a new model with its own id, so two model wrappers over one graph (two
-/// managers, a public and a private view) keep their own permissions and
-/// prunes; the graph id names the latest. Models are not removed when their
-/// wrappers go: each costs a model's indices, shared with its graph.
+/// Register a model for `graph` (plain or layered): the graph itself (sharing
+/// this `Arc`, as [`register_graph`] stores it) and a [`GraphModelAccess`]
+/// over it, built now, with `default_allow` and no explicit permission rules.
+/// Each call makes a new model with its own id, so two model wrappers over
+/// one graph (two managers, a public and a private view) keep their own
+/// permissions and prunes; the graph id names the latest. Models are not
+/// removed when their wrappers go: each costs a model's indices, shared with
+/// its graph.
 pub fn register_model_with_id(
-    graph: Arc<StaticGraph>,
+    graph: impl Into<RegisteredGraph>,
     default_allow: bool,
 ) -> Result<(String, Arc<GraphModelAccess>), String> {
+    let graph: RegisteredGraph = graph.into();
     let graph_id = graph.graph_id().to_string();
-    let mut model = GraphModelAccess::new(Arc::clone(&graph), default_allow);
+    check_aliases(&graph)?;
+    let mut model = GraphModelAccess::new(graph.clone(), default_allow);
     model.ensure_built()?;
     let model = Arc::new(model);
-    register_graph(&graph_id, graph)?;
+    insert_graph(&graph_id, graph);
     let mut models = MODEL_REGISTRY
         .write()
         .map_err(|_| "model registry lock poisoned".to_string())?;
@@ -273,7 +392,7 @@ pub fn register_model_with_id(
 /// [`register_model_with_id`], without the id: for callers that name the
 /// model by its graph id (the latest).
 pub fn register_model(
-    graph: Arc<StaticGraph>,
+    graph: impl Into<RegisteredGraph>,
     default_allow: bool,
 ) -> Result<Arc<GraphModelAccess>, String> {
     register_model_with_id(graph, default_allow).map(|(_, model)| model)
@@ -325,7 +444,7 @@ pub fn set_model_permissions(
     rules: HashMap<String, PermissionRule>,
 ) -> Result<(), String> {
     update_model(id, |model| {
-        let resolved = resolve_permission_keys(&model.get_graph_arc(), rules)?;
+        let resolved = resolve_permission_keys(model.get_graph(), rules)?;
         model.set_permitted_nodegroups_rules(resolved);
         Ok(())
     })
@@ -376,17 +495,22 @@ pub fn clear_model_registry() {
 /// another node's alias, lifted to its nodegroup, would permit its siblings
 /// too, and an unknown key would quietly do nothing.
 fn resolve_permission_keys(
-    graph: &StaticGraph,
+    graph: &impl GraphLookup,
     rules: HashMap<String, PermissionRule>,
 ) -> Result<HashMap<String, PermissionRule>, String> {
     let nodegroup_ids: HashSet<&str> = graph
-        .nodegroups
+        .nodegroups_slice()
         .iter()
         .map(|ng| ng.nodegroupid.as_str())
-        .chain(graph.nodes.iter().filter_map(|n| n.nodegroup_id.as_deref()))
+        .chain(
+            graph
+                .nodes_slice()
+                .iter()
+                .filter_map(|n| n.nodegroup_id.as_deref()),
+        )
         .collect();
     let nodes_by_alias: HashMap<&str, &crate::StaticNode> = graph
-        .nodes
+        .nodes_slice()
         .iter()
         .filter_map(|n| Some((n.alias.as_deref().filter(|a| !a.is_empty())?, n)))
         .collect();
@@ -915,7 +1039,7 @@ mod tests {
 
         let retrieved = get_graph("test-graph-1");
         assert!(retrieved.is_some());
-        assert_eq!(retrieved.unwrap().graphid, "test-graph-1");
+        assert_eq!(retrieved.unwrap().graph_id(), "test-graph-1");
 
         unregister_graph("test-graph-1");
     }
@@ -976,7 +1100,7 @@ mod tests {
         assert!(model.is_built());
         assert!(Arc::ptr_eq(&get_model(graph_id).unwrap(), &model));
         assert!(
-            Arc::ptr_eq(&get_graph(graph_id).unwrap(), &model.get_graph_arc()),
+            get_graph(graph_id).unwrap().ptr_eq(model.get_graph()),
             "the registered graph is the model's own"
         );
         assert!(!model.is_nodegroup_permitted("ng1"));

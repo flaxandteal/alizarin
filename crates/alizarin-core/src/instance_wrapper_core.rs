@@ -630,6 +630,27 @@ pub fn ensure_nodegroup(
 /// (notes/orm-traversal-performance.md).
 pub type TileStore = IndexMap<String, Arc<StaticTile>>;
 
+/// Where a tree serialisation starts
+/// ([`ResourceInstanceWrapperCore::serialize_tree`]): node `node` (alias or
+/// id), in tile `tile` where the node has a value in more than one.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct TreeSelector {
+    pub node: String,
+    #[serde(default)]
+    pub tile: Option<String>,
+}
+
+/// The alias of node `node`, given by alias or id.
+pub fn node_alias(nodes_by_alias: &HashMap<String, Arc<StaticNode>>, node: &str) -> Option<String> {
+    if nodes_by_alias.contains_key(node) {
+        return Some(node.to_string());
+    }
+    nodes_by_alias
+        .values()
+        .find(|n| n.nodeid == node)
+        .and_then(|n| n.alias.clone())
+}
+
 /// Core resource instance wrapper - platform-agnostic business logic
 ///
 /// Contains all tile storage, indexing, and business logic.
@@ -784,7 +805,7 @@ impl ResourceInstanceWrapperCore {
     /// its graph is that model's.
     pub fn for_model(id: &str) -> Self {
         let graph_id = crate::get_model(id)
-            .map(|model| model.get_graph_arc().graph_id().to_string())
+            .map(|model| crate::graph::GraphLookup::graph_id(model.get_graph()).to_string())
             .unwrap_or_else(|| id.to_string());
         let mut core = Self::new(graph_id);
         core.model_id = id.to_string();
@@ -1052,9 +1073,8 @@ impl ResourceInstanceWrapperCore {
         model: &crate::graph_model_access::GraphModelAccess,
         params: Option<crate::card_traversal::CardSerializationParams>,
     ) -> Result<serde_json::Value, String> {
-        let graph = model.get_graph_arc();
-        let card_index = graph
-            .card_index()
+        let graph = model.get_graph();
+        let card_index = crate::graph::GraphLookup::card_index(graph)
             .ok_or("Graph has no card index — cards may not be loaded")?;
         // Cards read the cache; an edit drops the entries of the nodegroups it
         // changed (semantic lookups read tiles, so don't need them).
@@ -1075,16 +1095,143 @@ impl ResourceInstanceWrapperCore {
                 &cache,
                 parent_tile_id,
                 parent_nodegroup_id,
-                &graph,
+                graph,
                 max_depth,
                 params,
             ),
             None => Ok(serde_json::Value::Array(
                 crate::card_traversal::serialize_root_cards(
-                    card_index, &cache, &graph, max_depth, params,
+                    card_index, &cache, graph, max_depth, params,
                 ),
             )),
         }
+    }
+
+    /// Serialise the tree, or the subtree `selector` picks, with `options`
+    /// (display, render, ...), populating from the loaded tiles first if
+    /// needed. `max_depth` bounds the levels below the start (0: its own
+    /// value alone; `None`: 50). Run the on-render derives first for
+    /// human-readable output. What every binding's tree serialisation calls.
+    pub fn serialize_tree(
+        &self,
+        model: &crate::graph_model_access::GraphModelAccess,
+        options: crate::SerializationOptions,
+        serialization_context: crate::type_serialization::SerializationContext,
+        node_config_manager: Option<&crate::node_config::NodeConfigManager>,
+        selector: Option<&TreeSelector>,
+        max_depth: Option<usize>,
+    ) -> Result<serde_json::Value, String> {
+        self.ensure_populated(model).map_err(|e| e.to_string())?;
+        let nodes_by_alias = model
+            .get_nodes_by_alias_internal()
+            .ok_or("Nodes by alias not built")?;
+        let edges = model.get_edges_internal().ok_or("Edges not built")?;
+        let cache = self
+            .pseudo_cache
+            .read()
+            .map_err(|e| format!("Cache lock failed: {e}"))?;
+        let max_depth = max_depth.unwrap_or(50);
+        let start = match selector {
+            None => model.get_root_node()?.nodeid.clone(),
+            Some(selector) => nodes_by_alias
+                .get(&selector.node)
+                .map(|node| node.nodeid.clone())
+                .unwrap_or_else(|| selector.node.clone()),
+        };
+        // An extension's leaves, asked a node at a time before the walk, for
+        // the nodes the render can reach.
+        let render_leaves = match serialization_context.extension_registry {
+            Some(registry) if options.is_render() => {
+                let reached = Self::nodes_within(edges, &start, max_depth);
+                let values = cache
+                    .values()
+                    .flat_map(|list| &list.values)
+                    .filter_map(|value| {
+                        let node = &value.node.nodeid;
+                        let data = value.tile_data.as_ref()?;
+                        reached.contains(node.as_str()).then_some((
+                            node.as_str(),
+                            value.datatype(),
+                            data,
+                        ))
+                    });
+                let config = |node: &str| {
+                    node_config_manager
+                        .and_then(|ncm| ncm.get(node))
+                        .and_then(|config| config.as_extension())
+                };
+                Some(crate::type_serialization::render::RenderLeaves::collect(
+                    values,
+                    &options.language,
+                    registry,
+                    config,
+                ))
+            }
+            _ => None,
+        };
+        let ctx = crate::pseudo_value_core::VisitorContext {
+            pseudo_cache: &cache,
+            nodes_by_alias,
+            edges,
+            depth: 0,
+            max_depth,
+            serialization_options: options,
+            serialization_context,
+            node_config_manager,
+            matches: Default::default(),
+            nodes_by_id: Default::default(),
+            render_leaves: render_leaves.as_ref(),
+        };
+        let Some(selector) = selector else {
+            let root_alias = model.get_root_node()?.alias.clone().unwrap_or_default();
+            let root_list = cache.get(&root_alias).ok_or_else(|| {
+                format!("Root pseudo not found in cache for alias '{root_alias}'")
+            })?;
+            return Ok(root_list.to_json(&ctx));
+        };
+        let alias = node_alias(nodes_by_alias, &selector.node)
+            .ok_or_else(|| format!("No node '{}' in this graph", selector.node))?;
+        let Some(list) = cache.get(&alias) else {
+            return Ok(serde_json::Value::Null);
+        };
+        let mut values = list.values.iter().filter(|value| {
+            selector
+                .tile
+                .as_deref()
+                .is_none_or(|tile| value.tile_id().as_deref() == Some(tile))
+        });
+        let Some(value) = values.next() else {
+            return Ok(serde_json::Value::Null);
+        };
+        if values.next().is_some() {
+            return Err(format!(
+                "Node '{alias}' has a value in more than one tile: give the tile"
+            ));
+        }
+        Ok(crate::pseudo_value_core::to_json_generic(value, &ctx))
+    }
+
+    /// Node ids at most `max_depth` edges below `start`, and `start`.
+    fn nodes_within<'e>(
+        edges: &'e HashMap<String, Vec<String>>,
+        start: &'e str,
+        max_depth: usize,
+    ) -> HashSet<&'e str> {
+        let mut reached = HashSet::from([start]);
+        let mut level = vec![start];
+        for _ in 0..max_depth {
+            level = level
+                .iter()
+                .filter_map(|node| edges.get(*node))
+                .flatten()
+                .map(String::as_str)
+                .filter(|child| reached.insert(child))
+                .collect();
+            if level.is_empty() {
+                break;
+            }
+        }
+        reached
     }
 
     /// The nodegroups card `card_id` and its descendants (to `max_depth`)
@@ -1094,9 +1241,7 @@ impl ResourceInstanceWrapperCore {
         max_depth: Option<usize>,
         model: &crate::graph_model_access::GraphModelAccess,
     ) -> Result<Vec<String>, String> {
-        let graph = model.get_graph_arc();
-        let card_index = graph
-            .card_index()
+        let card_index = crate::graph::GraphLookup::card_index(model.get_graph())
             .ok_or("Graph has no card index — cards may not be loaded")?;
         Ok(card_index.nodegroup_ids_for_card(card_id, max_depth))
     }
@@ -1581,9 +1726,9 @@ impl ResourceInstanceWrapperCore {
             .tiles
             .as_ref()
             .ok_or_else(|| "No tiles loaded".to_string())?;
-        let graph = crate::get_model(&self.model_id)
-            .ok_or_else(|| format!("No model registered for graph '{}'", self.model_id))?
-            .get_graph_arc();
+        let model = crate::get_model(&self.model_id)
+            .ok_or_else(|| format!("No model registered for graph '{}'", self.model_id))?;
+        let graph = model.get_graph();
         let resource_id = self
             .resource_instance
             .as_ref()
@@ -1593,7 +1738,7 @@ impl ResourceInstanceWrapperCore {
         let mut build = crate::value_cache::build_value_cache(
             resource_id,
             tiles.values().map(|tile| &**tile),
-            &graph,
+            graph,
             resources,
             &concepts,
             crate::get_global_extension_registry().as_ref(),

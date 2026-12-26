@@ -11,6 +11,7 @@ use serde_json::Value;
 pub use alizarin_extension_api::rendered::{RenderedText, TextPart, ValuePart, PARTS};
 
 use crate::node_config::NodeConfigManager;
+use crate::type_serialization::render::KIND;
 use crate::type_serialization::{
     display_entry, serialize_value, SerializationContext, SerializationOptions,
 };
@@ -38,6 +39,61 @@ pub fn show(
             })
             .collect(),
     )
+}
+
+/// `tile_data` (a `string` value) as a render leaf, in the language
+/// `options` asks for: `{"@kind": "rendered_text", "parts": [...]}`, each
+/// text part a string and each value part its datatype's leaf. `None` if
+/// that entry has no parts (render it as any string).
+pub fn render(
+    tile_data: &Value,
+    options: &SerializationOptions,
+    ctx: &SerializationContext,
+    configs: Option<&NodeConfigManager>,
+) -> Option<Value> {
+    let Value::Object(lang_map) = tile_data else {
+        return None;
+    };
+    let parts = display_entry(lang_map, options)?.get(PARTS)?;
+    let parts: Vec<TextPart> = serde_json::from_value(parts.clone()).ok()?;
+    let parts: Vec<Value> = parts
+        .iter()
+        .map(|part| match part {
+            TextPart::Text(text) => Value::String(text.clone()),
+            TextPart::Value(value) => render_value(value, options, ctx, configs),
+        })
+        .collect();
+    Some(serde_json::json!({KIND: "rendered_text", "parts": parts}))
+}
+
+/// One part as its datatype's leaf, by its node's config, its label (if
+/// any) as the leaf's text. A part with no leaf, or one display can't
+/// resolve (a list, or a bare id), is its text: the label, else as written.
+fn render_value(
+    part: &ValuePart,
+    options: &SerializationOptions,
+    ctx: &SerializationContext,
+    configs: Option<&NodeConfigManager>,
+) -> Value {
+    let config = part
+        .node
+        .as_deref()
+        .and_then(|node| configs.and_then(|c| c.get(node)));
+    let ctx = ctx.with_node_config(config);
+    let leaf = serialize_value(&part.datatype, &part.value, options, Some(&ctx));
+    let shown = show_value(part, &options.as_display(), &ctx, configs);
+    match leaf.value {
+        Value::Object(mut leaf) if leaf.contains_key(KIND) => {
+            let key = if leaf.contains_key("title") {
+                "title"
+            } else {
+                "text"
+            };
+            leaf.insert(key.to_string(), Value::String(shown));
+            Value::Object(leaf)
+        }
+        _ => Value::String(shown),
+    }
 }
 
 /// One part as the display shows its datatype, else as written.
@@ -221,6 +277,61 @@ mod tests {
             part("resource-instance-list", one, "b"),
         ]);
         assert_eq!(shown(&value, "en").unwrap(), "Culmore, Culmore; b");
+    }
+
+    #[test]
+    fn the_render_leaf_gives_each_part_its_datatypes_leaf() {
+        let mut fort = part(
+            "resource-instance",
+            json!([{"resourceId": CULMORE}]),
+            "place/culmore",
+        );
+        fort["label"] = json!("the fort");
+        let other = "9f0e0000-0000-4000-8000-000000000000";
+        let value = entry(vec![
+            json!("near "),
+            fort,
+            json!(", of "),
+            material(STONE),
+            json!(", by "),
+            part(
+                "resource-instance",
+                json!([{"resourceId": other}]),
+                "person/unknown",
+            ),
+        ]);
+        let ctx = SerializationContext {
+            resource_resolver: Some(&Names),
+            external_resolver: Some(&Concepts),
+            ..SerializationContext::empty()
+        };
+        let mut configs = NodeConfigManager::new();
+        configs.add_node(
+            "material",
+            "concept",
+            &[("rdmCollection".to_string(), json!("materials"))].into(),
+        );
+        let leaf = render(
+            &value,
+            &SerializationOptions::render("en"),
+            &ctx,
+            Some(&configs),
+        )
+        .unwrap();
+        assert_eq!(
+            leaf,
+            json!({"@kind": "rendered_text", "parts": [
+                "near ",
+                {"@kind": "resource_reference", "id": CULMORE, "graph_id": null,
+                 "title": "the fort"},
+                ", of ",
+                {"@kind": "concept_value", "id": STONE, "concept_id": null,
+                 "concept_source": null, "text": "Stone"},
+                ", by ",
+                {"@kind": "resource_reference", "id": other, "graph_id": null,
+                 "title": "person/unknown"},
+            ]})
+        );
     }
 
     #[test]

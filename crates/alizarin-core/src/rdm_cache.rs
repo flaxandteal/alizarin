@@ -1579,6 +1579,30 @@ impl ExternalResolver for RdmCache {
     ) -> Option<String> {
         self.lookup_label(collection_id, concept_id, language)
     }
+
+    fn resolve_concept_value(
+        &self,
+        collection_id: &str,
+        id: &str,
+        language: &str,
+    ) -> Option<crate::type_serialization::ConceptValueInfo> {
+        let collection = self.collections.get(collection_id)?;
+        // A value id (Arches' tile form) names its label; a concept id, its
+        // label in `language`.
+        let (concept, value) = match collection.get_value_by_id(id) {
+            Some(value) => (collection.get_concept(&value.concept_id)?, value),
+            None => {
+                let concept = collection.get_concept(id)?;
+                (concept, concept.get_value(language)?)
+            }
+        };
+        Some(crate::type_serialization::ConceptValueInfo {
+            value_id: value.id.clone(),
+            concept_id: concept.id.clone(),
+            concept_source: concept.uri.clone(),
+            text: value.value.clone(),
+        })
+    }
 }
 
 // =============================================================================
@@ -1901,6 +1925,47 @@ mod tests {
 
         let child = collection.get_concept("mammals").unwrap();
         assert_eq!(child.broader, vec!["animals".to_string()]);
+    }
+
+    #[test]
+    fn a_concept_value_resolves_by_value_id_or_concept_id() {
+        use crate::type_serialization::{ConceptValueInfo, ExternalResolver};
+        let mut cache = RdmCache::new();
+        let concepts_json = r#"[{
+            "id": "concept-1",
+            "uri": "http://example.org/concept-1",
+            "prefLabels": {
+                "en": { "id": "value-1-en", "value": "English Label" },
+                "de": { "id": "value-1-de", "value": "German Label" }
+            }
+        }]"#;
+        cache
+            .add_collection_from_json("collection-1", concepts_json)
+            .unwrap();
+        let info = |value_id: &str, text: &str| ConceptValueInfo {
+            value_id: value_id.into(),
+            concept_id: "concept-1".into(),
+            concept_source: Some("http://example.org/concept-1".into()),
+            text: text.into(),
+        };
+        // A value id names its own label, whatever the language.
+        assert_eq!(
+            cache.resolve_concept_value("collection-1", "value-1-de", "en"),
+            Some(info("value-1-de", "German Label"))
+        );
+        // A concept id, its label in the language.
+        assert_eq!(
+            cache.resolve_concept_value("collection-1", "concept-1", "de"),
+            Some(info("value-1-de", "German Label"))
+        );
+        assert_eq!(
+            cache.resolve_concept_value("collection-1", "nonexistent", "en"),
+            None
+        );
+        assert_eq!(
+            cache.resolve_concept_value("no-collection", "concept-1", "en"),
+            None
+        );
     }
 
     #[test]

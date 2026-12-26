@@ -39,72 +39,6 @@
         }
       ]
     },
-    "BaseRenderer": {
-      "ts": "BaseRenderer",
-      "python": "BaseRenderer",
-      "members": [
-        {
-          "ts": "render",
-          "python": "render"
-        },
-        {
-          "ts": "renderArray",
-          "python": "render_array"
-        },
-        {
-          "ts": "renderBlock",
-          "python": "render_block"
-        },
-        {
-          "ts": "renderBoolean",
-          "python": "render_boolean"
-        },
-        {
-          "ts": "renderConceptValue",
-          "python": "render_concept_value"
-        },
-        {
-          "ts": "renderDate",
-          "python": "render_date"
-        },
-        {
-          "ts": "renderDomainValue",
-          "python": "render_domain_value"
-        },
-        {
-          "ts": "renderExtension",
-          "python": "render_extension"
-        },
-        {
-          "ts": "renderGeoJSON",
-          "python": "render_geo_json"
-        },
-        {
-          "ts": "renderNumber",
-          "python": "render_number"
-        },
-        {
-          "ts": "renderResourceReference",
-          "python": "render_resource_reference"
-        },
-        {
-          "ts": "renderSemantic",
-          "python": "render_semantic"
-        },
-        {
-          "ts": "renderString",
-          "python": "render_string"
-        },
-        {
-          "ts": "renderUrl",
-          "python": "render_url"
-        },
-        {
-          "ts": "renderValue",
-          "python": "render_value"
-        }
-      ]
-    },
     "BooleanViewModel": {
       "ts": "BooleanViewModel",
       "python": "BooleanViewModel",
@@ -657,20 +591,7 @@
     "FlatMarkdownRenderer": {
       "ts": "FlatMarkdownRenderer",
       "python": "FlatMarkdownRenderer",
-      "members": [
-        {
-          "ts": "renderArray",
-          "python": "render_array"
-        },
-        {
-          "ts": "renderSemantic",
-          "python": "render_semantic"
-        },
-        {
-          "ts": "renderString",
-          "python": "render_string"
-        }
-      ]
+      "members": []
     },
     "FunctionsXGraphs": {
       "ts": "FunctionsXGraphs",
@@ -1018,6 +939,10 @@
           "python": "load_graph"
         },
         {
+          "ts": "registerLayeredGraph",
+          "python": "register_layered_graph"
+        },
+        {
           "ts": "staticStore",
           "python": null,
           "why": {
@@ -1289,52 +1214,16 @@
       "python": "MarkdownRenderer",
       "members": [
         {
-          "ts": "conceptValueToUrl",
-          "python": "concept_value_to_url"
+          "ts": "options",
+          "python": "options"
         },
         {
-          "ts": "dateToText",
-          "python": "date_to_text"
+          "ts": "render",
+          "python": "render"
         },
         {
-          "ts": "domainValueToUrl",
-          "python": "domain_value_to_url"
-        },
-        {
-          "ts": "geojsonToUrl",
-          "python": "geojson_to_url"
-        },
-        {
-          "ts": "nodeToUrl",
-          "python": "node_to_url"
-        },
-        {
-          "ts": "renderConceptValue",
-          "python": "render_concept_value"
-        },
-        {
-          "ts": "renderDate",
-          "python": "render_date"
-        },
-        {
-          "ts": "renderDomainValue",
-          "python": "render_domain_value"
-        },
-        {
-          "ts": "renderGeoJSON",
-          "python": "render_geo_json"
-        },
-        {
-          "ts": "renderResourceReference",
-          "python": "render_resource_reference"
-        },
-        {
-          "ts": "renderUrl",
-          "python": "render_url"
-        },
-        {
-          "ts": "resourceReferenceToUrl",
-          "python": "resource_reference_to_url"
+          "ts": "renderValue",
+          "python": "render_value"
         }
       ]
     },
@@ -1470,6 +1359,13 @@
         },
         {
           "ts": "loadFromGraph",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS loads each graph's configs into the backend's manager; Python's builds a node's config from the node"
+          }
+        },
+        {
+          "ts": "loadRegisteredGraph",
           "python": null,
           "why": {
             "python": "ecosystem: TS loads each graph's configs into the backend's manager; Python's builds a node's config from the node"
@@ -1825,6 +1721,10 @@
           "python": "add_collection"
         },
         {
+          "ts": "addToGlobalCache",
+          "python": "add_to_global_cache"
+        },
+        {
           "ts": "archesClient",
           "python": null,
           "why": {
@@ -1846,60 +1746,6 @@
         {
           "ts": "retrieveCollection",
           "python": "retrieve_collection"
-        }
-      ]
-    },
-    "Renderer": {
-      "ts": "Renderer",
-      "python": "Renderer",
-      "members": [
-        {
-          "ts": "renderArray",
-          "python": "render_array"
-        },
-        {
-          "ts": "renderBlock",
-          "python": "render_block"
-        },
-        {
-          "ts": "renderBoolean",
-          "python": "render_boolean"
-        },
-        {
-          "ts": "renderConceptValue",
-          "python": "render_concept_value"
-        },
-        {
-          "ts": "renderDate",
-          "python": "render_date"
-        },
-        {
-          "ts": "renderDomainValue",
-          "python": "render_domain_value"
-        },
-        {
-          "ts": "renderGeoJSON",
-          "python": "render_geo_json"
-        },
-        {
-          "ts": "renderNumber",
-          "python": "render_number"
-        },
-        {
-          "ts": "renderResourceReference",
-          "python": "render_resource_reference"
-        },
-        {
-          "ts": "renderSemantic",
-          "python": "render_semantic"
-        },
-        {
-          "ts": "renderString",
-          "python": "render_string"
-        },
-        {
-          "ts": "renderUrl",
-          "python": "render_url"
         }
       ]
     },
@@ -2163,12 +2009,28 @@
           "python": "id"
         },
         {
+          "ts": "renderFlatMarkdown",
+          "python": "render_flat_markdown"
+        },
+        {
+          "ts": "renderMarkdown",
+          "python": "render_markdown"
+        },
+        {
+          "ts": "renderValue",
+          "python": "render_value"
+        },
+        {
           "ts": "retrieve",
           "python": "retrieve"
         },
         {
           "ts": "then",
           "python": "then"
+        },
+        {
+          "ts": "toRenderJson",
+          "python": "to_render_json"
         },
         {
           "ts": "toString",
@@ -2356,6 +2218,27 @@
         },
         {
           "ts": null,
+          "python": "render_flat_markdown",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "render_markdown",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "render_value",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
           "python": "resource_id",
           "why": {
             "ts": "ecosystem: TS reads it from its backend wrapper"
@@ -2378,6 +2261,13 @@
         {
           "ts": null,
           "python": "to_display_json",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "to_render_json",
           "why": {
             "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
           }
@@ -2502,6 +2392,10 @@
         {
           "ts": "findStatic",
           "python": "find_static"
+        },
+        {
+          "ts": "fromGraphId",
+          "python": "from_graph_id"
         },
         {
           "ts": "fromStaticResource",
@@ -2681,13 +2575,6 @@
         {
           "ts": "wkrm",
           "python": "wkrm"
-        },
-        {
-          "ts": null,
-          "python": "from_graph_id",
-          "why": {
-            "ts": "ecosystem: Python's constructor from a registered graph; TS's model wrappers come from GraphManager.get"
-          }
         }
       ]
     },

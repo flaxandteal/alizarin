@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::extension_type_registry::ExtensionTypeRegistry;
-use crate::graph::{RelatedResourceEntry, StaticGraph, StaticNode, StaticTile, UnknownReference};
+use crate::graph::{RelatedResourceEntry, StaticNode, StaticTile, UnknownReference};
 use crate::label_resolution::{node_collection_id, ConceptSources};
 use crate::rdm_cache::{RdmCache, RdmCollection, RdmConcept, RdmValueInfo};
 
@@ -236,7 +236,7 @@ pub struct ValueCacheBuild {
 pub fn build_value_cache<'t>(
     resource_id: &str,
     tiles: impl IntoIterator<Item = &'t StaticTile>,
-    graph: &StaticGraph,
+    graph: &dyn crate::graph::GraphLookup,
     resources: &dyn ResourceLookup,
     concepts: &ConceptSources,
     extensions: Option<&ExtensionTypeRegistry>,
@@ -434,6 +434,7 @@ mod tests {
     use crate::extension_type_registry::{
         ExtensionError, ExtensionTypeHandler, HandlerCapabilities,
     };
+    use crate::graph::StaticGraph;
     use serde_json::json;
     use std::sync::Arc;
 

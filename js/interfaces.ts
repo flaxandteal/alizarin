@@ -209,4 +209,35 @@ interface IGraphManager {
   getResource<T extends IRIVM<T>>(resourceId: string, lazy: boolean): Promise<T>;
 }
 
-export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager };
+// A render by core's renderers (core's `RenderRequest`): where to start,
+// how deep, the language, and how to link. Keys are taken in camelCase or
+// snake_case.
+interface RenderRequest {
+  /** The start node, by alias or id (default: the root). */
+  node?: string;
+  /** The tile of the start node's value, where the node repeats. */
+  tile?: string;
+  /** How far below the start node (default 50; renderValue is 0). */
+  maxDepth?: number;
+  /** Default: the current language. */
+  language?: string;
+  /** URL templates per link kind, `{field}` from the link's request. */
+  templates?: {
+    /** By graph id, `"*"` for any other graph. */
+    resource?: { [graphId: string]: string };
+    concept?: string;
+    domainValue?: string;
+    node?: string;
+    geojson?: string;
+  };
+  /** What GeoJSON links name (default: this resource's id). */
+  resourceId?: string;
+  /** Ask the link callback for each date's text. */
+  formatDates?: boolean;
+}
+
+// Every link no template gives, as `{kind, ...}` requests, each once: a URL
+// (for a date, its text) or null for each, in order.
+type LinkCallback = (requests: { kind: string; [field: string]: any }[]) => (string | null)[];
+
+export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager, RenderRequest, LinkCallback };

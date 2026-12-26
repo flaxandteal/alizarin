@@ -23,26 +23,44 @@ use serde::Serialize;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
+/// A JS provider's callbacks.
+#[derive(Clone)]
+struct JsCallbacks {
+    derive: js_sys::Function,
+    merge_declarations: Option<js_sys::Function>,
+}
+
 thread_local! {
-    /// The JS `derive` callbacks, by provider id. JS functions aren't Send, so
-    /// they live here and the registered provider holds only the id.
-    static JS_DERIVE_PROVIDERS: RefCell<HashMap<String, js_sys::Function>> =
+    /// The JS callbacks, by provider id. JS functions aren't Send, so they
+    /// live here and the registered provider holds only the id.
+    static JS_DERIVE_PROVIDERS: RefCell<HashMap<String, JsCallbacks>> =
         RefCell::new(HashMap::new());
 }
 
 /// Register a derive provider implemented in JS under `providerId`:
 /// `options.derive(resourceId, tiles, config, lookup)` returns the derived
-/// tiles. Replaces any provider already registered under that id.
+/// tiles, and the optional `options.mergeDeclarations(configs)` merges the
+/// declarations a graph's layers make of one of its functions (topmost
+/// first) into the one that runs, throwing if they can't be merged; without
+/// it the topmost runs. Replaces any provider already registered under that
+/// id.
 #[wasm_bindgen(js_name = registerDeriveProvider)]
 pub fn register_derive_provider(provider_id: &str, options: JsValue) -> Result<(), JsValue> {
-    let derive = js_sys::Reflect::get(&options, &JsValue::from_str("derive"))
-        .ok()
-        .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
-        .ok_or_else(|| JsValue::from_str("options.derive must be a function"))?;
+    let function = |name: &str| {
+        js_sys::Reflect::get(&options, &JsValue::from_str(name))
+            .ok()
+            .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+    };
+    let derive =
+        function("derive").ok_or_else(|| JsValue::from_str("options.derive must be a function"))?;
+    let callbacks = JsCallbacks {
+        derive,
+        merge_declarations: function("mergeDeclarations"),
+    };
     JS_DERIVE_PROVIDERS.with(|providers| {
         providers
             .borrow_mut()
-            .insert(provider_id.to_string(), derive)
+            .insert(provider_id.to_string(), callbacks)
     });
     alizarin_core::with_global_functions_registry_mut(|registry| {
         registry.register(
@@ -74,6 +92,12 @@ struct JsDeriveProvider {
 unsafe impl Send for JsDeriveProvider {}
 unsafe impl Sync for JsDeriveProvider {}
 
+impl JsDeriveProvider {
+    fn callbacks(&self) -> Option<JsCallbacks> {
+        JS_DERIVE_PROVIDERS.with(|providers| providers.borrow().get(&self.provider_id).cloned())
+    }
+}
+
 fn to_js(value: &impl Serialize) -> Result<JsValue, String> {
     crate::js_json::to_value(value).map_err(|e| e.to_string())
 }
@@ -86,9 +110,10 @@ impl DeriveProvider for JsDeriveProvider {
         tiles: &[StaticTile],
         config: &DeriveConfig,
     ) -> Result<Vec<StaticTile>, String> {
-        let derive = JS_DERIVE_PROVIDERS
-            .with(|providers| providers.borrow().get(&self.provider_id).cloned())
-            .ok_or_else(|| format!("no JS derive provider {}", self.provider_id))?;
+        let derive = self
+            .callbacks()
+            .ok_or_else(|| format!("no JS derive provider {}", self.provider_id))?
+            .derive;
 
         // `lookup` answers from `graph` during this call only: after it, the
         // flag is down and the closure answers null, so a JS reference kept
@@ -141,5 +166,18 @@ impl DeriveProvider for JsDeriveProvider {
         // SAFETY: still within this call, while `graph` is borrowed.
         alizarin_core::derive_abi::coerce_derived_tiles(unsafe { &*graph }, &mut derived)?;
         Ok(derived)
+    }
+
+    fn merge_declarations(
+        &self,
+        configs: &[serde_json::Value],
+    ) -> Option<Result<serde_json::Value, String>> {
+        let merge = self.callbacks()?.merge_declarations?;
+        Some((|| {
+            let merged = merge
+                .call1(&JsValue::NULL, &to_js(&configs)?)
+                .map_err(|e| e.as_string().unwrap_or_else(|| format!("{e:?}")))?;
+            crate::js_json::from_value(merged).map_err(|e| format!("merged declaration: {e}"))
+        })())
     }
 }

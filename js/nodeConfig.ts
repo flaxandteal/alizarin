@@ -176,6 +176,18 @@ class NodeConfigManager {
     this._graphsLoaded.set(graphId, graph.handle);
   }
 
+  /**
+   * Load the node configs of the graph registered under `graphId`, plain or
+   * layered (every layer's nodes), over what was loaded for that id; the
+   * per-node cache is dropped, as in `loadFromGraph`.
+   */
+  loadRegisteredGraph(graphId: string): void {
+    if (this._graphsLoaded.has(graphId)) this._cache.clear();
+    this.getBackendManager().loadRegisteredGraph(graphId);
+    // No graph handle: a later loadFromGraph for this id loads over it.
+    this._graphsLoaded.set(graphId, null);
+  }
+
   retrieve(node: Node): NodeConfigType | null {
     const { nodeId: nodeid, datatype } = node;
 

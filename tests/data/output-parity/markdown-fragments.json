@@ -7,7 +7,13 @@
   {"kind": "concept_value", "id": "9c1cd7cb-74af-51fe-8226-b80a59d1c1cc", "text": "Fort", "url": "/concept/fort", "concept_id": "3010ab13-c542-5833-8961-b904e33352b3", "concept_source": "http://example.org/fort", "clean": "Fort"},
   {"kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-555555555555", "graph_id": "", "title": "Dún", "url": null, "clean": "[Place:eeeeeeee-1111-2222-3333-555555555555]"},
   {"kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-555555555555", "graph_id": "0a0a0a0a-0000-4000-8000-000000000000", "title": "Dún", "url": "/resource/e", "clean": "[Place:eeeeeeee-1111-2222-3333-555555555555]"},
+  {"kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-555555555555", "graph_id": "0a0a0a0a-0000-4000-8000-000000000000", "title": "[Draft] *Smith* & Sons <est. 1890> O'Neill_s", "url": "/resource/a b (c)", "clean": "[Draft] *Smith* & Sons"},
+  {"kind": "concept_value", "id": "it's", "text": "Fort ~ruin~ `x` \\", "url": null, "concept_id": "<id>", "concept_source": "http://example.org/a?b=1&c=2", "clean": "Fort"},
   {"kind": "geojson", "label": "FeatureCollection (Point)", "url": "/map"},
+  {"kind": "file", "text": "ráth.jpg", "url": "/files/ráth (1).jpg", "alt_text": "The *ringfort*", "image": true},
+  {"kind": "file", "text": "plan.jpg", "url": "/files/plan.jpg", "alt_text": null, "image": true},
+  {"kind": "file", "text": "survey_report.pdf", "url": "/files/survey.pdf", "alt_text": null, "image": false},
+  {"kind": "file", "text": "offline.pdf", "url": null, "alt_text": null, "image": false},
   {"kind": "flat_semantic", "node_name": "Probe", "entries": [
     {"name": "Name", "url": "/node/name", "alias": "name", "value": "Ráth"},
     {"name": "Notes", "url": null, "alias": "notes", "value": "first line\nsecond line"}

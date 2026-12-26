@@ -45,6 +45,18 @@ pub trait DeriveProvider: Send + Sync {
         tiles: &[StaticTile],
         config: &DeriveConfig,
     ) -> Result<Vec<StaticTile>, String>;
+
+    /// Merge the declarations a graph's layers make of one function (the
+    /// same `functions_x_graphs` id; their raw configs, topmost layer first)
+    /// into the config that runs, as a [`LayeredGraph`](super::LayeredGraph)
+    /// asks. An error is why they can't be merged. `None` (the default): the
+    /// topmost layer's runs.
+    fn merge_declarations(
+        &self,
+        _configs: &[serde_json::Value],
+    ) -> Option<Result<serde_json::Value, String>> {
+        None
+    }
 }
 
 /// A **Descriptor** function: read the resource's tiles and produce a display
@@ -964,7 +976,7 @@ fn with_process_registries(
     let graphs = crate::slice_source::RegisteredGraphs;
     let context = AggregateContext::new(handlers, &graphs);
     let mut tiles = resource.tiles.clone().unwrap_or_default();
-    let changed = f(&mut tiles, graph.as_ref(), &target_id, &functions, &context)?;
+    let changed = f(&mut tiles, &graph, &target_id, &functions, &context)?;
     resource.tiles = Some(tiles);
     Ok(changed)
 }
@@ -1057,7 +1069,7 @@ pub fn mark_aggregate_pending_in_registry(
     let graph =
         crate::get_graph(&graph_id).ok_or_else(|| format!("graph {graph_id} is not registered"))?;
     let mut tiles = resource.tiles.take().unwrap_or_default();
-    let changed = mark_aggregate_pending(&mut tiles, graph.as_ref(), target_id, count)?;
+    let changed = mark_aggregate_pending(&mut tiles, &graph, target_id, count)?;
     if !changed.is_empty() {
         resource.tiles = Some(tiles);
         registry.insert_full(resource);

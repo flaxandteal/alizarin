@@ -14,6 +14,9 @@ pub enum SerializationMode {
     Display,
     /// Output search-indexable format (resolved JSON values, falls back to Display)
     SearchData,
+    /// Output the render tree: each value a leaf (`{"@kind", ...}`) with
+    /// its display text and what a link to it needs, for core's renderers.
+    Render,
 }
 
 /// Options for value serialization
@@ -106,6 +109,27 @@ impl SerializationOptions {
             flatten_empty_outer_nodes: true,
             outer_value_key: "_".to_string(),
         }
+    }
+
+    /// Create options for the render tree in a single language.
+    pub fn render(language: impl Into<String>) -> Self {
+        Self {
+            mode: SerializationMode::Render,
+            ..Self::display(language)
+        }
+    }
+
+    /// These options in Display mode: what a render leaf's text is.
+    pub fn as_display(&self) -> Self {
+        Self {
+            mode: SerializationMode::Display,
+            ..self.clone()
+        }
+    }
+
+    /// Check if we're in render mode
+    pub fn is_render(&self) -> bool {
+        self.mode == SerializationMode::Render
     }
 
     /// The language preference chain: the primary `language` first, then each of

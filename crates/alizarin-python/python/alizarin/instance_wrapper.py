@@ -736,15 +736,80 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         the current language): core's, with the model's node configs and the
         resource registry for related resources' names, as TypeScript's
         forDisplayJson passes them."""
-        from . import get_current_language, get_graph_json
+        from . import get_current_language
         from .view_models import viewContext
 
+        # The registered graph's (every layer's, for a layered one).
         node_configs = _alizarin_rust.RustNodeConfigManager()
-        node_configs.load_graph_json(get_graph_json(self.model.graph.graphid))
+        node_configs.load_registered_graph(self.model.wkrm.graph_id)
         registry = self._registry
         if registry is None and viewContext.graphManager:
             registry = viewContext.graphManager.registry
         return self._rust_core.to_display_json(node_configs, language or get_current_language(), registry)
+
+    # =========================================================================
+    # Core's renderers, as TypeScript's ResourceInstanceViewModel's
+    # =========================================================================
+
+    def _render_args(self, options: Optional[Dict[str, Any]]) -> Tuple[Any, Dict[str, Any], Any]:
+        """What core's render calls take: the model's node configs, the
+        options with the current language if they give none, and the
+        resource registry for related resources' names."""
+        from . import get_current_language
+        from .view_models import viewContext
+
+        # The registered graph's (every layer's, for a layered one).
+        node_configs = _alizarin_rust.RustNodeConfigManager()
+        node_configs.load_registered_graph(self.model.wkrm.graph_id)
+        options = dict(options or {})
+        options.setdefault("language", get_current_language())
+        registry = self._registry
+        if registry is None and viewContext.graphManager:
+            registry = viewContext.graphManager.registry
+        return node_configs, options, registry
+
+    def to_render_json(self, options: Optional[Dict[str, Any]] = None) -> Any:
+        """The render tree (each value a leaf `{"@kind", ...}`) of the
+        resource, or of `options["node"]`'s subtree (`tile` where the node
+        repeats), to `options["max_depth"]`. As TypeScript's toRenderJson."""
+        node_configs, options, registry = self._render_args(options)
+        return self._rust_core.to_render_json(node_configs, options, registry)
+
+    def render_markdown(
+        self,
+        options: Optional[Dict[str, Any]] = None,
+        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
+    ) -> Any:
+        """Core's markdown in the tree's shape: each value a `{text, clean}`
+        fragment, a node's own value under `"_"`. Links come from
+        `options["templates"]`, else `link_callback`, asked once with every
+        other link's request. As TypeScript's renderMarkdown."""
+        node_configs, options, registry = self._render_args(options)
+        return self._rust_core.render_markdown(node_configs, options, registry, link_callback)
+
+    def render_flat_markdown(
+        self,
+        options: Optional[Dict[str, Any]] = None,
+        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
+    ) -> str:
+        """Core's FlatMarkdownRenderer block, as `render_markdown`. As
+        TypeScript's renderFlatMarkdown."""
+        node_configs, options, registry = self._render_args(options)
+        rendered: str = self._rust_core.render_flat_markdown(node_configs, options, registry, link_callback)
+        return rendered
+
+    def render_value(
+        self,
+        options: Dict[str, Any],
+        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
+    ) -> Optional[Dict[str, str]]:
+        """`options["node"]`'s own value as one `{text, clean}` fragment, or
+        None if it has none. As TypeScript's renderValue."""
+        node_configs, options, registry = self._render_args(options)
+        fragment: Optional[Dict[str, str]] = self._rust_core.render_value(
+            node_configs, options, registry, link_callback
+        )
+        return fragment
 
     def prune_resource_tiles(self) -> None:
         """Drop the tiles of nodegroups the model doesn't permit. As

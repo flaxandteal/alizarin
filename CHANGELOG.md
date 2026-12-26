@@ -5,6 +5,106 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Added
+- Core renders markdown. A resource's render tree
+  (`toRenderJson` / `to_render_json`: each value a leaf `{"@kind", ...}`,
+  the whole resource or a subtree by `node` and `tile`, down to
+  `maxDepth`) and, over it, `renderMarkdown` (`{text, clean}` fragments in
+  the tree's shape, a node's own value under `"_"`), `renderFlatMarkdown`
+  (one block) and `renderValue` (a node's own value) on the resource view
+  model, Python's too. The free `renderMarkdownTree` /
+  `renderFlatMarkdownTree` (`render_markdown_tree` /
+  `render_flat_markdown_tree`) render a tree already serialised. Links:
+  URL templates per kind (`templates`: `resource` by graph id or `"*"`,
+  `concept`, `domainValue`, `node`, `geojson`, each `{field}` a request's
+  field), then one call of `linkCallback(requests)` for the rest. On every
+  binding.
+- `RDM.addToGlobalCache()` / `add_to_global_cache()`: the collections the
+  RDM holds into core's global RDM cache, which core's renderers read
+  concept labels from (the ORM render methods call it).
+- Extension ABI 13: an optional batched `render_leaves` (WASM handler:
+  `renderLeavesJson(valuesJson, language, configJson)`), a node's values'
+  leaves in one call. CLM gives each reference as a `concept_value`;
+  filelist gives each file as a `file` leaf, which core shows as an image
+  (`![name: alt text](url)`) or a link. And `DeriveProviderInfo`'s optional
+  `merge_fn` (`ExtDeriveProvider::merge_declarations`,
+  `derive_provider_info_with_merge`; WASM: `mergeDeclarations(configs)`
+  beside `derive`), merging the declarations a layered graph's layers make
+  of one function. linked-text's unions their `sources` (topmost layer's
+  first) and refuses declarations that differ in anything else.
+- Layered graph registration. `registerLayeredGraph(baseJson,
+  overlaysJson)` / `register_layered_graph` registers a base graph and its
+  overlays (lowest first) as one graph under the base's id, replacing what
+  was there; with no overlays the base registers alone, as a plain graph.
+  Its model reads every layer's nodes and node configs, with the base's
+  root, metadata and descriptors; what needs one concrete graph (export,
+  schema, mutation, pruning, tree to tiles, registry indices, a model's
+  `graph`) refuses it, naming the graph as "registered in layers". A
+  function more than one layer declares runs as its provider merges the
+  declarations (else the topmost), and a merge's error refuses the
+  registration.
+  `getGraphMeta` / `get_graph_meta` gives a registered graph's metadata.
+  Model wrappers over a graph already registered, plain or layered:
+  `forRegisteredGraph(graphId, defaultAllow)` (WASM, NAPI; Python's
+  constructor already takes an id), and node configs from one:
+  `loadRegisteredGraph(graphId)` / `load_registered_graph`. ORM:
+  `graphManager.registerLayeredGraph(base, overlays, defaultAllow?)` (TS) /
+  `GraphManager.register_layered_graph(base, overlays)` (Python), both
+  giving the base's id and replacing the manager's model of it (TS keeps
+  the model's view model class), and TS's
+  `ResourceModelWrapper.fromGraphId(graphId, defaultAllow)`, as Python's
+  `from_graph_id`. On every binding.
+
+### Changed
+- **Breaking**: `MarkdownRenderer` and `FlatMarkdownRenderer` (TS and
+  Python) are core's renderers, and no longer walk view models. They take
+  a render request's options (`templates`, `linkCallback` /
+  `link_callback`, `maxDepth`, `language`, `formatDates`, `resourceId`)
+  and refuse the view-model callbacks they took before:
+  `conceptValueToUrl`, `domainValueToUrl`, `resourceReferenceToUrl`,
+  `geojsonToUrl`, `nodeToUrl` become `templates` or `linkCallback`, which
+  is given plain requests (`{kind: "resource", id, graph_id, title}`,
+  `{kind: "concept", id, concept_id, concept_source, text}`, ...) all at
+  once, not view models, so a slug, say, is looked up by id.
+  `dateToText` becomes `formatDates` with a `date` request.
+  `extensionToMarkdown` goes: an extension renders its own leaves (as
+  filelist's images now do). `render(x)` and `renderValue(x)` take a
+  resource or any view model, which renders its own subtree.
+- **Breaking**: rendered output differs from the view-model walk's. Dates
+  show as stored (TS gave `toISOString()`). A related resource missing
+  from the registry is titled by its id. A semantic node with a value of
+  its own and children keeps the value, under `"_"` (the walk dropped it).
+  Titles and labels inside link markup are escaped.
+- **Breaking** (Python): `alizarin.renderers.BaseRenderer` and `Renderer`
+  are removed, as TS never exported them.
+- **Breaking** (extensions): the extension ABI is 13 (`TypeHandlerInfo`
+  gains `render_leaves_fn` / `free_render_leaves_fn`), so extensions must
+  be rebuilt against this version.
+- **Breaking** (Rust, `alizarin-core`): the registry holds a
+  `RegisteredGraph` (one graph, or a base and its overlays registered with
+  `register_layered_graph`), which `get_graph`, `registered_graph`,
+  `unregister_graph` and `GraphModelAccess::get_graph` return; it reads
+  through `GraphLookup`, and `as_static()` / `require_static(what)` give
+  the single graph. `registered_static_graph(id, what)` is the registry's
+  plain-only lookup. `GraphModelAccess::get_graph_arc` is removed and
+  `set_graph_nodes` / `_edges` / `_nodegroups` return `Result`.
+  `GraphSource::graph` returns `Result`. Card serialisation, the value
+  cache and label resolution take any `GraphLookup`. What needs one
+  concrete graph (export, schema, mutation, pruning, tree to tiles,
+  registry indices, an aggregate's member graphs) refuses a layered one
+  with an error saying so.
+- Python: `GraphManager.register_graph` under an id already registered
+  drops the manager's model of it, so `load_graph` builds one over the new
+  graph (it kept the old model, and listed the id twice).
+  `ResourceModelWrapper.from_graph_id` no longer registers the graph again
+  or copies it: its nodes come from core's model and `graph` is read when
+  first asked for. An unregistered id is now a `KeyError` (it was a
+  `ValueError`). The display and render node configs load from the
+  registered graph (`load_registered_graph`), as before but without its
+  JSON.
+
 ## 2.0.0-alpha.164
 
 ### Added

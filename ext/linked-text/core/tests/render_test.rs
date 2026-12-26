@@ -279,6 +279,108 @@ fn links_are_cached_as_related_resources() {
 }
 
 #[test]
+fn layers_declarations_merge_with_every_layers_sources() {
+    use alizarin_linked_text_core::render::merge_declarations;
+    let config =
+        |sources: Value| json!({"provider": "linked-text", "nodegroup": "t", "sources": sources});
+    // Topmost first, then each lower layer's new ones.
+    let merged =
+        merge_declarations(&[config(json!(["b", "a"])), config(json!(["a", "c"]))]).unwrap();
+    assert_eq!(merged, config(json!(["b", "a", "c"])));
+    // A layer without sources adds none, and none anywhere stays none.
+    let bare = json!({"provider": "linked-text", "nodegroup": "t"});
+    let merged = merge_declarations(&[bare.clone(), config(json!(["a"]))]).unwrap();
+    assert_eq!(merged, config(json!(["a"])));
+    assert_eq!(
+        merge_declarations(&[bare.clone(), bare.clone()]).unwrap(),
+        bare
+    );
+    // Anything else has to agree, a key one lacks included.
+    let mut other = config(json!(["a"]));
+    other["nodegroup"] = json!("u");
+    let error = merge_declarations(&[config(json!(["a"])), other]).unwrap_err();
+    assert!(error.contains("differ in `nodegroup`"), "{error}");
+    let mut extra = config(json!(["a"]));
+    extra["overwrite"] = json!(false);
+    let error = merge_declarations(&[config(json!(["a"])), extra]).unwrap_err();
+    assert!(error.contains("differ in `overwrite`"), "{error}");
+}
+
+#[test]
+fn a_layered_graph_renders_with_every_layers_sources() {
+    use alizarin_core::instance_wrapper_core::ModelAccess;
+    use alizarin_core::GraphLookup;
+    register();
+    let fixture = fixture();
+    // Its own id: the registries are process-wide.
+    let mut base = graph(&fixture);
+    base.graphid = "d0c00000-0000-4000-8000-0000000000a1".to_string();
+    let nodegroup = |alias: &str| {
+        base.nodes
+            .iter()
+            .find(|n| n.alias.as_deref() == Some(alias))
+            .and_then(|n| n.nodegroup_id.clone())
+            .unwrap()
+    };
+    let (title, description, caption, target) = (
+        nodegroup("title"),
+        nodegroup("description"),
+        nodegroup("caption"),
+        nodegroup("description_rendered"),
+    );
+    // An overlay declaring the description's function again, its text
+    // embedding the title, so with the title as a source.
+    let overlay = |change: &dyn Fn(&mut Value)| {
+        let mut overlay = base.clone();
+        overlay.graphid = "d0c00000-0000-4000-8000-0000000000a2".to_string();
+        let mut function = base
+            .functions_x_graphs
+            .iter()
+            .flatten()
+            .find(|f| f.id == "fxg-description")
+            .unwrap()
+            .clone();
+        function.config["sources"] = json!([title]);
+        change(&mut function.config);
+        overlay.functions_x_graphs = Some(vec![function]);
+        Arc::new(overlay)
+    };
+
+    alizarin_core::register_layered_graph(Arc::new(base.clone()), vec![overlay(&|_| {})])
+        .expect("registers");
+    let graph = alizarin_core::get_graph(&base.graphid).unwrap();
+    let functions = graph.functions_x_graphs();
+    let function = functions
+        .iter()
+        .find(|f| f.id == "fxg-description")
+        .unwrap();
+    assert_eq!(
+        function.config["sources"],
+        json!([title, description, caption])
+    );
+
+    // A lazy resource fetches every layer's sources before rendering.
+    let model = alizarin_core::registry::register_model(graph, true).expect("model");
+    let mut core = ResourceInstanceWrapperCore::new(base.graphid.clone());
+    core.set_lazy(true);
+    let to_fetch = core.nodegroups_to_fetch(&target, &*model as &dyn ModelAccess);
+    for source in [&title, &description, &caption] {
+        assert!(to_fetch.contains(source), "{to_fetch:?}");
+    }
+
+    // Declarations that disagree on more than their sources don't register.
+    let error = alizarin_core::register_layered_graph(
+        Arc::new(base.clone()),
+        vec![overlay(&|config| {
+            config["nodes"]["source"] = json!("note_text");
+        })],
+    )
+    .unwrap_err();
+    assert!(error.contains("fxg-description"), "{error}");
+    assert!(error.contains("differ in `nodes`"), "{error}");
+}
+
+#[test]
 fn a_link_without_a_known_model_fails_conversion() {
     register();
     let fixture = fixture();

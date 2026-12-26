@@ -19,6 +19,7 @@ use alizarin_core::node_config::NodeConfigManager;
 use alizarin_core::permissions::PermissionRule;
 use alizarin_core::pseudo_value_core::{PseudoListCore, PseudoValueCore, VisitorContext};
 use alizarin_core::rdm_cache::RdmCache;
+use alizarin_core::renderers::{render_resource, LinkCallback, RenderFormat, RenderRequest};
 use alizarin_core::type_serialization::{SerializationContext, SerializationOptions};
 use alizarin_core::GraphModelAccess;
 
@@ -28,6 +29,31 @@ use alizarin_core::GraphModelAccess;
 
 fn ext_registry() -> ExtensionTypeRegistry {
     crate::extension_registry()
+}
+
+/// The host's links for core's renderers: the requests as one array into
+/// `callback`, an array of URLs (or nulls) back.
+pub(crate) fn host_links(
+    env: &Env,
+    callback: &JsFunction,
+    requests: &[serde_json::Value],
+) -> std::result::Result<Vec<Option<String>>, String> {
+    let arg = crate::json_arg::to_js(env, requests).map_err(|e| e.to_string())?;
+    let answer = callback.call(None, &[arg]).map_err(|e| e.to_string())?;
+    // SAFETY: `answer` is a live value of this call's `env`.
+    let answer = unsafe {
+        crate::json_arg::JsonArg::from_napi_value(env.raw(), napi::NapiRaw::raw(&answer))
+    }
+    .map_err(|e| e.to_string())?;
+    serde_json::from_value(answer.0)
+        .map_err(|e| format!("linkCallback must return an array of strings or nulls: {e}"))
+}
+
+/// What a render resolves through besides core's global RDM cache (as on
+/// WASM and Python): the node configs and the resource registry.
+struct Render<'a> {
+    node_config_manager: &'a NapiNodeConfigManager,
+    resource_registry: Option<&'a crate::RegistryHandle>,
 }
 
 fn sc_err(e: SemanticChildError) -> napi::Error {
@@ -612,6 +638,15 @@ impl NapiNodeConfigManager {
     pub fn build_from_graph(&mut self, graph: &crate::GraphHandle) -> Result<()> {
         self.inner.build_from_graph(graph.inner_ref());
         Ok(())
+    }
+
+    /// Build node configs from a registered graph, plain or layered (every
+    /// layer's nodes), by its id. As WASM's.
+    #[napi(js_name = "loadRegisteredGraph")]
+    pub fn load_registered_graph(&mut self, graph_id: String) -> Result<()> {
+        self.inner
+            .build_from_registered(&graph_id)
+            .map_err(napi::Error::from_reason)
     }
 
     // The readers below mirror `WasmNodeConfigManager` name for name, so the
@@ -1475,8 +1510,9 @@ impl NapiResourceInstanceWrapper {
         let descriptors = self
             .inner
             .descriptors(recompute.unwrap_or(false), || {
-                let graph = model_for(&model_id).map_err(|e| e.reason)?.get_graph_arc();
-                Ok((graph, ext_registry()))
+                // A layered model's descriptors are its base's.
+                let model = model_for(&model_id).map_err(|e| e.reason)?;
+                Ok((model.get_graph().base_arc().clone(), ext_registry()))
             })
             .map_err(napi::Error::from_reason)?;
         serde_json::to_value(&descriptors)
@@ -1711,6 +1747,92 @@ impl NapiResourceInstanceWrapper {
         .map(crate::js::Value)
     }
 
+    /// The render tree (core's `serialize_tree` in Render mode): each value
+    /// a leaf `{"@kind", ...}`. `options` is core's `RenderRequest` (`node`,
+    /// `tile`, `maxDepth`, `language`, ...; null for the whole tree).
+    /// Concepts resolve through core's global RDM cache. As on WASM and
+    /// Python.
+    #[napi]
+    #[allow(
+        clippy::wrong_self_convention,
+        reason = "rendering runs the on-render Derive functions, which add tiles"
+    )]
+    pub fn to_render_json(
+        &mut self,
+        env: Env,
+        node_config_manager: &NapiNodeConfigManager,
+        options: crate::json_arg::JsonArg,
+        resource_registry: Option<&crate::RegistryHandle>,
+    ) -> Result<crate::js::Value> {
+        let render = Render {
+            node_config_manager,
+            resource_registry,
+        };
+        self.render_as(env, RenderFormat::Tree, render, options, None)
+    }
+
+    /// Core's `render_markdown`: the tree (or `options.node`'s subtree) as
+    /// markdown in its shape. `linkCallback(requests) => (string | null)[]`
+    /// is asked once with every link no template gives. As on WASM and
+    /// Python.
+    #[napi]
+    pub fn render_markdown(
+        &mut self,
+        env: Env,
+        node_config_manager: &NapiNodeConfigManager,
+        options: crate::json_arg::JsonArg,
+        resource_registry: Option<&crate::RegistryHandle>,
+        link_callback: Option<JsFunction>,
+    ) -> Result<crate::js::Value> {
+        let render = Render {
+            node_config_manager,
+            resource_registry,
+        };
+        self.render_as(env, RenderFormat::Markdown, render, options, link_callback)
+    }
+
+    /// Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
+    /// string. As `renderMarkdown`.
+    #[napi]
+    pub fn render_flat_markdown(
+        &mut self,
+        env: Env,
+        node_config_manager: &NapiNodeConfigManager,
+        options: crate::json_arg::JsonArg,
+        resource_registry: Option<&crate::RegistryHandle>,
+        link_callback: Option<JsFunction>,
+    ) -> Result<crate::js::Value> {
+        let render = Render {
+            node_config_manager,
+            resource_registry,
+        };
+        self.render_as(
+            env,
+            RenderFormat::FlatMarkdown,
+            render,
+            options,
+            link_callback,
+        )
+    }
+
+    /// `options.node`'s own value as one `{text, clean}` fragment, or null.
+    /// As `renderMarkdown`.
+    #[napi]
+    pub fn render_value(
+        &mut self,
+        env: Env,
+        node_config_manager: &NapiNodeConfigManager,
+        options: crate::json_arg::JsonArg,
+        resource_registry: Option<&crate::RegistryHandle>,
+        link_callback: Option<JsFunction>,
+    ) -> Result<crate::js::Value> {
+        let render = Render {
+            node_config_manager,
+            resource_registry,
+        };
+        self.render_as(env, RenderFormat::Value, render, options, link_callback)
+    }
+
     // =========================================================================
     // Card serialization (core's, as on WASM and Python)
     // =========================================================================
@@ -1855,6 +1977,50 @@ impl NapiResourceInstanceWrapper {
         model_for(&self.inner.model_id)
     }
 
+    /// Core's `render_resource` as `format`, after the on-render derives:
+    /// the one call every render method makes.
+    fn render_as(
+        &mut self,
+        env: Env,
+        format: RenderFormat,
+        render: Render,
+        options: crate::json_arg::JsonArg,
+        link_callback: Option<JsFunction>,
+    ) -> Result<crate::js::Value> {
+        let model = self.model()?;
+        self.inner.derive_on_render(&model);
+        let request = RenderRequest::from_json(options.0).map_err(napi::Error::from_reason)?;
+        let ext_reg = ext_registry();
+        let global_rdm = alizarin_core::get_global_rdm_cache_arc();
+        let ser_ctx = SerializationContext {
+            node_config: None,
+            external_resolver: global_rdm
+                .as_deref()
+                .map(|c| c as &dyn alizarin_core::type_serialization::ExternalResolver),
+            concept_lookup: None,
+            resource_resolver: render.resource_registry.map(|r| {
+                &r.inner as &dyn alizarin_core::type_serialization::ResourceDisplayResolver
+            }),
+            extension_registry: Some(&ext_reg),
+        };
+        let links = |requests: &[serde_json::Value]| match &link_callback {
+            Some(callback) => host_links(&env, callback, requests),
+            None => Err("no link callback".to_string()),
+        };
+        let links: Option<&LinkCallback> = link_callback.as_ref().map(|_| &links as &LinkCallback);
+        render_resource(
+            &self.inner,
+            &model,
+            format,
+            &request,
+            ser_ctx,
+            Some(&render.node_config_manager.inner),
+            links,
+        )
+        .map(crate::js::Value)
+        .map_err(napi::Error::from_reason)
+    }
+
     /// Set a compiled-in tile source, tried before the host's loader
     /// (`fetchFromTileSource`). Rust-only, as on WASM and Python: for a binary
     /// that compiles alizarin and a tile backend together.
@@ -1982,6 +2148,7 @@ impl NapiResourceInstanceWrapper {
             node_config_manager: ncm,
             matches: Default::default(),
             nodes_by_id: Default::default(),
+            render_leaves: None,
         };
 
         Ok(root_list.to_json(&ctx))
@@ -2273,6 +2440,16 @@ impl NapiResourceModelWrapper {
         Self::register(Arc::new(cloned), default_allow)
     }
 
+    /// A new model over the graph registered under `graphId`, plain or
+    /// layered, without registering it again (the constructor and
+    /// `fromGraph` register the graph they are given, which would replace a
+    /// layered one). As WASM's.
+    #[napi(factory)]
+    pub fn for_registered_graph(graph_id: String, default_allow: bool) -> Result<Self> {
+        let graph = alizarin_core::registered_graph(&graph_id).map_err(napi::Error::from_reason)?;
+        Self::register(graph, default_allow)
+    }
+
     /// The registered model for `graphId`, or null. As on WASM and Python.
     #[napi(js_name = "getModelByGraphId")]
     pub fn get_model_by_graph_id(graph_id: String) -> Option<NapiResourceModelWrapper> {
@@ -2289,11 +2466,16 @@ impl NapiResourceModelWrapper {
     // Graph getter/setter
     // =========================================================================
 
-    /// The model's graph, as a `GraphHandle` (as WASM gives its StaticGraph).
+    /// The model's graph, as a `GraphHandle` (as WASM gives its StaticGraph);
+    /// an error for a layered model, which has no one graph.
     #[napi(getter)]
     pub fn graph(&self) -> Result<crate::GraphHandle> {
         let model = self.model()?;
-        Ok(crate::GraphHandle::from_inner(model.get_graph().clone()))
+        let graph = model
+            .get_graph()
+            .require_static("its graph")
+            .map_err(napi::Error::from_reason)?;
+        Ok(crate::GraphHandle::from_inner((**graph).clone()))
     }
 
     #[napi(setter)]
@@ -2593,7 +2775,10 @@ impl NapiResourceModelWrapper {
 impl NapiResourceModelWrapper {
     /// Register `graph` and a model of its own with core; the graph id then
     /// names this model (its latest), and `graph_id` holds the model's id.
-    fn register(graph: Arc<StaticGraph>, default_allow: bool) -> Result<Self> {
+    fn register(
+        graph: impl Into<alizarin_core::RegisteredGraph>,
+        default_allow: bool,
+    ) -> Result<Self> {
         let (graph_id, _) = alizarin_core::register_model_with_id(graph, default_allow)
             .map_err(napi::Error::from_reason)?;
         Ok(NapiResourceModelWrapper { graph_id })

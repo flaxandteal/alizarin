@@ -18,6 +18,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | RDM collection editing / label search, on a cache and the global cache (`updateCollection(Nested)`, `lookupByLabel`, `searchAll`, `addCollection`/`getCollection`, compositions) | ✓ | ✓ | ✓ |
 | Extension coerce / render / resolve | ✓ | ✓ | ✓ |
 | Extension derive providers (geo's `utm`), derived values coerced by the host | ✓ | ✓ | ✓ |
+| Core's renderers: a render tree (`toRenderJson`), `renderMarkdown` / `renderFlatMarkdown` / `renderValue` with URL templates and one batched link callback, `renderMarkdownTree` / `renderFlatMarkdownTree` over a serialised tree; extensions' batched render leaves (ABI 13: clm, filelist) | ✓ | ✓ | ✓ |
 | Value cache (`__cache`: related resources, used concepts, extensions' entries by store and key; an instance wrapper's `valueCache`, `populateCaches`, a registry's `relatedEntry`, `cachedConceptValue`, `extensionCacheEntry`, `clearLoadedValueCaches`; a handler's `indexSpec` / `cacheEntries`) | ✓ | ✓ | ✓ |
 | Extension graph mutations (`registerExtensionMutation`, `applyMutationsWithExtensions`; clm's `reference_change_collection`) | ✓ | ✓ | ✓ |
 | Ontology-validated mutation and realignment (JS: `applyMutationsWithOntology`, `planRealignmentWithOntology`; Python: an `ontology_validator` keyword on `apply_mutations_with_extensions` and `plan_realignment`, as wasm-bindgen can't take an optional object) | ✓ | ✓ | ✓ |
@@ -25,6 +26,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Node and graft identity (`addedNodeId`, `graftedId`, `nodeDefinition`, `nodeDefinitionFingerprint`) | ✓ | ✓ | ✓ |
 | clm base URI (`setClmBaseUri`, from `@alizarin/clm` / `alizarin_clm`) | ✓ | ✓ | ✓ |
 | Layer composition (`composeResourceLayers`) | ✓ | ✓ | ✓ |
+| Layered graph registration (`registerLayeredGraph`, `getGraphMeta`, a model wrapper for a registered graph: `forRegisteredGraph` / Python's constructor, node configs' `loadRegisteredGraph`; ORM: `graphManager.registerLayeredGraph`, `ResourceModelWrapper.fromGraphId`) | ✓ | ✓ | ✓ |
 | Resource lifecycle state / transitions | ✓ | ✓ | ✓ |
 | CSV → business_data (`buildResourcesFromBusinessCsv`) | ✓ | ✓ | ✓ |
 | `batch_trees_to_tiles` / `batch_tiles_to_trees` | ✓ | ✓ | ✓ |

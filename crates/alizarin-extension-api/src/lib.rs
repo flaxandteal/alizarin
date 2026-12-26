@@ -9,8 +9,9 @@
 //! Extensions register a [`TypeHandlerInfo`] via PyCapsule at import time. It
 //! carries an [`AbiFingerprint`] (checked by the host at load) plus up to six
 //! optional capabilities — coerce, display render, marker resolution, validate,
-//! search render, and index spec — each called directly from Rust. Validate,
-//! search render, index spec and resolve markers pass the tile value by pointer
+//! search render, and index spec, among others (render leaves, ABI 13) — each
+//! called directly from Rust. Validate, search render, render leaves, index
+//! spec and resolve markers pass the tile value by pointer
 //! (`*const serde_json::Value`); coerce and render_display marshal JSON bytes.
 //!
 //! # Custom Mutations
@@ -30,8 +31,9 @@ pub mod rendered;
 pub mod serde_helpers;
 pub mod sorted_serde;
 pub use derive::{
-    derive_provider_info, derive_with, free_derive_result, DeriveConfig, DeriveLookup, DeriveMode,
-    ExtDeriveProvider, ResolvedNode,
+    derive_provider_info, derive_provider_info_with_merge, derive_with, free_derive_result,
+    merge_declarations_with, DeriveConfig, DeriveLookup, DeriveMode, ExtDeriveProvider,
+    ResolvedNode,
 };
 pub use graph::{StaticEdge, StaticNode, StaticNodegroup, StaticTile, StaticTranslatableString};
 pub use handler::{ExtensionError, IndexClass, IndexSpec, ValidationResult};
@@ -45,7 +47,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 12;
+pub const ABI_VERSION: u32 = 13;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -420,6 +422,28 @@ pub type RenderSearchFn = unsafe extern "C" fn(
 /// Free a [`RenderSearchResult`] allocated by a [`RenderSearchFn`].
 pub type FreeRenderSearchFn = unsafe extern "C" fn(result: RenderSearchResult);
 
+/// Result of `render_leaves` (ABI 13): serialized `Vec<Option<Value>>` JSON,
+/// one entry per value given, in order: the value's render leaf (or a list
+/// of them; see [`rendered::KIND`]), or `null` for the host's text leaf from
+/// `render_display`. Layout as [`RenderSearchResult`].
+pub type RenderLeavesResult = RenderSearchResult;
+
+/// Render a batch of one node's tile values as their render leaves: the
+/// host asks once per node per render, with each distinct value once.
+/// `values_ptr` is an array of `values_len` `*const serde_json::Value` (as
+/// [`FoldFn`]'s); `config_ptr` is the node's config by pointer (null for
+/// none); `lang_ptr`/`lang_len` is the UTF-8 language code.
+pub type RenderLeavesFn = unsafe extern "C" fn(
+    values_ptr: *const *const c_void,
+    values_len: usize,
+    config_ptr: *const c_void,
+    lang_ptr: *const u8,
+    lang_len: usize,
+) -> RenderLeavesResult;
+
+/// Free a [`RenderLeavesResult`] allocated by a [`RenderLeavesFn`].
+pub type FreeRenderLeavesFn = unsafe extern "C" fn(result: RenderLeavesResult);
+
 /// Result of `index_spec`: serialized `Option<IndexSpec>` JSON (the index class
 /// plus **raw** keys — coarsening is the emitter's job, not the handler's), or a
 /// handler error. Owned by the extension; freed via `free_index_spec_fn`.
@@ -627,8 +651,16 @@ pub type DeriveFn = unsafe extern "C" fn(
     graph: *const HostGraph,
 ) -> DeriveResult;
 
-/// Free a [`DeriveResult`] allocated by a [`DeriveFn`].
+/// Free a [`DeriveResult`] allocated by a [`DeriveFn`] or a
+/// [`MergeDeclarationsFn`].
 pub type FreeDeriveFn = unsafe extern "C" fn(result: DeriveResult);
+
+/// Merge the declarations several graph layers make of one function (the
+/// same `functions_x_graphs` id) into the one that runs (ABI 13).
+/// `configs_ptr` is a `*const serde_json::Value`, live for the call: a JSON
+/// array of the declarations' configs, topmost layer first. The result's
+/// JSON is the merged config, or its error is why they can't merge.
+pub type MergeDeclarationsFn = unsafe extern "C" fn(configs_ptr: *const c_void) -> DeriveResult;
 
 /// A derive provider an extension exports: registered with the host under
 /// `provider_id` (the `provider` its declarations name).
@@ -639,6 +671,9 @@ pub struct DeriveProviderInfo {
     pub provider_id_len: usize,
     pub derive_fn: DeriveFn,
     pub free_fn: FreeDeriveFn,
+    /// Optional (ABI 13): merges layers' declarations of one function. `None`
+    /// keeps the topmost layer's.
+    pub merge_fn: Option<MergeDeclarationsFn>,
 }
 
 // Shared between threads only as fn pointers and 'static ids.
@@ -1108,6 +1143,15 @@ pub struct TypeHandlerInfo {
     /// [`alizarin_set_host`] for the [`host`] helpers.
     pub set_host_fn: Option<SetHostFn>,
 
+    /// Render-leaves function (optional, ABI 13): a node's values as the
+    /// host's render tree shows them, for core's renderers to link, asked in
+    /// one batch per node per render. Values and config are passed **by
+    /// pointer**.
+    pub render_leaves_fn: Option<RenderLeavesFn>,
+
+    /// Free function for RenderLeavesResult (null iff render_leaves_fn is null)
+    pub free_render_leaves_fn: Option<FreeRenderLeavesFn>,
+
     /// What the datatype brings with it, as static JSON the host applies to its
     /// registries when it registers the handler (ABI 8; null for nothing):
     /// `{"list": bool, "widgets": [{"widget_id", "widget_name", "datatype",
@@ -1169,6 +1213,8 @@ impl TypeHandlerInfo {
             cache_entries_fn: None,
             free_cache_entries_fn: None,
             set_host_fn: None,
+            render_leaves_fn: None,
+            free_render_leaves_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1214,6 +1260,8 @@ impl TypeHandlerInfo {
             cache_entries_fn: None,
             free_cache_entries_fn: None,
             set_host_fn: None,
+            render_leaves_fn: None,
+            free_render_leaves_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1260,6 +1308,8 @@ impl TypeHandlerInfo {
             cache_entries_fn: None,
             free_cache_entries_fn: None,
             set_host_fn: None,
+            render_leaves_fn: None,
+            free_render_leaves_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1308,6 +1358,8 @@ impl TypeHandlerInfo {
             cache_entries_fn: None,
             free_cache_entries_fn: None,
             set_host_fn: None,
+            render_leaves_fn: None,
+            free_render_leaves_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),

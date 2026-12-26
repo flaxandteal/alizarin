@@ -334,6 +334,44 @@ pub fn render_filelist_display_value(
 }
 
 // =============================================================================
+// Render leaves
+// =============================================================================
+
+/// A file-list value as the host's render tree shows it: each file a
+/// `{"@kind": "file", "text", "url", "alt_text", "image"}` leaf, `text` its
+/// display string, `image` whether its type is an image's. Core's markdown
+/// shows an image with a URL as an image, any other file with one as a link.
+/// `None` for an empty value or one that isn't a file list.
+pub fn filelist_render_leaf(value: &Value, lang: Option<&str>) -> Option<Value> {
+    let leaf = |item: &Value| -> Option<Value> {
+        let file = FileListItem::deserialize(item).ok()?;
+        Some(serde_json::json!({
+            alizarin_extension_api::rendered::KIND: "file",
+            "text": file.to_display_string(lang),
+            "url": file.url,
+            "alt_text": file.get_alt_text(lang),
+            "image": file.is_image(),
+        }))
+    };
+    match value {
+        Value::Array(items) if !items.is_empty() => {
+            Some(Value::Array(items.iter().filter_map(leaf).collect()))
+        }
+        Value::Object(_) => leaf(value),
+        _ => None,
+    }
+}
+
+/// A node's file-list values' render leaves (`render_leaves`): each value's
+/// [`filelist_render_leaf`], in order.
+pub fn filelist_render_leaves(values: &[&Value], lang: Option<&str>) -> Vec<Option<Value>> {
+    values
+        .iter()
+        .map(|value| filelist_render_leaf(value, lang))
+        .collect()
+}
+
+// =============================================================================
 // ExtensionTypeHandler Implementation
 // =============================================================================
 
@@ -377,6 +415,19 @@ impl ExtensionTypeHandler for FileListTypeHandler {
             Ok(s) => Ok(Some(s)),
             Err(e) => Err(ExtensionError::new(e)),
         }
+    }
+
+    fn can_render_leaves(&self) -> bool {
+        true
+    }
+
+    fn render_leaves(
+        &self,
+        values: &[&Value],
+        language: &str,
+        _config: Option<&Value>,
+    ) -> Result<Vec<Option<Value>>, ExtensionError> {
+        Ok(filelist_render_leaves(values, Some(language)))
     }
 
     fn description(&self) -> &str {
@@ -551,5 +602,28 @@ mod tests {
             ..Default::default()
         };
         assert!(!pdf.is_image());
+    }
+
+    #[test]
+    fn each_file_is_a_file_leaf_and_an_empty_value_none() {
+        let photo = json!([{
+            "name": "rath.jpg", "type": "image/jpeg", "url": "/files/rath.jpg",
+            "alt_text": {"en": {"value": "The ringfort", "direction": "ltr"}},
+            "title": {"en": {"value": "Ráth", "direction": "ltr"}},
+        }, {"name": "plan.pdf", "type": "application/pdf"}]);
+        let leaves = filelist_render_leaves(&[&photo, &json!(null), &json!([])], Some("en"));
+        assert_eq!(
+            leaves,
+            vec![
+                Some(json!([
+                    {"@kind": "file", "text": "Ráth", "url": "/files/rath.jpg",
+                     "alt_text": "The ringfort", "image": true},
+                    {"@kind": "file", "text": "plan.pdf", "url": null,
+                     "alt_text": null, "image": false},
+                ])),
+                None,
+                None,
+            ]
+        );
     }
 }

@@ -18,9 +18,10 @@ use alizarin_extension_api::{
     abi_fingerprint, CacheEntriesFn, CheckNodeConfigFn, CoerceFn, DisplayAsListFn, FoldFn,
     FoldIdentityFn, FoldMayMatchFn, FoldMergeFn, FoldRemoveFn, FoldResult, FreeCacheEntriesFn,
     FreeCheckNodeConfigFn, FreeDisplayFn, FreeFn, FreeFoldFn, FreeIndexSpecFn, FreeNodeConfigFn,
-    FreeRenderSearchFn, FreeResolveMarkersFn, FreeRewriteConceptsFn, FreeValidateFn, HostBytes,
-    HostCacheLookups, HostServices, IndexSpecFn, NodeConfigFn, RenderDisplayFn, RenderSearchFn,
-    ResolveMarkersFn, RewriteConceptsFn, TypeHandlerInfo, ValidateFn,
+    FreeRenderLeavesFn, FreeRenderSearchFn, FreeResolveMarkersFn, FreeRewriteConceptsFn,
+    FreeValidateFn, HostBytes, HostCacheLookups, HostServices, IndexSpecFn, NodeConfigFn,
+    RenderDisplayFn, RenderLeavesFn, RenderSearchFn, ResolveMarkersFn, RewriteConceptsFn,
+    TypeHandlerInfo, ValidateFn,
 };
 
 use crate::extension_type_registry::{
@@ -73,6 +74,9 @@ struct RegisteredHandler {
     /// Optional value cache entries (value and config by pointer, host lookups).
     cache_entries_fn: Option<CacheEntriesFn>,
     free_cache_entries_fn: Option<FreeCacheEntriesFn>,
+    /// Optional render leaves (a node's values and config by pointer).
+    render_leaves_fn: Option<RenderLeavesFn>,
+    free_render_leaves_fn: Option<FreeRenderLeavesFn>,
 }
 
 /// A `*const serde_json::Value` for the ABI, or null.
@@ -427,6 +431,69 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
             free_render_search_fn(result);
             parsed
         }
+    }
+
+    fn can_render_leaves(&self) -> bool {
+        let handlers = TYPE_HANDLERS.read().unwrap();
+        handlers
+            .get(&self.type_name)
+            .is_some_and(|h| h.render_leaves_fn.is_some() && h.free_render_leaves_fn.is_some())
+    }
+
+    fn render_leaves(
+        &self,
+        values: &[&serde_json::Value],
+        language: &str,
+        config: Option<&serde_json::Value>,
+    ) -> Result<Vec<Option<serde_json::Value>>, ExtensionError> {
+        let fns = {
+            let handlers = TYPE_HANDLERS.read().unwrap();
+            handlers
+                .get(&self.type_name)
+                .and_then(|h| h.render_leaves_fn.zip(h.free_render_leaves_fn))
+        };
+        let Some((render_leaves_fn, free_render_leaves_fn)) = fns else {
+            return Ok(vec![None; values.len()]);
+        };
+        let pointers: Vec<*const c_void> = values.iter().map(|v| value_ptr(Some(v))).collect();
+        // SAFETY: the values and config are borrowed by pointer for the call
+        // (the ABI fingerprint confirmed both sides' serde_json at
+        // registration); the language is UTF-8 bytes. The extension owns the
+        // result; it is read, then freed by its own free function on every
+        // path.
+        let read: Result<Vec<Option<serde_json::Value>>, ExtensionError> = unsafe {
+            let result = render_leaves_fn(
+                pointers.as_ptr(),
+                pointers.len(),
+                value_ptr(config),
+                language.as_ptr(),
+                language.len(),
+            );
+            let read = if !result.error_ptr.is_null() {
+                let message = std::slice::from_raw_parts(result.error_ptr, result.error_len);
+                Err(ExtensionError::new(
+                    String::from_utf8_lossy(message).into_owned(),
+                ))
+            } else if result.json_ptr.is_null() {
+                Err(ExtensionError::new("render_leaves returned no result"))
+            } else {
+                let json = std::slice::from_raw_parts(result.json_ptr, result.json_len);
+                serde_json::from_slice(json).map_err(|e| {
+                    ExtensionError::new(format!("Failed to parse render_leaves result: {e}"))
+                })
+            };
+            free_render_leaves_fn(result);
+            read
+        };
+        let leaves = read?;
+        if leaves.len() != values.len() {
+            return Err(ExtensionError::new(format!(
+                "render_leaves gave {} leaves for {} values",
+                leaves.len(),
+                values.len()
+            )));
+        }
+        Ok(leaves)
     }
 
     fn index_spec(
@@ -948,6 +1015,8 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
             free_rewrite_concepts_fn: info.free_rewrite_concepts_fn,
             cache_entries_fn: info.cache_entries_fn,
             free_cache_entries_fn: info.free_cache_entries_fn,
+            render_leaves_fn: info.render_leaves_fn,
+            free_render_leaves_fn: info.free_render_leaves_fn,
         },
     );
     if let Some(set_host) = info.set_host_fn {

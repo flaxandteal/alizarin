@@ -278,6 +278,15 @@ impl WasmNodeConfigManager {
         self.inner.build_from_graph(&graph.0);
     }
 
+    /// Build configs from a registered graph, plain or layered (every
+    /// layer's nodes), by its id.
+    #[wasm_bindgen(js_name = loadRegisteredGraph)]
+    pub fn load_registered_graph(&mut self, graph_id: &str) -> Result<(), JsValue> {
+        self.inner
+            .build_from_registered(graph_id)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
     /// Get boolean config for a node, or null
     #[wasm_bindgen(js_name = getBoolean, unchecked_return_type = "WasmNodeConfigBoolean | null")]
     pub fn get_boolean(&self, nodeid: &str) -> JsValue {

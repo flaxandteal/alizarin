@@ -1,6 +1,6 @@
 """
-The markdown renderers on the view-models fixture, against the shared
-expectations in tests/data/view-models/rendered.json, which TypeScript's
+The markdown renderers on the view-models fixture, against core's outputs
+in tests/data/view-models/core-rendered.json, which TypeScript's
 tests/dual-backend/renderers.test.ts checks on WASM and NAPI: the same on
 every backend.
 """
@@ -23,7 +23,7 @@ def load(name: str):
         return json.load(f)
 
 
-RENDERED = load("rendered.json")
+CORE_RENDERED = load("core-rendered.json")
 
 
 def as_json(value):
@@ -57,28 +57,55 @@ async def resource():
         alizarin.clear_global_rdm_cache()
 
 
-@pytest.mark.asyncio
-async def test_markdown_without_links(resource):
-    assert as_json(await MarkdownRenderer().render(resource)) == RENDERED["bare"]
+TEMPLATES = {"resource": {"*": "/resource/{id}"}, "concept": "/concept/{id}"}
+
+
+def by_kind(requests):
+    return [f"/{request['kind']}" for request in requests]
 
 
 @pytest.mark.asyncio
-async def test_markdown_with_each_callbacks_link(resource):
-    async def resource_url(reference):
-        # Callbacks may be async, as TypeScript's are awaited.
-        return f"/resource/{reference.id}"
-
-    renderer = MarkdownRenderer(
-        concept_value_to_url=lambda value: f" /concept/{value} ",
-        date_to_text=lambda date: f"on {date.strftime('%Y-%m-%d')}",
-        domain_value_to_url=lambda value: f"/domain/{value}",
-        resource_reference_to_url=resource_url,
-        geojson_to_url=lambda _: "/map",
-    )
-    assert as_json(await renderer.render(resource)) == RENDERED["linked"]
+async def test_markdown_is_cores_each_value_a_cleanable(resource):
+    markdown = await MarkdownRenderer(link_callback=by_kind, templates=TEMPLATES).render(resource)
+    assert isinstance(markdown["string"], Cleanable)
+    assert as_json(markdown) == CORE_RENDERED["markdown"]
 
 
 @pytest.mark.asyncio
-async def test_flat_markdown(resource):
-    renderer = FlatMarkdownRenderer(node_to_url=lambda node: f"/node/{node.alias}")
-    assert await renderer.render(resource) == RENDERED["flat"]
+async def test_flat_markdown_is_cores(resource):
+    renderer = FlatMarkdownRenderer(templates={"node": "/node/{alias}"}, max_depth=1)
+    assert await renderer.render(resource) == CORE_RENDERED["flat"]
+
+
+@pytest.mark.asyncio
+async def test_a_view_model_renders_its_own_subtree(resource):
+    value = await resource.string
+    assert as_json(await MarkdownRenderer().render_value(value, 0)) == CORE_RENDERED["value"]
+
+
+def test_the_view_model_callbacks_are_refused():
+    with pytest.raises(TypeError, match="link_callback"):
+        MarkdownRenderer(concept_value_to_url=lambda value: "/c")
+
+
+@pytest.mark.asyncio
+async def test_core_renderers(resource):
+    """Core's renderers through the wrapper, against core-rendered.json, as
+    TypeScript's on WASM and NAPI."""
+    asked = []
+
+    def link_callback(requests):
+        # Asked once, with every link no template gives.
+        asked.append(requests)
+        return [f"/{request['kind']}" for request in requests]
+
+    wrapper = resource._i
+    templates = {"resource": {"*": "/resource/{id}"}, "concept": "/concept/{id}"}
+    outputs = {
+        "tree": wrapper.to_render_json(),
+        "markdown": wrapper.render_markdown({"templates": templates}, link_callback),
+        "requests": asked,
+        "flat": wrapper.render_flat_markdown({"templates": {"node": "/node/{alias}"}, "max_depth": 1}),
+        "value": wrapper.render_value({"node": "string"}),
+    }
+    assert outputs == CORE_RENDERED

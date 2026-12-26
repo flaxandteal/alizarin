@@ -16,6 +16,8 @@ use std::sync::{Arc, OnceLock};
 
 use super::card_index::CardIndex;
 use super::cards::{StaticCard, StaticCardsXNodesXWidgets, StaticFunctionsXGraphs};
+use super::descriptors::COMPUTE_TILES_FUNCTION_ID;
+use super::functions::FunctionsRegistry;
 use super::graph_lookup::GraphLookup;
 use super::nodes::{StaticEdge, StaticNode, StaticNodegroup};
 use super::static_graph::StaticGraph;
@@ -42,6 +44,8 @@ struct MergedSlices {
     all_cards: Vec<StaticCard>,
     all_cxnxw: Vec<StaticCardsXNodesXWidgets>,
     all_fxg: Vec<StaticFunctionsXGraphs>,
+    /// One per function whose layers' declarations didn't merge.
+    fxg_merge_errors: Vec<String>,
     nodes_by_nodegroup_flat: HashMap<String, Vec<usize>>,
     // Node CONTENT lookups resolve into `all_nodes` (not per-layer graphs) so that
     // callers see the cross-layer ONTOLOGY-CLASS UNION baked into the merged node,
@@ -94,6 +98,16 @@ impl LayeredGraph {
         &self.layers[0]
     }
 
+    /// The base graph (layer 0), shared.
+    pub fn base_arc(&self) -> &Arc<StaticGraph> {
+        &self.layers[0]
+    }
+
+    /// The overlays (layers above the base), lowest first.
+    pub fn overlays(&self) -> &[Arc<StaticGraph>] {
+        &self.layers[1..]
+    }
+
     /// The model's lifecycle. It follows the model's identity, so it always
     /// comes from the base; see [`Self::lifecycle_warnings`] for overlays
     /// that try to redefine it.
@@ -118,6 +132,21 @@ impl LayeredGraph {
                 )
             })
             .collect()
+    }
+
+    /// Whether every function more than one layer declares (the same
+    /// `functions_x_graphs` id) merged: its provider's
+    /// [`merge_declarations`](super::functions::DeriveProvider::merge_declarations),
+    /// with the providers registered when the merged view was first built.
+    /// An error names each function that didn't; its topmost declaration is
+    /// the one kept.
+    pub fn check_function_declarations(&self) -> Result<(), String> {
+        let errors = &self.merged_slices().fxg_merge_errors;
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("; "))
+        }
     }
 
     /// Number of layers (including the base).
@@ -248,7 +277,9 @@ impl LayeredGraph {
         let mut seen_card_ngs = std::collections::HashSet::new();
         let mut seen_edges = std::collections::HashSet::new();
         let mut seen_cxnxw_ids = std::collections::HashSet::new();
-        let mut seen_fxg_ids = std::collections::HashSet::new();
+        // Each function's declarations, topmost first, by its place in all_fxg.
+        let mut fxg_idx_by_id: HashMap<String, usize> = HashMap::new();
+        let mut fxg_configs: Vec<Vec<serde_json::Value>> = Vec::new();
 
         for graph in self.layers.iter().rev() {
             for node in &graph.nodes {
@@ -306,9 +337,35 @@ impl LayeredGraph {
             }
             if let Some(ref fxgs) = graph.functions_x_graphs {
                 for fxg in fxgs {
-                    if seen_fxg_ids.insert(fxg.id.clone()) {
-                        all_fxg.push(fxg.clone());
+                    match fxg_idx_by_id.get(&fxg.id) {
+                        None => {
+                            fxg_idx_by_id.insert(fxg.id.clone(), all_fxg.len());
+                            fxg_configs.push(vec![fxg.config.clone()]);
+                            all_fxg.push(fxg.clone());
+                        }
+                        // A lower layer's declaration of the same function.
+                        Some(&idx) => fxg_configs[idx].push(fxg.config.clone()),
                     }
+                }
+            }
+        }
+
+        // A function declared in more than one layer: its provider merges the
+        // declarations (linked-text unions their sources), else the topmost runs.
+        let mut fxg_merge_errors = Vec::new();
+        if fxg_configs.iter().any(|configs| configs.len() > 1) {
+            let registry = crate::get_global_functions_registry();
+            for (fxg, configs) in all_fxg.iter_mut().zip(&fxg_configs) {
+                if configs.len() < 2 || fxg.function_id != COMPUTE_TILES_FUNCTION_ID {
+                    continue;
+                }
+                match merge_declarations(&registry, configs) {
+                    Ok(merged) => fxg.config = merged,
+                    Err(error) => fxg_merge_errors.push(format!(
+                        "function {} is declared in more than one layer, and they don't merge: \
+                         {error}",
+                        fxg.id
+                    )),
                 }
             }
         }
@@ -348,6 +405,7 @@ impl LayeredGraph {
             all_cards,
             all_cxnxw,
             all_fxg,
+            fxg_merge_errors,
             nodes_by_nodegroup_flat,
         }
     }
@@ -360,6 +418,34 @@ impl LayeredGraph {
     /// Resolve a LayerRef to the nodegroup it points to.
     fn resolve_nodegroup(&self, lr: &LayerRef) -> Option<&StaticNodegroup> {
         self.layers.get(lr.layer_idx)?.nodegroups.get(lr.item_idx)
+    }
+}
+
+/// The declaration that runs for one function its layers each declare
+/// (`configs`, topmost first): merged by the provider they name, else the
+/// topmost (a provider without a merge, or none registered).
+fn merge_declarations(
+    registry: &FunctionsRegistry,
+    configs: &[serde_json::Value],
+) -> Result<serde_json::Value, String> {
+    let provider = |config: &serde_json::Value| {
+        config
+            .get("provider")
+            .and_then(|p| p.as_str())
+            .map(str::to_string)
+    };
+    let topmost = provider(&configs[0]);
+    if let Some(other) = configs.iter().map(provider).find(|p| *p != topmost) {
+        return Err(format!(
+            "they name different providers ({topmost:?} and {other:?})"
+        ));
+    }
+    match topmost
+        .and_then(|id| registry.derive(&id).cloned())
+        .and_then(|provider| provider.merge_declarations(configs))
+    {
+        Some(merged) => merged,
+        None => Ok(configs[0].clone()),
     }
 }
 

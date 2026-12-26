@@ -1,7 +1,5 @@
-//! The markup both ORMs' markdown renderers give each kind of value
-//! (`MarkdownRenderer`, `FlatMarkdownRenderer` in js/renderers.ts and
-//! renderers.py). Each ORM walks its view models and calls its host's URL
-//! callbacks; the text for a value is made here, so the two agree.
+//! The markup core's renderers ([`crate::renderers`], behind the ORMs'
+//! `MarkdownRenderer` and `FlatMarkdownRenderer`) give each kind of value.
 //!
 //! A fragment is `{text, clean}`: `text` the markdown (with inline HTML),
 //! `clean` its plain-text form (the renderers' `Cleanable.__clean`). The
@@ -70,26 +68,84 @@ pub enum FragmentInput {
         label: String,
         url: String,
     },
+    /// A file (a file-list's): an image with a URL shown as one (its text,
+    /// then its alt text, as the caption), any other file with one linked.
+    File {
+        text: String,
+        #[serde(default)]
+        url: Option<String>,
+        #[serde(default)]
+        alt_text: Option<String>,
+        #[serde(default)]
+        image: bool,
+    },
     FlatSemantic {
         node_name: String,
         entries: Vec<FlatEntry>,
     },
 }
 
-/// `[text](url)` (the URL trimmed), or the text alone without one.
+/// Plain text as markdown: HTML's `& < >` as entities (the fragments sit in
+/// inline HTML), and markdown's link, emphasis and code characters escaped,
+/// so a title or label shows as written.
+pub fn escape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '\\' | '`' | '*' | '_' | '[' | ']' | '~' => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// A link destination (trimmed): the characters that would end or break
+/// `(...)` percent-encoded.
+fn escape_url(url: &str) -> String {
+    let mut out = String::with_capacity(url.len());
+    for c in url.trim().chars() {
+        match c {
+            ' ' => out.push_str("%20"),
+            '(' => out.push_str("%28"),
+            ')' => out.push_str("%29"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// A single-quoted attribute value.
+fn escape_attr(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('\'', "&#39;")
+        .replace('<', "&lt;")
+}
+
+/// `[text](url)`, or the text alone without a URL; both escaped.
 fn link(text: &str, url: Option<&str>) -> String {
     match url {
-        Some(url) => format!("[{text}]({})", url.trim()),
-        None => text.to_string(),
+        Some(url) => format!("[{}]({})", escape_text(text), escape_url(url)),
+        None => escape_text(text),
     }
 }
 
-/// A span of `class` with `data-id` and any further attributes, around `text`.
+/// A span of `class` with `data-id` and any further attributes, around
+/// `text` (markup already).
 fn span(class: &str, id: &str, more: &[(&str, &str)], text: &str) -> String {
     let more: String = more
         .iter()
-        .map(|(name, value)| format!("       {name}='{value}'"))
+        .map(|(name, value)| format!("       {name}='{}'", escape_attr(value)))
         .collect();
+    let id = escape_attr(id);
     format!("<span       class='{class}' data-id='{id}'{more}     >       {text}     </span>")
 }
 
@@ -97,7 +153,7 @@ fn span(class: &str, id: &str, more: &[(&str, &str)], text: &str) -> String {
 pub fn render_fragment(input: &FragmentInput) -> Fragment {
     match input {
         FragmentInput::Url { text, href } => Fragment {
-            text: format!("[{text}]({href})"),
+            text: link(text, Some(href)),
             clean: href.clone(),
         },
         FragmentInput::DomainValue {
@@ -115,7 +171,11 @@ pub fn render_fragment(input: &FragmentInput) -> Fragment {
             clean: clean.clone(),
         },
         FragmentInput::Date { text } => Fragment {
-            text: format!("<time datetime='{text}'>       {text}     </time>"),
+            text: format!(
+                "<time datetime='{}'>       {}     </time>",
+                escape_attr(text),
+                escape_text(text)
+            ),
             clean: text.clone(),
         },
         FragmentInput::ConceptValue {
@@ -153,8 +213,26 @@ pub fn render_fragment(input: &FragmentInput) -> Fragment {
             clean: clean.clone(),
         },
         FragmentInput::Geojson { label, url } => Fragment {
-            text: format!("[{label}]({url})"),
+            text: link(label, Some(url)),
             clean: label.clone(),
+        },
+        FragmentInput::File {
+            text,
+            url,
+            alt_text,
+            image,
+        } => Fragment {
+            text: match (url, image) {
+                (Some(url), true) => {
+                    let caption = match alt_text {
+                        Some(alt) => format!("{text}: {alt}"),
+                        None => text.clone(),
+                    };
+                    format!("!{}", link(&caption, Some(url)))
+                }
+                (url, _) => link(text, url.as_deref()),
+            },
+            clean: text.clone(),
         },
         FragmentInput::FlatSemantic { node_name, entries } => {
             let text = flat_semantic(node_name, entries);
@@ -168,20 +246,19 @@ pub fn render_fragment(input: &FragmentInput) -> Fragment {
 
 /// A semantic node as `FlatMarkdownRenderer` lists it: its name, then each
 /// child's name, alias and value (a multi-line value indented under it).
+/// Names and aliases are escaped; values are markup already.
 fn flat_semantic(node_name: &str, entries: &[FlatEntry]) -> String {
     let mut lines = vec![format!(
-        "* <span class='node-type'>{node_name}</span> &rarr;"
+        "* <span class='node-type'>{}</span> &rarr;",
+        escape_text(node_name)
     )];
     let children: Vec<String> = entries
         .iter()
         .map(|entry| {
-            let name = match &entry.url {
-                Some(url) => format!("[{}]({url})", entry.name),
-                None => entry.name.clone(),
-            };
+            let name = link(&entry.name, entry.url.as_deref());
             let label = format!(
                 "  * <span class='node-name'>{name}</span> <span class='node-alias'>[*{}*]</span>:",
-                entry.alias
+                escape_text(&entry.alias)
             );
             if entry.value.contains('\n') {
                 let indented: Vec<String> = entry

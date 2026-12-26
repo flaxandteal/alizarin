@@ -345,6 +345,14 @@ impl NodeConfigManager {
         }
     }
 
+    /// Build configs from a registered graph, plain or layered (every layer's
+    /// nodes): every binding's `load_registered_graph`.
+    pub fn build_from_registered(&mut self, graph_id: &str) -> Result<(), String> {
+        let graph = crate::registry::registered_graph(graph_id)?;
+        self.build_from_graph(&graph);
+        Ok(())
+    }
+
     /// Build configs from a JSON string
     pub fn from_graph_json(&mut self, graph_json: &str) -> Result<(), String> {
         let graph: StaticGraph = serde_json::from_str(graph_json)

@@ -178,6 +178,9 @@ pub struct VisitorContext<'a, L: PseudoListLike> {
     pub matches: ChildMatchIndex,
     /// `nodes_by_alias` by node id, built as the walk needs it.
     pub nodes_by_id: NodesById<'a>,
+    /// In Render mode, extension values' leaves asked before the walk, a
+    /// node's together (`None`: each is asked as it is met).
+    pub render_leaves: Option<&'a crate::type_serialization::render::RenderLeaves>,
 }
 
 /// Type alias for core VisitorContext (for backward compatibility)
@@ -201,6 +204,7 @@ impl<'a, L: PseudoListLike> VisitorContext<'a, L> {
             node_config_manager: None,
             matches: ChildMatchIndex::default(),
             nodes_by_id: NodesById::default(),
+            render_leaves: None,
         }
     }
 
@@ -222,6 +226,7 @@ impl<'a, L: PseudoListLike> VisitorContext<'a, L> {
             node_config_manager: None,
             matches: ChildMatchIndex::default(),
             nodes_by_id: NodesById::default(),
+            render_leaves: None,
         }
     }
 
@@ -241,6 +246,7 @@ impl<'a, L: PseudoListLike> VisitorContext<'a, L> {
             node_config_manager: self.node_config_manager,
             matches: self.matches.clone(),
             nodes_by_id: self.nodes_by_id.clone(),
+            render_leaves: self.render_leaves,
         }
     }
 
@@ -1092,10 +1098,47 @@ where
             return Value::String(text);
         }
     }
+    // In the render tree, its leaf with each part's.
+    if value.datatype() == "string" && ctx.serialization_options.is_render() {
+        let rendered = value
+            .tile()
+            .as_ref()
+            .and_then(|tile| tile.data.get(&value.node().nodeid))
+            .and_then(|data| {
+                crate::rendered_text::render(
+                    data,
+                    &ctx.serialization_options,
+                    &ctx.serialization_context,
+                    ctx.node_config_manager,
+                )
+            });
+        if let Some(leaf) = rendered {
+            return leaf;
+        }
+    }
     let node_config = ctx
         .node_config_manager
         .and_then(|ncm| ncm.get(&value.node().nodeid));
     let per_node_ctx = ctx.serialization_context.with_node_config(node_config);
+    // An extension value whose leaf was asked for with its node's others.
+    if let Some(render_leaves) = ctx.render_leaves.filter(|_| !value.is_inner()) {
+        let node = &value.node().nodeid;
+        let data = value.tile().as_ref().and_then(|tile| tile.data.get(node));
+        if let Some((data, asked)) =
+            data.and_then(|data| Some((data, render_leaves.get(node, data)?)))
+        {
+            return match asked {
+                Some(leaf) => leaf.clone(),
+                None => crate::type_serialization::render::render_value_unasked(
+                    value.datatype(),
+                    data,
+                    &ctx.serialization_options,
+                    &per_node_ctx,
+                )
+                .unwrap_or(Value::Null),
+            };
+        }
+    }
     value.serialize_own_value(&ctx.serialization_options, Some(&per_node_ctx))
 }
 

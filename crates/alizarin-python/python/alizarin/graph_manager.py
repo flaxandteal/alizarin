@@ -352,10 +352,50 @@ class GraphManager:
         # Use Rust core to register
         graph_json = json.dumps(graph.to_dict())
         graph_id = rust_register_graph(graph_json)
-
-        self._graph_ids.append(graph_id)
-        self._graphs[graph_id] = graph
+        self._replaced(graph_id, graph)
         return graph_id
+
+    def register_layered_graph(
+        self,
+        base: Dict[str, Any],
+        overlays: List[Dict[str, Any]],
+    ) -> str:
+        """
+        Register a base graph with overlays (lowest first) as one layered
+        graph under the base's id, replacing what was registered there, as
+        TypeScript's graphManager.registerLayeredGraph. load_graph then gives
+        its model: every layer's nodes, the base's root, metadata and
+        descriptors. A layered model has no one graph to export or mutate.
+
+        Args:
+            base: The base graph (dict or StaticGraph)
+            overlays: The overlay graphs (dicts or StaticGraphs)
+
+        Returns:
+            graph_id: The base's graph ID
+        """
+        from . import register_layered_graph as rust_register_layered_graph
+        from .static_types import StaticGraph
+
+        def as_graph(graph: Any) -> StaticGraph:
+            return graph if isinstance(graph, StaticGraph) else StaticGraph.from_dict(graph)
+
+        base_graph = as_graph(base)
+        graph_id = rust_register_layered_graph(
+            json.dumps(base_graph.to_dict()),
+            json.dumps([as_graph(overlay).to_dict() for overlay in overlays]),
+        )
+        self._replaced(graph_id, base_graph)
+        return graph_id
+
+    def _replaced(self, graph_id: str, graph: Any) -> None:
+        """Note a graph registered under graph_id (its base, if layered),
+        dropping what was derived from the graph registered there before: the
+        next load_graph builds a new model."""
+        if graph_id not in self._graph_ids:
+            self._graph_ids.append(graph_id)
+        self._graphs[graph_id] = graph
+        self._models.pop(graph_id, None)
 
     def register_resource(self, resource_dict: Dict[str, Any]) -> str:
         """
@@ -513,7 +553,7 @@ class GraphManager:
         ResourceModelWrapper.all, as staticStore.loadAll is in TypeScript).
         """
         # Ids only: each wrapper loads its resource from the registry itself.
-        resource_ids = self.registry.get_full_ids_for_graph(model.graph.graphid)
+        resource_ids = self.registry.get_full_ids_for_graph(model.wkrm.graph_id)
         if limit:
             resource_ids = resource_ids[:limit]
         return [await self._wrap_resource(resource_id, model, lazy) for resource_id in resource_ids]
@@ -540,7 +580,7 @@ class GraphManager:
             model=model,
         )
 
-        instance_wrapper.graph_id = model.graph.graphid
+        instance_wrapper.graph_id = model.wkrm.graph_id
         instance_wrapper.use_registry(self.registry, resource_id)
         rivm._i = instance_wrapper
 

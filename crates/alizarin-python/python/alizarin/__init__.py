@@ -22,6 +22,8 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 # The native module is required (the rest of the package imports it too).
 from . import alizarin as _alizarin_rust
 register_graph = _alizarin_rust.register_graph
+register_layered_graph = _alizarin_rust.register_layered_graph
+get_graph_meta = _alizarin_rust.get_graph_meta
 apply_aggregate_functions_from_file = _alizarin_rust.apply_aggregate_functions_from_file
 fold_may_match = _alizarin_rust.fold_may_match
 get_graph_json = _alizarin_rust.get_graph_json
@@ -457,7 +459,9 @@ __all__ = [
     "__version__",
     # Graph registry
     "register_graph",
+    "register_layered_graph",
     "get_graph_json",
+    "get_graph_meta",
     # Aggregate functions
     "apply_aggregate_functions_from_file",
     "fold_may_match",
