@@ -2,7 +2,8 @@
 //! position counted from a named epoch, both held as whole **ticks** on the
 //! node's scale (`notes/datetime-extension-design.md`).
 //!
-//! - **Node config**: `{"unit", "precision", "epochRequired", "epochDefault"}`.
+//! - **Node config**: `{"unit", "precision", "epochRequired", "epochDefault",
+//!   "display"}`.
 //!   `unit` is `second`, `hour` or `day` (fixed) or `month` or `year`
 //!   (calendar); one tick is `10^-precision` of it. The two families never
 //!   convert. The scale and `epochDefault` are fixed once set
@@ -10,7 +11,9 @@
 //! - **Tile value**: `{"ticks": n}`, plus `"epoch"` on a `relative-time`
 //!   counted from other than the node's default. `n` stays within ±(2^53 − 1),
 //!   so JavaScript holds it exactly.
-//! - **Text**: ISO 8601 durations only, in and out. Parsing is jiff's (TC39
+//! - **Text**: ISO 8601 durations in, and out unless `display` asks for a
+//!   friendly form ([`Display`]), which changes nothing stored and may
+//!   change at any time. Parsing is jiff's (TC39
 //!   Temporal's rules); a precision above 9 or below 0 moves the decimal point
 //!   of every number first, so jiff reads the value on the node's scale.
 //! - **Index**: `Ordered`, one key, the ticks. No value, and a
@@ -91,12 +94,39 @@ pub struct Scale {
     pub precision: i32,
 }
 
+/// How a node's values are displayed: config `display`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Display {
+    /// `"iso"`, the default: the canonical ISO 8601 duration, `PT8H38M24S`.
+    #[default]
+    Iso,
+    /// `"friendly:verbose"`: `8 hours 38 minutes 24 seconds`.
+    Verbose,
+    /// `"friendly:short"`: `8hrs 38mins 24secs`.
+    Short,
+    /// `"friendly:compact"`: `8h 38m 24s`.
+    Compact,
+}
+
+impl Display {
+    fn parse(name: &str) -> Option<Display> {
+        Some(match name {
+            "iso" => Display::Iso,
+            "friendly:verbose" => Display::Verbose,
+            "friendly:short" => Display::Short,
+            "friendly:compact" => Display::Compact,
+            _ => return None,
+        })
+    }
+}
+
 /// A node's config, read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     pub scale: Scale,
     pub epoch_required: bool,
     pub epoch_default: Option<String>,
+    pub display: Display,
 }
 
 /// Read a node's raw config for `datatype`. An error names what is wrong.
@@ -143,10 +173,20 @@ pub fn config(datatype: &str, raw: Option<&Value>) -> Result<Config, String> {
         Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
         Some(_) => return Err(format!("{datatype}: epochDefault must be a non-empty name")),
     };
+    let display = match raw.get("display") {
+        None | Some(Value::Null) => Display::Iso,
+        Some(d) => d.as_str().and_then(Display::parse).ok_or_else(|| {
+            format!(
+                "{datatype}: display must be iso, friendly:verbose, friendly:short or \
+                 friendly:compact"
+            )
+        })?,
+    };
     Ok(Config {
         scale: Scale { unit, precision },
         epoch_required,
         epoch_default,
+        display,
     })
 }
 
@@ -479,7 +519,10 @@ fn tile_and_display(
     Ok((tile, display))
 }
 
-/// A value's display text: its canonical ISO 8601 duration.
+/// A value's display text: its canonical ISO 8601 duration, or with a
+/// `friendly:` display, jiff's friendly form of it (English only, whatever
+/// the language asked for), and the ISO form where jiff can't hold the
+/// value (beyond 19,998 years, or finer than a nanosecond).
 pub fn render_display(
     datatype: &str,
     value: &Value,
@@ -501,7 +544,28 @@ pub fn render_display_with(
         return Ok(None);
     }
     let (ticks, _) = read_tile(datatype, value)?;
-    Ok(Some(format(ticks, config.scale)))
+    let iso = format(ticks, config.scale);
+    Ok(Some(friendly(&iso, config.display).unwrap_or(iso)))
+}
+
+/// `iso` in `display`'s friendly form: `None` for [`Display::Iso`], or a
+/// value jiff can't hold. A negative value takes a sign, not jiff's "ago".
+fn friendly(iso: &str, display: Display) -> Option<String> {
+    use jiff::fmt::friendly::{Designator, Direction, Spacing, SpanPrinter};
+    let (designator, spacing) = match display {
+        Display::Iso => return None,
+        Display::Verbose => (Designator::Verbose, Spacing::BetweenUnitsAndDesignators),
+        Display::Short => (Designator::Short, Spacing::BetweenUnits),
+        Display::Compact => (Designator::Compact, Spacing::BetweenUnits),
+    };
+    let span: jiff::Span = iso.parse().ok()?;
+    Some(
+        SpanPrinter::new()
+            .designator(designator)
+            .spacing(spacing)
+            .direction(Direction::Sign)
+            .span_to_string(&span),
+    )
 }
 
 /// A value's `Ordered` index spec: its ticks. No value, or a `relative-time`
@@ -709,5 +773,47 @@ mod tests {
         );
         assert!(render_display(DURATION, &json!({"ticks": 36}), None).is_err());
         assert_eq!(render_display(DURATION, &Value::Null, None).unwrap(), None);
+    }
+
+    #[test]
+    fn display_is_iso_unless_a_friendly_form_is_asked_for() {
+        let shown = |display: Value, unit: &str, ticks: i64| {
+            let config = json!({"unit": unit, "display": display});
+            render_display(DURATION, &json!({"ticks": ticks}), Some(&config))
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(shown(Value::Null, "second", 31104), "PT8H38M24S");
+        assert_eq!(shown(json!("iso"), "second", 31104), "PT8H38M24S");
+        assert_eq!(
+            shown(json!("friendly:verbose"), "second", 31104),
+            "8 hours 38 minutes 24 seconds"
+        );
+        assert_eq!(
+            shown(json!("friendly:short"), "second", 31104),
+            "8hrs 38mins 24secs"
+        );
+        let compact = json!("friendly:compact");
+        let verbose = json!("friendly:verbose");
+        assert_eq!(shown(compact.clone(), "second", 31104), "8h 38m 24s");
+        assert_eq!(shown(verbose.clone(), "day", 1), "1 day");
+        assert_eq!(shown(verbose.clone(), "month", 18), "1 year 6 months");
+        // A sign, never "ago": a negative length is not a past time.
+        assert_eq!(shown(compact, "second", -5400), "-1h 30m");
+        // Beyond what jiff holds: the ISO form.
+        assert_eq!(shown(verbose, "year", 1234000), "P1234000Y");
+        let refused = |display: Value| {
+            config(DURATION, Some(&json!({"unit": "day", "display": display}))).is_err()
+        };
+        assert!(refused(json!("friendly")));
+        assert!(refused(json!(1)));
+    }
+
+    #[test]
+    fn the_display_may_change_once_set() {
+        let iso = json!({"unit": "day"});
+        let friendly = json!({"unit": "day", "display": "friendly:short"});
+        assert!(check_node_config(DURATION, Some(&iso), &friendly).is_ok());
+        assert!(check_node_config(DURATION, Some(&friendly), &iso).is_ok());
     }
 }
