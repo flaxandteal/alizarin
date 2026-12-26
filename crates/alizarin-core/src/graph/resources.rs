@@ -1467,6 +1467,13 @@ pub fn merge_resources(resources: Vec<StaticResource>) -> Result<MergeResult, St
             for tile in tiles {
                 if let Some(ref tileid) = tile.tileid {
                     if let Some(&kept_idx) = seen_tiles.get(tileid) {
+                        // A tile with no values hides nothing: one below with
+                        // values takes its place (same id, so its children
+                        // still hang from it).
+                        if !has_values(&merged_tiles[kept_idx]) && has_values(&tile) {
+                            merged_tiles[kept_idx] = tile;
+                            continue;
+                        }
                         // Duplicate tile id across layers: keep the first (topmost).
                         // Warn if the dropped tile carried DIFFERENT data — almost
                         // always a missing per-layer uuidNamespace, which would
@@ -1495,6 +1502,10 @@ pub fn merge_resources(resources: Vec<StaticResource>) -> Result<MergeResult, St
                                  distinct per-layer values.",
                                 tileid, tile.nodegroup_id, tile.resourceinstance_id
                             ));
+                        } else if is_canonical_override {
+                            // An override replaces values; one that leaves a
+                            // node empty hides the value below it.
+                            warnings.extend(hidden_values_warning(&merged_tiles[kept_idx], &tile));
                         }
                         continue;
                     }
@@ -1992,6 +2003,48 @@ pub fn batch_merge_resources(
     }
 }
 
+/// Whether a tile holds any value: a node's value that isn't null, `{}` or
+/// `[]`. In layer composition a tile without one overrides nothing.
+fn has_values(tile: &StaticTile) -> bool {
+    tile.data.values().any(holds_value)
+}
+
+/// Whether a node's value is one: not null, `{}` or `[]`.
+fn holds_value(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => false,
+        serde_json::Value::Object(o) => !o.is_empty(),
+        serde_json::Value::Array(a) => !a.is_empty(),
+        _ => true,
+    }
+}
+
+/// A warning if `hidden`, a lower layer's tile that `kept` overrides whole,
+/// holds a value for a node `kept` leaves empty: a value lost from the
+/// composed resource, not replaced. An override of each node it sets is
+/// silent.
+fn hidden_values_warning(kept: &StaticTile, hidden: &StaticTile) -> Option<String> {
+    let lost: Vec<&str> = hidden
+        .data
+        .iter()
+        .filter(|(node, value)| {
+            holds_value(value) && !kept.data.get(*node).is_some_and(holds_value)
+        })
+        .map(|(node, _)| node.as_str())
+        .collect();
+    (!lost.is_empty()).then(|| {
+        format!(
+            "Tile '{}' (nodegroup '{}', resource '{}') hides a lower layer's values for \
+             node(s) {} that it leaves empty: a layer replaces a single-valued nodegroup \
+             whole. Put an overlay's own fields in their own nodegroup.",
+            kept.tileid.as_deref().unwrap_or("(no id)"),
+            kept.nodegroup_id,
+            kept.resourceinstance_id,
+            lost.join(", ")
+        )
+    })
+}
+
 /// Type alias for tile data merge mapping: canonical_idx -> Vec<(source_tile_id, data)>
 type TileDataMergeMap = HashMap<usize, Vec<(String, BTreeMap<String, serde_json::Value>)>>;
 
@@ -2008,8 +2061,9 @@ pub enum TileMergeMode {
     /// of a resource (the business-data merge, where different files may each
     /// carry part of a nodegroup). Order decides conflicts, not completeness.
     PerNode,
-    /// **Per nodegroup (whole-tile override).** The canonical (first) tile stands
-    /// alone; the later tiles are discarded entirely, keys and all. This is LAYER
+    /// **Per nodegroup (whole-tile override).** The canonical tile, the first
+    /// with any value (else the first), stands alone; the others are
+    /// discarded entirely, keys and all. This is LAYER
     /// composition, where a nodegroup is the atomic unit a layer replaces: a
     /// partial overlay tile must NOT inherit the base's other fields, or query
     /// (which sees the overlay owning the nodegroup) and hydration would diverge.
@@ -2083,11 +2137,20 @@ pub fn unify_cardinality_one_tiles(
             continue; // cardinality-n, multiple tiles are allowed
         }
 
-        // Cardinality-1 with multiple tiles under the same parent - need to unify
-        let canonical_idx = tile_indices[0];
+        // Cardinality-1 with multiple tiles under the same parent - need to unify.
+        // PerNodegroup: the topmost tile with values; one with none overrides
+        // nothing (a layer that adds a node to the group and leaves it empty).
+        let canonical_idx = match mode {
+            TileMergeMode::PerNodegroup => tile_indices
+                .iter()
+                .copied()
+                .find(|&i| has_values(&tiles[i]))
+                .unwrap_or(tile_indices[0]),
+            TileMergeMode::PerNode => tile_indices[0],
+        };
         let canonical_tile_id = tiles[canonical_idx].tileid.clone();
 
-        for &idx in tile_indices.iter().skip(1) {
+        for &idx in tile_indices.iter().filter(|&&i| i != canonical_idx) {
             let tile = &tiles[idx];
             let tile_id = tile
                 .tileid
@@ -2099,6 +2162,12 @@ pub fn unify_cardinality_one_tiles(
                 if let Some(ref canon_id) = canonical_tile_id {
                     tile_redirect.insert(old_tile_id.clone(), canon_id.clone());
                 }
+            }
+
+            // PerNodegroup drops this tile whole: say so if that loses a
+            // value the canonical tile doesn't replace.
+            if mode == TileMergeMode::PerNodegroup {
+                warnings.extend(hidden_values_warning(&tiles[canonical_idx], tile));
             }
 
             // Collect data to merge
@@ -2570,6 +2639,75 @@ mod tests {
         );
     }
 
+    /// A layer tile with no values (a layer that added a node to the group and
+    /// left it empty) overrides nothing: the base's tile stands, silently, and
+    /// the empty tile's children move under it.
+    #[test]
+    fn cardinality_one_pernodegroup_skips_a_tile_with_no_values() {
+        let graph = layer_graph();
+        let mut empty = t("overlay", "single", None, &[]);
+        empty.data.insert("a".to_string(), serde_json::Value::Null);
+        empty.data.insert("t".to_string(), serde_json::Value::Null);
+        let mut tiles = vec![
+            empty,
+            t("base", "single", None, &[("a", 1)]),
+            t("child", "childmulti", Some("overlay"), &[("c", 3)]),
+        ];
+        let warnings =
+            unify_cardinality_one_tiles(&mut tiles, &graph, false, TileMergeMode::PerNodegroup)
+                .expect("unify");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let single: Vec<&StaticTile> = tiles
+            .iter()
+            .filter(|t| t.nodegroup_id == "single")
+            .collect();
+        assert_eq!(single.len(), 1);
+        assert_eq!(single[0].tileid.as_deref(), Some("base"));
+        assert_eq!(single[0].data["a"], serde_json::json!(1));
+        let child = tiles
+            .iter()
+            .find(|t| t.nodegroup_id == "childmulti")
+            .unwrap();
+        assert_eq!(child.parenttile_id.as_deref(), Some("base"));
+    }
+
+    /// The same with derived (canonical) tile ids, where the layers' tiles
+    /// collide by id: the lower tile with values takes the empty one's place.
+    #[test]
+    fn compose_an_empty_canonical_tile_gives_way_to_the_one_below() {
+        let graph = layer_graph();
+        let id = super::super::canonical_tile_id("r1", "single", None);
+        let mut empty = t(&id, "single", None, &[]);
+        empty.data.insert("a".to_string(), serde_json::Value::Null);
+        let topmost = mk_resource("r1", vec![empty]);
+        let base = mk_resource("r1", vec![t(&id, "single", None, &[("a", 1)])]);
+        let (composed, warnings) =
+            compose_resource_across_layers(vec![topmost, base], &graph, false).expect("compose");
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let tiles = composed.tiles.unwrap();
+        assert_eq!(tiles.len(), 1);
+        assert_eq!(tiles[0].data["a"], serde_json::json!(1));
+    }
+
+    /// An override that sets every node the lower tile does loses nothing,
+    /// so it is silent; one that leaves a node empty names it.
+    #[test]
+    fn compose_reports_only_values_an_override_hides() {
+        let graph = layer_graph();
+        let id = super::super::canonical_tile_id("r1", "single", None);
+        let compose = |top: &[(&str, i64)]| {
+            let topmost = mk_resource("r1", vec![t(&id, "single", None, top)]);
+            let base = mk_resource("r1", vec![t(&id, "single", None, &[("a", 1), ("b", 2)])]);
+            compose_resource_across_layers(vec![topmost, base], &graph, false)
+                .expect("compose")
+                .1
+        };
+        assert!(compose(&[("a", 9), ("b", 8)]).is_empty());
+        let hidden = compose(&[("a", 9), ("t", 5)]);
+        assert_eq!(hidden.len(), 1, "{hidden:?}");
+        assert!(hidden[0].contains("node(s) b "), "{}", hidden[0]);
+    }
+
     #[test]
     fn compose_resource_across_layers_overrides_single_and_accumulates_multi() {
         let graph = layer_graph();
@@ -2592,11 +2730,13 @@ mod tests {
 
         let (composed, warnings) =
             compose_resource_across_layers(vec![topmost, base], &graph, false).expect("compose");
-        // An intended single-valued override is NOT a conflict in PerNodegroup, so a
-        // clean compose (distinct tile ids per layer) produces no warnings.
+        // Overriding `a` is NOT a conflict in PerNodegroup, but the topmost tile
+        // leaves `b` empty, so the base's `b` is lost: that, alone, is reported.
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
         assert!(
-            warnings.is_empty(),
-            "override must be silent, got: {warnings:?}"
+            warnings[0].contains("node(s) b "),
+            "names the hidden node: {}",
+            warnings[0]
         );
         let tiles = composed.tiles.expect("composed tiles");
 
