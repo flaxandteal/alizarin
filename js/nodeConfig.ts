@@ -126,7 +126,8 @@ class NodeConfigManager {
   // Lazy initialization - manager created on first use (after backend is ready)
   private _backendManager: any = null;
   private _cache = new Map<string, NodeConfigType | null>();
-  private _graphsLoaded = new Set<string>();
+  /** The graph handle each graph id's configs were last loaded from. */
+  private _graphsLoaded = new Map<string, unknown>();
 
   private getBackendManager(): any {
     if (!this._backendManager) {
@@ -151,9 +152,16 @@ class NodeConfigManager {
     return this.getBackendManager();
   }
 
+  /**
+   * Load `graph`'s node configs. A graph already loaded is skipped; another
+   * graph under the same id (the model with a layer's nodes added, or changed
+   * by mutation) is loaded over it, and the per-node cache dropped, as it may
+   * hold a node's config from before (or `null`, for a node it lacked).
+   */
   loadFromGraph(graph: Graph): void {
     const graphId = graph.graphId;
-    if (this._graphsLoaded.has(graphId)) return;
+    if (this._graphsLoaded.get(graphId) === graph.handle) return;
+    if (this._graphsLoaded.has(graphId)) this._cache.clear();
 
     const mgr = this.getBackendManager();
     if (typeof mgr.fromGraph === 'function') {
@@ -165,7 +173,7 @@ class NodeConfigManager {
     } else if (typeof mgr.buildFromGraphJson === 'function') {
       mgr.buildFromGraphJson(safeStringify(graph.toJSON()));
     }
-    this._graphsLoaded.add(graphId);
+    this._graphsLoaded.set(graphId, graph.handle);
   }
 
   retrieve(node: Node): NodeConfigType | null {

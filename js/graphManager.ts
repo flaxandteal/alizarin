@@ -894,6 +894,8 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
     graphHandle(g, 'ResourceModelWrapper.graph =');
     this._backend.graph = safeStringify(g.toJSON());
     this._clearCaches();
+    // Its nodes' configs, a new node's included.
+    nodeConfigManager.loadFromGraph(g);
   }
 
   get nodes(): Map<string, Node> | null {
