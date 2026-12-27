@@ -124,7 +124,19 @@ const renderer = new renderers.MarkdownRenderer({
 });
 ```
 
-Template kinds and their fields: `resource` (by graph id or `"*"`; `id`, `graph_id`, `title`), `concept` (`id`, `concept_id`, `concept_source`, `text`), `domainValue` (`id`, `text`), `geojson` (`alias`, `resource_id`) and `node` (`alias`, `name`, `nodeid`; flat only). An extension can render its own values (filelist shows images as images). The same is on the resource view model (`toRenderJson`, `renderMarkdown`, `renderFlatMarkdown`, `renderValue`), and `renderMarkdownTree(tree, graphId, options, flat)` renders a tree already serialised. `renderers.renderResource(resourceJson, graphId, { format })` renders a resource's JSON against a registered graph (plain or layered) with no view model: `format` is `tree` (the default), `markdown`, `flat_markdown` or `value`. Python's `alizarin.renderers` gives the same text.
+Template kinds and their fields: `resource` (by graph id or `"*"`; `id`, `graph_id`, `title`), `concept` (`id`, `concept_id`, `concept_source`, `text`), `domainValue` (`id`, `text`), `geojson` (`alias`, `resource_id`) and `node` (`alias`, `name`, `nodeid`; flat only). An extension can render its own values (filelist shows images as images). The same is on the resource view model (`toRenderJson`, `renderMarkdown`, `renderFlatMarkdown`, `renderValue`), and `renderMarkdownTree(tree, graphId, options, flat)` renders a tree already serialised. `renderers.renderResource(resourceJson, graphId, { format })` renders a resource's JSON against a registered graph (plain or layered) with no view model: `format` is `tree` (the default), `markdown`, `flat_markdown`, `elements` or `value`. Python's `alizarin.renderers` gives the same text.
+
+`renderers.ElementsRenderer` (and `renderElements` on the view model, `renderElementsTree` for an edited tree) gives the tree as custom elements instead: one string, well-formed XML and HTML both. Define the elements as web components, transform them as XML, or show them undefined; their content is the text and links.
+
+```html
+<az-resource lang="en" resource-id="…">
+  <az-node alias="site" name="Site">
+    <az-concept-value id="…" concept-id="…" href="/concept/…"><a href="/concept/…">Ringfort</a></az-concept-value>
+  </az-node>
+</az-resource>
+```
+
+Each node is `<az-node alias name>` (its own value, then its children in graph order); each leaf is `<az-{kind}>` with its other fields as kebab-case attributes and its link as `href`. GeoJSON carries its JSON in a `<script type="application/geo+json">`; a markup leaf is output as given when it is well-formed XML, else escaped. `elementPrefix: "her"` gives `<her-node>` and so on.
 
 `resourceIdForKey(graphId, key)` gives the id a record gets from its key (`id_key`, a slug), as conversion does. Each extension package exports `ready`, a promise resolving once its handlers are registered: `await clm.ready` before loading a graph that uses them.
 

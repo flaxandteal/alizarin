@@ -1786,6 +1786,23 @@ impl NapiResourceInstanceWrapper {
         self.render_as(RenderFormat::FlatMarkdown, render, options)
     }
 
+    /// Core's `render_elements`: custom elements (`<az-node>`, ...), well-
+    /// formed XML and HTML both, as a string; `options.elementPrefix` for
+    /// another prefix. As `renderMarkdown`.
+    #[napi]
+    pub fn render_elements(
+        &mut self,
+        node_config_manager: &NapiNodeConfigManager,
+        options: crate::json_arg::JsonArg,
+        resource_registry: Option<&crate::RegistryHandle>,
+    ) -> Result<crate::js::Value> {
+        let render = Render {
+            node_config_manager,
+            resource_registry,
+        };
+        self.render_as(RenderFormat::Elements, render, options)
+    }
+
     /// `options.node`'s own value as one `{text, clean}` fragment, or null.
     /// As `renderMarkdown`.
     #[napi]

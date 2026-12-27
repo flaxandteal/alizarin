@@ -232,9 +232,14 @@ interface RenderRequest {
   };
   /** What GeoJSON links name (default: this resource's id). */
   resourceId?: string;
+  /**
+   * The elements format's tag prefix (default `az`: `<az-node>`, ...): a
+   * lowercase letter, then lowercase letters and digits.
+   */
+  elementPrefix?: string;
 }
 
 /** What `renderResource` gives: the tree (default), or a renderer's output. */
-type RenderFormat = 'tree' | 'markdown' | 'flat_markdown' | 'value';
+type RenderFormat = 'tree' | 'markdown' | 'flat_markdown' | 'elements' | 'value';
 
 export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager, RenderRequest, RenderFormat };

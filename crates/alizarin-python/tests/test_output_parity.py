@@ -331,6 +331,14 @@ def routes():
     out.append(("render_markdown_tree", "render:markdown_tree", markdown_tree))
     out.append(("render_flat_markdown_tree", "render:flat_markdown_tree", flat_markdown_tree))
 
+    def elements_tree():
+        from alizarin.alizarin import render_elements_tree
+
+        tree = json.dumps(load("render-tree.json"))
+        return render_elements_tree(tree, GRAPH["graphid"], render_options)
+
+    out.append(("render_elements_tree", "render:elements_tree", elements_tree))
+
     # A resource's JSON with no model wrapper, as core's test.
     def rendered_resource(options):
         from alizarin.alizarin import render_resource
@@ -340,6 +348,9 @@ def routes():
     out.append(("render_resource", "render:resource", rendered_resource(None)))
     out.append(("render_resource", "render:resource_flat_markdown", rendered_resource({
         "format": "flat_markdown", "language": "ga", "templates": {"node": "/node/{alias}"},
+    })))
+    out.append(("render_resource", "render:resource_elements", rendered_resource({
+        "format": "elements", "language": "ga", "element_prefix": "her",
     })))
 
     def id_for_key():

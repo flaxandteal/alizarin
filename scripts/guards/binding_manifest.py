@@ -215,6 +215,7 @@ METHOD_SIGNATURE_REASONS = {
     "instanceWrapper.to_render_json": _RENDER_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.render_markdown": _RENDER_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.render_flat_markdown": _RENDER_NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.render_elements": _RENDER_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.render_value": _RENDER_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.value_cache": (
         "ecosystem: wasm-bindgen can't take an optional JsValue (no OptionFromWasmAbi; "

@@ -791,6 +791,15 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         rendered: str = self._rust_core.render_flat_markdown(node_configs, options, registry)
         return rendered
 
+    def render_elements(self, options: Optional[Dict[str, Any]] = None) -> str:
+        """Core's custom elements (`<az-resource>`, `<az-node alias name>`,
+        ...): one str, well-formed XML and HTML both, as `render_markdown`
+        (`options["element_prefix"]` for another prefix). As TypeScript's
+        renderElements."""
+        node_configs, options, registry = self._render_args(options)
+        rendered: str = self._rust_core.render_elements(node_configs, options, registry)
+        return rendered
+
     def render_value(self, options: Dict[str, Any]) -> Optional[Dict[str, str]]:
         """`options["node"]`'s own value as one `{text, clean}` fragment, or
         None if it has none. As TypeScript's renderValue."""

@@ -19,7 +19,7 @@ import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceV
 import { Graph, GraphMeta, Resource, StaticCollection } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
-import { MarkdownRenderer, FlatMarkdownRenderer, Cleanable, renderResource } from '../../js/renderers';
+import { MarkdownRenderer, FlatMarkdownRenderer, ElementsRenderer, Cleanable, renderResource } from '../../js/renderers';
 import * as GraphJSON from "../data/view-models/graph.json";
 import * as ResourceJSON from "../data/view-models/resource.json";
 import * as CollectionJSON from "../data/view-models/collection.json";
@@ -94,6 +94,28 @@ describe(`Renderers [${getBackend()} backend]`, () => {
     expect(markdown.boolean).toEqual(coreRendered.markdown.boolean);
     const flat = await new FlatMarkdownRenderer({ editTree }).render(resource);
     expect(flat).toContain("<b>edited</b>");
+  });
+
+  test("elements: the tree as custom elements, edited or not", async () => {
+    const elements = await new ElementsRenderer({ templates }).render(resource);
+    expect(elements.startsWith('<az-resource lang="en"')).toBe(true);
+    expect(elements).toContain('<az-node alias="string" name="string"><az-text>Ráth</az-text></az-node>');
+    expect(elements).toContain('href="/concept/');
+    // An unchanged tree renders as with no edit; a markup edit as given, a
+    // text one escaped.
+    const same = await new ElementsRenderer({ templates, editTree: (tree: any) => tree }).render(resource);
+    expect(same).toBe(elements);
+    const editTree = (tree: any) => {
+      tree.string = { "@kind": "markup", text: "<b>edited</b>" };
+      tree.nonlocalized = { "@kind": "text", text: "<b>escaped</b>" };
+      return tree;
+    };
+    const edited = await new ElementsRenderer({ editTree, elementPrefix: "her" }).render(resource);
+    expect(edited).toContain("<her-markup><b>edited</b></her-markup>");
+    expect(edited).toContain("<her-text>&lt;b&gt;escaped&lt;/b&gt;</her-text>");
+    // On the view model too, and refusing a prefix no element can have.
+    expect(await resource.renderElements({ templates })).toBe(elements);
+    await expect(resource.renderElements({ elementPrefix: "Her" })).rejects.toThrow(/prefix/);
   });
 
   test("flat markdown: core's", async () => {

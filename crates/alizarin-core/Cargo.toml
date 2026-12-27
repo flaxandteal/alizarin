@@ -32,6 +32,9 @@ rmp-serde = "1"
 # SKOS RDF/XML parsing
 rio_api = "0.8"
 rio_xml = "0.8"
+# Checking a markup leaf is well-formed for the elements renderer (the
+# version rio_xml already brings in)
+quick-xml = "0.36"
 oxiri = "0.2"
 regex-lite = "0.1"
 csv = "1.3"

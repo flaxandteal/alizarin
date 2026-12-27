@@ -12,7 +12,13 @@ import pytest
 
 import alizarin
 from alizarin.graph_manager import GraphManager
-from alizarin.renderers import Cleanable, FlatMarkdownRenderer, MarkdownRenderer, render_resource
+from alizarin.renderers import (
+    Cleanable,
+    ElementsRenderer,
+    FlatMarkdownRenderer,
+    MarkdownRenderer,
+    render_resource,
+)
 from alizarin.view_models import viewContext
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "../../../tests/data/view-models")
@@ -85,6 +91,31 @@ async def test_the_tree_is_the_consumers_to_edit_before_rendering(resource):
     assert markdown["boolean"] == CORE_RENDERED["markdown"]["boolean"]
     flat = await FlatMarkdownRenderer(edit_tree).render(resource)
     assert "<b>edited</b>" in flat
+
+
+@pytest.mark.asyncio
+async def test_elements_are_the_tree_as_custom_elements_edited_or_not(resource):
+    elements = await ElementsRenderer(templates=TEMPLATES).render(resource)
+    assert elements.startswith('<az-resource lang="en"')
+    assert '<az-node alias="string" name="string"><az-text>Ráth</az-text></az-node>' in elements
+    assert 'href="/concept/' in elements
+    # An unchanged tree renders as with no edit; a markup edit as given, a
+    # text one escaped.
+    same = await ElementsRenderer(lambda tree, request: tree, templates=TEMPLATES).render(resource)
+    assert same == elements
+
+    def edit_tree(tree, request):
+        tree["string"] = {"@kind": "markup", "text": "<b>edited</b>"}
+        tree["nonlocalized"] = {"@kind": "text", "text": "<b>escaped</b>"}
+        return tree
+
+    edited = await ElementsRenderer(edit_tree, element_prefix="her").render(resource)
+    assert "<her-markup><b>edited</b></her-markup>" in edited
+    assert "<her-text>&lt;b&gt;escaped&lt;/b&gt;</her-text>" in edited
+    # On the view model too, and refusing a prefix no element can have.
+    assert await resource.render_elements({"templates": TEMPLATES}) == elements
+    with pytest.raises(Exception, match="prefix"):
+        await resource.render_elements({"element_prefix": "Her"})
 
 
 @pytest.mark.asyncio

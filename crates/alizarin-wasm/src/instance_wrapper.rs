@@ -948,6 +948,20 @@ impl WASMResourceInstanceWrapper {
         self.render_as(RenderFormat::FlatMarkdown, render, options)
     }
 
+    /// Core's `render_elements`: custom elements (`<az-node>`, ...), well-
+    /// formed XML and HTML both, as a string; `options.elementPrefix` for
+    /// another prefix. As `renderMarkdown`.
+    #[wasm_bindgen(js_name = renderElements)]
+    pub fn render_elements(
+        &self,
+        node_config_manager: &WasmNodeConfigManager,
+        options: JsValue,
+        resource_registry: &StaticResourceRegistry,
+    ) -> Result<JsValue, JsValue> {
+        let render = (node_config_manager, resource_registry);
+        self.render_as(RenderFormat::Elements, render, options)
+    }
+
     /// `options.node`'s own value as one `{text, clean}` fragment, or null.
     /// As `renderMarkdown`.
     #[wasm_bindgen(js_name = renderValue)]

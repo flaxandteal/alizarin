@@ -921,6 +921,13 @@ class ResourceInstanceViewModel:
         rendered: str = wrapper.render_flat_markdown(options)
         return rendered
 
+    async def render_elements(self, options: Optional[Dict[str, Any]] = None) -> str:
+        """Core's custom elements, one str, well-formed XML and HTML both.
+        As TypeScript's renderElements."""
+        wrapper = await self._loaded()
+        rendered: str = wrapper.render_elements(options)
+        return rendered
+
     async def render_value(self, options: Dict[str, Any]) -> Optional[Dict[str, str]]:
         """`options["node"]`'s own value as one `{text, clean}` fragment, or
         None. As TypeScript's renderValue."""

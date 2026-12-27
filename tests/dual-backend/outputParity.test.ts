@@ -42,6 +42,7 @@ import {
   parseStaticResources,
   renderMarkdownFragment,
   renderMarkdownTree,
+  renderElementsTree,
   renderResource,
   resourceIdForKey,
   quantizeEdtf,
@@ -661,6 +662,11 @@ function routes(): [string, string, () => any][] {
       "render:flat_markdown_tree",
       () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options, true),
     ]);
+    out.push([
+      "renderElementsTree",
+      "render:elements_tree",
+      () => renderElementsTree(read("render-tree.json"), graph.graphid, options),
+    ]);
     // A resource's JSON with no model wrapper, as core's test.
     out.push([
       "renderResource",
@@ -672,6 +678,13 @@ function routes(): [string, string, () => any][] {
       "render:resource_flat_markdown",
       () => renderResource(read("resource.json"), graph.graphid, {
         format: "flat_markdown", language: "ga", templates: { node: "/node/{alias}" },
+      }, createResourceRegistry()),
+    ]);
+    out.push([
+      "renderResource",
+      "render:resource_elements",
+      () => renderResource(read("resource.json"), graph.graphid, {
+        format: "elements", language: "ga", elementPrefix: "her",
       }, createResourceRegistry()),
     ]);
     out.push([

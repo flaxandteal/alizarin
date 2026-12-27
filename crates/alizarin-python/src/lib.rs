@@ -731,6 +731,25 @@ fn render_flat_markdown_tree(
     )
 }
 
+/// render_markdown_tree as custom elements (a str, well-formed XML and HTML
+/// both), as WASM and NAPI give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (tree_json, graph_id, options))]
+fn render_elements_tree(
+    py: Python,
+    tree_json: &str,
+    graph_id: &str,
+    options: Option<Bound<'_, PyAny>>,
+) -> PyResult<Py<PyAny>> {
+    render_tree_as(
+        py,
+        alizarin_core::renderers::RenderFormat::Elements,
+        (tree_json, graph_id),
+        options,
+    )
+}
+
 /// Render options from Python (None for the defaults).
 fn render_options(options: Option<&Bound<'_, PyAny>>) -> PyResult<serde_json::Value> {
     match options {
@@ -2977,6 +2996,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_markdown_fragment, m)?)?;
     m.add_function(wrap_pyfunction!(render_markdown_tree, m)?)?;
     m.add_function(wrap_pyfunction!(render_flat_markdown_tree, m)?)?;
+    m.add_function(wrap_pyfunction!(render_elements_tree, m)?)?;
     m.add_function(wrap_pyfunction!(render_resource, m)?)?;
     m.add_function(wrap_pyfunction!(resource_id_for_key, m)?)?;
     m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;

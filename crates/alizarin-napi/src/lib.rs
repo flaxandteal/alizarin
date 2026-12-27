@@ -2062,6 +2062,21 @@ pub fn render_flat_markdown_tree(
     )
 }
 
+/// [`render_markdown_tree`] as custom elements (a string, well-formed XML
+/// and HTML both), as WASM and Python give it.
+#[napi]
+pub fn render_elements_tree(
+    tree_json: String,
+    graph_id: String,
+    options: crate::json_arg::JsonArg,
+) -> Result<crate::js::Value> {
+    render_tree_as(
+        alizarin_core::renderers::RenderFormat::Elements,
+        (&tree_json, &graph_id),
+        options,
+    )
+}
+
 fn render_tree_as(
     format: alizarin_core::renderers::RenderFormat,
     (tree_json, graph_id): (&str, &str),

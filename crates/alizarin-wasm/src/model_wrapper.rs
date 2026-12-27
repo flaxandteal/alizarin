@@ -685,6 +685,21 @@ pub fn render_flat_markdown_tree(
     )
 }
 
+/// [`render_markdown_tree`] as custom elements (a string, well-formed XML
+/// and HTML both), as NAPI and Python give it.
+#[wasm_bindgen(js_name = renderElementsTree)]
+pub fn render_elements_tree(
+    tree_json: &str,
+    graph_id: &str,
+    options: JsValue,
+) -> Result<JsValue, JsValue> {
+    render_tree_as(
+        alizarin_core::renderers::RenderFormat::Elements,
+        (tree_json, graph_id),
+        options,
+    )
+}
+
 /// Render options from JS (`null` / `undefined` for the defaults).
 fn render_options(options: JsValue) -> Result<serde_json::Value, JsValue> {
     if options.is_undefined() || options.is_null() {

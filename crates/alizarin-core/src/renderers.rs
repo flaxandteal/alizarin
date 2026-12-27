@@ -1,8 +1,9 @@
 //! Core's renderers over the render tree (`SerializationMode::Render`, from
 //! `ResourceInstanceWrapperCore::serialize_tree`): markdown in the tree's
-//! shape ([`render_markdown`]), and `FlatMarkdownRenderer`'s single block
-//! ([`render_flat_markdown`]). The markup for each value is
-//! [`markdown::render_fragment`]'s.
+//! shape ([`render_markdown`]), `FlatMarkdownRenderer`'s single block
+//! ([`render_flat_markdown`]), and custom elements, well-formed XML and HTML
+//! both, for web components or XML tools ([`render_elements`]). The
+//! markdown for each value is [`markdown::render_fragment`]'s.
 //!
 //! Links: a leaf's own `url`, else the URL template for its kind, else
 //! none. A template fills from the link's request, `{"kind", ...}`:
@@ -54,7 +55,15 @@ pub struct RenderOptions {
     /// The resource the tree is of: what a GeoJSON link names.
     #[serde(alias = "resourceId")]
     pub resource_id: Option<String>,
+    /// The elements format's tag prefix (default [`DEFAULT_ELEMENT_PREFIX`]):
+    /// a lowercase letter, then lowercase letters and digits.
+    #[serde(alias = "elementPrefix")]
+    pub element_prefix: Option<String>,
 }
+
+/// The elements format's tag prefix unless the options give one:
+/// `<az-resource>`, `<az-node>`, `<az-concept-value>`, ...
+pub const DEFAULT_ELEMENT_PREFIX: &str = "az";
 
 /// What a render of a resource gives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +74,9 @@ pub enum RenderFormat {
     Markdown,
     /// [`render_flat_markdown`]: one block, as a string.
     FlatMarkdown,
+    /// [`render_elements`]: custom elements, well-formed XML and HTML both,
+    /// as a string.
+    Elements,
     /// The start node's own value as one fragment (`max_depth` 0): `null`
     /// for a node with no value of its own.
     Value,
@@ -176,15 +188,16 @@ pub fn render_tree_from_json(
 
 impl RenderFormat {
     /// By name: `tree`, `markdown`, `flat_markdown` (or `flatMarkdown`),
-    /// `value`.
+    /// `elements`, `value`.
     pub fn from_name(name: &str) -> Result<Self, String> {
         match name {
             "tree" => Ok(Self::Tree),
             "markdown" => Ok(Self::Markdown),
             "flat_markdown" | "flatMarkdown" => Ok(Self::FlatMarkdown),
+            "elements" => Ok(Self::Elements),
             "value" => Ok(Self::Value),
             other => Err(format!(
-                "Unknown render format {other:?}: tree, markdown, flat_markdown or value"
+                "Unknown render format {other:?}: tree, markdown, flat_markdown, elements or value"
             )),
         }
     }
@@ -193,7 +206,7 @@ impl RenderFormat {
 /// A resource's JSON (`{"resourceinstance", "tiles"}`) of the registered
 /// graph `graph_id` (plain or layered), rendered by `request` (a render
 /// request, plus `format`: `tree`, the default, `markdown`,
-/// `flat_markdown` or `value`), with no model wrapper from the host. Core
+/// `flat_markdown`, `elements` or `value`), with no model wrapper from the host. Core
 /// loads the resource (on-load derives), runs the on-render derives, and
 /// takes node configs from the registration. Every node is permitted (the
 /// host gave the tiles); render through a model wrapper for permissions.
@@ -256,6 +269,13 @@ fn render_serialised(
         RenderFormat::FlatMarkdown => Ok(Value::String(render_flat_markdown(
             tree, start, &graph, &options,
         ))),
+        RenderFormat::Elements => Ok(Value::String(render_elements(
+            tree,
+            start,
+            &graph,
+            &options,
+            request.language.as_deref(),
+        )?)),
         RenderFormat::Value => {
             let rendered = render_markdown(tree, start, &options);
             // A semantic node's own value is under "_"; with none, nothing.
@@ -643,6 +663,319 @@ fn in_graph_order<'v>(
     entries
 }
 
+// =============================================================================
+// Elements
+// =============================================================================
+
+/// `tree` (whose top is node `start`) as custom elements, `<{prefix}-...>`,
+/// written so the output is both well-formed XML and HTML: a consumer can
+/// define the elements as web components, transform them as XML, or show
+/// them undefined, when they read as text and links.
+///
+/// - `<{p}-resource>` holds it all, with `lang` (the request's language) and
+///   `resource-id` where known.
+/// - Each node is `<{p}-node alias name>`: its own value first, then its
+///   children in graph order. A node that repeats is one element per value;
+///   a list value is one element holding each item.
+/// - Each leaf is `<{p}-{kind}>` (`concept_value` → `concept-value`), its
+///   other scalar fields as kebab-case attributes, its link (its own `url`,
+///   else the template's) as `href`, and its text, linked, as content. A
+///   file that is an image is an `<img>`. A GeoJSON value is its label and a
+///   `<script type="application/geo+json">` holding it.
+/// - A markup leaf's text is output as given if it is well-formed XML
+///   (character entities other than XML's five aren't), else escaped.
+///
+/// Everything else is escaped. Errs on a prefix that isn't a lowercase
+/// letter, then lowercase letters and digits.
+pub fn render_elements(
+    tree: &Value,
+    start: Option<&str>,
+    graph: &GraphNodes,
+    options: &RenderOptions,
+    language: Option<&str>,
+) -> Result<String, String> {
+    let prefix = options
+        .element_prefix
+        .as_deref()
+        .unwrap_or(DEFAULT_ELEMENT_PREFIX);
+    let mut chars = prefix.chars();
+    let valid = chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    if !valid {
+        return Err(format!(
+            "Invalid element prefix {prefix:?}: a lowercase letter, then lowercase letters and digits"
+        ));
+    }
+    let elements = Elements {
+        prefix,
+        graph,
+        links: Links { options },
+    };
+    let mut attributes = Vec::new();
+    if let Some(language) = language {
+        attributes.push(("lang".to_string(), language.to_string()));
+    }
+    if let Some(id) = &options.resource_id {
+        attributes.push(("resource-id".to_string(), id.clone()));
+    }
+    let mut out = String::new();
+    elements.open(&mut out, "resource", &attributes);
+    elements.child(&mut out, start, tree);
+    elements.close(&mut out, "resource");
+    Ok(out)
+}
+
+/// A leaf's fields that are its content, not attributes.
+const CONTENT_FIELDS: &[&str] = &[KIND, "text", "title", "url", "clean", "value", "parts"];
+
+struct Elements<'a> {
+    prefix: &'a str,
+    graph: &'a GraphNodes<'a>,
+    links: Links<'a>,
+}
+
+impl Elements<'_> {
+    fn open(&self, out: &mut String, name: &str, attributes: &[(String, String)]) {
+        out.push('<');
+        out.push_str(self.prefix);
+        out.push('-');
+        out.push_str(name);
+        for (key, value) in attributes {
+            out.push(' ');
+            out.push_str(key);
+            out.push_str("=\"");
+            escape_into(out, value, true);
+            out.push('"');
+        }
+        out.push('>');
+    }
+
+    fn close(&self, out: &mut String, name: &str) {
+        out.push_str("</");
+        out.push_str(self.prefix);
+        out.push('-');
+        out.push_str(name);
+        out.push('>');
+    }
+
+    /// Node `alias`'s elements: one, or one per value where it repeats.
+    fn child(&self, out: &mut String, alias: Option<&str>, value: &Value) {
+        let list_value = alias
+            .and_then(|a| self.graph.nodes_by_alias.get(a))
+            .is_some_and(|n| n.datatype.ends_with("-list"));
+        match value {
+            Value::Array(items) if !list_value => {
+                for item in items {
+                    self.node(out, alias, item);
+                }
+            }
+            _ => self.node(out, alias, value),
+        }
+    }
+
+    fn node(&self, out: &mut String, alias: Option<&str>, value: &Value) {
+        let mut attributes = Vec::new();
+        if let Some(alias) = alias {
+            attributes.push(("alias".to_string(), alias.to_string()));
+            if let Some(node) = self.graph.nodes_by_alias.get(alias) {
+                attributes.push(("name".to_string(), node.name.clone()));
+            }
+        }
+        self.open(out, "node", &attributes);
+        self.content(out, alias, value);
+        self.close(out, "node");
+    }
+
+    /// A node's value: a leaf, a list value's items, or its own value and
+    /// then its children.
+    fn content(&self, out: &mut String, alias: Option<&str>, value: &Value) {
+        match value {
+            Value::Object(obj) if obj.contains_key(KIND) => self.leaf(out, alias, obj),
+            Value::Object(obj) => {
+                if let Some(own) = obj.get(OUTER) {
+                    self.content(out, alias, own);
+                }
+                let node = alias.and_then(|a| self.graph.nodes_by_alias.get(a));
+                for (key, child) in in_graph_order(obj, node.map(|n| n.as_ref()), self.graph) {
+                    self.child(out, Some(key), child);
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    self.content(out, alias, item);
+                }
+            }
+            Value::Null => {}
+            other => escape_into(out, &text(Some(other)), false),
+        }
+    }
+
+    fn leaf(&self, out: &mut String, alias: Option<&str>, leaf: &Map<String, Value>) {
+        let kind = leaf.get(KIND).and_then(Value::as_str).unwrap_or("text");
+        let name = kebab(kind).unwrap_or_else(|| "value".to_string());
+        let link = self.links.for_leaf(leaf, alias);
+        let mut attributes: Vec<(String, String)> = leaf
+            .iter()
+            .filter(|(key, _)| !CONTENT_FIELDS.contains(&key.as_str()))
+            .filter_map(|(key, value)| match value {
+                Value::String(_) | Value::Number(_) | Value::Bool(_) => {
+                    Some((kebab(key)?, text(Some(value))))
+                }
+                _ => None,
+            })
+            .collect();
+        if let Some(href) = &link {
+            if !leaf.contains_key("href") {
+                attributes.push(("href".to_string(), href.clone()));
+            }
+        }
+        let field = |key: &str| text(leaf.get(key));
+        self.open(out, &name, &attributes);
+        match kind {
+            "markup" => {
+                let markup = field("text");
+                if well_formed(&markup) {
+                    out.push_str(&markup);
+                } else {
+                    escape_into(out, &markup, false);
+                }
+            }
+            "rendered_text" => {
+                for part in leaf
+                    .get("parts")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    match part {
+                        Value::Object(part) if part.contains_key(KIND) => {
+                            self.leaf(out, alias, part)
+                        }
+                        other => escape_into(out, &text(Some(other)), false),
+                    }
+                }
+            }
+            "geojson" => {
+                let value = leaf.get("value").unwrap_or(&Value::Null);
+                linked(out, link.as_deref(), &geojson_label(value));
+                out.push_str("<script type=\"application/geo+json\">");
+                // `<`, `>` and `&` as JSON escapes: the same JSON, and
+                // nothing XML or an HTML script element would read.
+                for c in value.to_string().chars() {
+                    match c {
+                        '<' => out.push_str("\\u003c"),
+                        '>' => out.push_str("\\u003e"),
+                        '&' => out.push_str("\\u0026"),
+                        c => out.push(c),
+                    }
+                }
+                out.push_str("</script>");
+            }
+            "file"
+                if leaf.get("image").and_then(Value::as_bool) == Some(true) && link.is_some() =>
+            {
+                let alt = leaf
+                    .get("alt_text")
+                    .and_then(Value::as_str)
+                    .map_or_else(|| field("text"), str::to_string);
+                out.push_str("<img src=\"");
+                escape_into(out, link.as_deref().unwrap_or_default(), true);
+                out.push_str("\" alt=\"");
+                escape_into(out, &alt, true);
+                out.push_str("\"/>");
+            }
+            "url" => {
+                let href = field("href");
+                linked(
+                    out,
+                    (!href.is_empty()).then_some(href.as_str()),
+                    &field("text"),
+                );
+            }
+            "resource_reference" => linked(out, link.as_deref(), &field("title")),
+            _ => linked(out, link.as_deref(), &field("text")),
+        }
+        self.close(out, &name);
+    }
+}
+
+/// `label`, escaped, inside `<a href>` if there is a link.
+fn linked(out: &mut String, href: Option<&str>, label: &str) {
+    match href {
+        Some(href) => {
+            out.push_str("<a href=\"");
+            escape_into(out, href, true);
+            out.push_str("\">");
+            escape_into(out, label, false);
+            out.push_str("</a>");
+        }
+        None => escape_into(out, label, false),
+    }
+}
+
+/// `s` escaped for XML and HTML text (and attribute values, with `"`),
+/// dropping the characters XML 1.0 can't hold.
+fn escape_into(out: &mut String, s: &str, attribute: bool) {
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' if attribute => out.push_str("&quot;"),
+            '\t' | '\n' | '\r' => out.push(c),
+            c if c < ' ' || c == '\u{fffe}' || c == '\u{ffff}' => {}
+            c => out.push(c),
+        }
+    }
+}
+
+/// A field or kind name as a lowercase, hyphenated name (`concept_value` →
+/// `concept-value`), or `None` if it has no letter to start with.
+fn kebab(name: &str) -> Option<String> {
+    let mut out = String::with_capacity(name.len());
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    while out.ends_with('-') {
+        out.pop();
+    }
+    out.starts_with(|c: char| c.is_ascii_lowercase())
+        .then_some(out)
+}
+
+/// Whether `markup` is well-formed XML content: balanced, its entities
+/// XML's own.
+fn well_formed(markup: &str) -> bool {
+    use quick_xml::events::Event;
+    let wrapped = format!("<x>{markup}</x>");
+    let mut reader = quick_xml::Reader::from_str(&wrapped);
+    reader.config_mut().check_end_names = true;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Eof) => return true,
+            Ok(Event::Text(text)) => {
+                if text.unescape().is_err() {
+                    return false;
+                }
+            }
+            Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
+                for attribute in element.attributes().with_checks(true) {
+                    match attribute {
+                        Ok(attribute) if attribute.unescape_value().is_ok() => {}
+                        _ => return false,
+                    }
+                }
+            }
+            Ok(Event::DocType(_)) | Err(_) => return false,
+            Ok(_) => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -742,11 +1075,106 @@ mod tests {
                 ..UrlTemplates::default()
             },
             resource_id: Some("r9".into()),
+            ..RenderOptions::default()
         };
         let shown = markdown(&tree, &options);
         assert_eq!(
             shown["shape"]["text"],
             "[FeatureCollection (Point)](/map/r9/shape)"
         );
+    }
+
+    fn elements(tree: &Value, options: &RenderOptions) -> Result<String, String> {
+        let (nodes, edges) = (HashMap::new(), HashMap::new());
+        let graph = GraphNodes {
+            nodes_by_alias: &nodes,
+            edges: &edges,
+        };
+        render_elements(tree, Some("record"), &graph, options, Some("ga"))
+    }
+
+    #[test]
+    fn elements_are_the_tree_as_custom_elements() {
+        let options = RenderOptions {
+            templates: UrlTemplates {
+                resource: [("*".to_string(), "/r/{id}".to_string())].into(),
+                ..UrlTemplates::default()
+            },
+            ..RenderOptions::default()
+        };
+        let mut slugged = fort();
+        slugged["url"] = json!("/places/fort");
+        let tree = json!({
+            "_": {"@kind": "text", "text": "Ráth & <Dún>"},
+            "near": [slugged, fort()],
+        });
+        let shown = elements(&tree, &options).unwrap();
+        assert_eq!(
+            shown,
+            concat!(
+                r#"<az-resource lang="ga"><az-node alias="record">"#,
+                r#"<az-text>Ráth &amp; &lt;Dún&gt;</az-text>"#,
+                r#"<az-node alias="near"><az-resource-reference graph-id="g1" id="r1" href="/places/fort">"#,
+                r#"<a href="/places/fort">Fort</a></az-resource-reference></az-node>"#,
+                r#"<az-node alias="near"><az-resource-reference graph-id="g1" id="r1" href="/r/r1">"#,
+                r#"<a href="/r/r1">Fort</a></az-resource-reference></az-node>"#,
+                r#"</az-node></az-resource>"#,
+            )
+        );
+        assert!(well_formed(&shown));
+    }
+
+    #[test]
+    fn elements_keep_well_formed_markup_and_escape_the_rest() {
+        let tree = json!({
+            "a": {"@kind": "markup", "text": "<b>Mór</b>", "clean": "Mór"},
+            "b": {"@kind": "markup", "text": "<b>Mór"},
+            "c": {"@kind": "markup", "text": "a&nbsp;b"},
+        });
+        let shown = elements(&tree, &RenderOptions::default()).unwrap();
+        assert!(shown.contains("<az-markup><b>Mór</b></az-markup>"));
+        assert!(shown.contains("<az-markup>&lt;b&gt;Mór</az-markup>"));
+        assert!(shown.contains("<az-markup>a&amp;nbsp;b</az-markup>"));
+        assert!(well_formed(&shown));
+    }
+
+    #[test]
+    fn elements_carry_geojson_and_images() {
+        let tree = json!({
+            "shape": {"@kind": "geojson", "value": {
+                "type": "Feature", "geometry": null, "properties": {"n": "<a&b>"}}},
+            "plan": {"@kind": "file", "text": "plan.png", "url": "/f/1",
+                     "alt_text": "Plan", "image": true},
+        });
+        let shown = elements(&tree, &RenderOptions::default()).unwrap();
+        assert!(shown.contains(concat!(
+            r#"<az-geojson>Feature<script type="application/geo+json">"#,
+            "{\"geometry\":null,\"properties\":{\"n\":\"\\u003ca\\u0026b\\u003e\"},\"type\":\"Feature\"}",
+            r#"</script></az-geojson>"#
+        )), "{shown}");
+        assert!(shown.contains(
+            r#"<az-file alt-text="Plan" image="true" href="/f/1"><img src="/f/1" alt="Plan"/></az-file>"#
+        ), "{shown}");
+        assert!(well_formed(&shown));
+    }
+
+    #[test]
+    fn elements_take_a_prefix_and_refuse_an_invalid_one() {
+        let tree = json!({"@kind": "text", "text": "Fort"});
+        let options = RenderOptions {
+            element_prefix: Some("her2".into()),
+            ..RenderOptions::default()
+        };
+        assert_eq!(
+            elements(&tree, &options).unwrap(),
+            r#"<her2-resource lang="ga"><her2-node alias="record"><her2-text>Fort</her2-text></her2-node></her2-resource>"#
+        );
+        for bad in ["Her", "2her", "h-r", ""] {
+            let options = RenderOptions {
+                element_prefix: Some(bad.into()),
+                ..RenderOptions::default()
+            };
+            assert!(elements(&tree, &options).is_err(), "{bad:?} refused");
+        }
     }
 }

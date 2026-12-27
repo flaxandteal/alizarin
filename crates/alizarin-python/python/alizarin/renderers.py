@@ -1,6 +1,7 @@
 """
-Markdown renderers: thin wrappers over core's (``render_markdown`` /
-``render_flat_markdown`` on a resource), as TypeScript's js/renderers.ts.
+Renderers: thin wrappers over core's (``render_markdown`` /
+``render_flat_markdown`` / ``render_elements`` on a resource), as
+TypeScript's js/renderers.ts.
 Core serialises the resource, or a view model's subtree, as a render tree
 and renders it; links come from URL templates. To change a value's link or
 markup, edit the tree (``edit_tree``): set a leaf's ``url``, change its
@@ -95,8 +96,9 @@ class MarkdownRenderer:
     ``max_depth``, ``language``, ``resource_id``); ``edit_tree`` gets the
     render tree first and gives back the tree to render."""
 
-    #: As one block (FlatMarkdownRenderer), or in the tree's shape.
-    flat = False
+    #: What it renders as: "markdown" in the tree's shape, "flat_markdown"
+    #: (one block) or "elements".
+    format = "markdown"
 
     def __init__(self, edit_tree: Optional[EditTree] = None, **options: Any):
         removed = [key for key in _REMOVED_CALLBACKS if key in options]
@@ -129,19 +131,45 @@ class MarkdownRenderer:
 
     async def _render_selected(self, resource: Any, request: Dict[str, Any]) -> Any:
         if self._edit_tree is None:
-            if self.flat:
+            if self.format == "flat_markdown":
                 return await resource.render_flat_markdown(request)
+            if self.format == "elements":
+                return await resource.render_elements(request)
             return _to_cleanables(await resource.render_markdown(request))
-        tree = await _resolve(self._edit_tree(await resource.to_render_json(request), request))
-        rendered = render_markdown_tree(tree, resource.__.wkrm.graph_id, request, flat=self.flat)
-        return rendered if self.flat else _to_cleanables(rendered)
+        # What the resource's own render fills in (its language and, for
+        # GeoJSON links and the elements, its id), so an edited tree renders
+        # as an unedited one would.
+        from . import get_current_language
+
+        full = dict(request)
+        full.setdefault("language", get_current_language())
+        if "resource_id" not in full and "resourceId" not in full:
+            full["resource_id"] = resource.id
+        tree = await _resolve(self._edit_tree(await resource.to_render_json(request), full))
+        graph_id = resource.__.wkrm.graph_id
+        if self.format == "elements":
+            return render_elements_tree(tree, graph_id, full)
+        flat = self.format == "flat_markdown"
+        rendered = render_markdown_tree(tree, graph_id, full, flat=flat)
+        return rendered if flat else _to_cleanables(rendered)
 
 
 class FlatMarkdownRenderer(MarkdownRenderer):
     """A resource as one markdown block: each semantic node its name, then
     each child's name (linked by the ``node`` template), alias and value."""
 
-    flat = True
+    format = "flat_markdown"
+
+
+class ElementsRenderer(MarkdownRenderer):
+    """A resource as custom elements, one str, well-formed XML and HTML both
+    (``<az-resource>``, ``<az-node alias name>``, ``<az-concept-value id
+    href>``, ...): define them as web components, transform them as XML, or
+    show them undefined, when they read as text and links.
+    ``element_prefix`` for another prefix; ``edit_tree`` as for the markdown
+    renderers."""
+
+    format = "elements"
 
 
 def render_markdown_tree(
@@ -159,13 +187,24 @@ def render_markdown_tree(
     return render(tree_json, graph_id, options)
 
 
+def render_elements_tree(tree: Any, graph_id: str, options: Optional[Dict[str, Any]] = None) -> str:
+    """As ``render_markdown_tree``, as custom elements: one str, well-formed
+    XML and HTML both (``options["element_prefix"]`` for another prefix). As
+    TypeScript's renderElementsTree."""
+    from . import alizarin as _rust
+
+    tree_json = tree if isinstance(tree, str) else json.dumps(tree)
+    rendered: str = _rust.render_elements_tree(tree_json, graph_id, options)
+    return rendered
+
+
 async def render_resource(
     resource: Any, graph_id: str, options: Optional[Dict[str, Any]] = None
 ) -> Any:
     """A resource's JSON (``{resourceinstance, tiles}``) of registered graph
     ``graph_id`` (plain or layered) rendered by core with no model or view
     model: ``options["format"]`` ``tree`` (default), ``markdown``,
-    ``flat_markdown`` or ``value``, the rest a render request (language
+    ``flat_markdown``, ``elements`` or ``value``, the rest a render request (language
     default the current one). As TypeScript's renderers.renderResource."""
     from . import alizarin as _rust
     from . import get_current_language
@@ -181,6 +220,6 @@ async def render_resource(
 
 
 __all__ = [
-    "Cleanable", "MarkdownRenderer", "FlatMarkdownRenderer", "render_markdown_tree",
-    "render_resource",
+    "Cleanable", "MarkdownRenderer", "FlatMarkdownRenderer", "ElementsRenderer",
+    "render_markdown_tree", "render_elements_tree", "render_resource",
 ]

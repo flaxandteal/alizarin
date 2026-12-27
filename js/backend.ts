@@ -908,10 +908,26 @@ export function renderMarkdownTree(
 }
 
 /**
+ * As `renderMarkdownTree`, as custom elements (`<az-resource>`, `<az-node
+ * alias name>`, `<az-concept-value id href>`, ...): one string, well-formed
+ * XML and HTML both, for web components or XML tools; text and links read
+ * without the elements defined. `options.elementPrefix` for another prefix.
+ */
+export function renderElementsTree(
+  tree: object | string,
+  graphId: string,
+  options: RenderRequest = {},
+): string {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  const treeJson = typeof tree === 'string' ? tree : JSON.stringify(tree);
+  return module.renderElementsTree(treeJson, graphId, options);
+}
+
+/**
  * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
  * `graphId` (plain or layered) rendered by core with no model wrapper, on
  * either backend: `options.format` `tree` (default), `markdown`,
- * `flat_markdown` or `value`, the rest a render request. Concepts resolve
+ * `flat_markdown`, `elements` or `value`, the rest a render request. Concepts resolve
  * through core's global RDM cache, related resources' titles through
  * `resourceRegistry` (a registry handle). `renderers.renderResource` fills
  * both in.

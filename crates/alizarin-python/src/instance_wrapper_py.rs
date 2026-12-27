@@ -1000,6 +1000,21 @@ impl PyResourceInstanceWrapperCore {
         self.render_as(py, RenderFormat::FlatMarkdown, render, options)
     }
 
+    /// Core's `render_elements`: custom elements (`<az-node>`, ...), well-
+    /// formed XML and HTML both, as a str; `options["element_prefix"]` for
+    /// another prefix. As `render_markdown`.
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None))]
+    fn render_elements(
+        &mut self,
+        py: Python,
+        node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
+        options: Option<Bound<'_, PyAny>>,
+        resource_registry: Option<&crate::ResourceRegistry>,
+    ) -> PyResult<Py<PyAny>> {
+        let render = (node_config_manager, resource_registry);
+        self.render_as(py, RenderFormat::Elements, render, options)
+    }
+
     /// `options["node"]`'s own value as one `{text, clean}` fragment, or
     /// None. As `render_markdown`.
     #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None))]

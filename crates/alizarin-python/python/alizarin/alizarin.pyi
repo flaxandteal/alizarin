@@ -129,6 +129,7 @@ __all__ = [
     "register_widget_for_datatype",
     "registered_widgets",
     "remove_from_global_rdm_cache",
+    "render_elements_tree",
     "render_flat_markdown_tree",
     "render_markdown_fragment",
     "render_markdown_tree",
@@ -1825,6 +1826,12 @@ class RustResourceInstanceWrapperCore:
         Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
         string. As `render_markdown`.
         """
+    def render_elements(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
+        r"""
+        Core's `render_elements`: custom elements (`<az-node>`, ...), well-
+        formed XML and HTML both, as a str; `options["element_prefix"]` for
+        another prefix. As `render_markdown`.
+        """
     def render_value(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
         r"""
         `options["node"]`'s own value as one `{text, clean}` fragment, or
@@ -3100,6 +3107,12 @@ def registered_widgets() -> builtins.list[builtins.str]:
 def remove_from_global_rdm_cache(collection_id: builtins.str) -> builtins.bool:
     r"""
     Remove a collection from the global RDM cache: whether it was there.
+    """
+
+def render_elements_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any]) -> typing.Any:
+    r"""
+    render_markdown_tree as custom elements (a str, well-formed XML and HTML
+    both), as WASM and NAPI give it.
     """
 
 def render_flat_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any]) -> typing.Any:

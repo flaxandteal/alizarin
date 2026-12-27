@@ -480,6 +480,12 @@
           "params_why": "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's node configs, options and registry are required; NAPI takes the node configs and options required; Python takes all optional. Every binding resolves concepts through core's global RDM cache"
         },
         {
+          "wasm": "renderElements",
+          "napi": "renderElements",
+          "python": "render_elements",
+          "params_why": "ecosystem: as toDisplayJson, wasm-bindgen can't take an optional object, so WASM's node configs, options and registry are required; NAPI takes the node configs and options required; Python takes all optional. Every binding resolves concepts through core's global RDM cache"
+        },
+        {
           "wasm": "renderValue",
           "napi": "renderValue",
           "python": "render_value",
@@ -5935,6 +5941,25 @@
       "params": [
         [
           "collection_id",
+          false
+        ]
+      ]
+    },
+    "render_elements_tree": {
+      "wasm": "renderElementsTree",
+      "napi": "renderElementsTree",
+      "python": "render_elements_tree",
+      "params": [
+        [
+          "tree_json",
+          false
+        ],
+        [
+          "graph_id",
+          false
+        ],
+        [
+          "options",
           false
         ]
       ]

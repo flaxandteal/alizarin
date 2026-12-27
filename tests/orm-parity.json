@@ -588,6 +588,11 @@
         "ts": "ecosystem: Python's editable list of a child's values (append, del, ...); TS's PseudoList edits with push and splice"
       }
     },
+    "ElementsRenderer": {
+      "ts": "ElementsRenderer",
+      "python": "ElementsRenderer",
+      "members": []
+    },
     "FlatMarkdownRenderer": {
       "ts": "FlatMarkdownRenderer",
       "python": "FlatMarkdownRenderer",
@@ -2009,6 +2014,10 @@
           "python": "id"
         },
         {
+          "ts": "renderElements",
+          "python": "render_elements"
+        },
+        {
           "ts": "renderFlatMarkdown",
           "python": "render_flat_markdown"
         },
@@ -2212,6 +2221,13 @@
         {
           "ts": null,
           "python": "is_lazy",
+          "why": {
+            "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
+          }
+        },
+        {
+          "ts": null,
+          "python": "render_elements",
           "why": {
             "ts": "ecosystem: TS calls its backend wrapper (`handle`) for this; Python's is private (`_rust_core`), so the ORM wraps the call"
           }

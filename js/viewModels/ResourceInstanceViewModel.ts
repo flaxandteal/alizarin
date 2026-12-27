@@ -250,7 +250,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
    * there first.
    */
   private async renderWith<T>(
-    method: "toRenderJson" | "renderMarkdown" | "renderFlatMarkdown" | "renderValue",
+    method: "toRenderJson" | "renderMarkdown" | "renderFlatMarkdown" | "renderElements" | "renderValue",
     options: RenderRequest,
   ): Promise<T> {
     if (!this.$) {
@@ -289,6 +289,15 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
   /** Core's FlatMarkdownRenderer block, as `renderMarkdown`. */
   async renderFlatMarkdown(options: RenderRequest = {}): Promise<string> {
     return this.renderWith("renderFlatMarkdown", options);
+  }
+
+  /**
+   * Core's custom elements (`<az-resource>`, `<az-node alias name>`, ...):
+   * one string, well-formed XML and HTML both, as `renderMarkdown`
+   * (`options.elementPrefix` for another prefix).
+   */
+  async renderElements(options: RenderRequest = {}): Promise<string> {
+    return this.renderWith("renderElements", options);
   }
 
   /**

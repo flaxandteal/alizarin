@@ -914,9 +914,9 @@ fn outputs() -> BTreeMap<String, String> {
     }
 
     // A render tree with every leaf kind (rendered text, an extension's file
-    // leaves), rendered against the registered graph: in its shape and flat,
-    // with URL templates and a link callback answering the rest by kind (the
-    // same callback in the WASM, NAPI and Python tests).
+    // leaves), rendered against the registered graph: in its shape, flat and
+    // as elements, with a URL template per kind (the same templates in the
+    // WASM, NAPI and Python tests).
     {
         use alizarin_core::renderers::{render_tree_from_json, RenderFormat};
         let tree = read("render-tree.json");
@@ -932,6 +932,7 @@ fn outputs() -> BTreeMap<String, String> {
         for (label, format) in [
             ("render:markdown_tree", RenderFormat::Markdown),
             ("render:flat_markdown_tree", RenderFormat::FlatMarkdown),
+            ("render:elements_tree", RenderFormat::Elements),
         ] {
             let rendered =
                 render_tree_from_json(&tree, &graph.graphid, format, options.clone()).unwrap();
@@ -958,6 +959,12 @@ fn outputs() -> BTreeMap<String, String> {
             canonical(&render(serde_json::json!({
                 "format": "flat_markdown", "language": "ga",
                 "templates": {"node": "/node/{alias}"},
+            }))),
+        );
+        put(
+            "render:resource_elements".into(),
+            canonical(&render(serde_json::json!({
+                "format": "elements", "language": "ga", "elementPrefix": "her",
             }))),
         );
         put(

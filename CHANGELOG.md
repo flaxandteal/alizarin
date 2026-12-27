@@ -30,8 +30,21 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `render_resource` on every binding): a resource's JSON
   (`{resourceinstance, tiles}`) against a registered graph, plain or
   layered, rendered with no model or view model. `options.format` is
-  `tree` (the default), `markdown`, `flat_markdown` or `value`; the rest is
+  `tree` (the default), `markdown`, `flat_markdown`, `elements` or `value`; the rest is
   a render request. Every node is rendered; on-render functions run.
+- Core renders custom elements: the render tree as one string, well-formed
+  XML and HTML both, for web components or XML tools. `<az-resource lang
+  resource-id>` holds `<az-node alias name>` elements (a node's own value
+  first, then its children in graph order), each leaf `<az-{kind}>` with
+  its scalar fields as kebab-case attributes, its link as `href`, and its
+  text, linked, as content, so it reads with the elements undefined. A
+  GeoJSON value carries its JSON in a `<script type="application/geo+json">`;
+  an image file is an `<img>`; a markup leaf is output as given if it is
+  well-formed XML, else escaped. `elementPrefix` / `element_prefix` for
+  another prefix. `renderElements` / `render_elements` on the resource
+  view model and instance wrapper, the free `renderElementsTree` /
+  `render_elements_tree`, `format: "elements"` for `renderResource`, and
+  `renderers.ElementsRenderer` (with `editTree`). On every binding.
 - `resourceIdForKey(graphId, key)` / `resource_id_for_key`: the id a record
   gets from its key (`id_key`, a slug), which conversion and the business
   CSV loader now both use. On every binding.

@@ -520,6 +520,11 @@ export declare function renderMarkdownTree(treeJson: string, graphId: string, op
  */
 export declare function renderFlatMarkdownTree(treeJson: string, graphId: string, options: JsonArg): any
 /**
+ * [`render_markdown_tree`] as custom elements (a string, well-formed XML
+ * and HTML both), as WASM and Python give it.
+ */
+export declare function renderElementsTree(treeJson: string, graphId: string, options: JsonArg): any
+/**
  * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
  * `graphId` (plain or layered) rendered with no model wrapper: core's
  * `render_resource_json`, as WASM and Python give it. `options` is a render
@@ -996,6 +1001,12 @@ export declare class NapiResourceInstanceWrapper {
    * string. As `renderMarkdown`.
    */
   renderFlatMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
+  /**
+   * Core's `render_elements`: custom elements (`<az-node>`, ...), well-
+   * formed XML and HTML both, as a string; `options.elementPrefix` for
+   * another prefix. As `renderMarkdown`.
+   */
+  renderElements(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * `options.node`'s own value as one `{text, clean}` fragment, or null.
    * As `renderMarkdown`.
