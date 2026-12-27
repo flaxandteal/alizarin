@@ -360,6 +360,14 @@ def routes():
 
     out.append(("resource_id_for_key", "resource:id_for_key", id_for_key))
 
+    def links():
+        from alizarin.alizarin import resource_links
+
+        graph_id = alizarin.register_graph(json.dumps(load("links-graph.json")))
+        return resource_links(json.dumps(load("links-resource.json")), graph_id)
+
+    out.append(("resource_links", "resource:links", links))
+
     def edtf_bounds():
         from alizarin.alizarin import quantize_edtf
 

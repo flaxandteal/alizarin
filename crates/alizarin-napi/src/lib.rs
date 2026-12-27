@@ -2125,6 +2125,28 @@ pub fn resource_id_for_key(graph_id: String, key: String) -> String {
     alizarin_core::resource_id_for_key(&graph_id, &key)
 }
 
+/// A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+/// `graphId`: core's `resource_links`, each link to another resource
+/// `{from, to, toGraph, node, alias, tile, property, inverseProperty}`.
+/// Targets' graphs come from `resourceRegistry` if given, then the
+/// resource's own `__cache`. As WASM and Python give it.
+#[napi]
+pub fn resource_links(
+    resource_json: String,
+    graph_id: String,
+    resource_registry: Option<&RegistryHandle>,
+) -> Result<crate::js::Value> {
+    let ext_registry = extension_registry();
+    alizarin_core::resource_links::resource_links_from_json(
+        &resource_json,
+        &graph_id,
+        resource_registry.map(|r| &r.inner as &dyn alizarin_core::ResourceLookup),
+        Some(&ext_registry),
+    )
+    .map(crate::js::Value)
+    .map_err(napi::Error::from_reason)
+}
+
 /// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
 /// uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
 /// end), or `null` if it can't be read, as WASM and Python give it.

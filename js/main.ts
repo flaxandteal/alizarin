@@ -15,7 +15,7 @@ import { CardViewModel, CardListViewModel, RootCardViewModel } from "./cardViewM
 import * as renderers from "./renderers";
 import * as nodeConfig from "./nodeConfig";
 import { initWasm, setWasmURL, ensureWasmRdmCache, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation } from "./_wasm";
-import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, resourceIdForKey } from "./backend";
+import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, resourceIdForKey, resourceLinks } from "./backend";
 import type { BackendType, MemoryUsage, RegistryStats } from "./backend";
 import { resetTimingStats, getTimingStats, logTimingStats } from "./semantic";
 import * as tracing from "./tracing";
@@ -124,6 +124,8 @@ export {
   transitionResourceLifecycle,
   // What loaded value caches (__cache) hold: concepts and extension entries
   cachedConceptValue,
+  // A resource's links to other resources, each with its property
+  resourceLinks,
   extensionCacheEntry,
   clearLoadedValueCaches,
   // Extension function
@@ -166,5 +168,5 @@ export {
 
 export type { BackendType, MemoryUsage, RegistryStats };
 export type { CachedConceptValue };
-export type { ValueCacheTables, GetMeta } from "./interfaces";
+export type { ValueCacheTables, GetMeta, ResourceLink } from "./interfaces";
 export type { RelatedResourceEntry } from "./static/handles";

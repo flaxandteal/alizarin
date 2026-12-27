@@ -976,6 +976,20 @@ fn outputs() -> BTreeMap<String, String> {
         );
     }
 
+    // A resource's links with their properties, one from each source: the
+    // value's own, the node config's for the target's graph, the edge's.
+    {
+        let graph_id = alizarin_core::register_graph_from_json(&read("links-graph.json")).unwrap();
+        let links = alizarin_core::resource_links::resource_links_from_json(
+            &read("links-resource.json"),
+            &graph_id,
+            None,
+            None,
+        )
+        .unwrap();
+        put("resource:links".into(), canonical(&links));
+    }
+
     // EDTF values' bounds and qualifiers (`null` for one that can't be read).
     {
         let values: Vec<String> = serde_json::from_str(&read("edtf-values.json")).unwrap();

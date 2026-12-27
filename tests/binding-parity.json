@@ -6049,6 +6049,12 @@
         ]
       ]
     },
+    "resource_links": {
+      "wasm": "resourceLinks",
+      "napi": "resourceLinks",
+      "python": "resource_links",
+      "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's registry is required (the TS wrapper gives an empty one); NAPI and Python take it optional"
+    },
     "resources_from_business_data_json": {
       "wasm": null,
       "napi": "resourcesFromBusinessDataJson",

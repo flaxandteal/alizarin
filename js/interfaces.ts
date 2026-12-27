@@ -242,4 +242,17 @@ interface RenderRequest {
 /** What `renderResource` gives: the tree (default), or a renderer's output. */
 type RenderFormat = 'tree' | 'markdown' | 'flat_markdown' | 'elements' | 'value';
 
-export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager, RenderRequest, RenderFormat };
+/** A link from a resource to another (core's `ResourceLink`), null where unknown. */
+interface ResourceLink {
+  from: string;
+  to: string;
+  toGraph: string | null;
+  /** The node holding the value, by id. */
+  node: string;
+  alias: string | null;
+  tile: string | null;
+  property: string | null;
+  inverseProperty: string | null;
+}
+
+export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager, RenderRequest, RenderFormat, ResourceLink };

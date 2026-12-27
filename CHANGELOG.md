@@ -48,6 +48,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - `resourceIdForKey(graphId, key)` / `resource_id_for_key`: the id a record
   gets from its key (`id_key`, a slug), which conversion and the business
   CSV loader now both use. On every binding.
+- `resourceLinks(resource, graphId, registry?)` / `resource_links`: each
+  link in a resource's JSON to another resource, `{from, to, toGraph, node,
+  alias, tile, property, inverseProperty}`, for a link index or edge costs.
+  A link's property is its value's own `ontologyProperty`, else the node
+  config's for the target's graph, else the edge into the node's (each
+  direction on its own; an edge gives no inverse). The target's graph comes
+  from the registry, then the resource's `__cache`, then a node config that
+  allows one graph. Extension datatypes' `Link` index keys are links too.
+  On every binding.
 - Each JS extension package (`@alizarin/clm`, `datetime`, `filelist`, `geo`,
   `linked-text`) exports `ready`, a promise resolving once its handlers are
   registered (WASM, and NAPI where the native ext is installed): await it

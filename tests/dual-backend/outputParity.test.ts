@@ -45,6 +45,7 @@ import {
   renderElementsTree,
   renderResource,
   resourceIdForKey,
+  resourceLinks,
   quantizeEdtf,
   createStaticResourceFromSummary,
   summaryToMetadata,
@@ -693,6 +694,14 @@ function routes(): [string, string, () => any][] {
       () => resourceIdForKey(graph.graphid, "ráth-mór"),
     ]);
   }
+  out.push([
+    "resourceLinks",
+    "resource:links",
+    () => {
+      const graphId = native.registerGraph(read("links-graph.json"));
+      return resourceLinks(read("links-resource.json"), graphId);
+    },
+  ]);
   out.push([
     "quantizeEdtf",
     "edtf:bounds",

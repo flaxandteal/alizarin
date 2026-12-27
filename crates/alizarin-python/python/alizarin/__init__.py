@@ -321,6 +321,8 @@ get_registered_extension_mutations = _alizarin_rust.get_registered_extension_mut
 generate_uuid_v5 = _alizarin_rust.generate_uuid_v5
 # The id a record gets from its key (id_key, slug), before converting it.
 resource_id_for_key = _alizarin_rust.resource_id_for_key
+# A resource's links to other resources, each with its property.
+resource_links = _alizarin_rust.resource_links
 # What a plain string is taken as (coercion, edits): core's, as TypeScript's
 # setCurrentLanguage / getCurrentLanguage are.
 get_current_language = _alizarin_rust.get_current_language
@@ -649,6 +651,7 @@ __all__ = [
     "get_registered_extension_mutations",
     "generate_uuid_v5",
     "resource_id_for_key",
+    "resource_links",
     "get_current_language",
     "set_current_language",
     "get_descriptor_languages",

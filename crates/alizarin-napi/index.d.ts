@@ -540,6 +540,14 @@ export declare function renderResource(resourceJson: string, graphId: string, op
  */
 export declare function resourceIdForKey(graphId: string, key: string): string
 /**
+ * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+ * `graphId`: core's `resource_links`, each link to another resource
+ * `{from, to, toGraph, node, alias, tile, property, inverseProperty}`.
+ * Targets' graphs come from `resourceRegistry` if given, then the
+ * resource's own `__cache`. As WASM and Python give it.
+ */
+export declare function resourceLinks(resourceJson: string, graphId: string, resourceRegistry?: RegistryHandle | undefined | null): any
+/**
  * An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
  * uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
  * end), or `null` if it can't be read, as WASM and Python give it.

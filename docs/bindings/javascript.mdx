@@ -138,7 +138,7 @@ Template kinds and their fields: `resource` (by graph id or `"*"`; `id`, `graph_
 
 Each node is `<az-node alias name>` (its own value, then its children in graph order); each leaf is `<az-{kind}>` with its other fields as kebab-case attributes and its link as `href`. GeoJSON carries its JSON in a `<script type="application/geo+json">`; a markup leaf is output as given when it is well-formed XML, else escaped. `elementPrefix: "her"` gives `<her-node>` and so on.
 
-`resourceIdForKey(graphId, key)` gives the id a record gets from its key (`id_key`, a slug), as conversion does. Each extension package exports `ready`, a promise resolving once its handlers are registered: `await clm.ready` before loading a graph that uses them.
+`resourceIdForKey(graphId, key)` gives the id a record gets from its key (`id_key`, a slug), as conversion does. `resourceLinks(resourceJson, graphId, registry?)` gives each link from a resource to another, `{from, to, toGraph, node, alias, tile, property, inverseProperty}`: the property is the link value's own `ontologyProperty`, else the node config's for the target's graph, else the edge's; pricing hops is the caller's. Each extension package exports `ready`, a promise resolving once its handlers are registered: `await clm.ready` before loading a graph that uses them.
 
 ### Utilities
 

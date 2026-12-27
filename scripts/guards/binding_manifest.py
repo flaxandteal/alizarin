@@ -190,6 +190,11 @@ SIGNATURE_REASONS = {
         "object (no Option<&T>; checked at 0.2.104), so WASM's registry is required, and "
         "the options before it; NAPI takes the registry optional; Python takes both optional"
     ),
+    "resource_links": (
+        "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at "
+        "0.2.104), so WASM's registry is required (the TS wrapper gives an empty one); NAPI "
+        "and Python take it optional"
+    ),
 }
 
 

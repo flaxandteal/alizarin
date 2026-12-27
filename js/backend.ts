@@ -12,7 +12,7 @@
 
 import type { ResourceHandle } from "../pkg/alizarin";
 import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
-import type { RenderRequest, RenderFormat } from "./interfaces";
+import type { RenderRequest, RenderFormat, ResourceLink } from "./interfaces";
 import { GraphMeta } from "./static/wrappers";
 
 export type BackendType = 'wasm' | 'napi';
@@ -950,6 +950,25 @@ export function renderResource(
 export function resourceIdForKey(graphId: string, key: string): string {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
   return module.resourceIdForKey(graphId, key);
+}
+
+/**
+ * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+ * `graphId` (plain or layered): each link to another resource with its
+ * property, by core on either backend. A link's property is its value's own
+ * `ontologyProperty`, else the node config's for the target's graph, else
+ * the edge into the node's (each direction on its own; an edge has no
+ * inverse). Targets' graphs come from `resourceRegistry` if given, then the
+ * resource's own `__cache`, then a node config that allows one graph only.
+ */
+export function resourceLinks(
+  resource: object | string,
+  graphId: string,
+  resourceRegistry?: any,
+): ResourceLink[] {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  const resourceJson = typeof resource === 'string' ? resource : JSON.stringify(resource);
+  return module.resourceLinks(resourceJson, graphId, resourceRegistry ?? createResourceRegistry());
 }
 
 /**

@@ -1,0 +1,68 @@
+{
+  "resourceinstance": {
+    "descriptors": {"name": "Linked one", "description": "", "map_popup": "", "slug": ""},
+    "graph_id": "1a1a1a1a-0000-4000-8000-000000000001",
+    "legacyid": null,
+    "name": "Linked one",
+    "resourceinstanceid": "1a1a1a1a-0000-4000-8000-0000000000f1"
+  },
+  "tiles": [
+    {
+      "tileid": "1a1a1a1a-0000-4000-8000-0000000000c1",
+      "nodegroup_id": "1a1a1a1a-0000-4000-8000-000000000011",
+      "parenttile_id": null,
+      "resourceinstance_id": "1a1a1a1a-0000-4000-8000-0000000000f1",
+      "sortorder": 0,
+      "data": {
+        "1a1a1a1a-0000-4000-8000-000000000011": [
+          {
+            "resourceId": "1c1c1c1c-0000-4000-8000-000000000001",
+            "ontologyProperty": "http://example.org/own",
+            "inverseOntologyProperty": "",
+            "resourceXresourceId": "1c1c1c1c-0000-4000-8000-0000000000a1"
+          }
+        ]
+      }
+    },
+    {
+      "tileid": "1a1a1a1a-0000-4000-8000-0000000000c2",
+      "nodegroup_id": "1a1a1a1a-0000-4000-8000-000000000011",
+      "parenttile_id": null,
+      "resourceinstance_id": "1a1a1a1a-0000-4000-8000-0000000000f1",
+      "sortorder": 1,
+      "data": {
+        "1a1a1a1a-0000-4000-8000-000000000011": [
+          {"resourceId": "1c1c1c1c-0000-4000-8000-000000000004"}
+        ]
+      }
+    },
+    {
+      "tileid": "1a1a1a1a-0000-4000-8000-0000000000c3",
+      "nodegroup_id": "1a1a1a1a-0000-4000-8000-000000000021",
+      "parenttile_id": null,
+      "resourceinstance_id": "1a1a1a1a-0000-4000-8000-0000000000f1",
+      "sortorder": null,
+      "data": {
+        "1a1a1a1a-0000-4000-8000-000000000021": [
+          {
+            "resourceId": "1c1c1c1c-0000-4000-8000-000000000002",
+            "ontologyProperty": "",
+            "inverseOntologyProperty": ""
+          },
+          {"resourceId": "1c1c1c1c-0000-4000-8000-000000000003"}
+        ]
+      }
+    }
+  ],
+  "__cache": {
+    "resources": {
+      "1c1c1c1c-0000-4000-8000-000000000001": {
+        "datatype": "resource-instance",
+        "id": "1c1c1c1c-0000-4000-8000-000000000001",
+        "type": "A",
+        "graphId": "1b1b1b1b-0000-4000-8000-00000000000a",
+        "title": "Part A"
+      }
+    }
+  }
+}

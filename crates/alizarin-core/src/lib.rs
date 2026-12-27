@@ -48,6 +48,7 @@ pub mod registry;
 pub mod rendered_text;
 pub mod renderers;
 pub mod resource_edit;
+pub mod resource_links;
 pub mod row_sink_abi;
 pub use resource_edit::{EditOp, ResourceEdit, TileDelta, TileRef};
 pub mod shared_mut;

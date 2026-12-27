@@ -829,6 +829,34 @@ fn resource_id_for_key(graph_id: &str, key: &str) -> String {
     alizarin_core::resource_id_for_key(graph_id, key)
 }
 
+/// A resource's JSON ({resourceinstance, tiles}) of registered graph
+/// `graph_id`: core's resource_links, each link to another resource
+/// {from, to, toGraph, node, alias, tile, property, inverseProperty}.
+/// Targets' graphs come from `resource_registry` if given, then the
+/// resource's own __cache. As WASM and NAPI give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (resource_json, graph_id, resource_registry=None))]
+fn resource_links(
+    py: Python,
+    resource_json: &str,
+    graph_id: &str,
+    resource_registry: Option<&ResourceRegistry>,
+) -> PyResult<Py<PyAny>> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let ext_registry = build_extension_registry();
+    let links = alizarin_core::resource_links::resource_links_from_json(
+        resource_json,
+        graph_id,
+        resource_registry.map(|r| r.inner() as &dyn alizarin_core::ResourceLookup),
+        Some(&ext_registry),
+    )
+    .map_err(value_error)?;
+    pythonize::pythonize(py, &links)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
+}
+
 /// An EDTF value's days and qualifiers: core's {lower, upper, approximate,
 /// uncertain} (days since 1970-01-01, upper inclusive, None for an open end),
 /// or None if it can't be read, as WASM and NAPI give it.
@@ -2999,6 +3027,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_elements_tree, m)?)?;
     m.add_function(wrap_pyfunction!(render_resource, m)?)?;
     m.add_function(wrap_pyfunction!(resource_id_for_key, m)?)?;
+    m.add_function(wrap_pyfunction!(resource_links, m)?)?;
     m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;

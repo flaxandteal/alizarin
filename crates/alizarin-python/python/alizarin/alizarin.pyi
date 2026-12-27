@@ -136,6 +136,7 @@ __all__ = [
     "render_resource",
     "resource_id_for_key",
     "resource_lifecycle_state",
+    "resource_links",
     "resources_from_business_data_json",
     "set_current_language",
     "set_descriptor_languages",
@@ -3163,6 +3164,15 @@ def resource_lifecycle_state(resource_json: builtins.str, lifecycle_json: builti
     
     Returns:
         {status: "state" | "unknown" | "conflict", state_id, is_initial, conflict}
+    """
+
+def resource_links(resource_json: builtins.str, graph_id: builtins.str, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
+    r"""
+    A resource's JSON ({resourceinstance, tiles}) of registered graph
+    `graph_id`: core's resource_links, each link to another resource
+    {from, to, toGraph, node, alias, tile, property, inverseProperty}.
+    Targets' graphs come from `resource_registry` if given, then the
+    resource's own __cache. As WASM and NAPI give it.
     """
 
 def resources_from_business_data_json(json: builtins.str) -> typing.Any:
