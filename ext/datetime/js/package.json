@@ -12,9 +12,27 @@
   "type": "module",
   "main": "./dist/datetime.js",
   "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/datetime.js"
+    },
+    "./inline": {
+      "types": "./dist/inline.d.ts",
+      "import": "./dist/datetime.inline.js"
+    }
+  },
+  "browser": {
+    "@alizarin/napi": false,
+    "@alizarin/datetime-napi": false
+  },
   "files": [
     "dist/datetime.js",
-    "dist/main.d.ts"
+    "dist/datetime.inline.js",
+    "dist/datetime-main.js",
+    "dist/alizarin_datetime_wasm_bg.wasm",
+    "dist/main.d.ts",
+    "dist/inline.d.ts"
   ],
   "scripts": {
     "dev": "vite",

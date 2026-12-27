@@ -12,9 +12,27 @@
   "type": "module",
   "main": "./dist/geo.js",
   "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/geo.js"
+    },
+    "./inline": {
+      "types": "./dist/inline.d.ts",
+      "import": "./dist/geo.inline.js"
+    }
+  },
+  "browser": {
+    "@alizarin/napi": false,
+    "@alizarin/geo-napi": false
+  },
   "files": [
     "dist/geo.js",
-    "dist/main.d.ts"
+    "dist/geo.inline.js",
+    "dist/geo-main.js",
+    "dist/alizarin_geo_wasm_bg.wasm",
+    "dist/main.d.ts",
+    "dist/inline.d.ts"
   ],
   "scripts": {
     "dev": "vite",

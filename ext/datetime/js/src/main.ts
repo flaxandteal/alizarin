@@ -6,9 +6,9 @@
 // WASM backend: both run in the datetime WASM module.
 // NAPI backend: wired via the optional @alizarin/datetime-napi native peer,
 // if present.
-import { registerExtensionHandler, wasmReady, getBackend } from "alizarin";
-import {
-  initSync,
+import { registerExtensionHandler, wasmReady, getBackend, extensionWasmLoader } from "alizarin";
+import type { ExtensionWasmSource } from "alizarin";
+import initDatetimeWasm, {
   coerceDatetime,
   coerceDatetimeJson,
   renderDatetimeDisplay,
@@ -17,7 +17,21 @@ import {
   checkDatetimeConfig,
   datetimeDeclarations,
 } from "../../wasm/pkg/alizarin_datetime_wasm";
-import wasmBytes from "../../wasm/pkg/alizarin_datetime_wasm_bg.wasm";
+
+// The datetime WASM: `alizarin_datetime_wasm_bg.wasm` beside this bundle
+// (fetched in a browser, read in Node), unless setWasmURL names another
+// source; the `/inline` build gives its bytes. Loaded once core's is, on WASM
+// only.
+const wasm = extensionWasmLoader("@alizarin/datetime", initDatetimeWasm, import.meta.url, [
+  "alizarin_datetime_wasm_bg.wasm",
+  "../../wasm/pkg/alizarin_datetime_wasm_bg.wasm",
+]);
+
+/**
+ * Where the datetime WASM comes from, before it loads (as core's
+ * `setWasmURL`): call it straight after importing.
+ */
+export const setWasmURL: (source: ExtensionWasmSource) => void = wasm.setWasmURL;
 
 /** The datatypes this extension handles. */
 export const DATATYPES = ["duration", "relative-time"] as const;
@@ -44,11 +58,11 @@ export function datetimeHandler(datatype: (typeof DATATYPES)[number]) {
 }
 
 // On the NAPI backend the native ext registers both (below).
-const wasmRegistered = wasmReady.then(() => {
+const wasmRegistered = wasmReady.then(async () => {
   if (getBackend() === "napi") {
     return;
   }
-  initSync(wasmBytes);
+  await wasm.load();
   for (const datatype of DATATYPES) {
     registerExtensionHandler(datatype, datetimeHandler(datatype));
   }

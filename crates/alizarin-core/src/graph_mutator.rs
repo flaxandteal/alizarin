@@ -493,6 +493,15 @@ pub fn generate_uuid_v5(group: (&str, Option<&str>), key: &str) -> String {
     generate_uuid_v5_with_ns(ALIZARIN_NAMESPACE, group, key)
 }
 
+/// The error for a namespace [`generate_uuid_v5_with_ns`] can't take (it
+/// panics on one): what a loader or conversion given a caller's namespace
+/// checks first.
+pub fn check_uuid_namespace(namespace: &str) -> Result<(), String> {
+    Uuid::parse_str(namespace)
+        .map(|_| ())
+        .map_err(|e| format!("Namespace '{namespace}' is not a UUID: {e}"))
+}
+
 /// Like [`generate_uuid_v5`] but accepts a custom base namespace UUID string.
 ///
 /// Use this when building separate layers that share a graph model — each layer

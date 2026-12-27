@@ -1,7 +1,6 @@
-import { RDM, nodeConfig, utils, viewModels, registerExtensionHandler, registerExtensionMutation, wasmReady, getBackend } from "alizarin";
-import type { interfaces, staticTypes } from "alizarin";
-import {
-  initSync,
+import { RDM, nodeConfig, utils, viewModels, registerExtensionHandler, registerExtensionMutation, wasmReady, getBackend, extensionWasmLoader } from "alizarin";
+import type { interfaces, staticTypes, ExtensionWasmSource } from "alizarin";
+import initClmWasm, {
   renderReferenceDisplay,
   referenceNodeConfig,
   referenceDisplayAsList,
@@ -19,7 +18,6 @@ import {
   getClmBaseUri as getWasmClmBaseUri,
   clearClmBaseUri as clearWasmClmBaseUri,
 } from "../../wasm/pkg/alizarin_clm_wasm";
-import wasmBytes from "../../wasm/pkg/alizarin_clm_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
 // The ORM's tile: a Tile over core's handle.
@@ -72,7 +70,7 @@ function getReferenceValueFromCollection(collection: any, conceptId: string): St
     labels,
     list_id: collection.id,
     // Its own URI, or one built on the base URI by clm's Rust, as on every backend.
-    uri: concept.source || (initClmWasm(), buildItemUri(concept.id)),
+    uri: concept.source || (requireClmWasm(), buildItemUri(concept.id)),
     id: concept.id
   };
 }
@@ -81,15 +79,33 @@ function getReferenceValueFromCollection(collection: any, conceptId: string): St
 // The clm WASM module, and its base URI
 // =============================================================================
 
-let clmWasmReady = false;
+// The clm WASM: `alizarin_clm_wasm_bg.wasm` beside this bundle (fetched in a
+// browser, read in Node), unless setWasmURL names another source; the
+// `/inline` build gives its bytes. Loaded once core's is.
+const wasm = extensionWasmLoader("@alizarin/clm", initClmWasm, import.meta.url, [
+  "alizarin_clm_wasm_bg.wasm",
+  "../../wasm/pkg/alizarin_clm_wasm_bg.wasm",
+]);
+const clmWasmLoaded = wasmReady.then(() => wasm.load());
 
-/** Initialise the clm WASM module (bytes inlined by vite at build time), once. */
-function initClmWasm(): void {
-  if (!clmWasmReady) {
-    initSync(wasmBytes);
-    clmWasmReady = true;
+/**
+ * Where the clm WASM comes from, before it loads (as core's `setWasmURL`):
+ * call it straight after importing.
+ */
+const setWasmURL: (source: ExtensionWasmSource) => void = wasm.setWasmURL;
+
+/** Refuse, clearly, a use of the clm WASM before it has loaded. */
+function requireClmWasm(): void {
+  if (!wasm.loaded) {
+    throw new Error("@alizarin/clm's WASM has not loaded yet: await its `ready` first");
   }
 }
+
+/**
+ * A base URI set before the WASM has loaded (null: cleared), applied to it
+ * once loaded; undefined when none was.
+ */
+let pendingBaseUri: string | null | undefined;
 
 /** The NAPI ext, when that backend is in use (see the end of this module). */
 let napiExt: { setClmBaseUri(uri: string): void; clearClmBaseUri(): void } | null = null;
@@ -101,21 +117,26 @@ let napiExt: { setClmBaseUri(uri: string): void; clearClmBaseUri(): void } | nul
  * Python's `alizarin_clm.set_clm_base_uri`.
  */
 function setClmBaseUri(uri: string): void {
-  initClmWasm();
-  setWasmClmBaseUri(uri);
+  if (wasm.loaded) {
+    setWasmClmBaseUri(uri);
+  } else {
+    pendingBaseUri = uri;
+  }
   napiExt?.setClmBaseUri(uri);
 }
 
 /** The base URI set with {@link setClmBaseUri}, or null. */
 function getClmBaseUri(): string | null {
-  initClmWasm();
-  return getWasmClmBaseUri() ?? null;
+  return wasm.loaded ? getWasmClmBaseUri() ?? null : pendingBaseUri ?? null;
 }
 
 /** Clear the base URI, back to clm's default. */
 function clearClmBaseUri(): void {
-  initClmWasm();
-  clearWasmClmBaseUri();
+  if (wasm.loaded) {
+    clearWasmClmBaseUri();
+  } else {
+    pendingBaseUri = null;
+  }
   napiExt?.clearClmBaseUri();
 }
 
@@ -141,8 +162,13 @@ function getReferenceValueByLabelFromCollection(collection: any, label: string):
 // =============================================================================
 
 // Register extension handlers after WASM is ready
-const wasmRegistered = wasmReady.then(() => {
-  initClmWasm();
+const wasmRegistered = clmWasmLoaded.then(() => {
+  if (typeof pendingBaseUri === "string") {
+    setWasmClmBaseUri(pendingBaseUri);
+  } else if (pendingBaseUri === null) {
+    clearWasmClmBaseUri();
+  }
+  pendingBaseUri = undefined;
 
   // The 'reference' datatype handles both single and multi-value references
   // (the latter is configured via the node's `multiValue` config flag). There is
@@ -348,6 +374,8 @@ class ReferenceValueViewModel extends String implements IViewModel {
   }
 
   async getParent(): Promise<ReferenceValueViewModel | null> {
+      // The parent's URI may be built by the clm WASM.
+      await clmWasmLoaded;
       const ref = await this._resolvePending();
       if (!ref || !this._collectionId) {
         return null;
@@ -439,6 +467,8 @@ class ReferenceValueViewModel extends String implements IViewModel {
     }
 
     this._resolutionPromise = (async () => {
+      // The reference's URI may be built by the clm WASM.
+      await clmWasmLoaded;
       const lookup = this._pendingLookup!;
       const collection = await RDM.retrieveCollection(lookup.collectionId);
 
@@ -747,4 +777,4 @@ const napiRegistered = (async () => {
  */
 export const ready: Promise<void> = Promise.all([wasmRegistered, napiRegistered]).then(() => undefined);
 
-export { StaticNodeConfigReference, setClmBaseUri, getClmBaseUri, clearClmBaseUri };
+export { StaticNodeConfigReference, setClmBaseUri, getClmBaseUri, clearClmBaseUri, setWasmURL };

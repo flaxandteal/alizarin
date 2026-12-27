@@ -8,5 +8,5 @@
     "allowImportingTsExtensions": false,
     "noCheck": true
   },
-  "include": ["src/main.ts"]
+  "include": ["src/main.ts", "src/inline.ts"]
 }

@@ -1017,6 +1017,15 @@ describe(`output parity [${backend} backend]`, () => {
     });
   });
 
+  test("a layer namespace that is no UUID is an error, and the backend still works", () => {
+    const csvText = "ResourceID\nfort-1";
+    expect(() => buildResourcesFromBusinessCsv(csvText, graphFixture, [], "en", true, "layer-a"))
+      .toThrow(/'layer-a' is not a UUID/);
+    // A panic would have left WASM unusable: the next call still works.
+    expect(buildResourcesFromBusinessCsv(csvText, graphFixture, [], "en", true).business_data.resources)
+      .toHaveLength(1);
+  });
+
   test("a lifecycle transition is strict unless asked otherwise", () => {
     const lifecycle = graphFixture.resource_instance_lifecycle;
     const draft = { ...resourceFixture, resourceinstance: { ...resourceFixture.resourceinstance } };

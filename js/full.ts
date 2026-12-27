@@ -4,6 +4,8 @@
 
 export * from './main';
 
-// Side-effect imports: these register custom datatypes and display serializers
-import '../ext/filelist/js/src/main';
-import '../ext/clm/js/src/main';
+// Side-effect imports: these register custom datatypes and display serializers.
+// Their inline entries, so the extensions' WASM is in this bundle (core's
+// externalize-wasm plugin would otherwise point their glue at core's file).
+import '../ext/filelist/js/src/inline';
+import '../ext/clm/js/src/inline';

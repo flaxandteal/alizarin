@@ -1007,6 +1007,16 @@ def test_a_streamed_merge_written_to_a_file_holds_the_merged_resources(tmp_path)
         assert dumped(json.load(f)["business_data"]["resources"]) == dumped(merged["resources"])
 
 
+def test_a_layer_namespace_that_is_no_uuid_is_an_error():
+    csv_text = "ResourceID\nfort-1"
+    with pytest.raises(Exception, match="'layer-a' is not a UUID"):
+        alizarin.build_resources_from_business_csv(
+            csv_text, json.dumps(GRAPH), "[]", uuid_namespace="layer-a"
+        )
+    built = json.loads(alizarin.build_resources_from_business_csv(csv_text, json.dumps(GRAPH), "[]"))
+    assert len(built["business_data"]["resources"]) == 1
+
+
 def test_lifecycle_transition_is_strict_unless_asked_otherwise():
     lifecycle = json.dumps(GRAPH["resource_instance_lifecycle"])
     draft = json.loads(json.dumps(RESOURCE))

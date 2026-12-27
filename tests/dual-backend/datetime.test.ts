@@ -37,13 +37,13 @@ const native = (): any => (backend === "napi" ? getNapiModule() : wasm);
 beforeAll(async () => {
   // As @alizarin/datetime does on import: on WASM, registered once core's
   // WASM is ready; on NAPI, what importing @alizarin/datetime-napi does.
-  await import("../../ext/datetime/js/src/main");
+  const ext = await import("../../ext/datetime/js/src/main");
   if (backend === "napi") {
     createRequire(import.meta.url)("../../ext/datetime/napi/registration.js").register(getNapiModule());
   }
   await wasmReady;
-  // Its WASM registration runs after core's is ready.
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  // Its WASM registration runs after core's is ready, once its own has loaded.
+  await ext.ready;
 });
 
 /** The fixture's graph, as plain data. */

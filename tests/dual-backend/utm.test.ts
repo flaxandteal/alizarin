@@ -109,9 +109,9 @@ describe(`UTM through the derive bridge [${getBackend()} backend]`, () => {
   test("importing @alizarin/geo registers it on this backend without an error", async () => {
     // Its WASM registration runs once core's WASM is ready, whichever backend
     // is in use; an error there is an unhandled rejection, which fails the run.
-    await import('../../ext/geo/js/src/main');
+    const geo = await import('../../ext/geo/js/src/main');
     await wasmReady;
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await geo.ready;
     expect(hasDeriveProvider("utm")).toBe(true);
   });
 

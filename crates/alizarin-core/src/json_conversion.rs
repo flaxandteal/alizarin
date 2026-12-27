@@ -1019,6 +1019,9 @@ fn single_tree_to_resource(
     concepts: Option<&crate::label_resolution::ConceptSources>,
     dropped: &mut Vec<ValidationDiagnostic>,
 ) -> Result<StaticResource, String> {
+    if let Some(ns) = tile_namespace {
+        crate::graph_mutator::check_uuid_namespace(ns)?;
+    }
     let obj = json
         .as_object()
         .ok_or_else(|| "JSON must be an object".to_string())?;
@@ -4282,6 +4285,27 @@ mod tests {
 
     const LAYER_A: &str = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
     const LAYER_B: &str = "6ba7b811-9dad-11d1-80b4-00c04fd430c8";
+
+    #[test]
+    fn a_namespace_that_is_no_uuid_is_an_error_not_a_panic() {
+        let graph = build_canonical_id_graph();
+        let Err(err) = tree_to_tiles_with_namespace(
+            &canonical_tree(),
+            &graph,
+            false,
+            None,
+            false,
+            true,
+            false,
+            None,
+            ValidationMode::Off,
+            Some("layer-a"),
+            None,
+        ) else {
+            panic!("a namespace that is no UUID was accepted");
+        };
+        assert!(err.contains("'layer-a' is not a UUID"), "{err}");
+    }
 
     #[test]
     fn namespaced_tree_to_tiles_is_reproducible() {

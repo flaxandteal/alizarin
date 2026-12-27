@@ -12,9 +12,27 @@
   "type": "module",
   "main": "./dist/filelist.js",
   "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/filelist.js"
+    },
+    "./inline": {
+      "types": "./dist/inline.d.ts",
+      "import": "./dist/filelist.inline.js"
+    }
+  },
+  "browser": {
+    "@alizarin/napi": false,
+    "@alizarin/filelist-napi": false
+  },
   "files": [
     "dist/filelist.js",
-    "dist/main.d.ts"
+    "dist/filelist.inline.js",
+    "dist/filelist-main.js",
+    "dist/alizarin_filelist_wasm_bg.wasm",
+    "dist/main.d.ts",
+    "dist/inline.d.ts"
   ],
   "scripts": {
     "dev": "vite",

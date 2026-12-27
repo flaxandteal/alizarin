@@ -552,6 +552,16 @@ pub fn build_resources_from_business_csv_with_context(
     options: BusinessDataCsvOptions,
     supplied: Option<&crate::RdmCache>,
 ) -> Result<Vec<StaticResource>, CsvModelError> {
+    if let Some(ns) = options.uuid_namespace.as_deref() {
+        crate::graph_mutator::check_uuid_namespace(ns).map_err(|message| CsvModelError {
+            diagnostics: vec![CsvModelDiagnostic {
+                level: DiagnosticLevel::Error,
+                file: "business_data.csv".to_string(),
+                line: None,
+                message,
+            }],
+        })?;
+    }
     let mut diagnostics: Vec<CsvModelDiagnostic> = Vec::new();
 
     // Build lookup indices
@@ -1437,6 +1447,29 @@ john-1,John Smith";
             },
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_namespace_that_is_no_uuid_is_an_error_not_a_panic() {
+        let (graph, collections) = build_test_graph();
+        let Err(err) = build_resources_from_business_csv(
+            "ResourceID,name_value\njohn-1,John Smith",
+            &graph,
+            &collections,
+            BusinessDataCsvOptions {
+                uuid_namespace: Some("layer-a".to_string()),
+                ..Default::default()
+            },
+        ) else {
+            panic!("a namespace that is no UUID was accepted");
+        };
+        assert!(
+            err.diagnostics[0]
+                .message
+                .contains("'layer-a' is not a UUID"),
+            "{:?}",
+            err.diagnostics
+        );
     }
 
     #[test]

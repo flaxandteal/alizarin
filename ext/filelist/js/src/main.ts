@@ -1,7 +1,6 @@
-import { utils, viewModels, registerExtensionHandler, wasmReady } from "alizarin";
-import type { interfaces, staticTypes } from "alizarin";
-import {
-  initSync,
+import { utils, viewModels, registerExtensionHandler, wasmReady, extensionWasmLoader } from "alizarin";
+import type { interfaces, staticTypes, ExtensionWasmSource } from "alizarin";
+import initFileListWasm, {
   coerceFileList,
   coerceFileListJson,
   renderFileListDisplay,
@@ -9,7 +8,6 @@ import {
   fileListRenderLeavesJson,
   fileListDeclarations,
 } from "../../wasm/pkg/alizarin_filelist_wasm";
-import wasmBytes from "../../wasm/pkg/alizarin_filelist_wasm_bg.wasm";
 type IPseudo = interfaces.IPseudo;
 type IViewModel = interfaces.IViewModel;
 // The ORM's tile: a Tile over core's handle.
@@ -17,7 +15,19 @@ type StaticTile = staticTypes.Tile;
 // The ORM's node: core's JSON, read camelCase.
 type StaticNode = staticTypes.Node;
 
-// WASM initialization is deferred - registrations that need it use wasmReady.then()
+// The file-list WASM: `alizarin_filelist_wasm_bg.wasm` beside this bundle
+// (fetched in a browser, read in Node), unless setWasmURL names another
+// source; the `/inline` build gives its bytes. Loaded once core's is.
+const wasm = extensionWasmLoader("@alizarin/filelist", initFileListWasm, import.meta.url, [
+  "alizarin_filelist_wasm_bg.wasm",
+  "../../wasm/pkg/alizarin_filelist_wasm_bg.wasm",
+]);
+
+/**
+ * Where the file-list WASM comes from, before it loads (as core's
+ * `setWasmURL`): call it straight after importing.
+ */
+export const setWasmURL: (source: ExtensionWasmSource) => void = wasm.setWasmURL;
 
 // =============================================================================
 // Localized String Types
@@ -177,9 +187,8 @@ class FileListItem {
 // =============================================================================
 
 // Register the file-list extension handler (after WASM is ready)
-const wasmRegistered = wasmReady.then(() => {
-  // Initialize the filelist WASM module (bytes are inlined by vite at build time)
-  initSync(wasmBytes);
+const wasmRegistered = wasmReady.then(async () => {
+  await wasm.load();
 
   // Coercion and display are alizarin-filelist-core's (WASM), the same Rust
   // as the napi/python handlers.
@@ -413,25 +422,6 @@ class FileListDataType {
 
 // Register with alizarin's custom datatypes
 viewModels.CUSTOM_DATATYPES.set("file-list", FileListDataType);
-
-// Also register the file-list handler for the NAPI backend, when it is in use and
-// the native ext (@alizarin/filelist-napi) is installed. Both are OPTIONAL peers:
-// a WASM/browser consumer has neither, so the imports fail and this is skipped —
-// no native binary is pulled. A napi consumer adds @alizarin/filelist-napi to its
-// deps and this wires it up, so `import '@alizarin/filelist'` covers both backends.
-(async () => {
-  try {
-    // Variable specifiers so the bundler/tsc don't resolve these optional peers
-    // at build time — loaded (and typed `any`) only at runtime.
-    const napiPkg = "@alizarin/napi";
-    const extPkg = "@alizarin/filelist-napi";
-    const napi = await import(napiPkg) as { registerExtensionHandler(ptr: bigint): unknown };
-    const ext = await import(extPkg) as { fileListHandlerPtr(): bigint };
-    napi.registerExtensionHandler(ext.fileListHandlerPtr());
-  } catch {
-    // Not using the napi backend, or the native ext isn't installed — nothing to do.
-  }
-})();
 
 // =============================================================================
 // Exports

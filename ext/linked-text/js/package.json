@@ -12,9 +12,27 @@
   "type": "module",
   "main": "./dist/linked-text.js",
   "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/linked-text.js"
+    },
+    "./inline": {
+      "types": "./dist/inline.d.ts",
+      "import": "./dist/linked-text.inline.js"
+    }
+  },
+  "browser": {
+    "@alizarin/napi": false,
+    "@alizarin/linked-text-napi": false
+  },
   "files": [
     "dist/linked-text.js",
-    "dist/main.d.ts"
+    "dist/linked-text.inline.js",
+    "dist/linked-text-main.js",
+    "dist/alizarin_linked_text_wasm_bg.wasm",
+    "dist/main.d.ts",
+    "dist/inline.d.ts"
   ],
   "scripts": {
     "dev": "vite",

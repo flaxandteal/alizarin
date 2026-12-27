@@ -7,9 +7,9 @@
 // WASM backend: both run in the linked-text WASM module.
 // NAPI backend: wired via the optional @alizarin/linked-text-napi native peer,
 // if present.
-import { registerExtensionHandler, registerDeriveProvider, wasmReady, getBackend } from "alizarin";
-import {
-  initSync,
+import { registerExtensionHandler, registerDeriveProvider, wasmReady, getBackend, extensionWasmLoader } from "alizarin";
+import type { ExtensionWasmSource } from "alizarin";
+import initLinkedTextWasm, {
   coerceLinkedText,
   coerceLinkedTextJson,
   renderLinkedTextDisplay,
@@ -20,7 +20,21 @@ import {
   linkedTextMergeDeclarations,
   linkedTextDeclarations,
 } from "../../wasm/pkg/alizarin_linked_text_wasm";
-import wasmBytes from "../../wasm/pkg/alizarin_linked_text_wasm_bg.wasm";
+
+// The linked-text WASM: `alizarin_linked_text_wasm_bg.wasm` beside this
+// bundle (fetched in a browser, read in Node), unless setWasmURL names
+// another source; the `/inline` build gives its bytes. Loaded once core's is,
+// on WASM only.
+const wasm = extensionWasmLoader("@alizarin/linked-text", initLinkedTextWasm, import.meta.url, [
+  "alizarin_linked_text_wasm_bg.wasm",
+  "../../wasm/pkg/alizarin_linked_text_wasm_bg.wasm",
+]);
+
+/**
+ * Where the linked-text WASM comes from, before it loads (as core's
+ * `setWasmURL`): call it straight after importing.
+ */
+export const setWasmURL: (source: ExtensionWasmSource) => void = wasm.setWasmURL;
 
 /** The handler callbacks, over an initialised linked-text WASM module. */
 export function linkedTextHandler() {
@@ -49,11 +63,11 @@ export const linkedTextProvider = {
 
 // On the NAPI backend the native ext registers both (below): a JS derive
 // provider is refused there.
-const wasmRegistered = wasmReady.then(() => {
+const wasmRegistered = wasmReady.then(async () => {
   if (getBackend() === "napi") {
     return;
   }
-  initSync(wasmBytes);
+  await wasm.load();
   registerExtensionHandler("linked-text", linkedTextHandler());
   registerDeriveProvider("linked-text", linkedTextProvider);
 });

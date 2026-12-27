@@ -145,6 +145,28 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `ValueError`). The display and render node configs load from the
   registered graph (`load_registered_graph`), as before but without its
   JSON.
+- The JS extension packages (`@alizarin/clm`, `filelist`, `geo`,
+  `datetime`, `linked-text`) ship their WASM as a separate
+  `dist/<ext>_bg.wasm` beside the bundle, as core does, instead of inlined
+  as base64 (about a third of each bundle). A browser fetches it
+  (`new URL(..., import.meta.url)`, which a consumer's bundler emits as an
+  asset), Node reads it, and each package's `setWasmURL` names another
+  source before it loads. `@alizarin/<ext>/inline` keeps the
+  self-contained build, and `alizarin/full` uses it. Registration now
+  waits for the WASM load, so await a package's `ready` rather than a
+  tick. On `@alizarin/clm`, a base URI set before its WASM has loaded is
+  held and applied once it has. Core exports `extensionWasmLoader` and
+  `loadExtensionWasm` for extensions.
+
+### Fixed
+
+- A browser bundle of a site that installs an extension's JS package no
+  longer pulls in `@alizarin/napi`. Each package's `browser` field maps
+  its optional NAPI peers away, and `@alizarin/filelist` lost a leftover
+  second NAPI registration that imported `@alizarin/napi` directly.
+- A layer or CSV `uuidNamespace` that isn't a UUID is an error
+  (`Namespace '…' is not a UUID`), on every binding, instead of a panic
+  inside the WASM.
 
 ## 2.0.0-alpha.164
 

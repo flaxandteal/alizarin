@@ -17,6 +17,8 @@ import * as nodeConfig from "./nodeConfig";
 import { initWasm, setWasmURL, ensureWasmRdmCache, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation } from "./_wasm";
 import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, resourceIdForKey, resourceLinks } from "./backend";
 import type { BackendType, MemoryUsage, RegistryStats } from "./backend";
+import { loadExtensionWasm, extensionWasmLoader } from "./extensionWasm";
+import type { ExtensionWasmSource, ExtensionWasmLoader } from "./extensionWasm";
 import { resetTimingStats, getTimingStats, logTimingStats } from "./semantic";
 import * as tracing from "./tracing";
 import { IStringKeyedObject } from "./interfaces";
@@ -99,6 +101,9 @@ export {
   getDescriptorLanguages,
   _wrappedInitWasm as initWasm,
   setWasmURL,
+  // An extension's WASM, loaded as core's is (for @alizarin/* extensions)
+  loadExtensionWasm,
+  extensionWasmLoader,
   wasmReady,
   ensureWasmRdmCache,
   // Legacy timing (deprecated - use tracing instead)
@@ -119,13 +124,13 @@ export {
   composeResourceLayers,
   // The id a record gets from its key (id_key, slug), before converting it
   resourceIdForKey,
+  // A resource's links to other resources, each with its property
+  resourceLinks,
   // Resource instance lifecycles
   resourceLifecycleState,
   transitionResourceLifecycle,
   // What loaded value caches (__cache) hold: concepts and extension entries
   cachedConceptValue,
-  // A resource's links to other resources, each with its property
-  resourceLinks,
   extensionCacheEntry,
   clearLoadedValueCaches,
   // Extension function
@@ -166,7 +171,7 @@ export {
   formatMemoryUsage,
 };
 
-export type { BackendType, MemoryUsage, RegistryStats };
+export type { BackendType, MemoryUsage, RegistryStats, ExtensionWasmSource, ExtensionWasmLoader };
 export type { CachedConceptValue };
 export type { ValueCacheTables, GetMeta, ResourceLink } from "./interfaces";
 export type { RelatedResourceEntry } from "./static/handles";
