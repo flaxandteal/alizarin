@@ -5955,10 +5955,6 @@
         [
           "options",
           false
-        ],
-        [
-          "link_callback",
-          true
         ]
       ]
     },
@@ -5989,10 +5985,27 @@
         [
           "options",
           false
+        ]
+      ]
+    },
+    "render_resource": {
+      "wasm": "renderResource",
+      "napi": "renderResource",
+      "python": "render_resource",
+      "params_why": "ecosystem: as the instance render methods, wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's registry is required, and the options before it; NAPI takes the registry optional; Python takes both optional"
+    },
+    "resource_id_for_key": {
+      "wasm": "resourceIdForKey",
+      "napi": "resourceIdForKey",
+      "python": "resource_id_for_key",
+      "params": [
+        [
+          "graph_id",
+          false
         ],
         [
-          "link_callback",
-          true
+          "key",
+          false
         ]
       ]
     },

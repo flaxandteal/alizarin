@@ -76,25 +76,6 @@
       "text": "[Example](https://example.org)"
     }
   },
-  "requests": [
-    [
-      {
-        "id": "6dbde4c3-eeab-4fab-9106-718af3bba238",
-        "kind": "domain_value",
-        "text": "Accepted"
-      },
-      {
-        "id": "7c10f127-3358-4cc9-b4df-75cd6c5f7cd7",
-        "kind": "domain_value",
-        "text": "Returned"
-      },
-      {
-        "alias": "geojson",
-        "kind": "geojson",
-        "resource_id": "eeeeeeee-1111-2222-3333-444444444444"
-      }
-    ]
-  ],
   "tree": {
     "boolean": {
       "@kind": "text",

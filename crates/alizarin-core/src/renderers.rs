@@ -4,18 +4,22 @@
 //! ([`render_flat_markdown`]). The markup for each value is
 //! [`markdown::render_fragment`]'s.
 //!
-//! Links: a URL template for the link's kind, else the host's callback,
-//! asked once per render with every link no template gave (each asked
-//! once), else none. A request is `{"kind", ...}`: `resource` (`id`,
-//! `graph_id`, `title`), `concept` (`id`, `concept_id`, `concept_source`,
-//! `text`), `domain_value` (`id`, `text`), `geojson` (`alias`,
-//! `resource_id`), `node` (`alias`, `name`, `nodeid`; flat only) and, with
-//! `format_dates`, `date` (`text`), whose answer is the date's text. A
-//! template's `{field}` is the request's field.
+//! Links: a leaf's own `url`, else the URL template for its kind, else
+//! none. A template fills from the link's request, `{"kind", ...}`:
+//! `resource` (`id`, `graph_id`, `title`), `concept` (`id`, `concept_id`,
+//! `concept_source`, `text`), `domain_value` (`id`, `text`), `geojson`
+//! (`alias`, `resource_id`) and `node` (`alias`, `name`, `nodeid`; flat
+//! only). A template's `{field}` is the request's field.
+//!
+//! The tree is the consumer's to edit before rendering it
+//! ([`render_tree`]): set a leaf's `url` (a slug looked up asynchronously,
+//! say), change its `text`, or replace it with a `markup` leaf
+//! (`{"@kind": "markup", "text", "clean"}`, `clean` defaulting to `text`),
+//! whose text is output as given.
 //!
 //! [`markdown::render_fragment`]: crate::markdown::render_fragment
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -50,9 +54,6 @@ pub struct RenderOptions {
     /// The resource the tree is of: what a GeoJSON link names.
     #[serde(alias = "resourceId")]
     pub resource_id: Option<String>,
-    /// Ask the callback for each date's text (else its value as stored).
-    #[serde(alias = "formatDates")]
-    pub format_dates: bool,
 }
 
 /// What a render of a resource gives.
@@ -113,7 +114,6 @@ pub fn render_resource(
     request: &RenderRequest,
     serialization_context: crate::type_serialization::SerializationContext,
     node_config_manager: Option<&crate::node_config::NodeConfigManager>,
-    callback: Option<&LinkCallback>,
 ) -> Result<Value, String> {
     let language = request.language.as_deref().unwrap_or("en");
     let selector = request.node.as_ref().map(|node| crate::TreeSelector {
@@ -139,27 +139,26 @@ pub fn render_resource(
         .resource_instance
         .as_ref()
         .map(|r| r.resourceinstanceid.clone());
-    render_serialised(&tree, model, format, request, resource_id, callback)
+    render_serialised(&tree, model, format, request, resource_id)
 }
 
-/// A render tree (as `to_render_json` gives it) of a resource of the
-/// registered graph `graph_id`, rendered as `format` by `request`: its
-/// `node` is the tree's top node (alias or id; the root if none), and its
-/// options apply. The bindings' free `render_markdown_tree` and
-/// `render_flat_markdown_tree`. `Tree` gives the tree back.
+/// A render tree (as `to_render_json` gives it, edited or not) of a
+/// resource of the registered graph `graph_id`, rendered as `format` by
+/// `request`: its `node` is the tree's top node (alias or id; the root if
+/// none), and its options apply. The bindings' free `render_markdown_tree`
+/// and `render_flat_markdown_tree`. `Tree` gives the tree back.
 pub fn render_tree(
     tree: &Value,
     graph_id: &str,
     format: RenderFormat,
     request: &RenderRequest,
-    callback: Option<&LinkCallback>,
 ) -> Result<Value, String> {
     if format == RenderFormat::Tree {
         return Ok(tree.clone());
     }
     let model =
         crate::GraphModelAccess::new_eager(crate::registry::registered_graph(graph_id)?, true);
-    render_serialised(tree, &model, format, request, None, callback)
+    render_serialised(tree, &model, format, request, None)
 }
 
 /// [`render_tree`] over JSON: the tree's and the request's (`null` for the
@@ -169,16 +168,63 @@ pub fn render_tree_from_json(
     graph_id: &str,
     format: RenderFormat,
     request: Value,
-    callback: Option<&LinkCallback>,
 ) -> Result<Value, String> {
     let tree: Value =
         serde_json::from_str(tree_json).map_err(|e| format!("Failed to parse render tree: {e}"))?;
-    render_tree(
-        &tree,
-        graph_id,
+    render_tree(&tree, graph_id, format, &RenderRequest::from_json(request)?)
+}
+
+impl RenderFormat {
+    /// By name: `tree`, `markdown`, `flat_markdown` (or `flatMarkdown`),
+    /// `value`.
+    pub fn from_name(name: &str) -> Result<Self, String> {
+        match name {
+            "tree" => Ok(Self::Tree),
+            "markdown" => Ok(Self::Markdown),
+            "flat_markdown" | "flatMarkdown" => Ok(Self::FlatMarkdown),
+            "value" => Ok(Self::Value),
+            other => Err(format!(
+                "Unknown render format {other:?}: tree, markdown, flat_markdown or value"
+            )),
+        }
+    }
+}
+
+/// A resource's JSON (`{"resourceinstance", "tiles"}`) of the registered
+/// graph `graph_id` (plain or layered), rendered by `request` (a render
+/// request, plus `format`: `tree`, the default, `markdown`,
+/// `flat_markdown` or `value`), with no model wrapper from the host. Core
+/// loads the resource (on-load derives), runs the on-render derives, and
+/// takes node configs from the registration. Every node is permitted (the
+/// host gave the tiles); render through a model wrapper for permissions.
+/// The bindings' free `render_resource`.
+pub fn render_resource_json(
+    resource_json: &str,
+    graph_id: &str,
+    request: Value,
+    serialization_context: crate::type_serialization::SerializationContext,
+) -> Result<Value, String> {
+    let resource: crate::StaticResource = serde_json::from_str(resource_json)
+        .map_err(|e| format!("Failed to parse resource: {e}"))?;
+    let format = match request.get("format").and_then(Value::as_str) {
+        Some(name) => RenderFormat::from_name(name)?,
+        None => RenderFormat::Tree,
+    };
+    let request = RenderRequest::from_json(request)?;
+    let model =
+        crate::GraphModelAccess::new_eager(crate::registry::registered_graph(graph_id)?, true);
+    let mut node_configs = crate::node_config::NodeConfigManager::new();
+    node_configs.build_from_registered(graph_id)?;
+    let mut core = crate::ResourceInstanceWrapperCore::new(graph_id.to_string());
+    core.load_resource(resource, &model, true);
+    core.derive_on_render(&model);
+    render_resource(
+        &core,
+        &model,
         format,
-        &RenderRequest::from_json(request)?,
-        callback,
+        &request,
+        serialization_context,
+        Some(&node_configs),
     )
 }
 
@@ -190,7 +236,6 @@ fn render_serialised(
     format: RenderFormat,
     request: &RenderRequest,
     resource_id: Option<String>,
-    callback: Option<&LinkCallback>,
 ) -> Result<Value, String> {
     let graph = GraphNodes {
         nodes_by_alias: model
@@ -208,11 +253,11 @@ fn render_serialised(
     }
     let start = start.as_deref();
     match format {
-        RenderFormat::FlatMarkdown => {
-            render_flat_markdown(tree, start, &graph, &options, callback).map(Value::String)
-        }
+        RenderFormat::FlatMarkdown => Ok(Value::String(render_flat_markdown(
+            tree, start, &graph, &options,
+        ))),
         RenderFormat::Value => {
-            let rendered = render_markdown(tree, start, &graph, &options, callback)?;
+            let rendered = render_markdown(tree, start, &options);
             // A semantic node's own value is under "_"; with none, nothing.
             Ok(match rendered {
                 Value::Object(mut map) if !map.contains_key("text") => {
@@ -221,12 +266,9 @@ fn render_serialised(
                 other => other,
             })
         }
-        _ => render_markdown(tree, start, &graph, &options, callback),
+        _ => Ok(render_markdown(tree, start, &options)),
     }
 }
-
-/// The host's links: each request's answer, in order (`None`: no link).
-pub type LinkCallback<'a> = dyn Fn(&[Value]) -> Result<Vec<Option<String>>, String> + 'a;
 
 /// The graph's nodes, for names, node links and child order.
 pub struct GraphNodes<'a> {
@@ -236,15 +278,8 @@ pub struct GraphNodes<'a> {
 
 /// `tree` (whose top is node `start`, if known) as markdown in its shape:
 /// each leaf a `{text, clean}` fragment, a node's own value under `"_"`.
-pub fn render_markdown(
-    tree: &Value,
-    start: Option<&str>,
-    graph: &GraphNodes,
-    options: &RenderOptions,
-    callback: Option<&LinkCallback>,
-) -> Result<Value, String> {
-    let links = Links::new(tree, start, graph, options, false, callback)?;
-    Ok(hierarchical(tree, start, &links))
+pub fn render_markdown(tree: &Value, start: Option<&str>, options: &RenderOptions) -> Value {
+    hierarchical(tree, start, &Links { options })
 }
 
 /// `tree` (whose top is node `start`) as `FlatMarkdownRenderer`'s block:
@@ -255,117 +290,34 @@ pub fn render_flat_markdown(
     start: Option<&str>,
     graph: &GraphNodes,
     options: &RenderOptions,
-    callback: Option<&LinkCallback>,
-) -> Result<String, String> {
-    let links = Links::new(tree, start, graph, options, true, callback)?;
-    Ok(flat(tree, start, graph, &links))
+) -> String {
+    flat(tree, start, graph, &Links { options })
 }
 
 // =============================================================================
 // Links
 // =============================================================================
 
-/// Every link's URL: its template's, else the callback's answer.
+/// Every link's URL: a leaf's own, else its template's.
 struct Links<'a> {
     options: &'a RenderOptions,
-    answers: HashMap<String, String>,
 }
 
-impl<'a> Links<'a> {
-    /// Ask `callback` once for every link in `tree` no template gives.
-    fn new(
-        tree: &Value,
-        start: Option<&str>,
-        graph: &GraphNodes,
-        options: &'a RenderOptions,
-        flat: bool,
-        callback: Option<&LinkCallback>,
-    ) -> Result<Self, String> {
-        let mut answers = HashMap::new();
-        if let Some(callback) = callback {
-            let mut requests = Vec::new();
-            collect(tree, start, graph, options, flat, &mut requests);
-            let mut seen = HashSet::new();
-            let asks: Vec<Value> = requests
-                .into_iter()
-                .filter(|r| template_for(&options.templates, r).is_none())
-                .filter(|r| seen.insert(r.to_string()))
-                .collect();
-            if !asks.is_empty() {
-                let got = callback(&asks)?;
-                if got.len() != asks.len() {
-                    return Err(format!(
-                        "The link callback gave {} answers for {} links",
-                        got.len(),
-                        asks.len()
-                    ));
-                }
-                for (ask, answer) in asks.iter().zip(got) {
-                    if let Some(answer) = answer {
-                        answers.insert(ask.to_string(), answer);
-                    }
-                }
-            }
-        }
-        Ok(Links { options, answers })
-    }
-
+impl Links<'_> {
     fn answer(&self, request: &Value) -> Option<String> {
-        match template_for(&self.options.templates, request) {
-            Some(template) => Some(fill(template, request)),
-            None => self.answers.get(&request.to_string()).cloned(),
-        }
+        template_for(&self.options.templates, request).map(|template| fill(template, request))
     }
 
-    /// A leaf's link (or a date's text), if it has one.
+    /// A leaf's link, if it has one: its own `url`, else its template's.
     fn for_leaf(&self, leaf: &Map<String, Value>, alias: Option<&str>) -> Option<String> {
+        if let Some(url) = leaf.get("url").and_then(Value::as_str) {
+            return Some(url.to_string());
+        }
         leaf_request(leaf, alias, self.options).and_then(|r| self.answer(&r))
     }
 }
 
-/// Every request in `value` (node `alias`), in the order rendering meets
-/// them.
-fn collect(
-    value: &Value,
-    alias: Option<&str>,
-    graph: &GraphNodes,
-    options: &RenderOptions,
-    flat: bool,
-    out: &mut Vec<Value>,
-) {
-    match value {
-        Value::Object(obj) if obj.contains_key(KIND) => {
-            out.extend(leaf_request(obj, alias, options));
-            if let Some(Value::Array(parts)) = obj.get("parts") {
-                for part in parts {
-                    if let Value::Object(part) = part {
-                        out.extend(leaf_request(part, alias, options));
-                    }
-                }
-            }
-        }
-        Value::Object(obj) => {
-            for (key, child) in obj {
-                if key == OUTER {
-                    collect(child, alias, graph, options, flat, out);
-                    continue;
-                }
-                if flat {
-                    out.extend(graph.nodes_by_alias.get(key).map(|n| node_request(n)));
-                }
-                collect(child, Some(key), graph, options, flat, out);
-            }
-        }
-        Value::Array(items) => {
-            for item in items {
-                collect(item, alias, graph, options, flat, out);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// What a leaf asks for, if anything.
+/// What a leaf's template fills from, if it links.
 fn leaf_request(
     leaf: &Map<String, Value>,
     alias: Option<&str>,
@@ -387,7 +339,6 @@ fn leaf_request(
         "geojson" => Some(json!({
             "kind": "geojson", "alias": alias, "resource_id": options.resource_id,
         })),
-        "date" if options.format_dates => Some(json!({"kind": "date", "text": field("text")})),
         _ => None,
     }
 }
@@ -470,7 +421,7 @@ fn leaf_fragment(leaf: &Map<String, Value>, alias: Option<&str>, links: &Links) 
             clean: field("text"),
         },
         "date" => FragmentInput::Date {
-            text: links.for_leaf(leaf, alias).unwrap_or_else(|| field("text")),
+            text: field("text"),
         },
         "url" => FragmentInput::Url {
             text: field("text"),
@@ -518,6 +469,17 @@ fn leaf_fragment(leaf: &Map<String, Value>, alias: Option<&str>, links: &Links) 
                 fragment.clean.push_str(&clean);
             }
             return fragment;
+        }
+        // A consumer's own markup, as given.
+        "markup" => {
+            let text = field("text");
+            return Fragment {
+                clean: leaf
+                    .get("clean")
+                    .and_then(Value::as_str)
+                    .map_or_else(|| text.clone(), str::to_string),
+                text,
+            };
         }
         // Text as display gives it (as the ORM renderers: unescaped).
         _ => {
@@ -684,22 +646,9 @@ fn in_graph_order<'v>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
 
-    fn no_graph() -> (
-        HashMap<String, Arc<StaticNode>>,
-        HashMap<String, Vec<String>>,
-    ) {
-        (HashMap::new(), HashMap::new())
-    }
-
-    fn markdown(tree: &Value, options: &RenderOptions, callback: Option<&LinkCallback>) -> Value {
-        let (nodes, edges) = no_graph();
-        let graph = GraphNodes {
-            nodes_by_alias: &nodes,
-            edges: &edges,
-        };
-        render_markdown(tree, None, &graph, options, callback).unwrap()
+    fn markdown(tree: &Value, options: &RenderOptions) -> Value {
+        render_markdown(tree, None, options)
     }
 
     fn fort() -> Value {
@@ -715,7 +664,7 @@ mod tests {
             },
             ..RenderOptions::default()
         };
-        let shown = markdown(&json!({"place": fort()}), &options, None);
+        let shown = markdown(&json!({"place": fort()}), &options);
         assert_eq!(
             shown["place"]["text"],
             "<span       class='alizarin-resource-instance alizarin-related-resource' \
@@ -726,48 +675,42 @@ mod tests {
     }
 
     #[test]
-    fn the_callback_is_asked_once_for_every_link_no_template_gives() {
-        let asked = RefCell::new(Vec::new());
-        let callback = |requests: &[Value]| {
-            asked.borrow_mut().push(requests.to_vec());
-            Ok(requests
-                .iter()
-                .map(|r| r["id"].as_str().map(|id| format!("/c/{id}")))
-                .collect())
-        };
+    fn a_leafs_own_url_wins_over_its_template() {
         let options = RenderOptions {
             templates: UrlTemplates {
-                resource: [("g1".to_string(), "/r/{id}".to_string())].into(),
+                resource: [("*".to_string(), "/r/{id}".to_string())].into(),
+                concept: Some("/c/{id}".into()),
                 ..UrlTemplates::default()
             },
             ..RenderOptions::default()
         };
+        let mut slugged = fort();
+        slugged["url"] = json!("/places/fort");
         let stone = json!({"@kind": "concept_value", "id": "v1", "concept_id": "c1",
-                           "concept_source": null, "text": "Stone"});
-        let tree = json!({"place": [fort(), fort()], "material": [stone.clone(), stone]});
-        let shown = markdown(&tree, &options, Some(&callback));
-        // One call, the concept once; the reference had its template.
-        assert_eq!(
-            *asked.borrow(),
-            vec![vec![
-                json!({"kind": "concept", "id": "v1", "concept_id": "c1",
-                             "concept_source": null, "text": "Stone"})
-            ]]
-        );
-        assert!(shown["material"][1]["text"]
-            .as_str()
-            .unwrap()
-            .contains("[Stone](/c/v1)"));
-        assert!(shown["place"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("[Fort](/r/r1)"));
+                           "concept_source": null, "text": "Stone", "url": "/stone"});
+        let tree = json!({"place": [slugged, fort()], "material": stone});
+        let shown = markdown(&tree, &options);
+        let text = |v: &Value| v["text"].as_str().unwrap().to_string();
+        assert!(text(&shown["place"][0]).contains("[Fort](/places/fort)"));
+        assert!(text(&shown["place"][1]).contains("[Fort](/r/r1)"));
+        assert!(text(&shown["material"]).contains("[Stone](/stone)"));
+    }
+
+    #[test]
+    fn a_markup_leaf_is_output_as_given() {
+        let tree = json!({
+            "a": {"@kind": "markup", "text": "<b>Fort</b>", "clean": "Fort"},
+            "b": {"@kind": "markup", "text": "*plain*"},
+        });
+        let shown = markdown(&tree, &RenderOptions::default());
+        assert_eq!(shown["a"], json!({"text": "<b>Fort</b>", "clean": "Fort"}));
+        assert_eq!(shown["b"], json!({"text": "*plain*", "clean": "*plain*"}));
     }
 
     #[test]
     fn rendered_text_joins_its_parts_markup() {
         let tree = json!({"@kind": "rendered_text", "parts": ["near ", fort(), "."]});
-        let shown = markdown(&tree, &RenderOptions::default(), None);
+        let shown = markdown(&tree, &RenderOptions::default());
         assert_eq!(shown["clean"], "near Fort.");
         assert!(shown["text"]
             .as_str()
@@ -776,21 +719,12 @@ mod tests {
     }
 
     #[test]
-    fn a_date_is_as_stored_unless_the_callback_formats_it() {
+    fn a_date_is_its_text_as_stored_or_as_edited() {
         let tree = json!({"@kind": "date", "text": "1613-01-01"});
-        let shown = markdown(&tree, &RenderOptions::default(), None);
+        let shown = markdown(&tree, &RenderOptions::default());
         assert_eq!(shown["clean"], "1613-01-01");
-        let callback = |requests: &[Value]| {
-            Ok(requests
-                .iter()
-                .map(|_| Some("1 January 1613".to_string()))
-                .collect())
-        };
-        let options = RenderOptions {
-            format_dates: true,
-            ..RenderOptions::default()
-        };
-        let shown = markdown(&tree, &options, Some(&callback));
+        let tree = json!({"@kind": "date", "text": "1 January 1613"});
+        let shown = markdown(&tree, &RenderOptions::default());
         assert_eq!(shown["clean"], "1 January 1613");
     }
 
@@ -799,7 +733,7 @@ mod tests {
         let shape = json!({"type": "FeatureCollection", "features": [
             {"type": "Feature", "geometry": {"type": "Point", "coordinates": [0, 0]}}]});
         let tree = json!({"shape": {"@kind": "geojson", "value": shape}});
-        let shown = markdown(&tree, &RenderOptions::default(), None);
+        let shown = markdown(&tree, &RenderOptions::default());
         assert_eq!(shown["shape"]["clean"], "FeatureCollection (Point)");
         assert_eq!(shown["shape"]["text"], shape.to_string());
         let options = RenderOptions {
@@ -808,31 +742,11 @@ mod tests {
                 ..UrlTemplates::default()
             },
             resource_id: Some("r9".into()),
-            ..RenderOptions::default()
         };
-        let shown = markdown(&tree, &options, None);
+        let shown = markdown(&tree, &options);
         assert_eq!(
             shown["shape"]["text"],
             "[FeatureCollection (Point)](/map/r9/shape)"
         );
-    }
-
-    #[test]
-    fn a_callback_answering_short_is_an_error() {
-        let (nodes, edges) = no_graph();
-        let graph = GraphNodes {
-            nodes_by_alias: &nodes,
-            edges: &edges,
-        };
-        let callback = |_: &[Value]| Ok(vec![]);
-        let err = render_markdown(
-            &json!({"place": fort()}),
-            None,
-            &graph,
-            &RenderOptions::default(),
-            Some(&callback),
-        )
-        .unwrap_err();
-        assert!(err.contains("0 answers for 1"), "{err}");
     }
 }

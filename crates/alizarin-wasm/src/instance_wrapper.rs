@@ -13,7 +13,7 @@ use crate::pseudo_value::{PseudoList, PseudoListInner, PseudoValue, PseudoValueI
 use crate::rdm_cache_wasm::WasmRdmCache;
 use alizarin_core::node_config::NodeConfigManager;
 use alizarin_core::rdm_cache::RdmCache;
-use alizarin_core::renderers::{render_resource, LinkCallback, RenderFormat, RenderRequest};
+use alizarin_core::renderers::{render_resource, RenderFormat, RenderRequest};
 use alizarin_core::StaticTile as CoreStaticTile;
 use alizarin_core::StaticTile;
 use alizarin_core::TileSource;
@@ -88,20 +88,6 @@ where
     let core =
         crate::model_wrapper::ResourceModelWrapperCore::for_graph(graph_id).map_err(E::from)?;
     f(&core)
-}
-
-/// The host's links for core's renderers: the requests as one array into
-/// `callback`, an array of URLs (or nulls) back.
-pub(crate) fn host_links(
-    callback: &js_sys::Function,
-    requests: &[serde_json::Value],
-) -> Result<Vec<Option<String>>, String> {
-    let arg = crate::js_json::to_value(requests).map_err(|e| format!("{e:?}"))?;
-    let answer = callback
-        .call1(&JsValue::NULL, &arg)
-        .map_err(|e| format!("linkCallback failed: {e:?}"))?;
-    crate::js_json::from_value(answer)
-        .map_err(|e| format!("linkCallback must return an array of strings or nulls: {e:?}"))
 }
 
 /// Build core's resource-instance state for `graph_id` (core keeps the shared
@@ -931,23 +917,22 @@ impl WASMResourceInstanceWrapper {
         resource_registry: &StaticResourceRegistry,
     ) -> Result<JsValue, JsValue> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(RenderFormat::Tree, render, options, None)
+        self.render_as(RenderFormat::Tree, render, options)
     }
 
     /// Core's `render_markdown`: the tree (or `options.node`'s subtree) as
-    /// markdown in its shape. `linkCallback(requests) => (string | null)[]`
-    /// is asked once with every link no template gives. As on NAPI and
-    /// Python.
+    /// markdown in its shape, links from `options.templates`. To change a
+    /// value's link or markup, edit `toRenderJson`'s tree and render it with
+    /// `renderMarkdownTree`. As on NAPI and Python.
     #[wasm_bindgen(js_name = renderMarkdown)]
     pub fn render_markdown(
         &self,
         node_config_manager: &WasmNodeConfigManager,
         options: JsValue,
         resource_registry: &StaticResourceRegistry,
-        link_callback: Option<js_sys::Function>,
     ) -> Result<JsValue, JsValue> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(RenderFormat::Markdown, render, options, link_callback)
+        self.render_as(RenderFormat::Markdown, render, options)
     }
 
     /// Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
@@ -958,10 +943,9 @@ impl WASMResourceInstanceWrapper {
         node_config_manager: &WasmNodeConfigManager,
         options: JsValue,
         resource_registry: &StaticResourceRegistry,
-        link_callback: Option<js_sys::Function>,
     ) -> Result<JsValue, JsValue> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(RenderFormat::FlatMarkdown, render, options, link_callback)
+        self.render_as(RenderFormat::FlatMarkdown, render, options)
     }
 
     /// `options.node`'s own value as one `{text, clean}` fragment, or null.
@@ -972,10 +956,9 @@ impl WASMResourceInstanceWrapper {
         node_config_manager: &WasmNodeConfigManager,
         options: JsValue,
         resource_registry: &StaticResourceRegistry,
-        link_callback: Option<js_sys::Function>,
     ) -> Result<JsValue, JsValue> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(RenderFormat::Value, render, options, link_callback)
+        self.render_as(RenderFormat::Value, render, options)
     }
 
     /// Core's `render_resource` as `format`, after the on-render derives:
@@ -986,7 +969,6 @@ impl WASMResourceInstanceWrapper {
         format: RenderFormat,
         (node_config_manager, resource_registry): (&WasmNodeConfigManager, &StaticResourceRegistry),
         options: JsValue,
-        link_callback: Option<js_sys::Function>,
     ) -> Result<JsValue, JsValue> {
         self.check_tiles_loaded("render")?;
         self.derive_on_render()?;
@@ -998,11 +980,6 @@ impl WASMResourceInstanceWrapper {
         };
         let request = RenderRequest::from_json(options).map_err(|e| JsValue::from_str(&e))?;
         let ext_registry = crate::extension_registry::build_extension_registry();
-        let links = |requests: &[serde_json::Value]| match &link_callback {
-            Some(callback) => host_links(callback, requests),
-            None => Err("no link callback".to_string()),
-        };
-        let links: Option<&LinkCallback> = link_callback.as_ref().map(|_| &links as &LinkCallback);
         let core = self.core.borrow();
         let global_rdm = alizarin_core::get_global_rdm_cache_arc();
         let tree = with_registry_model::<_, _, JsValue>(&core.model_id, |model| {
@@ -1023,7 +1000,6 @@ impl WASMResourceInstanceWrapper {
                 &request,
                 ser_ctx,
                 Some(node_config_manager.inner()),
-                links,
             )
             .map_err(|e| JsValue::from_str(&e))
         })?;

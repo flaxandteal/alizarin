@@ -42,6 +42,8 @@ import {
   parseStaticResources,
   renderMarkdownFragment,
   renderMarkdownTree,
+  renderResource,
+  resourceIdForKey,
   quantizeEdtf,
   createStaticResourceFromSummary,
   summaryToMetadata,
@@ -639,22 +641,43 @@ function routes(): [string, string, () => any][] {
     () => JSON.parse(read("markdown-fragments.json")).map((input: any) => renderMarkdownFragment(input)),
   ]);
   {
-    // A render tree with every leaf kind, against the registered graph:
-    // templates, then one callback answering by kind (as core's test).
+    // A render tree with every leaf kind, against the registered graph, as
+    // core's test: a template per kind, a leaf with its own url (it wins)
+    // and a markup leaf.
     const options = {
-      templates: { resource: { "*": "/resource/{id}" }, node: "/node/{alias}" },
+      templates: {
+        resource: { "*": "/resource/{id}" }, node: "/node/{alias}",
+        concept: "/concept", domainValue: "/domain_value", geojson: "/geojson",
+      },
       resourceId: "eeeeeeee-1111-2222-3333-444444444444",
     };
-    const byKind = (asks: any[]) => asks.map((ask) => `/${ask.kind}`);
     out.push([
       "renderMarkdownTree",
       "render:markdown_tree",
-      () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options, byKind),
+      () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options),
     ]);
     out.push([
       "renderFlatMarkdownTree",
       "render:flat_markdown_tree",
-      () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options, byKind, true),
+      () => renderMarkdownTree(read("render-tree.json"), graph.graphid, options, true),
+    ]);
+    // A resource's JSON with no model wrapper, as core's test.
+    out.push([
+      "renderResource",
+      "render:resource",
+      () => renderResource(read("resource.json"), graph.graphid, {}, createResourceRegistry()),
+    ]);
+    out.push([
+      "renderResource",
+      "render:resource_flat_markdown",
+      () => renderResource(read("resource.json"), graph.graphid, {
+        format: "flat_markdown", language: "ga", templates: { node: "/node/{alias}" },
+      }, createResourceRegistry()),
+    ]);
+    out.push([
+      "resourceIdForKey",
+      "resource:id_for_key",
+      () => resourceIdForKey(graph.graphid, "ráth-mór"),
     ]);
   }
   out.push([

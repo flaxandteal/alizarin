@@ -132,6 +132,8 @@ __all__ = [
     "render_flat_markdown_tree",
     "render_markdown_fragment",
     "render_markdown_tree",
+    "render_resource",
+    "resource_id_for_key",
     "resource_lifecycle_state",
     "resources_from_business_data_json",
     "set_current_language",
@@ -1811,19 +1813,19 @@ class RustResourceInstanceWrapperCore:
         Concepts resolve through the global RDM cache. As NAPI's and WASM's
         `toRenderJson`.
         """
-    def render_markdown(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None, link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+    def render_markdown(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
         r"""
         Core's `render_markdown`: the tree (or `options["node"]`'s subtree)
-        as markdown in its shape. `link_callback(requests) -> list[str | None]`
-        is asked once with every link no template gives. As NAPI's and WASM's
-        `renderMarkdown`.
+        as markdown in its shape, links from `options["templates"]`. To change
+        a value's link or markup, edit `to_render_json`'s tree and render it
+        with `render_markdown_tree`. As NAPI's and WASM's `renderMarkdown`.
         """
-    def render_flat_markdown(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None, link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+    def render_flat_markdown(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
         r"""
         Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
         string. As `render_markdown`.
         """
-    def render_value(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None, link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+    def render_value(self, node_config_manager: typing.Optional[RustNodeConfigManager] = None, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
         r"""
         `options["node"]`'s own value as one `{text, clean}` fragment, or
         None. As `render_markdown`.
@@ -3100,7 +3102,7 @@ def remove_from_global_rdm_cache(collection_id: builtins.str) -> builtins.bool:
     Remove a collection from the global RDM cache: whether it was there.
     """
 
-def render_flat_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any], link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+def render_flat_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any]) -> typing.Any:
     r"""
     render_markdown_tree as FlatMarkdownRenderer's one block (a str), as
     WASM and NAPI give it.
@@ -3112,12 +3114,30 @@ def render_markdown_fragment(input_json: builtins.str) -> typing.Any:
     `{text, clean}`, as WASM and NAPI give it.
     """
 
-def render_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any], link_callback: typing.Optional[typing.Any] = None) -> typing.Any:
+def render_markdown_tree(tree_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any]) -> typing.Any:
     r"""
-    A render tree (as to_render_json gives it) of a resource of registered
-    graph `graph_id` as markdown in its shape: core's render_tree, as WASM and
-    NAPI give it. `options` is a render request (`node`: the tree's top node;
-    templates, ...), `link_callback` the links no template gives.
+    A render tree (as to_render_json gives it, edited or not) of a resource
+    of registered graph `graph_id` as markdown in its shape: core's
+    render_tree, as WASM and NAPI give it. `options` is a render request
+    (`node`: the tree's top node; templates, ...); a leaf's own `url` wins
+    over its template.
+    """
+
+def render_resource(resource_json: builtins.str, graph_id: builtins.str, options: typing.Optional[typing.Any] = None, resource_registry: typing.Optional[RegistryHandle] = None) -> typing.Any:
+    r"""
+    A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+    `graph_id` (plain or layered) rendered with no model wrapper: core's
+    render_resource_json, as WASM and NAPI give it. `options` is a render
+    request plus `format` (`tree`, the default, `markdown`, `flat_markdown`,
+    `value`). Concepts resolve through the global RDM cache, related
+    resources' titles through `resource_registry` if given.
+    """
+
+def resource_id_for_key(graph_id: builtins.str, key: builtins.str) -> builtins.str:
+    r"""
+    The id a resource of `graph_id` gets from its key (an `id_key`, a slug):
+    core's resource_id_for_key, the uuid5 conversion uses. As WASM and NAPI
+    give it.
     """
 
 def resource_lifecycle_state(resource_json: builtins.str, lifecycle_json: builtins.str) -> typing.Any:

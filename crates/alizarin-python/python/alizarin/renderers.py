@@ -2,19 +2,24 @@
 Markdown renderers: thin wrappers over core's (``render_markdown`` /
 ``render_flat_markdown`` on a resource), as TypeScript's js/renderers.ts.
 Core serialises the resource, or a view model's subtree, as a render tree
-and renders it; links come from URL templates, then one batched callback.
+and renders it; links come from URL templates. To change a value's link or
+markup, edit the tree (``edit_tree``): set a leaf's ``url``, change its
+``text``, or replace it with ``{"@kind": "markup", "text", "clean"}``.
 """
 
 from __future__ import annotations
 
 import inspect
-from typing import Any, Callable, Dict, List, Optional, Tuple
+import json
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from .pseudos import PseudoList, PseudoValue
 from .semantic import SemanticViewModel
 from .view_models import ResourceInstanceViewModel
 
-LinkCallback = Callable[[List[Dict[str, Any]]], List[Optional[str]]]
+# The render tree before it is rendered, changed however the consumer likes
+# (sync or async), with the request: the tree to render.
+EditTree = Callable[[Any, Dict[str, Any]], Any]
 
 # The view-model callbacks the renderers took before core rendered.
 _REMOVED_CALLBACKS = (
@@ -87,18 +92,21 @@ class MarkdownRenderer:
     beside its children's under ``"_"``.
 
     ``options`` is a render request without its start node (``templates``,
-    ``max_depth``, ``language``, ``format_dates``, ``resource_id``);
-    ``link_callback`` answers, in one call, the links no template gives."""
+    ``max_depth``, ``language``, ``resource_id``); ``edit_tree`` gets the
+    render tree first and gives back the tree to render."""
 
-    def __init__(self, link_callback: Optional[LinkCallback] = None, **options: Any):
+    #: As one block (FlatMarkdownRenderer), or in the tree's shape.
+    flat = False
+
+    def __init__(self, edit_tree: Optional[EditTree] = None, **options: Any):
         removed = [key for key in _REMOVED_CALLBACKS if key in options]
         if removed:
             raise TypeError(
                 f"MarkdownRenderer no longer takes {', '.join(removed)}: give URL templates "
-                "(templates) and one link_callback over plain requests instead (see the 2.0 "
-                "CHANGELOG)"
+                "(templates), or change links and markup in the render tree (edit_tree) "
+                "instead (see the 2.0 CHANGELOG)"
             )
-        self._link_callback = link_callback
+        self._edit_tree = edit_tree
         self.options = options
 
     async def render(self, target: Any) -> Any:
@@ -120,16 +128,59 @@ class MarkdownRenderer:
         return await self._render_selected(resource, request)
 
     async def _render_selected(self, resource: Any, request: Dict[str, Any]) -> Any:
-        return _to_cleanables(await resource.render_markdown(request, self._link_callback))
+        if self._edit_tree is None:
+            if self.flat:
+                return await resource.render_flat_markdown(request)
+            return _to_cleanables(await resource.render_markdown(request))
+        tree = await _resolve(self._edit_tree(await resource.to_render_json(request), request))
+        rendered = render_markdown_tree(tree, resource.__.wkrm.graph_id, request, flat=self.flat)
+        return rendered if self.flat else _to_cleanables(rendered)
 
 
 class FlatMarkdownRenderer(MarkdownRenderer):
     """A resource as one markdown block: each semantic node its name, then
-    each child's name (linked by the ``node`` template or callback), alias
-    and value."""
+    each child's name (linked by the ``node`` template), alias and value."""
 
-    async def _render_selected(self, resource: Any, request: Dict[str, Any]) -> Any:
-        return await resource.render_flat_markdown(request, self._link_callback)
+    flat = True
 
 
-__all__ = ["Cleanable", "MarkdownRenderer", "FlatMarkdownRenderer"]
+def render_markdown_tree(
+    tree: Any, graph_id: str, options: Optional[Dict[str, Any]] = None, flat: bool = False
+) -> Any:
+    """A render tree (as ``to_render_json`` gives it, edited or not) of a
+    resource of registered graph ``graph_id``, rendered by core: markdown in
+    its shape, or ``flat`` as FlatMarkdownRenderer's one block. A leaf's own
+    ``url`` wins over its template; a markup leaf is output as given. As
+    TypeScript's renderMarkdownTree."""
+    from . import alizarin as _rust
+
+    tree_json = tree if isinstance(tree, str) else json.dumps(tree)
+    render = _rust.render_flat_markdown_tree if flat else _rust.render_markdown_tree
+    return render(tree_json, graph_id, options)
+
+
+async def render_resource(
+    resource: Any, graph_id: str, options: Optional[Dict[str, Any]] = None
+) -> Any:
+    """A resource's JSON (``{resourceinstance, tiles}``) of registered graph
+    ``graph_id`` (plain or layered) rendered by core with no model or view
+    model: ``options["format"]`` ``tree`` (default), ``markdown``,
+    ``flat_markdown`` or ``value``, the rest a render request (language
+    default the current one). As TypeScript's renderers.renderResource."""
+    from . import alizarin as _rust
+    from . import get_current_language
+    from .rdm import RDM
+    from .view_models import viewContext
+
+    await RDM.add_to_global_cache()
+    options = dict(options or {})
+    options.setdefault("language", get_current_language())
+    registry = viewContext.graphManager.registry if viewContext.graphManager else None
+    resource_json = resource if isinstance(resource, str) else json.dumps(resource)
+    return _rust.render_resource(resource_json, graph_id, options, registry)
+
+
+__all__ = [
+    "Cleanable", "MarkdownRenderer", "FlatMarkdownRenderer", "render_markdown_tree",
+    "render_resource",
+]

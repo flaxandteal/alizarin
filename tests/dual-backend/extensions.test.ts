@@ -23,7 +23,6 @@ import {
   tilesToTree,
   treeToTiles,
 } from '../../js/backend';
-import { wasmReady } from '../../js/_wasm';
 import * as wasm from '../../pkg/alizarin';
 import REGISTRATIONS from '../data/extension-registrations.json';
 import { ResourceModelWrapper, GraphMutator } from '../../js/graphManager';
@@ -57,14 +56,21 @@ const FILES = [
 ];
 
 beforeAll(async () => {
-  // Each package registers its WASM handler and view models on import.
+  // Each package registers its WASM handler and view models on import, and
+  // its `ready` resolves once they are registered.
+  const readies: Promise<void>[] = [];
   for (const ext of EXTENSIONS) {
     const load = PACKAGES[`../../ext/${ext}/js/src/main.ts`];
     if (!load) {
       throw new Error(`${ext} has no JS package (ext/${ext}/js/src/main.ts)`);
     }
-    await load();
+    const mod: any = await load();
+    if (!(mod.ready instanceof Promise)) {
+      throw new Error(`${ext}'s JS package exports no \`ready\` promise`);
+    }
+    readies.push(mod.ready);
   }
+  await Promise.all(readies);
   if (getBackend() === 'napi') {
     // What importing each @alizarin/*-napi does, against this host.
     const require = createRequire(import.meta.url);
@@ -72,8 +78,6 @@ beforeAll(async () => {
       require(`../../ext/${ext}/napi/registration.js`).register(getNapiModule());
     }
   }
-  // Their WASM registrations run once core's WASM is ready.
-  await wasmReady;
 });
 
 /** The record's graph (see `record`), as plain data. */

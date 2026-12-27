@@ -319,6 +319,8 @@ unregister_extension_mutation = _alizarin_rust.unregister_extension_mutation
 has_extension_mutation = _alizarin_rust.has_extension_mutation
 get_registered_extension_mutations = _alizarin_rust.get_registered_extension_mutations
 generate_uuid_v5 = _alizarin_rust.generate_uuid_v5
+# The id a record gets from its key (id_key, slug), before converting it.
+resource_id_for_key = _alizarin_rust.resource_id_for_key
 # What a plain string is taken as (coercion, edits): core's, as TypeScript's
 # setCurrentLanguage / getCurrentLanguage are.
 get_current_language = _alizarin_rust.get_current_language
@@ -646,6 +648,7 @@ __all__ = [
     "has_extension_mutation",
     "get_registered_extension_mutations",
     "generate_uuid_v5",
+    "resource_id_for_key",
     "get_current_language",
     "set_current_language",
     "get_descriptor_languages",

@@ -141,7 +141,7 @@ function getReferenceValueByLabelFromCollection(collection: any, label: string):
 // =============================================================================
 
 // Register extension handlers after WASM is ready
-wasmReady.then(() => {
+const wasmRegistered = wasmReady.then(() => {
   initClmWasm();
 
   // The 'reference' datatype handles both single and multi-value references
@@ -723,7 +723,7 @@ viewModels.CUSTOM_DATATYPES.set("reference", ReferenceMergedDataType);
 // binary is pulled. A napi consumer adds @alizarin/clm-napi to its deps, whose
 // import registers it with @alizarin/napi (its register.js), so
 // `import '@alizarin/clm'` covers both backends.
-(async () => {
+const napiRegistered = (async () => {
   try {
     // A variable specifier so the bundler/tsc don't try to resolve this optional
     // peer at build time — it's loaded (and typed `any`) only at runtime.
@@ -739,5 +739,12 @@ viewModels.CUSTOM_DATATYPES.set("reference", ReferenceMergedDataType);
     // Not using the napi backend, or the native ext isn't installed — nothing to do.
   }
 })();
+
+/**
+ * Resolves once the reference handler and mutation are registered (on
+ * WASM, and on NAPI where the native ext is installed): await it before
+ * loading a graph that uses them.
+ */
+export const ready: Promise<void> = Promise.all([wasmRegistered, napiRegistered]).then(() => undefined);
 
 export { StaticNodeConfigReference, setClmBaseUri, getClmBaseUri, clearClmBaseUri };

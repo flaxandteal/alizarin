@@ -177,7 +177,7 @@ class FileListItem {
 // =============================================================================
 
 // Register the file-list extension handler (after WASM is ready)
-wasmReady.then(() => {
+const wasmRegistered = wasmReady.then(() => {
   // Initialize the filelist WASM module (bytes are inlined by vite at build time)
   initSync(wasmBytes);
 
@@ -209,7 +209,7 @@ wasmReady.then(() => {
 // WASM/browser consumer has neither, so the import fails and this is skipped.
 // Importing the ext registers its handler with @alizarin/napi (its
 // register.js), as @alizarin/clm and @alizarin/geo do theirs.
-(async () => {
+const napiRegistered = (async () => {
   try {
     const extPkg = "@alizarin/filelist-napi";
     await import(extPkg);
@@ -217,6 +217,13 @@ wasmReady.then(() => {
     // Not using the napi backend, or the native ext isn't installed — nothing to do.
   }
 })();
+
+/**
+ * Resolves once the file-list handler is registered (on WASM, and on NAPI
+ * where the native ext is installed): await it before loading a graph that
+ * uses it.
+ */
+export const ready: Promise<void> = Promise.all([wasmRegistered, napiRegistered]).then(() => undefined);
 
 // =============================================================================
 // View Models

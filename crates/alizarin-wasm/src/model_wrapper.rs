@@ -652,22 +652,21 @@ pub fn render_markdown_fragment(input_json: &str) -> Result<JsValue, JsValue> {
     crate::js_json::to_value(&fragment).map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
-/// A render tree (as `toRenderJson` gives it) of a resource of registered
-/// graph `graphId` as markdown in its shape: core's `render_tree`, as NAPI
-/// and Python give it. `options` is a render request (`node`: the tree's top
-/// node; templates, ...), `linkCallback` the links no template gives.
+/// A render tree (as `toRenderJson` gives it, edited or not) of a resource
+/// of registered graph `graphId` as markdown in its shape: core's
+/// `render_tree`, as NAPI and Python give it. `options` is a render request
+/// (`node`: the tree's top node; templates, ...); a leaf's own `url` wins
+/// over its template.
 #[wasm_bindgen(js_name = renderMarkdownTree)]
 pub fn render_markdown_tree(
     tree_json: &str,
     graph_id: &str,
     options: JsValue,
-    link_callback: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
     render_tree_as(
         alizarin_core::renderers::RenderFormat::Markdown,
         (tree_json, graph_id),
         options,
-        link_callback,
     )
 }
 
@@ -678,40 +677,79 @@ pub fn render_flat_markdown_tree(
     tree_json: &str,
     graph_id: &str,
     options: JsValue,
-    link_callback: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
     render_tree_as(
         alizarin_core::renderers::RenderFormat::FlatMarkdown,
         (tree_json, graph_id),
         options,
-        link_callback,
     )
+}
+
+/// Render options from JS (`null` / `undefined` for the defaults).
+fn render_options(options: JsValue) -> Result<serde_json::Value, JsValue> {
+    if options.is_undefined() || options.is_null() {
+        return Ok(serde_json::Value::Null);
+    }
+    crate::js_json::from_value(options)
+        .map_err(|e| JsValue::from_str(&format!("Invalid render options: {e}")))
 }
 
 fn render_tree_as(
     format: alizarin_core::renderers::RenderFormat,
     (tree_json, graph_id): (&str, &str),
     options: JsValue,
-    link_callback: Option<js_sys::Function>,
 ) -> Result<JsValue, JsValue> {
-    let options: serde_json::Value = if options.is_undefined() || options.is_null() {
-        serde_json::Value::Null
-    } else {
-        crate::js_json::from_value(options)
-            .map_err(|e| JsValue::from_str(&format!("Invalid render options: {e}")))?
-    };
-    let links = |requests: &[serde_json::Value]| match &link_callback {
-        Some(callback) => crate::instance_wrapper::host_links(callback, requests),
-        None => Err("no link callback".to_string()),
-    };
-    let links: Option<&alizarin_core::renderers::LinkCallback> = link_callback
-        .as_ref()
-        .map(|_| &links as &alizarin_core::renderers::LinkCallback);
     let rendered = alizarin_core::renderers::render_tree_from_json(
-        tree_json, graph_id, format, options, links,
+        tree_json,
+        graph_id,
+        format,
+        render_options(options)?,
     )
     .map_err(|e| JsValue::from_str(&e))?;
     Ok(crate::js_json::to_value(&rendered)?)
+}
+
+/// A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+/// `graphId` (plain or layered) rendered with no model wrapper: core's
+/// `render_resource_json`, as NAPI and Python give it. `options` is a render
+/// request plus `format` (`tree`, the default, `markdown`, `flat_markdown`,
+/// `value`). Concepts resolve through core's global RDM cache, related
+/// resources' titles through `resourceRegistry`.
+#[wasm_bindgen(js_name = renderResource)]
+pub fn render_resource(
+    resource_json: &str,
+    graph_id: &str,
+    options: JsValue,
+    resource_registry: &crate::graph::StaticResourceRegistry,
+) -> Result<JsValue, JsValue> {
+    let ext_registry = crate::extension_registry::build_extension_registry();
+    let global_rdm = alizarin_core::get_global_rdm_cache_arc();
+    let context = alizarin_core::type_serialization::SerializationContext {
+        node_config: None,
+        external_resolver: global_rdm
+            .as_deref()
+            .map(|c| c as &dyn alizarin_core::type_serialization::ExternalResolver),
+        concept_lookup: None,
+        resource_resolver: Some(resource_registry.inner()
+            as &dyn alizarin_core::type_serialization::ResourceDisplayResolver),
+        extension_registry: Some(&ext_registry),
+    };
+    let rendered = alizarin_core::renderers::render_resource_json(
+        resource_json,
+        graph_id,
+        render_options(options)?,
+        context,
+    )
+    .map_err(|e| JsValue::from_str(&e))?;
+    Ok(crate::js_json::to_value(&rendered)?)
+}
+
+/// The id a resource of `graphId` gets from its key (an `id_key`, a slug):
+/// core's `resource_id_for_key`, the uuid5 conversion uses. As NAPI and
+/// Python give it.
+#[wasm_bindgen(js_name = resourceIdForKey)]
+pub fn resource_id_for_key(graph_id: &str, key: &str) -> String {
+    alizarin_core::resource_id_for_key(graph_id, key)
 }
 
 /// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,

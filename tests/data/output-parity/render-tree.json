@@ -17,7 +17,9 @@
         {"@kind": "geojson", "value": {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [-6.26, 53.35]}}]}},
         {"@kind": "file", "text": "ráth.jpg", "url": "/files/rath.jpg", "alt_text": "The ringfort", "image": true},
         {"@kind": "file", "text": "survey.pdf", "url": null, "alt_text": null, "image": false},
-        {"@kind": "concept_value", "id": "55636b71-cfd7-5837-ac9b-180aa21f9ea4", "concept_id": null, "concept_source": null, "text": "Ringfort"}
+        {"@kind": "concept_value", "id": "55636b71-cfd7-5837-ac9b-180aa21f9ea4", "concept_id": null, "concept_source": null, "text": "Ringfort"},
+        {"@kind": "resource_reference", "id": "eeeeeeee-1111-2222-3333-666666666666", "graph_id": "0a0a0a0a-0000-4000-8000-000000000001", "title": "Dún", "url": "/places/dun"},
+        {"@kind": "markup", "text": "<em>Mór</em>", "clean": "Mór"}
       ]
     }
   ]

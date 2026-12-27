@@ -19,7 +19,7 @@ use alizarin_core::node_config::NodeConfigManager;
 use alizarin_core::permissions::PermissionRule;
 use alizarin_core::pseudo_value_core::{PseudoListCore, PseudoValueCore, VisitorContext};
 use alizarin_core::rdm_cache::RdmCache;
-use alizarin_core::renderers::{render_resource, LinkCallback, RenderFormat, RenderRequest};
+use alizarin_core::renderers::{render_resource, RenderFormat, RenderRequest};
 use alizarin_core::type_serialization::{SerializationContext, SerializationOptions};
 use alizarin_core::GraphModelAccess;
 
@@ -29,24 +29,6 @@ use alizarin_core::GraphModelAccess;
 
 fn ext_registry() -> ExtensionTypeRegistry {
     crate::extension_registry()
-}
-
-/// The host's links for core's renderers: the requests as one array into
-/// `callback`, an array of URLs (or nulls) back.
-pub(crate) fn host_links(
-    env: &Env,
-    callback: &JsFunction,
-    requests: &[serde_json::Value],
-) -> std::result::Result<Vec<Option<String>>, String> {
-    let arg = crate::json_arg::to_js(env, requests).map_err(|e| e.to_string())?;
-    let answer = callback.call(None, &[arg]).map_err(|e| e.to_string())?;
-    // SAFETY: `answer` is a live value of this call's `env`.
-    let answer = unsafe {
-        crate::json_arg::JsonArg::from_napi_value(env.raw(), napi::NapiRaw::raw(&answer))
-    }
-    .map_err(|e| e.to_string())?;
-    serde_json::from_value(answer.0)
-        .map_err(|e| format!("linkCallback must return an array of strings or nulls: {e}"))
 }
 
 /// What a render resolves through besides core's global RDM cache (as on
@@ -1759,7 +1741,6 @@ impl NapiResourceInstanceWrapper {
     )]
     pub fn to_render_json(
         &mut self,
-        env: Env,
         node_config_manager: &NapiNodeConfigManager,
         options: crate::json_arg::JsonArg,
         resource_registry: Option<&crate::RegistryHandle>,
@@ -1768,27 +1749,25 @@ impl NapiResourceInstanceWrapper {
             node_config_manager,
             resource_registry,
         };
-        self.render_as(env, RenderFormat::Tree, render, options, None)
+        self.render_as(RenderFormat::Tree, render, options)
     }
 
     /// Core's `render_markdown`: the tree (or `options.node`'s subtree) as
-    /// markdown in its shape. `linkCallback(requests) => (string | null)[]`
-    /// is asked once with every link no template gives. As on WASM and
-    /// Python.
+    /// markdown in its shape, links from `options.templates`. To change a
+    /// value's link or markup, edit `toRenderJson`'s tree and render it with
+    /// `renderMarkdownTree`. As on WASM and Python.
     #[napi]
     pub fn render_markdown(
         &mut self,
-        env: Env,
         node_config_manager: &NapiNodeConfigManager,
         options: crate::json_arg::JsonArg,
         resource_registry: Option<&crate::RegistryHandle>,
-        link_callback: Option<JsFunction>,
     ) -> Result<crate::js::Value> {
         let render = Render {
             node_config_manager,
             resource_registry,
         };
-        self.render_as(env, RenderFormat::Markdown, render, options, link_callback)
+        self.render_as(RenderFormat::Markdown, render, options)
     }
 
     /// Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
@@ -1796,23 +1775,15 @@ impl NapiResourceInstanceWrapper {
     #[napi]
     pub fn render_flat_markdown(
         &mut self,
-        env: Env,
         node_config_manager: &NapiNodeConfigManager,
         options: crate::json_arg::JsonArg,
         resource_registry: Option<&crate::RegistryHandle>,
-        link_callback: Option<JsFunction>,
     ) -> Result<crate::js::Value> {
         let render = Render {
             node_config_manager,
             resource_registry,
         };
-        self.render_as(
-            env,
-            RenderFormat::FlatMarkdown,
-            render,
-            options,
-            link_callback,
-        )
+        self.render_as(RenderFormat::FlatMarkdown, render, options)
     }
 
     /// `options.node`'s own value as one `{text, clean}` fragment, or null.
@@ -1820,17 +1791,15 @@ impl NapiResourceInstanceWrapper {
     #[napi]
     pub fn render_value(
         &mut self,
-        env: Env,
         node_config_manager: &NapiNodeConfigManager,
         options: crate::json_arg::JsonArg,
         resource_registry: Option<&crate::RegistryHandle>,
-        link_callback: Option<JsFunction>,
     ) -> Result<crate::js::Value> {
         let render = Render {
             node_config_manager,
             resource_registry,
         };
-        self.render_as(env, RenderFormat::Value, render, options, link_callback)
+        self.render_as(RenderFormat::Value, render, options)
     }
 
     // =========================================================================
@@ -1981,11 +1950,9 @@ impl NapiResourceInstanceWrapper {
     /// the one call every render method makes.
     fn render_as(
         &mut self,
-        env: Env,
         format: RenderFormat,
         render: Render,
         options: crate::json_arg::JsonArg,
-        link_callback: Option<JsFunction>,
     ) -> Result<crate::js::Value> {
         let model = self.model()?;
         self.inner.derive_on_render(&model);
@@ -2003,11 +1970,6 @@ impl NapiResourceInstanceWrapper {
             }),
             extension_registry: Some(&ext_reg),
         };
-        let links = |requests: &[serde_json::Value]| match &link_callback {
-            Some(callback) => host_links(&env, callback, requests),
-            None => Err("no link callback".to_string()),
-        };
-        let links: Option<&LinkCallback> = link_callback.as_ref().map(|_| &links as &LinkCallback);
         render_resource(
             &self.inner,
             &model,
@@ -2015,7 +1977,6 @@ impl NapiResourceInstanceWrapper {
             &request,
             ser_ctx,
             Some(&render.node_config_manager.inner),
-            links,
         )
         .map(crate::js::Value)
         .map_err(napi::Error::from_reason)

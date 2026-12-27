@@ -2,11 +2,17 @@
  * Markdown renderers: thin wrappers over core's (`renderMarkdown` /
  * `renderFlatMarkdown` on a resource), as Python's `renderers.py`. Core
  * serialises the resource, or a view model's subtree, as a render tree and
- * renders it; links come from URL templates, then one batched callback.
+ * renders it; links come from URL templates. To change a value's link or
+ * markup, edit the tree (`editTree`): set a leaf's `url`, change its
+ * `text`, or replace it with `{"@kind": "markup", text, clean?}`.
  */
 import { ResourceInstanceViewModel, SemanticViewModel } from './viewModels';
 import { PseudoList, PseudoValue } from './pseudos';
-import type { LinkCallback, RenderRequest } from './interfaces';
+import { RDM } from './rdm';
+import { staticStore } from './staticStore';
+import { renderMarkdownTree, renderResource as backendRenderResource } from './backend';
+import { DEFAULT_LANGUAGE } from './viewModels/types';
+import type { RenderFormat, RenderRequest } from './interfaces';
 
 class Cleanable extends String {
   __clean: string | undefined
@@ -14,8 +20,12 @@ class Cleanable extends String {
 
 /** How a renderer renders: a render request without its start node. */
 type MarkdownRendererOptions = Omit<RenderRequest, 'node' | 'tile'> & {
-  /** The links no template gives, all in one call. */
-  linkCallback?: LinkCallback;
+  /**
+   * The render tree before it is rendered (the resource's, or the
+   * subtree's), changed however the consumer likes, async included: the
+   * tree to render.
+   */
+  editTree?: (tree: any, request: RenderRequest) => any | Promise<any>;
 };
 
 /** The view-model callbacks the renderers took before core rendered. */
@@ -75,8 +85,8 @@ class MarkdownRenderer {
     const removed = REMOVED_CALLBACKS.filter((key) => key in options);
     if (removed.length > 0) {
       throw new Error(
-        `MarkdownRenderer no longer takes ${removed.join(', ')}: give URL templates (templates) ` +
-        `and one linkCallback over plain requests instead (see the 2.0 CHANGELOG)`,
+        `MarkdownRenderer no longer takes ${removed.join(', ')}: give URL templates (templates), ` +
+        `or change links and markup in the render tree (editTree) instead (see the 2.0 CHANGELOG)`,
       );
     }
     this.options = options;
@@ -100,24 +110,52 @@ class MarkdownRenderer {
     if (!selector) {
       return `${value}`;
     }
-    const { linkCallback, ...options } = this.options;
-    return this.renderSelected(selector.resource, { ...options, node: selector.node, tile: selector.tile }, linkCallback);
+    const { editTree: _editTree, ...options } = this.options;
+    return this.renderSelected(selector.resource, { ...options, node: selector.node, tile: selector.tile });
   }
 
-  protected async renderSelected(resource: ResourceInstanceViewModel<any>, request: RenderRequest, linkCallback?: LinkCallback): Promise<any> {
-    return toCleanables(await resource.renderMarkdown(request, linkCallback));
+  /** As one block (`FlatMarkdownRenderer`), or in the tree's shape. */
+  protected readonly flat: boolean = false;
+
+  protected async renderSelected(resource: ResourceInstanceViewModel<any>, request: RenderRequest): Promise<any> {
+    const { editTree } = this.options;
+    if (!editTree) {
+      return this.flat
+        ? resource.renderFlatMarkdown(request)
+        : toCleanables(await resource.renderMarkdown(request));
+    }
+    const tree = await editTree(await resource.toRenderJson(request), request);
+    const graphId = (resource as any).__?.wkrm.graphId ?? (resource as any).__cacheEntry?.graphId;
+    const rendered = renderMarkdownTree(tree, graphId, request, this.flat);
+    return this.flat ? rendered : toCleanables(rendered);
   }
 }
 
 /**
  * A resource as one markdown block: each semantic node its name, then each
- * child's name (linked by the `node` template or callback), alias and value.
+ * child's name (linked by the `node` template), alias and value.
  */
 class FlatMarkdownRenderer extends MarkdownRenderer {
-  protected override async renderSelected(resource: ResourceInstanceViewModel<any>, request: RenderRequest, linkCallback?: LinkCallback): Promise<any> {
-    return resource.renderFlatMarkdown(request, linkCallback);
-  }
+  protected override readonly flat: boolean = true;
 }
 
-export { MarkdownRenderer, Cleanable, FlatMarkdownRenderer };
+/**
+ * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+ * `graphId` (plain or layered, as `graphManager.registerLayeredGraph`
+ * registers it) rendered by core with no model or view model: `format`
+ * `tree` (default), `markdown`, `flat_markdown` or `value`, the rest a
+ * render request (language default the current one). The tree is the one
+ * to edit and hand to `renderMarkdownTree`.
+ */
+async function renderResource(
+  resource: object | string,
+  graphId: string,
+  options: RenderRequest & { format?: RenderFormat } = {},
+): Promise<any> {
+  await RDM.addToGlobalCache();
+  const request = { ...options, language: options.language ?? DEFAULT_LANGUAGE };
+  return backendRenderResource(resource, graphId, request, staticStore.registry.handle);
+}
+
+export { MarkdownRenderer, Cleanable, FlatMarkdownRenderer, renderResource, renderMarkdownTree };
 export type { MarkdownRendererOptions };

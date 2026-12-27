@@ -23,7 +23,7 @@ import wasmBytes from "../../wasm/pkg/alizarin_geo_wasm_bg.wasm";
 // Register the geojson handler for the WASM backend once the core WASM is ready.
 // On the NAPI backend the native ext registers both (below): a JS derive
 // provider is refused there.
-wasmReady.then(() => {
+const wasmRegistered = wasmReady.then(() => {
   if (getBackend() === "napi") {
     return;
   }
@@ -49,7 +49,7 @@ wasmReady.then(() => {
 // consumer has neither, so the import fails and this is skipped. Importing the
 // ext registers its handler and UTM provider with @alizarin/napi (its
 // register.js).
-(async () => {
+const napiRegistered = (async () => {
   try {
     const extPkg = "@alizarin/geo-napi";
     await import(extPkg);
@@ -57,5 +57,12 @@ wasmReady.then(() => {
     // Not using the napi backend, or the native ext isn't installed — nothing to do.
   }
 })();
+
+/**
+ * Resolves once the handler and the UTM provider are registered (on WASM,
+ * and on NAPI where the native ext is installed): await it before loading a
+ * graph that uses them.
+ */
+export const ready: Promise<void> = Promise.all([wasmRegistered, napiRegistered]).then(() => undefined);
 
 export { validateGeojson };

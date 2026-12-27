@@ -6,7 +6,6 @@ import {
   IPseudo,
   IRIVM,
   type RenderRequest,
-  type LinkCallback,
 } from "../interfaces";
 import type { StaticTile as StaticTileJson } from "../static/data";
 import type { Tile } from "../static/handles";
@@ -253,7 +252,6 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
   private async renderWith<T>(
     method: "toRenderJson" | "renderMarkdown" | "renderFlatMarkdown" | "renderValue",
     options: RenderRequest,
-    linkCallback?: LinkCallback,
   ): Promise<T> {
     if (!this.$) {
       await this.retrieve();
@@ -266,11 +264,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     }
     await RDM.addToGlobalCache();
     const request = { ...options, language: options.language ?? DEFAULT_LANGUAGE };
-    const args = [nodeConfigManager.wasmManager, request, staticStore.registry.handle];
-    if (method !== "toRenderJson") {
-      args.push(linkCallback);
-    }
-    return this.$.handle[method](...args);
+    return this.$.handle[method](nodeConfigManager.wasmManager, request, staticStore.registry.handle);
   }
 
   /**
@@ -285,16 +279,16 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
   /**
    * Core's markdown in the tree's shape: each value a `{text, clean}`
    * fragment, a node's own value under `"_"`. Links come from
-   * `options.templates`, else `linkCallback`, asked once with every other
-   * link's request (`{kind, ...}`), returning a URL or null for each.
+   * `options.templates`. To change a value's link or markup, edit
+   * `toRenderJson`'s tree and render it (`renderers.renderMarkdownTree`).
    */
-  async renderMarkdown(options: RenderRequest = {}, linkCallback?: LinkCallback): Promise<any> {
-    return this.renderWith("renderMarkdown", options, linkCallback);
+  async renderMarkdown(options: RenderRequest = {}): Promise<any> {
+    return this.renderWith("renderMarkdown", options);
   }
 
   /** Core's FlatMarkdownRenderer block, as `renderMarkdown`. */
-  async renderFlatMarkdown(options: RenderRequest = {}, linkCallback?: LinkCallback): Promise<string> {
-    return this.renderWith("renderFlatMarkdown", options, linkCallback);
+  async renderFlatMarkdown(options: RenderRequest = {}): Promise<string> {
+    return this.renderWith("renderFlatMarkdown", options);
   }
 
   /**
@@ -303,9 +297,8 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
    */
   async renderValue(
     options: RenderRequest,
-    linkCallback?: LinkCallback,
   ): Promise<{ text: string; clean: string } | null> {
-    return this.renderWith("renderValue", options, linkCallback);
+    return this.renderWith("renderValue", options);
   }
 
   async retrieve(): Promise<[IInstanceWrapper<RIVM>, IModelWrapper<RIVM>]> {

@@ -775,40 +775,27 @@ class ResourceInstanceWrapper(Generic[RIVM]):
         node_configs, options, registry = self._render_args(options)
         return self._rust_core.to_render_json(node_configs, options, registry)
 
-    def render_markdown(
-        self,
-        options: Optional[Dict[str, Any]] = None,
-        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
-    ) -> Any:
+    def render_markdown(self, options: Optional[Dict[str, Any]] = None) -> Any:
         """Core's markdown in the tree's shape: each value a `{text, clean}`
         fragment, a node's own value under `"_"`. Links come from
-        `options["templates"]`, else `link_callback`, asked once with every
-        other link's request. As TypeScript's renderMarkdown."""
+        `options["templates"]`. To change a value's link or markup, edit
+        `to_render_json`'s tree and render it (`renderers.render_markdown_tree`).
+        As TypeScript's renderMarkdown."""
         node_configs, options, registry = self._render_args(options)
-        return self._rust_core.render_markdown(node_configs, options, registry, link_callback)
+        return self._rust_core.render_markdown(node_configs, options, registry)
 
-    def render_flat_markdown(
-        self,
-        options: Optional[Dict[str, Any]] = None,
-        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
-    ) -> str:
+    def render_flat_markdown(self, options: Optional[Dict[str, Any]] = None) -> str:
         """Core's FlatMarkdownRenderer block, as `render_markdown`. As
         TypeScript's renderFlatMarkdown."""
         node_configs, options, registry = self._render_args(options)
-        rendered: str = self._rust_core.render_flat_markdown(node_configs, options, registry, link_callback)
+        rendered: str = self._rust_core.render_flat_markdown(node_configs, options, registry)
         return rendered
 
-    def render_value(
-        self,
-        options: Dict[str, Any],
-        link_callback: Optional[Callable[[List[Dict[str, Any]]], List[Optional[str]]]] = None,
-    ) -> Optional[Dict[str, str]]:
+    def render_value(self, options: Dict[str, Any]) -> Optional[Dict[str, str]]:
         """`options["node"]`'s own value as one `{text, clean}` fragment, or
         None if it has none. As TypeScript's renderValue."""
         node_configs, options, registry = self._render_args(options)
-        fragment: Optional[Dict[str, str]] = self._rust_core.render_value(
-            node_configs, options, registry, link_callback
-        )
+        fragment: Optional[Dict[str, str]] = self._rust_core.render_value(node_configs, options, registry)
         return fragment
 
     def prune_resource_tiles(self) -> None:

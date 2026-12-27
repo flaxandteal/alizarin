@@ -2029,24 +2029,21 @@ pub fn render_markdown_fragment(input_json: String) -> Result<crate::js::Value> 
         .map(crate::js::Value)
 }
 
-/// A render tree (as `toRenderJson` gives it) of a resource of registered
-/// graph `graphId` as markdown in its shape: core's `render_tree`, as WASM
-/// and Python give it. `options` is a render request (`node`: the tree's top
-/// node; templates, ...), `linkCallback` the links no template gives.
+/// A render tree (as `toRenderJson` gives it, edited or not) of a resource
+/// of registered graph `graphId` as markdown in its shape: core's
+/// `render_tree`, as WASM and Python give it. `options` is a render request
+/// (`node`: the tree's top node; templates, ...); a leaf's own `url` wins
+/// over its template.
 #[napi]
 pub fn render_markdown_tree(
-    env: Env,
     tree_json: String,
     graph_id: String,
     options: crate::json_arg::JsonArg,
-    link_callback: Option<JsFunction>,
 ) -> Result<crate::js::Value> {
     render_tree_as(
-        &env,
         alizarin_core::renderers::RenderFormat::Markdown,
         (&tree_json, &graph_id),
         options,
-        link_callback,
     )
 }
 
@@ -2054,38 +2051,63 @@ pub fn render_markdown_tree(
 /// string), as WASM and Python give it.
 #[napi]
 pub fn render_flat_markdown_tree(
-    env: Env,
     tree_json: String,
     graph_id: String,
     options: crate::json_arg::JsonArg,
-    link_callback: Option<JsFunction>,
 ) -> Result<crate::js::Value> {
     render_tree_as(
-        &env,
         alizarin_core::renderers::RenderFormat::FlatMarkdown,
         (&tree_json, &graph_id),
         options,
-        link_callback,
     )
 }
 
 fn render_tree_as(
-    env: &Env,
     format: alizarin_core::renderers::RenderFormat,
     (tree_json, graph_id): (&str, &str),
     options: crate::json_arg::JsonArg,
-    link_callback: Option<JsFunction>,
 ) -> Result<crate::js::Value> {
-    let links = |requests: &[serde_json::Value]| match &link_callback {
-        Some(callback) => crate::instance_wrapper_napi::host_links(env, callback, requests),
-        None => Err("no link callback".to_string()),
-    };
-    let links: Option<&alizarin_core::renderers::LinkCallback> = link_callback
-        .as_ref()
-        .map(|_| &links as &alizarin_core::renderers::LinkCallback);
-    alizarin_core::renderers::render_tree_from_json(tree_json, graph_id, format, options.0, links)
+    alizarin_core::renderers::render_tree_from_json(tree_json, graph_id, format, options.0)
         .map(crate::js::Value)
         .map_err(napi::Error::from_reason)
+}
+
+/// A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+/// `graphId` (plain or layered) rendered with no model wrapper: core's
+/// `render_resource_json`, as WASM and Python give it. `options` is a render
+/// request plus `format` (`tree`, the default, `markdown`, `flat_markdown`,
+/// `value`). Concepts resolve through core's global RDM cache, related
+/// resources' titles through `resourceRegistry` if given.
+#[napi]
+pub fn render_resource(
+    resource_json: String,
+    graph_id: String,
+    options: crate::json_arg::JsonArg,
+    resource_registry: Option<&RegistryHandle>,
+) -> Result<crate::js::Value> {
+    let ext_registry = extension_registry();
+    let global_rdm = alizarin_core::get_global_rdm_cache_arc();
+    let context = alizarin_core::type_serialization::SerializationContext {
+        node_config: None,
+        external_resolver: global_rdm
+            .as_deref()
+            .map(|c| c as &dyn alizarin_core::type_serialization::ExternalResolver),
+        concept_lookup: None,
+        resource_resolver: resource_registry
+            .map(|r| &r.inner as &dyn alizarin_core::type_serialization::ResourceDisplayResolver),
+        extension_registry: Some(&ext_registry),
+    };
+    alizarin_core::renderers::render_resource_json(&resource_json, &graph_id, options.0, context)
+        .map(crate::js::Value)
+        .map_err(napi::Error::from_reason)
+}
+
+/// The id a resource of `graphId` gets from its key (an `id_key`, a slug):
+/// core's `resource_id_for_key`, the uuid5 conversion uses. As WASM and
+/// Python give it.
+#[napi]
+pub fn resource_id_for_key(graph_id: String, key: String) -> String {
+    alizarin_core::resource_id_for_key(&graph_id, &key)
 }
 
 /// An EDTF value's days and qualifiers: core's `{lower, upper, approximate,

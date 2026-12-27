@@ -19,7 +19,7 @@ import { ResourceInstanceViewModel } from '../../js/viewModels/ResourceInstanceV
 import { Graph, GraphMeta, Resource, StaticCollection } from '../../js/static-types';
 import { RDM } from '../../js/rdm';
 import { nodeConfigManager } from '../../js/nodeConfig';
-import { MarkdownRenderer, FlatMarkdownRenderer, Cleanable } from '../../js/renderers';
+import { MarkdownRenderer, FlatMarkdownRenderer, Cleanable, renderResource } from '../../js/renderers';
 import * as GraphJSON from "../data/view-models/graph.json";
 import * as ResourceJSON from "../data/view-models/resource.json";
 import * as CollectionJSON from "../data/view-models/collection.json";
@@ -68,14 +68,32 @@ beforeAll(async () => {
   resource = await wrapper.fromStaticResource(new Resource(statics), false, false);
 });
 
-describe(`Renderers [${getBackend()} backend]`, () => {
-  const templates = { resource: { "*": "/resource/{id}" }, concept: "/concept/{id}" };
-  const linkCallback = (requests: any[]) => requests.map((request) => `/${request.kind}`);
+// Every link kind the fixture has a template for.
+const templates = {
+  resource: { "*": "/resource/{id}" }, concept: "/concept/{id}",
+  domainValue: "/domain_value", geojson: "/geojson",
+};
 
+describe(`Renderers [${getBackend()} backend]`, () => {
   test("markdown: core's, each value a Cleanable", async () => {
-    const markdown = await new MarkdownRenderer({ templates, linkCallback }).render(resource);
+    const markdown = await new MarkdownRenderer({ templates }).render(resource);
     expect(markdown.string).toBeInstanceOf(Cleanable);
     expect(asJson(markdown)).toEqual(coreRendered.markdown);
+  });
+
+  test("the tree is the consumer's to edit before rendering", async () => {
+    // A slug looked up asynchronously, and a value's own markup.
+    const editTree = async (tree: any) => {
+      tree.domain = { ...tree.domain, url: await Promise.resolve("/accepted") };
+      tree.string = { "@kind": "markup", text: "<b>edited</b>", clean: "edited" };
+      return tree;
+    };
+    const markdown = asJson(await new MarkdownRenderer({ templates, editTree }).render(resource));
+    expect(markdown.string).toEqual({ text: "<b>edited</b>", clean: "edited" });
+    expect(markdown.domain.text).toContain("[Accepted](/accepted)");
+    expect(markdown.boolean).toEqual(coreRendered.markdown.boolean);
+    const flat = await new FlatMarkdownRenderer({ editTree }).render(resource);
+    expect(flat).toContain("<b>edited</b>");
   });
 
   test("flat markdown: core's", async () => {
@@ -89,27 +107,29 @@ describe(`Renderers [${getBackend()} backend]`, () => {
   });
 
   test("the view-model callbacks are refused", () => {
-    expect(() => new MarkdownRenderer({ conceptValueToUrl: () => "/c" } as any)).toThrow(/linkCallback/);
+    expect(() => new MarkdownRenderer({ conceptValueToUrl: () => "/c" } as any)).toThrow(/editTree/);
   });
 });
 
 describe(`Core's renderers [${getBackend()} backend]`, () => {
   test("the render tree, markdown, flat markdown and a value", async () => {
-    // Templates for resources and concepts; the callback, asked once, for
-    // the rest.
-    const asked: any[][] = [];
-    const linkCallback = (requests: any[]) => {
-      asked.push(requests);
-      return requests.map((request) => `/${request.kind}`);
-    };
-    const templates = { resource: { "*": "/resource/{id}" }, concept: "/concept/{id}" };
     const outputs = {
       tree: await resource.toRenderJson(),
-      markdown: await resource.renderMarkdown({ templates }, linkCallback),
-      requests: asked,
+      markdown: await resource.renderMarkdown({ templates }),
       flat: await resource.renderFlatMarkdown({ templates: { node: "/node/{alias}" }, maxDepth: 1 }),
       value: await resource.renderValue({ node: "string" }),
     };
     expect(outputs).toEqual(coreRendered);
+  });
+
+  test("a resource's JSON renders with no view model", async () => {
+    const json = { ...plain(ResourceJSON), tiles_loaded: true };
+    const graphId = json.resourceinstance.graph_id;
+    expect(await renderResource(json, graphId)).toEqual(coreRendered.tree);
+    expect(await renderResource(json, graphId, { format: "markdown", templates }))
+      .toEqual(coreRendered.markdown);
+    expect(await renderResource(json, graphId, {
+      format: "flat_markdown", templates: { node: "/node/{alias}" }, maxDepth: 1,
+    })).toBe(coreRendered.flat);
   });
 });

@@ -690,26 +690,25 @@ fn render_markdown_fragment(py: Python, input_json: &str) -> PyResult<Py<PyAny>>
         .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
 }
 
-/// A render tree (as to_render_json gives it) of a resource of registered
-/// graph `graph_id` as markdown in its shape: core's render_tree, as WASM and
-/// NAPI give it. `options` is a render request (`node`: the tree's top node;
-/// templates, ...), `link_callback` the links no template gives.
+/// A render tree (as to_render_json gives it, edited or not) of a resource
+/// of registered graph `graph_id` as markdown in its shape: core's
+/// render_tree, as WASM and NAPI give it. `options` is a render request
+/// (`node`: the tree's top node; templates, ...); a leaf's own `url` wins
+/// over its template.
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(signature = (tree_json, graph_id, options, link_callback=None))]
+#[pyo3(signature = (tree_json, graph_id, options))]
 fn render_markdown_tree(
     py: Python,
     tree_json: &str,
     graph_id: &str,
     options: Option<Bound<'_, PyAny>>,
-    link_callback: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     render_tree_as(
         py,
         alizarin_core::renderers::RenderFormat::Markdown,
         (tree_json, graph_id),
         options,
-        link_callback,
     )
 }
 
@@ -717,21 +716,29 @@ fn render_markdown_tree(
 /// WASM and NAPI give it.
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(signature = (tree_json, graph_id, options, link_callback=None))]
+#[pyo3(signature = (tree_json, graph_id, options))]
 fn render_flat_markdown_tree(
     py: Python,
     tree_json: &str,
     graph_id: &str,
     options: Option<Bound<'_, PyAny>>,
-    link_callback: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     render_tree_as(
         py,
         alizarin_core::renderers::RenderFormat::FlatMarkdown,
         (tree_json, graph_id),
         options,
-        link_callback,
     )
+}
+
+/// Render options from Python (None for the defaults).
+fn render_options(options: Option<&Bound<'_, PyAny>>) -> PyResult<serde_json::Value> {
+    match options {
+        Some(options) if !options.is_none() => pythonize::depythonize(options).map_err(|e| {
+            PyErr::new::<pyo3::exceptions::PyValueError, _>(format!("Invalid render options: {e}"))
+        }),
+        _ => Ok(serde_json::Value::Null),
+    }
 }
 
 fn render_tree_as(
@@ -739,28 +746,68 @@ fn render_tree_as(
     format: alizarin_core::renderers::RenderFormat,
     (tree_json, graph_id): (&str, &str),
     options: Option<Bound<'_, PyAny>>,
-    link_callback: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
-    let options: serde_json::Value = match &options {
-        Some(options) if !options.is_none() => pythonize::depythonize(options)
-            .map_err(|e| value_error(format!("Invalid render options: {e}")))?,
-        _ => serde_json::Value::Null,
-    };
-    let links = |requests: &[serde_json::Value]| match &link_callback {
-        Some(callback) => instance_wrapper_py::host_links(py, callback, requests),
-        None => Err("no link callback".to_string()),
-    };
-    let links: Option<&alizarin_core::renderers::LinkCallback> = link_callback
-        .as_ref()
-        .map(|_| &links as &alizarin_core::renderers::LinkCallback);
     let rendered = alizarin_core::renderers::render_tree_from_json(
-        tree_json, graph_id, format, options, links,
+        tree_json,
+        graph_id,
+        format,
+        render_options(options.as_ref())?,
     )
     .map_err(value_error)?;
     pythonize::pythonize(py, &rendered)
         .map(Bound::unbind)
         .map_err(|e| value_error(e.to_string()))
+}
+
+/// A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+/// `graph_id` (plain or layered) rendered with no model wrapper: core's
+/// render_resource_json, as WASM and NAPI give it. `options` is a render
+/// request plus `format` (`tree`, the default, `markdown`, `flat_markdown`,
+/// `value`). Concepts resolve through the global RDM cache, related
+/// resources' titles through `resource_registry` if given.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (resource_json, graph_id, options=None, resource_registry=None))]
+fn render_resource(
+    py: Python,
+    resource_json: &str,
+    graph_id: &str,
+    options: Option<Bound<'_, PyAny>>,
+    resource_registry: Option<&ResourceRegistry>,
+) -> PyResult<Py<PyAny>> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let global_rdm = alizarin_core::get_global_rdm_cache_arc();
+    let ext_registry = build_extension_registry();
+    let context = alizarin_core::type_serialization::SerializationContext {
+        node_config: None,
+        external_resolver: global_rdm
+            .as_deref()
+            .map(|c| c as &dyn alizarin_core::type_serialization::ExternalResolver),
+        concept_lookup: None,
+        resource_resolver: resource_registry
+            .map(|r| r.inner() as &dyn alizarin_core::type_serialization::ResourceDisplayResolver),
+        extension_registry: Some(&ext_registry),
+    };
+    let rendered = alizarin_core::renderers::render_resource_json(
+        resource_json,
+        graph_id,
+        render_options(options.as_ref())?,
+        context,
+    )
+    .map_err(value_error)?;
+    pythonize::pythonize(py, &rendered)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
+}
+
+/// The id a resource of `graph_id` gets from its key (an `id_key`, a slug):
+/// core's resource_id_for_key, the uuid5 conversion uses. As WASM and NAPI
+/// give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+fn resource_id_for_key(graph_id: &str, key: &str) -> String {
+    alizarin_core::resource_id_for_key(graph_id, key)
 }
 
 /// An EDTF value's days and qualifiers: core's {lower, upper, approximate,
@@ -2930,6 +2977,8 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_markdown_fragment, m)?)?;
     m.add_function(wrap_pyfunction!(render_markdown_tree, m)?)?;
     m.add_function(wrap_pyfunction!(render_flat_markdown_tree, m)?)?;
+    m.add_function(wrap_pyfunction!(render_resource, m)?)?;
+    m.add_function(wrap_pyfunction!(resource_id_for_key, m)?)?;
     m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;

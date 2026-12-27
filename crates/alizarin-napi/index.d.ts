@@ -507,17 +507,33 @@ export declare function labelsToDeterministicString(labels: Record<string, strin
  */
 export declare function renderMarkdownFragment(inputJson: string): any
 /**
- * A render tree (as `toRenderJson` gives it) of a resource of registered
- * graph `graphId` as markdown in its shape: core's `render_tree`, as WASM
- * and Python give it. `options` is a render request (`node`: the tree's top
- * node; templates, ...), `linkCallback` the links no template gives.
+ * A render tree (as `toRenderJson` gives it, edited or not) of a resource
+ * of registered graph `graphId` as markdown in its shape: core's
+ * `render_tree`, as WASM and Python give it. `options` is a render request
+ * (`node`: the tree's top node; templates, ...); a leaf's own `url` wins
+ * over its template.
  */
-export declare function renderMarkdownTree(treeJson: string, graphId: string, options: JsonArg, linkCallback?: (...args: any[]) => any | undefined | null): any
+export declare function renderMarkdownTree(treeJson: string, graphId: string, options: JsonArg): any
 /**
  * [`render_markdown_tree`] as `FlatMarkdownRenderer`'s one block (a
  * string), as WASM and Python give it.
  */
-export declare function renderFlatMarkdownTree(treeJson: string, graphId: string, options: JsonArg, linkCallback?: (...args: any[]) => any | undefined | null): any
+export declare function renderFlatMarkdownTree(treeJson: string, graphId: string, options: JsonArg): any
+/**
+ * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+ * `graphId` (plain or layered) rendered with no model wrapper: core's
+ * `render_resource_json`, as WASM and Python give it. `options` is a render
+ * request plus `format` (`tree`, the default, `markdown`, `flat_markdown`,
+ * `value`). Concepts resolve through core's global RDM cache, related
+ * resources' titles through `resourceRegistry` if given.
+ */
+export declare function renderResource(resourceJson: string, graphId: string, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
+/**
+ * The id a resource of `graphId` gets from its key (an `id_key`, a slug):
+ * core's `resource_id_for_key`, the uuid5 conversion uses. As WASM and
+ * Python give it.
+ */
+export declare function resourceIdForKey(graphId: string, key: string): string
 /**
  * An EDTF value's days and qualifiers: core's `{lower, upper, approximate,
  * uncertain}` (days since 1970-01-01, `upper` inclusive, `null` for an open
@@ -970,21 +986,21 @@ export declare class NapiResourceInstanceWrapper {
   toRenderJson(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * Core's `render_markdown`: the tree (or `options.node`'s subtree) as
-   * markdown in its shape. `linkCallback(requests) => (string | null)[]`
-   * is asked once with every link no template gives. As on WASM and
-   * Python.
+   * markdown in its shape, links from `options.templates`. To change a
+   * value's link or markup, edit `toRenderJson`'s tree and render it with
+   * `renderMarkdownTree`. As on WASM and Python.
    */
-  renderMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null, linkCallback?: (...args: any[]) => any | undefined | null): any
+  renderMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
    * string. As `renderMarkdown`.
    */
-  renderFlatMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null, linkCallback?: (...args: any[]) => any | undefined | null): any
+  renderFlatMarkdown(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * `options.node`'s own value as one `{text, clean}` fragment, or null.
    * As `renderMarkdown`.
    */
-  renderValue(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null, linkCallback?: (...args: any[]) => any | undefined | null): any
+  renderValue(nodeConfigManager: NapiNodeConfigManager, options: JsonArg, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * Serialize card `cardId` from the pseudo cache (populate the nodegroups
    * `nodegroupIdsForCard` lists first). `maxDepth`: null for unlimited, 0

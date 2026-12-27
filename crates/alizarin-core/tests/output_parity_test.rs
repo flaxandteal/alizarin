@@ -920,30 +920,53 @@ fn outputs() -> BTreeMap<String, String> {
     {
         use alizarin_core::renderers::{render_tree_from_json, RenderFormat};
         let tree = read("render-tree.json");
+        // The tree carries a leaf with its own url (it wins) and a markup
+        // leaf, as a consumer's edit would.
         let options = serde_json::json!({
-            "templates": {"resource": {"*": "/resource/{id}"}, "node": "/node/{alias}"},
+            "templates": {
+                "resource": {"*": "/resource/{id}"}, "node": "/node/{alias}",
+                "concept": "/concept", "domainValue": "/domain_value", "geojson": "/geojson",
+            },
             "resourceId": "eeeeeeee-1111-2222-3333-444444444444",
         });
-        let by_kind = |asks: &[serde_json::Value]| {
-            Ok(asks
-                .iter()
-                .map(|ask| Some(format!("/{}", ask["kind"].as_str().unwrap_or(""))))
-                .collect())
-        };
         for (label, format) in [
             ("render:markdown_tree", RenderFormat::Markdown),
             ("render:flat_markdown_tree", RenderFormat::FlatMarkdown),
         ] {
-            let rendered = render_tree_from_json(
-                &tree,
-                &graph.graphid,
-                format,
-                options.clone(),
-                Some(&by_kind),
-            )
-            .unwrap();
+            let rendered =
+                render_tree_from_json(&tree, &graph.graphid, format, options.clone()).unwrap();
             put(label.into(), canonical(&rendered));
         }
+    }
+
+    // A resource's JSON rendered against the registered graph, no model
+    // wrapper: its tree, and its flat markdown in Irish.
+    {
+        use alizarin_core::renderers::render_resource_json;
+        use alizarin_core::type_serialization::SerializationContext;
+        let resource_json = read("resource.json");
+        let render = |request: serde_json::Value| {
+            let context = SerializationContext::empty();
+            render_resource_json(&resource_json, &graph.graphid, request, context).unwrap()
+        };
+        put(
+            "render:resource".into(),
+            canonical(&render(serde_json::Value::Null)),
+        );
+        put(
+            "render:resource_flat_markdown".into(),
+            canonical(&render(serde_json::json!({
+                "format": "flat_markdown", "language": "ga",
+                "templates": {"node": "/node/{alias}"},
+            }))),
+        );
+        put(
+            "resource:id_for_key".into(),
+            canonical(&alizarin_core::resource_id_for_key(
+                &graph.graphid,
+                "ráth-mór",
+            )),
+        );
     }
 
     // EDTF values' bounds and qualifiers (`null` for one that can't be read).

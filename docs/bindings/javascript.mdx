@@ -109,18 +109,24 @@ A card is named by its slug (its English name, lowercased, other characters as `
 
 Core renders markdown with inline HTML. `renderers.MarkdownRenderer` renders a resource (`await renderer.render(resource)`), or any view model's subtree (`await renderer.render(await resource.location)`), in the tree's shape: each node by alias, each value a `Cleanable` (its markdown, with the plain text as `__clean`), a node's own value beside its children's under `"_"`. `FlatMarkdownRenderer` gives one block, each node by name and alias.
 
-Both take a render request's options. Links come from URL templates first, then one call of `linkCallback` with every other link as a plain request:
+Both take a render request's options. Links come from a leaf's own `url`, else URL templates, each `{field}` filled from the leaf. To change anything else, edit the render tree before it renders (`editTree`, sync or async): set a leaf's `url`, change its `text`, or replace it with a markup leaf, `{"@kind": "markup", text, clean}`, output as given:
 
 ```ts
 const renderer = new renderers.MarkdownRenderer({
   templates: { resource: { "*": "/resource/{id}" }, concept: "/concept/{id}", node: "/node/{alias}" },
-  // [{kind: "domain_value", id, text}, {kind: "geojson", alias, resource_id}, ...] -> URLs or nulls
-  linkCallback: (requests) => requests.map((request) => null),
+  editTree: async (tree, request) => {
+    // A slug looked up by id, and a date in a friendlier form.
+    tree.site = { ...tree.site, url: await slugUrl(tree.site.id) };
+    tree.recorded = { ...tree.recorded, text: friendlyDate(tree.recorded.text) };
+    return tree;
+  },
   maxDepth: 2,
 });
 ```
 
-Request kinds: `resource` (`id`, `graph_id`, `title`), `concept` (`id`, `concept_id`, `concept_source`, `text`), `domain_value` (`id`, `text`), `geojson` (`alias`, `resource_id`), `node` (`alias`, `name`, `nodeid`; flat only) and, with `formatDates`, `date` (`text`), whose answer is the date's text. An extension can render its own values (filelist shows images as images). The same is on the resource view model (`toRenderJson`, `renderMarkdown`, `renderFlatMarkdown`, `renderValue`), and `renderMarkdownTree(tree, graphId, options, linkCallback, flat)` renders a tree already serialised. Python's `alizarin.renderers` gives the same text.
+Template kinds and their fields: `resource` (by graph id or `"*"`; `id`, `graph_id`, `title`), `concept` (`id`, `concept_id`, `concept_source`, `text`), `domainValue` (`id`, `text`), `geojson` (`alias`, `resource_id`) and `node` (`alias`, `name`, `nodeid`; flat only). An extension can render its own values (filelist shows images as images). The same is on the resource view model (`toRenderJson`, `renderMarkdown`, `renderFlatMarkdown`, `renderValue`), and `renderMarkdownTree(tree, graphId, options, flat)` renders a tree already serialised. `renderers.renderResource(resourceJson, graphId, { format })` renders a resource's JSON against a registered graph (plain or layered) with no view model: `format` is `tree` (the default), `markdown`, `flat_markdown` or `value`. Python's `alizarin.renderers` gives the same text.
+
+`resourceIdForKey(graphId, key)` gives the id a record gets from its key (`id_key`, a slug), as conversion does. Each extension package exports `ready`, a promise resolving once its handlers are registered: `await clm.ready` before loading a graph that uses them.
 
 ### Utilities
 

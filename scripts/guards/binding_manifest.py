@@ -185,6 +185,11 @@ SIGNATURE_REASONS = {
     "register_derive_provider": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule",
     "register_extension_handler": "ecosystem: WASM's JS callbacks, NAPI's pointer, Python's capsule",
     "register_extension_mutation": "ecosystem: JS callbacks and Python callables, NAPI's pointer",
+    "render_resource": (
+        "ecosystem: as the instance render methods, wasm-bindgen can't take an optional "
+        "object (no Option<&T>; checked at 0.2.104), so WASM's registry is required, and "
+        "the options before it; NAPI takes the registry optional; Python takes both optional"
+    ),
 }
 
 

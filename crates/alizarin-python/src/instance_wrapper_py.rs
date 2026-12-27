@@ -10,7 +10,7 @@ use pyo3_stub_gen::derive::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use alizarin_core::renderers::{render_resource, LinkCallback, RenderFormat, RenderRequest};
+use alizarin_core::renderers::{render_resource, RenderFormat, RenderRequest};
 use alizarin_core::GraphLookup;
 use alizarin_core::{
     GraphModelAccess, PermissionRule, PopulateResult as CorePopulateResult, PseudoListCore,
@@ -92,21 +92,6 @@ fn sc_err(e: SemanticChildError) -> PyErr {
         }
         SemanticChildError::Other(msg) => PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(msg),
     }
-}
-
-/// The host's links for core's renderers: the requests as one list into
-/// `callback`, a list of URLs (or None) back.
-pub(crate) fn host_links(
-    py: Python,
-    callback: &Bound<'_, PyAny>,
-    requests: &[serde_json::Value],
-) -> Result<Vec<Option<String>>, String> {
-    let arg = pythonize::pythonize(py, requests).map_err(|e| e.to_string())?;
-    let answer = callback
-        .call1((arg,))
-        .map_err(|e| format!("link_callback failed: {e}"))?;
-    pythonize::depythonize(&answer)
-        .map_err(|e| format!("link_callback must return a list of str or None: {e}"))
 }
 
 /// Python wrapper for ResourceInstanceWrapperCore.
@@ -215,7 +200,6 @@ impl PyResourceInstanceWrapperCore {
             Option<&crate::ResourceRegistry>,
         ),
         options: Option<Bound<'_, PyAny>>,
-        link_callback: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PyAny>> {
         let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
         let model = self.model()?;
@@ -239,11 +223,6 @@ impl PyResourceInstanceWrapperCore {
             }),
             extension_registry: Some(&ext_registry),
         };
-        let links = |requests: &[serde_json::Value]| match &link_callback {
-            Some(callback) => host_links(py, callback, requests),
-            None => Err("no link callback".to_string()),
-        };
-        let links: Option<&LinkCallback> = link_callback.as_ref().map(|_| &links as &LinkCallback);
         let rendered = render_resource(
             &self.inner,
             &model,
@@ -251,7 +230,6 @@ impl PyResourceInstanceWrapperCore {
             &request,
             ser_ctx,
             node_config_manager.map(|m| m.inner()),
-            links,
         )
         .map_err(value_error)?;
         pythonize::pythonize(py, &rendered)
@@ -989,60 +967,51 @@ impl PyResourceInstanceWrapperCore {
         resource_registry: Option<&crate::ResourceRegistry>,
     ) -> PyResult<Py<PyAny>> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(py, RenderFormat::Tree, render, options, None)
+        self.render_as(py, RenderFormat::Tree, render, options)
     }
 
     /// Core's `render_markdown`: the tree (or `options["node"]`'s subtree)
-    /// as markdown in its shape. `link_callback(requests) -> list[str | None]`
-    /// is asked once with every link no template gives. As NAPI's and WASM's
-    /// `renderMarkdown`.
-    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None, link_callback=None))]
+    /// as markdown in its shape, links from `options["templates"]`. To change
+    /// a value's link or markup, edit `to_render_json`'s tree and render it
+    /// with `render_markdown_tree`. As NAPI's and WASM's `renderMarkdown`.
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None))]
     fn render_markdown(
         &mut self,
         py: Python,
         node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
         options: Option<Bound<'_, PyAny>>,
         resource_registry: Option<&crate::ResourceRegistry>,
-        link_callback: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PyAny>> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(py, RenderFormat::Markdown, render, options, link_callback)
+        self.render_as(py, RenderFormat::Markdown, render, options)
     }
 
     /// Core's `render_flat_markdown`: `FlatMarkdownRenderer`'s block, as a
     /// string. As `render_markdown`.
-    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None, link_callback=None))]
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None))]
     fn render_flat_markdown(
         &mut self,
         py: Python,
         node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
         options: Option<Bound<'_, PyAny>>,
         resource_registry: Option<&crate::ResourceRegistry>,
-        link_callback: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PyAny>> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(
-            py,
-            RenderFormat::FlatMarkdown,
-            render,
-            options,
-            link_callback,
-        )
+        self.render_as(py, RenderFormat::FlatMarkdown, render, options)
     }
 
     /// `options["node"]`'s own value as one `{text, clean}` fragment, or
     /// None. As `render_markdown`.
-    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None, link_callback=None))]
+    #[pyo3(signature = (node_config_manager=None, options=None, resource_registry=None))]
     fn render_value(
         &mut self,
         py: Python,
         node_config_manager: Option<&crate::node_config_py::PyNodeConfigManager>,
         options: Option<Bound<'_, PyAny>>,
         resource_registry: Option<&crate::ResourceRegistry>,
-        link_callback: Option<Bound<'_, PyAny>>,
     ) -> PyResult<Py<PyAny>> {
         let render = (node_config_manager, resource_registry);
-        self.render_as(py, RenderFormat::Value, render, options, link_callback)
+        self.render_as(py, RenderFormat::Value, render, options)
     }
 
     /// The resource as a node-hierarchy tree of raw tile values. Populates

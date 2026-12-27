@@ -186,7 +186,7 @@ fn build_resource_link(
     } else {
         let targets = link_target_graphids(node);
         match targets.as_slice() {
-            [single] => generate_uuid_v5(("resource", Some(single)), token),
+            [single] => crate::json_conversion::resource_id_for_key(single, token),
             other => {
                 let reason = if other.is_empty() {
                     "the node declares no target model (graphs) to derive a resource id from"

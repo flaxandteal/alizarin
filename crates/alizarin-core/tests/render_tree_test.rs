@@ -145,9 +145,14 @@ fn rendered(flat: bool) -> Value {
         ..RenderOptions::default()
     };
     if flat {
-        Value::String(render_flat_markdown(&tree, Some("nested"), &graph, &options, None).unwrap())
+        Value::String(render_flat_markdown(
+            &tree,
+            Some("nested"),
+            &graph,
+            &options,
+        ))
     } else {
-        render_markdown(&tree, Some("nested"), &graph, &options, None).unwrap()
+        render_markdown(&tree, Some("nested"), &options)
     }
 }
 
@@ -272,7 +277,6 @@ fn render_as(format: RenderFormat, request: Value) -> Value {
         format,
         &request,
         SerializationContext::empty(),
-        None,
         None,
     )
     .unwrap()

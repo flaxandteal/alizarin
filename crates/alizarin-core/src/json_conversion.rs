@@ -39,6 +39,14 @@ pub struct BusinessData {
     pub resources: Vec<StaticResource>,
 }
 
+/// The id a resource of `graph_id` gets from its key: the uuid5 conversion
+/// gives a tree without a `resourceinstanceid` from its `id_key` (or its
+/// slug), and the CSV loader a bare ResourceID. So a host can name a
+/// record before converting it.
+pub fn resource_id_for_key(graph_id: &str, key: &str) -> String {
+    generate_uuid_v5(("resource", Some(graph_id)), key)
+}
+
 /// Create a StaticResource from basic components with computed descriptors
 pub fn create_static_resource(
     resourceinstanceid: String,
@@ -1021,7 +1029,7 @@ fn single_tree_to_resource(
         .get("resourceinstanceid")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
-    let id_from_key = id_key.map(|key| generate_uuid_v5(("resource", Some(&graph.graphid)), key));
+    let id_from_key = id_key.map(|key| resource_id_for_key(&graph.graphid, key));
     let needs_slug_id = explicit_id.is_none() && id_from_key.is_none() && !random_ids;
 
     // Use temp ID if slug-based; will be replaced after building tiles
@@ -1154,7 +1162,7 @@ fn single_tree_to_resource(
                 slug
             ));
         }
-        let real_id = generate_uuid_v5(("resource", Some(&graph.graphid)), slug);
+        let real_id = resource_id_for_key(&graph.graphid, slug);
         for tile in &mut tiles {
             tile.resourceinstance_id = real_id.clone();
         }

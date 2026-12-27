@@ -12,7 +12,7 @@ import pytest
 
 import alizarin
 from alizarin.graph_manager import GraphManager
-from alizarin.renderers import Cleanable, FlatMarkdownRenderer, MarkdownRenderer
+from alizarin.renderers import Cleanable, FlatMarkdownRenderer, MarkdownRenderer, render_resource
 from alizarin.view_models import viewContext
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "../../../tests/data/view-models")
@@ -57,18 +57,34 @@ async def resource():
         alizarin.clear_global_rdm_cache()
 
 
-TEMPLATES = {"resource": {"*": "/resource/{id}"}, "concept": "/concept/{id}"}
-
-
-def by_kind(requests):
-    return [f"/{request['kind']}" for request in requests]
+# Every link kind the fixture has a template for.
+TEMPLATES = {
+    "resource": {"*": "/resource/{id}"}, "concept": "/concept/{id}",
+    "domain_value": "/domain_value", "geojson": "/geojson",
+}
 
 
 @pytest.mark.asyncio
 async def test_markdown_is_cores_each_value_a_cleanable(resource):
-    markdown = await MarkdownRenderer(link_callback=by_kind, templates=TEMPLATES).render(resource)
+    markdown = await MarkdownRenderer(templates=TEMPLATES).render(resource)
     assert isinstance(markdown["string"], Cleanable)
     assert as_json(markdown) == CORE_RENDERED["markdown"]
+
+
+@pytest.mark.asyncio
+async def test_the_tree_is_the_consumers_to_edit_before_rendering(resource):
+    # A slug looked up asynchronously, and a value's own markup.
+    async def edit_tree(tree, request):
+        tree["domain"] = {**tree["domain"], "url": "/accepted"}
+        tree["string"] = {"@kind": "markup", "text": "<b>edited</b>", "clean": "edited"}
+        return tree
+
+    markdown = as_json(await MarkdownRenderer(edit_tree, templates=TEMPLATES).render(resource))
+    assert markdown["string"] == {"text": "<b>edited</b>", "clean": "edited"}
+    assert "[Accepted](/accepted)" in markdown["domain"]["text"]
+    assert markdown["boolean"] == CORE_RENDERED["markdown"]["boolean"]
+    flat = await FlatMarkdownRenderer(edit_tree).render(resource)
+    assert "<b>edited</b>" in flat
 
 
 @pytest.mark.asyncio
@@ -84,7 +100,7 @@ async def test_a_view_model_renders_its_own_subtree(resource):
 
 
 def test_the_view_model_callbacks_are_refused():
-    with pytest.raises(TypeError, match="link_callback"):
+    with pytest.raises(TypeError, match="edit_tree"):
         MarkdownRenderer(concept_value_to_url=lambda value: "/c")
 
 
@@ -92,20 +108,24 @@ def test_the_view_model_callbacks_are_refused():
 async def test_core_renderers(resource):
     """Core's renderers through the wrapper, against core-rendered.json, as
     TypeScript's on WASM and NAPI."""
-    asked = []
-
-    def link_callback(requests):
-        # Asked once, with every link no template gives.
-        asked.append(requests)
-        return [f"/{request['kind']}" for request in requests]
-
     wrapper = resource._i
-    templates = {"resource": {"*": "/resource/{id}"}, "concept": "/concept/{id}"}
     outputs = {
         "tree": wrapper.to_render_json(),
-        "markdown": wrapper.render_markdown({"templates": templates}, link_callback),
-        "requests": asked,
+        "markdown": wrapper.render_markdown({"templates": TEMPLATES}),
         "flat": wrapper.render_flat_markdown({"templates": {"node": "/node/{alias}"}, "max_depth": 1}),
         "value": wrapper.render_value({"node": "string"}),
     }
     assert outputs == CORE_RENDERED
+
+
+@pytest.mark.asyncio
+async def test_a_resources_json_renders_with_no_view_model(resource):
+    data = {**load("resource.json"), "tiles_loaded": True}
+    graph_id = data["resourceinstance"]["graph_id"]
+    assert await render_resource(data, graph_id) == CORE_RENDERED["tree"]
+    markdown = await render_resource(data, graph_id, {"format": "markdown", "templates": TEMPLATES})
+    assert markdown == CORE_RENDERED["markdown"]
+    flat = await render_resource(data, graph_id, {
+        "format": "flat_markdown", "templates": {"node": "/node/{alias}"}, "max_depth": 1,
+    })
+    assert flat == CORE_RENDERED["flat"]

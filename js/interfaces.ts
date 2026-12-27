@@ -232,12 +232,9 @@ interface RenderRequest {
   };
   /** What GeoJSON links name (default: this resource's id). */
   resourceId?: string;
-  /** Ask the link callback for each date's text. */
-  formatDates?: boolean;
 }
 
-// Every link no template gives, as `{kind, ...}` requests, each once: a URL
-// (for a date, its text) or null for each, in order.
-type LinkCallback = (requests: { kind: string; [field: string]: any }[]) => (string | null)[];
+/** What `renderResource` gives: the tree (default), or a renderer's output. */
+type RenderFormat = 'tree' | 'markdown' | 'flat_markdown' | 'value';
 
-export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager, RenderRequest, LinkCallback };
+export type { ConditionalPermission, PermissionValue, ISemantic, ResourceInstanceViewModelConstructor, GetMeta, ValueCacheTables, IInstanceWrapper, IModelWrapper, IModelWrapperBackend, IRIVM, IWKRM, IStringKeyedObject, IReferenceDataManager, IViewModel, IPseudo, INodeConfig, IGraphManager, RenderRequest, RenderFormat };

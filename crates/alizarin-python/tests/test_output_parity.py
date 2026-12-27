@@ -305,30 +305,49 @@ def routes():
 
     out.append(("render_markdown_fragment", "markdown:fragments", markdown_fragments))
 
-    # A render tree with every leaf kind, against the registered graph:
-    # templates, then one callback answering by kind (as core's test).
+    # A render tree with every leaf kind, against the registered graph, as
+    # core's test: a template per kind, a leaf with its own url (it wins)
+    # and a markup leaf.
     render_options = {
-        "templates": {"resource": {"*": "/resource/{id}"}, "node": "/node/{alias}"},
+        "templates": {
+            "resource": {"*": "/resource/{id}"}, "node": "/node/{alias}",
+            "concept": "/concept", "domainValue": "/domain_value", "geojson": "/geojson",
+        },
         "resourceId": "eeeeeeee-1111-2222-3333-444444444444",
     }
-
-    def by_kind(asks):
-        return [f"/{ask['kind']}" for ask in asks]
 
     def markdown_tree():
         from alizarin.alizarin import render_markdown_tree
 
         tree = json.dumps(load("render-tree.json"))
-        return render_markdown_tree(tree, GRAPH["graphid"], render_options, by_kind)
+        return render_markdown_tree(tree, GRAPH["graphid"], render_options)
 
     def flat_markdown_tree():
         from alizarin.alizarin import render_flat_markdown_tree
 
         tree = json.dumps(load("render-tree.json"))
-        return render_flat_markdown_tree(tree, GRAPH["graphid"], render_options, by_kind)
+        return render_flat_markdown_tree(tree, GRAPH["graphid"], render_options)
 
     out.append(("render_markdown_tree", "render:markdown_tree", markdown_tree))
     out.append(("render_flat_markdown_tree", "render:flat_markdown_tree", flat_markdown_tree))
+
+    # A resource's JSON with no model wrapper, as core's test.
+    def rendered_resource(options):
+        from alizarin.alizarin import render_resource
+
+        return lambda: render_resource(json.dumps(load("resource.json")), GRAPH["graphid"], options)
+
+    out.append(("render_resource", "render:resource", rendered_resource(None)))
+    out.append(("render_resource", "render:resource_flat_markdown", rendered_resource({
+        "format": "flat_markdown", "language": "ga", "templates": {"node": "/node/{alias}"},
+    })))
+
+    def id_for_key():
+        from alizarin.alizarin import resource_id_for_key
+
+        return resource_id_for_key(GRAPH["graphid"], "ráth-mór")
+
+    out.append(("resource_id_for_key", "resource:id_for_key", id_for_key))
 
     def edtf_bounds():
         from alizarin.alizarin import quantize_edtf

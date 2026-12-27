@@ -12,7 +12,7 @@
 
 import type { ResourceHandle } from "../pkg/alizarin";
 import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
-import type { RenderRequest, LinkCallback } from "./interfaces";
+import type { RenderRequest, RenderFormat } from "./interfaces";
 import { GraphMeta } from "./static/wrappers";
 
 export type BackendType = 'wasm' | 'napi';
@@ -887,24 +887,53 @@ export function renderMarkdownFragment(input: {[key: string]: any}): { text: str
 }
 
 /**
- * A render tree (as `toRenderJson` gives it) of a resource of registered
- * graph `graphId`, rendered by core on either backend: as markdown in its
- * shape (`{text, clean}` fragments, a node's own value under `"_"`), or
- * `flat` as `FlatMarkdownRenderer`'s one block. `options` is a render
- * request (`node`: the tree's top node; `templates`, ...); `linkCallback`
- * answers, in one call, the links no template gives.
+ * A render tree (as `toRenderJson` gives it, edited or not) of a resource
+ * of registered graph `graphId`, rendered by core on either backend: as
+ * markdown in its shape (`{text, clean}` fragments, a node's own value
+ * under `"_"`), or `flat` as `FlatMarkdownRenderer`'s one block. `options`
+ * is a render request (`node`: the tree's top node; `templates`, ...). A
+ * leaf's own `url` wins over its template; a `{"@kind": "markup", text,
+ * clean?}` leaf is output as given.
  */
 export function renderMarkdownTree(
   tree: object | string,
   graphId: string,
   options: RenderRequest = {},
-  linkCallback?: LinkCallback,
   flat = false,
 ): any {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
   const treeJson = typeof tree === 'string' ? tree : JSON.stringify(tree);
   const render = flat ? module.renderFlatMarkdownTree : module.renderMarkdownTree;
-  return render(treeJson, graphId, options, linkCallback);
+  return render(treeJson, graphId, options);
+}
+
+/**
+ * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
+ * `graphId` (plain or layered) rendered by core with no model wrapper, on
+ * either backend: `options.format` `tree` (default), `markdown`,
+ * `flat_markdown` or `value`, the rest a render request. Concepts resolve
+ * through core's global RDM cache, related resources' titles through
+ * `resourceRegistry` (a registry handle). `renderers.renderResource` fills
+ * both in.
+ */
+export function renderResource(
+  resource: object | string,
+  graphId: string,
+  options: RenderRequest & { format?: RenderFormat },
+  resourceRegistry: any,
+): any {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  const resourceJson = typeof resource === 'string' ? resource : JSON.stringify(resource);
+  return module.renderResource(resourceJson, graphId, options, resourceRegistry);
+}
+
+/**
+ * The id a resource of `graphId` gets from its key (an `id_key`, a slug):
+ * the uuid5 conversion uses, by core on either backend.
+ */
+export function resourceIdForKey(graphId: string, key: string): string {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.resourceIdForKey(graphId, key);
 }
 
 /**

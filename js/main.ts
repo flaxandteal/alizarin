@@ -15,7 +15,7 @@ import { CardViewModel, CardListViewModel, RootCardViewModel } from "./cardViewM
 import * as renderers from "./renderers";
 import * as nodeConfig from "./nodeConfig";
 import { initWasm, setWasmURL, ensureWasmRdmCache, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation } from "./_wasm";
-import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources } from "./backend";
+import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, resourceIdForKey } from "./backend";
 import type { BackendType, MemoryUsage, RegistryStats } from "./backend";
 import { resetTimingStats, getTimingStats, logTimingStats } from "./semantic";
 import * as tracing from "./tracing";
@@ -117,6 +117,8 @@ export {
   validateModelCsvs,
   buildResourcesFromBusinessCsv,
   composeResourceLayers,
+  // The id a record gets from its key (id_key, slug), before converting it
+  resourceIdForKey,
   // Resource instance lifecycles
   resourceLifecycleState,
   transitionResourceLifecycle,

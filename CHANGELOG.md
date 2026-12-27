@@ -17,10 +17,29 @@ entries is tracked in `PARITY-RESEARCH.md`.
   model, Python's too. The free `renderMarkdownTree` /
   `renderFlatMarkdownTree` (`render_markdown_tree` /
   `render_flat_markdown_tree`) render a tree already serialised. Links:
-  URL templates per kind (`templates`: `resource` by graph id or `"*"`,
-  `concept`, `domainValue`, `node`, `geojson`, each `{field}` a request's
-  field), then one call of `linkCallback(requests)` for the rest. On every
-  binding.
+  a leaf's own `url`, else URL templates per kind (`templates`: `resource`
+  by graph id or `"*"`, `concept`, `domainValue`, `node`, `geojson`, each
+  `{field}` a leaf's field). The tree is the consumer's to edit before
+  rendering: set a leaf's `url` (a slug looked up by id, say), change its
+  `text` (a date's format), or replace it with a `markup` leaf
+  (`{"@kind": "markup", text, clean?}`, output as given). The renderers
+  take an `editTree(tree, request)` (`edit_tree`, sync or async) that does
+  so. On every binding.
+- `renderers.renderResource(resource, graphId, options)` (TS; Python's
+  `alizarin.renderers.render_resource`; free `renderResource` /
+  `render_resource` on every binding): a resource's JSON
+  (`{resourceinstance, tiles}`) against a registered graph, plain or
+  layered, rendered with no model or view model. `options.format` is
+  `tree` (the default), `markdown`, `flat_markdown` or `value`; the rest is
+  a render request. Every node is rendered; on-render functions run.
+- `resourceIdForKey(graphId, key)` / `resource_id_for_key`: the id a record
+  gets from its key (`id_key`, a slug), which conversion and the business
+  CSV loader now both use. On every binding.
+- Each JS extension package (`@alizarin/clm`, `datetime`, `filelist`, `geo`,
+  `linked-text`) exports `ready`, a promise resolving once its handlers are
+  registered (WASM, and NAPI where the native ext is installed): await it
+  before loading a graph that uses them. Python and NAPI extensions
+  register on import.
 - `RDM.addToGlobalCache()` / `add_to_global_cache()`: the collections the
   RDM holds into core's global RDM cache, which core's renderers read
   concept labels from (the ORM render methods call it).
@@ -60,15 +79,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ### Changed
 - **Breaking**: `MarkdownRenderer` and `FlatMarkdownRenderer` (TS and
   Python) are core's renderers, and no longer walk view models. They take
-  a render request's options (`templates`, `linkCallback` /
-  `link_callback`, `maxDepth`, `language`, `formatDates`, `resourceId`)
-  and refuse the view-model callbacks they took before:
-  `conceptValueToUrl`, `domainValueToUrl`, `resourceReferenceToUrl`,
-  `geojsonToUrl`, `nodeToUrl` become `templates` or `linkCallback`, which
-  is given plain requests (`{kind: "resource", id, graph_id, title}`,
-  `{kind: "concept", id, concept_id, concept_source, text}`, ...) all at
-  once, not view models, so a slug, say, is looked up by id.
-  `dateToText` becomes `formatDates` with a `date` request.
+  a render request's options (`templates`, `maxDepth`, `language`,
+  `resourceId`) and `editTree` / `edit_tree`, and refuse the view-model
+  callbacks they took before: `conceptValueToUrl`, `domainValueToUrl`,
+  `resourceReferenceToUrl`, `geojsonToUrl`, `nodeToUrl` become `templates`,
+  or a leaf's `url` set in `editTree`, which is given the render tree
+  (`{"@kind": "resource_reference", id, graph_id, title}`,
+  `{"@kind": "concept_value", id, concept_id, concept_source, text}`, ...),
+  not view models, so a slug, say, is looked up by id. `dateToText`
+  becomes editing a date leaf's `text` in `editTree`.
   `extensionToMarkdown` goes: an extension renders its own leaves (as
   filelist's images now do). `render(x)` and `renderValue(x)` take a
   resource or any view model, which renders its own subtree.

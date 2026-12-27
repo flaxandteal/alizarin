@@ -44,7 +44,7 @@ export function datetimeHandler(datatype: (typeof DATATYPES)[number]) {
 }
 
 // On the NAPI backend the native ext registers both (below).
-wasmReady.then(() => {
+const wasmRegistered = wasmReady.then(() => {
   if (getBackend() === "napi") {
     return;
   }
@@ -57,7 +57,7 @@ wasmReady.then(() => {
 // Also register for the NAPI backend, when it is in use and the native ext
 // (@alizarin/datetime-napi) is installed. Both are OPTIONAL peers: a
 // WASM/browser consumer has neither, so the import fails and this is skipped.
-(async () => {
+const napiRegistered = (async () => {
   try {
     const extPkg = "@alizarin/datetime-napi";
     await import(extPkg);
@@ -65,3 +65,10 @@ wasmReady.then(() => {
     // Not using the napi backend, or the native ext isn't installed.
   }
 })();
+
+/**
+ * Resolves once both handlers are registered (on WASM, and on NAPI where
+ * the native ext is installed): await it before loading a graph that uses
+ * them.
+ */
+export const ready: Promise<void> = Promise.all([wasmRegistered, napiRegistered]).then(() => undefined);
