@@ -73,6 +73,9 @@ pub struct LayeredGraph {
     layers: Vec<Arc<StaticGraph>>,
     indices: OnceLock<LookupIndices>,
     slices: OnceLock<MergedSlices>,
+    /// Over the merged cards, widgets, nodegroups and nodes; `None` if no
+    /// layer has cards.
+    card_index: OnceLock<Option<CardIndex>>,
 }
 
 impl LayeredGraph {
@@ -90,6 +93,7 @@ impl LayeredGraph {
             layers,
             indices: OnceLock::new(),
             slices: OnceLock::new(),
+            card_index: OnceLock::new(),
         }
     }
 
@@ -166,6 +170,7 @@ impl LayeredGraph {
             layers,
             indices: OnceLock::new(),
             slices: OnceLock::new(),
+            card_index: OnceLock::new(),
         }
     }
 
@@ -186,6 +191,7 @@ impl LayeredGraph {
             layers,
             indices: OnceLock::new(),
             slices: OnceLock::new(),
+            card_index: OnceLock::new(),
         })
     }
 
@@ -542,7 +548,22 @@ impl GraphLookup for LayeredGraph {
     }
 
     fn card_index(&self) -> Option<&CardIndex> {
-        self.base().card_index()
+        // Over the merged slices (as cards_slice), not the base's: an
+        // overlay's cards are the layered graph's too.
+        self.card_index
+            .get_or_init(|| {
+                self.layers.iter().any(|g| g.cards.is_some()).then(|| {
+                    let slices = self.merged_slices();
+                    super::card_index::build_card_index(
+                        &slices.all_cards,
+                        &slices.all_cxnxw,
+                        &slices.all_nodegroups,
+                        &slices.all_nodes,
+                        crate::graph_mutator::get_widget_name_by_id,
+                    )
+                })
+            })
+            .as_ref()
     }
 
     fn cards_x_nodes_x_widgets_slice(&self) -> &[StaticCardsXNodesXWidgets] {
@@ -794,6 +815,59 @@ mod tests {
             lg.cards_x_nodes_x_widgets_slice().len(),
             1,
             "shared cxnxw row deduped by id"
+        );
+    }
+
+    #[test]
+    fn card_index_covers_every_layers_cards() {
+        // The card index is built over the merged cards, as cards_slice is, so
+        // a card an overlay adds (with its nodegroup) is a root card of the
+        // layered graph, not only of the overlay.
+        let card = |id: &str, ng: &str, graph: &str| {
+            json!({
+                "cardid": id, "nodegroup_id": ng, "graph_id": graph, "name": {"en": id},
+                "component_id": "default", "active": true, "visible": true,
+                "helpenabled": false, "helptext": {}, "helptitle": {}, "instructions": {}
+            })
+        };
+        let node = |id: &str, ng: &str, graph: &str| {
+            json!({
+                "nodeid": id, "name": id, "alias": id, "datatype": "string",
+                "nodegroup_id": ng, "graph_id": graph
+            })
+        };
+        let layer = |graph: &str, ng: &str, card_id: &str, node_id: &str| {
+            let mut g: StaticGraph = serde_json::from_value(json!({
+                "graphid": graph, "name": {"en": graph},
+                "root": {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": graph},
+                "nodes": [
+                    {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": graph},
+                    node(node_id, ng, graph)
+                ],
+                "nodegroups": [{"nodegroupid": ng, "cardinality": "1"}],
+                "edges": [{"edgeid": format!("e-{node_id}"), "domainnode_id": "root",
+                           "rangenode_id": node_id, "graph_id": graph}],
+                "cards": [card(card_id, ng, graph)],
+                "cards_x_nodes_x_widgets": []
+            }))
+            .unwrap();
+            g.build_indices();
+            g
+        };
+        let lg = LayeredGraph::new(
+            Arc::new(layer("base", "ng1", "c1", "n1")),
+            vec![Arc::new(layer("overlay", "ng2", "c2", "n2"))],
+        );
+        let index = lg.card_index().expect("the layers have cards");
+        let mut cards: Vec<&str> = index.cards_by_id.keys().map(String::as_str).collect();
+        cards.sort();
+        assert_eq!(cards, vec!["c1", "c2"], "the overlay's card is indexed");
+        let mut nodegroups = index.nodegroup_ids_for_roots(None);
+        nodegroups.sort();
+        assert_eq!(
+            nodegroups,
+            vec!["ng1", "ng2"],
+            "the overlay's card is a root card"
         );
     }
 
