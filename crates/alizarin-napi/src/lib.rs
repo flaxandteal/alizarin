@@ -2138,6 +2138,14 @@ pub fn resource_id_for_key(graph_id: String, key: String) -> String {
     alizarin_core::resource_id_for_key(&graph_id, &key)
 }
 
+/// A model's class name: its slug, else its name (else `Unnamed`), in
+/// studly case. Core's `model_class_name`, which the WKRM uses. As WASM and
+/// Python give it.
+#[napi]
+pub fn model_class_name(slug: Option<String>, name: String) -> String {
+    alizarin_core::model_class_name(slug.as_deref(), &name)
+}
+
 /// Release the core model `modelId` names (a model wrapper's `modelId`), as
 /// a graph manager does with the model it replaces: its indices and, if
 /// nothing else holds it, its graph go. Whether there was one. As WASM and

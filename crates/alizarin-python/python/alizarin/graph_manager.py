@@ -264,6 +264,7 @@ class WKRM:
     @classmethod
     def from_meta(cls, meta: StaticGraphMeta) -> WKRM:
         """Create WKRM from StaticGraphMeta."""
+        from . import model_class_name
         from .static_types import StaticTranslatableString
 
         if isinstance(meta.name, str):
@@ -276,7 +277,7 @@ class WKRM:
             name=name,
             slug=meta.slug or "",
             model_name=name,
-            model_class_name=name.replace(" ", ""),
+            model_class_name=model_class_name(meta.slug, name),
             relatable_resource_model_ids=meta.relatable_resource_model_ids,
             meta=meta,
         )

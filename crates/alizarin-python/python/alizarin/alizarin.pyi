@@ -108,6 +108,7 @@ __all__ = [
     "labels_to_deterministic_string",
     "list_datatypes",
     "merge_resources",
+    "model_class_name",
     "node_definition",
     "node_definition_fingerprint",
     "number_display",
@@ -2863,6 +2864,13 @@ def merge_resources(resources_json: builtins.str) -> typing.Any:
     
     Returns:
         Dict with 'resource' (merged StaticResource) and 'warnings' (list of duplicate warnings)
+    """
+
+def model_class_name(slug: typing.Optional[builtins.str], name: builtins.str) -> builtins.str:
+    r"""
+    A model's class name: its slug, else its name (else `Unnamed`), in
+    studly case. Core's model_class_name, which the WKRM uses. As WASM and
+    NAPI give it.
     """
 
 def node_definition(graph: builtins.str, node: builtins.str) -> typing.Any:

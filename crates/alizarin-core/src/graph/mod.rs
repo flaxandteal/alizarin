@@ -89,7 +89,7 @@ pub use resources::{
     StaticResourceMetadata, StaticResourceReference, StaticResourceRegistry, StaticResourceSummary,
     StreamedMerge, StreamedMergeError, TileMergeMode, UnknownReference,
 };
-pub use static_graph::{GraphWrapper, StaticGraph};
+pub use static_graph::{model_class_name, GraphWrapper, StaticGraph};
 pub use tile::{
     allocate_multi_tile_id, canonical_tile_id, multi_tile_id, new_tile_id, tile_namespace,
     StaticTile, TILE_NAMESPACE_URI,

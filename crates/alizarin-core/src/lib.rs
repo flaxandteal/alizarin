@@ -91,6 +91,7 @@ pub use graph::{
     mark_aggregate_pending_in_registry,
     merge_resources,
     merge_resources_from_json,
+    model_class_name,
     multi_tile_id,
     new_tile_id,
     parse_resources_from_json_str,

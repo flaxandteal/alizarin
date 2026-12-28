@@ -146,6 +146,30 @@ pub(crate) fn node_config_values(nodes: &[StaticNode]) -> HashMap<String, serde_
         .collect()
 }
 
+/// A model's class name: its `slug`, else its `name` (else `Unnamed`), in
+/// studly case. Split at whitespace, `-` and `_`, each word's first letter
+/// upper-cased and the rest kept: `heritage_asset` and `Heritage asset` give
+/// `HeritageAsset`, `iPhone app` `IPhoneApp`. The one rule for every
+/// binding's WKRM and for a related resource entry's `type`.
+pub fn model_class_name(slug: Option<&str>, name: &str) -> String {
+    let source = match slug.filter(|s| !s.is_empty()) {
+        Some(slug) => slug,
+        None if !name.is_empty() => name,
+        None => "Unnamed",
+    };
+    source
+        .split(|c: char| c.is_whitespace() || c == '-' || c == '_')
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let mut chars = word.chars();
+            chars
+                .next()
+                .map(|first| first.to_uppercase().chain(chars).collect::<String>())
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
 impl StaticGraph {
     /// This version of the model: its publication's id, which a resource
     /// written against it carries as `graph_publication_id`
@@ -368,17 +392,14 @@ impl StaticGraph {
         &self.graphid
     }
 
-    /// Get the model class name for this graph.
-    ///
-    /// This returns the graph's display name, which is used as the
-    /// ResourceInstanceCacheEntry "type" field in TypeScript.
+    /// This graph's model class name ([`model_class_name`] of its slug and
+    /// default-language name): the ORM's class for its resources, and a
+    /// related resource entry's `type`.
     pub fn get_model_class_name(&self) -> Option<String> {
-        let name = self.name.to_string_default();
-        if name.is_empty() {
-            None
-        } else {
-            Some(name)
-        }
+        Some(model_class_name(
+            self.slug.as_deref(),
+            &self.name.to_string_default(),
+        ))
     }
 
     pub fn edges_map(&self) -> Option<&HashMap<String, Vec<String>>> {
@@ -1469,6 +1490,28 @@ impl GraphLookup for StaticGraph {
 
     fn build_descriptors(&self, tiles: &[StaticTile]) -> StaticResourceDescriptors {
         StaticGraph::build_descriptors(self, tiles)
+    }
+}
+
+#[cfg(test)]
+mod model_class_name_tests {
+    use super::model_class_name;
+
+    #[test]
+    fn studly_case_of_the_slug_else_the_name() {
+        assert_eq!(
+            model_class_name(Some("heritage_asset"), "Monument"),
+            "HeritageAsset"
+        );
+        assert_eq!(model_class_name(None, "Heritage asset"), "HeritageAsset");
+        assert_eq!(
+            model_class_name(Some(""), "group-of  things"),
+            "GroupOfThings"
+        );
+        // The rest of each word is kept, as the TypeScript WKRM's was.
+        assert_eq!(model_class_name(None, "iPhone app"), "IPhoneApp");
+        assert_eq!(model_class_name(None, "Duine ó Éirinn"), "DuineÓÉirinn");
+        assert_eq!(model_class_name(None, ""), "Unnamed");
     }
 }
 

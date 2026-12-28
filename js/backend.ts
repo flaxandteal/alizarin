@@ -634,19 +634,6 @@ export function getGraphMeta(graphId: string): StaticGraphMetaJson {
 // ============================================================================
 
 /**
- * Convert a string with underscores, hyphens, or spaces to PascalCase.
- * Matches the Rust WKRM::to_pascal_case implementation.
- */
-function toPascalCase(s: string): string {
-  return s
-    .replace(/[_-]/g, ' ')
-    .split(/\s+/)
-    .filter(word => word.length > 0)
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join('');
-}
-
-/**
  * A WKRM (Well-Known Resource Model): a graph's metadata, and the names the
  * ORM gives its model. The same class on every backend.
  */
@@ -661,7 +648,7 @@ export class WKRM {
     this.meta = meta instanceof GraphMeta ? meta : GraphMeta.create(meta);
     this.graphId = this.meta.graphId;
     this.modelName = this.meta.name?.toString() || 'Unnamed';
-    this.modelClassName = toPascalCase(this.meta.slug || this.modelName);
+    this.modelClassName = modelClassName(this.meta.slug || null, this.modelName);
   }
 }
 
@@ -988,6 +975,16 @@ export function renderResource(
 export function resourceIdForKey(graphId: string, key: string): string {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
   return module.resourceIdForKey(graphId, key);
+}
+
+/**
+ * A model's class name: its slug, else its name (else `Unnamed`), in studly
+ * case (`heritage_asset` → `HeritageAsset`). Core's, as the WKRM's on every
+ * backend.
+ */
+export function modelClassName(slug: string | null, name: string): string {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.modelClassName(slug, name);
 }
 
 /**

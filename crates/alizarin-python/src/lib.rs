@@ -829,6 +829,16 @@ fn resource_id_for_key(graph_id: &str, key: &str) -> String {
     alizarin_core::resource_id_for_key(graph_id, key)
 }
 
+/// A model's class name: its slug, else its name (else `Unnamed`), in
+/// studly case. Core's model_class_name, which the WKRM uses. As WASM and
+/// NAPI give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (slug, name))]
+fn model_class_name(slug: Option<&str>, name: &str) -> String {
+    alizarin_core::model_class_name(slug, name)
+}
+
 /// Release the core model model_id names (a model wrapper's model_id), as a
 /// graph manager does with the model it replaces: its indices and, if
 /// nothing else holds it, its graph go. Whether there was one. As WASM and
@@ -3044,6 +3054,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_elements_tree, m)?)?;
     m.add_function(wrap_pyfunction!(render_resource, m)?)?;
     m.add_function(wrap_pyfunction!(resource_id_for_key, m)?)?;
+    m.add_function(wrap_pyfunction!(model_class_name, m)?)?;
     m.add_function(wrap_pyfunction!(resource_links, m)?)?;
     m.add_function(wrap_pyfunction!(release_model, m)?)?;
     m.add_function(wrap_pyfunction!(registered_model_count, m)?)?;

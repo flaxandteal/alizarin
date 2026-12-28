@@ -547,6 +547,12 @@ export declare function renderResource(resourceJson: string, graphId: string, op
  */
 export declare function resourceIdForKey(graphId: string, key: string): string
 /**
+ * A model's class name: its slug, else its name (else `Unnamed`), in
+ * studly case. Core's `model_class_name`, which the WKRM uses. As WASM and
+ * Python give it.
+ */
+export declare function modelClassName(slug: string | undefined | null, name: string): string
+/**
  * Release the core model `modelId` names (a model wrapper's `modelId`), as
  * a graph manager does with the model it replaces: its indices and, if
  * nothing else holds it, its graph go. Whether there was one. As WASM and

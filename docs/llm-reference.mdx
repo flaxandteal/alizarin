@@ -78,7 +78,9 @@ for (const person of people) {
 
 `loadGraph` takes the model's class name from the graph list (`'DigitalObject'`;
 case, spaces and punctuation are ignored, so `'Digital Object'` works) or a graph
-id. An unknown name throws with the names it knows. For files on disk, use
+id. A class name is the graph's slug, else its name, in studly case
+(`heritage_asset` → `HeritageAsset`), on every binding (`modelClassName` /
+`model_class_name`). An unknown name throws with the names it knows. For files on disk, use
 `client.ArchesClientLocal`; see [Local testing](/docs/local-testing).
 
 ### Pattern 1b: Follow resource references

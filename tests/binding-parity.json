@@ -5619,6 +5619,21 @@
         ]
       ]
     },
+    "model_class_name": {
+      "wasm": "modelClassName",
+      "napi": "modelClassName",
+      "python": "model_class_name",
+      "params": [
+        [
+          "slug",
+          false
+        ],
+        [
+          "name",
+          false
+        ]
+      ]
+    },
     "new_wasmresource_instance_wrapper_for_model": {
       "wasm": "newWASMResourceInstanceWrapperForModel",
       "napi": null,

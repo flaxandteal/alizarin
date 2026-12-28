@@ -27,6 +27,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `toDisplayJson` no longer take an RDM cache: `toDisplayJson(nodeConfigManager,
   language, resourceRegistry)`, as Python's `to_display_json` and the render
   methods. Fill core's global cache (`RDM.addToGlobalCache()`) before.
+- **Breaking** (Python): a model's class name is core's rule on every
+  binding: the graph's slug, else its name, in studly case (split at spaces,
+  `-` and `_`). Python used the name with spaces removed, ignoring the slug,
+  so a graph whose slug differs from its name (`heritage_asset` for
+  "Monument") now has the slug's class (`HeritageAsset`), as on WASM and
+  NAPI; `load_graph` finds it by that. New `modelClassName` /
+  `model_class_name` gives it. Core's related-resource entries' `type` is
+  that class name too, not the graph's name (`"HeritageAsset"`, not
+  `"Heritage asset"`), as TypeScript's cache entries had it.
 
 ## 2.0.0-alpha.167
 

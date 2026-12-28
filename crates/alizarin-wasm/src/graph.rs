@@ -1698,9 +1698,7 @@ impl WKRM {
             .map(|n| n.to_string_default())
             .unwrap_or_else(|| "Unnamed".to_string());
 
-        // Get the slug for model_class_name, or fall back to model_name
-        let base_name = meta.slug.as_ref().unwrap_or(&model_name);
-        let model_class_name = Self::to_pascal_case(base_name);
+        let model_class_name = alizarin_core::model_class_name(meta.slug.as_deref(), &model_name);
 
         Ok(WKRM {
             model_name,
@@ -1708,39 +1706,6 @@ impl WKRM {
             graph_id,
             meta,
         })
-    }
-
-    // Convert a string with underscores, hyphens, or spaces to PascalCase
-    fn to_pascal_case(s: &str) -> String {
-        // Replace underscores and hyphens with spaces
-        let normalized = s.replace(['_', '-'], " ");
-
-        // Split by whitespace and capitalize each word
-        let pascal: String = normalized
-            .split_whitespace()
-            .filter(|word| !word.is_empty())
-            .map(|word| {
-                let mut chars = word.chars();
-                match chars.next() {
-                    Some(first) => {
-                        // Capitalize first character, keep rest as-is (don't lowercase)
-                        first.to_uppercase().collect::<String>() + chars.as_str()
-                    }
-                    None => String::new(),
-                }
-            })
-            .collect();
-
-        // Ensure first character is uppercase
-        if pascal.is_empty() {
-            pascal
-        } else {
-            let mut chars = pascal.chars();
-            match chars.next() {
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-                None => String::new(),
-            }
-        }
     }
 
     #[wasm_bindgen(getter = modelName)]
@@ -1798,8 +1763,7 @@ impl WKRM {
             .map(|n| n.to_string_default())
             .unwrap_or_else(|| "Unnamed".to_string());
 
-        let base_name = meta.slug.as_ref().unwrap_or(&model_name);
-        let model_class_name = Self::to_pascal_case(base_name);
+        let model_class_name = alizarin_core::model_class_name(meta.slug.as_deref(), &model_name);
 
         WKRM {
             model_name,

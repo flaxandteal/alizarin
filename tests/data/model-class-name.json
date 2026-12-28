@@ -1,0 +1,12 @@
+{
+  "_doc": "Core's model_class_name (studly case of a model's slug, else its name, else Unnamed) on every binding: tests/dual-backend/modelClassName.test.ts (WASM, NAPI) and crates/alizarin-python/tests/test_model_class_name.py. Each case is [slug, name, class name].",
+  "cases": [
+    ["heritage_asset", "Monument", "HeritageAsset"],
+    [null, "Heritage asset", "HeritageAsset"],
+    ["", "group-of  things", "GroupOfThings"],
+    [null, "iPhone app", "IPhoneApp"],
+    [null, "Duine ó Éirinn", "DuineÓÉirinn"],
+    [null, "Person", "Person"],
+    [null, "", "Unnamed"]
+  ]
+}

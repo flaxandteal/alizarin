@@ -321,6 +321,8 @@ get_registered_extension_mutations = _alizarin_rust.get_registered_extension_mut
 generate_uuid_v5 = _alizarin_rust.generate_uuid_v5
 # The id a record gets from its key (id_key, slug), before converting it.
 resource_id_for_key = _alizarin_rust.resource_id_for_key
+# A model's class name (studly case of its slug, else its name), as the WKRM's.
+model_class_name = _alizarin_rust.model_class_name
 # A resource's links to other resources, each with its property.
 resource_links = _alizarin_rust.resource_links
 # Release a replaced model (a graph manager does), and how many are registered.
@@ -656,6 +658,7 @@ __all__ = [
     "get_registered_extension_mutations",
     "generate_uuid_v5",
     "resource_id_for_key",
+    "model_class_name",
     "resource_links",
     "release_model",
     "registered_model_count",
