@@ -4,11 +4,11 @@ build-backend = "maturin"
 
 [project]
 name = "alizarin-geo"
-version = "2.0.0a166"
+version = "2.0.0a167"
 description = "Geospatial (geojson-feature-collection) extension for Alizarin"
 requires-python = ">=3.10"
 dependencies = [
-    "alizarin==2.0.0a166",
+    "alizarin==2.0.0a167",
 ]
 
 [project.optional-dependencies]
