@@ -15,7 +15,7 @@ import { CardViewModel, CardListViewModel, RootCardViewModel } from "./cardViewM
 import * as renderers from "./renderers";
 import * as nodeConfig from "./nodeConfig";
 import { initWasm, setWasmURL, ensureWasmRdmCache, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml, registerExtensionHandler, registerDeriveProvider, hasDeriveProvider, registerExtensionMutation, hasExtensionMutation } from "./_wasm";
-import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, resourceIdForKey, resourceLinks } from "./backend";
+import { setBackend, setNapiModule, setWasmModule, getBackend, autoDetectBackend, getRdmCache, setDescriptorLanguages, getDescriptorLanguages, createResourceRegistry, getMemoryUsage, formatMemoryUsage, parseStaticGraph, foldMayMatch, setRdmNamespace, getRdmNamespaceRaw, tilesToTree, cardsToTree, batchTilesToTrees, compareNodes, treeToTiles, batchTreesToTiles, mergeResources, batchMergeResources, resourceIdForKey, resourceLinks } from "./backend";
 import type { BackendType, MemoryUsage, RegistryStats } from "./backend";
 import { loadExtensionWasm, extensionWasmLoader } from "./extensionWasm";
 import type { ExtensionWasmSource, ExtensionWasmLoader } from "./extensionWasm";
@@ -149,6 +149,9 @@ export {
   setWasmModule,
   getBackend,
   autoDetectBackend,
+  // The active backend's RDM cache: the one StaticCollection, RDM and
+  // forDisplayJson use (on WASM, the same as ensureWasmRdmCache's)
+  getRdmCache,
   createResourceRegistry,
   // Backend-aware graph parsing
   parseStaticGraph,

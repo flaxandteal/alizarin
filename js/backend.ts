@@ -384,23 +384,42 @@ export function createResourceRegistry(): any {
 // RDM cache factory
 // ============================================================================
 
-let _rdmCache: any = null;
+// One RDM cache per backend. Everything that fills or reads vocabularies
+// (StaticCollection, RDM.clear, forDisplayJson, ensureWasmRdmCache) uses it,
+// so a collection loaded through any of them is seen by all.
+const _rdmCaches: { wasm?: any; napi?: any } = {};
 
 /**
- * Get or create a backend-appropriate RDM cache.
- * In WASM mode returns WasmRdmCache; in NAPI mode returns NapiRdmCache.
+ * The active backend's RDM cache: a WasmRdmCache on WASM, a NapiRdmCache on
+ * NAPI. One per backend, so switching backend doesn't hand back the other's.
  */
 export function getRdmCache(): any {
-  if (_rdmCache) return _rdmCache;
   if (_backend === 'napi') {
-    const napi = getNapiModule();
-    if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
-    _rdmCache = new napi.NapiRdmCache();
-  } else {
-    const { WasmRdmCache } = getWasmModule();
-    _rdmCache = new WasmRdmCache();
+    if (!_rdmCaches.napi) {
+      const napi = getNapiModule();
+      if (!napi) throw new Error('NAPI backend selected but @alizarin/napi not available');
+      _rdmCaches.napi = new napi.NapiRdmCache();
+    }
+    return _rdmCaches.napi;
   }
-  return _rdmCache;
+  return getWasmRdmCache();
+}
+
+/**
+ * The WASM backend's RDM cache, whichever backend is active: the one
+ * `getRdmCache()` returns on WASM. Throws before the WASM module is loaded.
+ */
+export function getWasmRdmCache(): any {
+  if (!_rdmCaches.wasm) {
+    const { WasmRdmCache } = getWasmModule();
+    _rdmCaches.wasm = new WasmRdmCache();
+  }
+  return _rdmCaches.wasm;
+}
+
+/** Whether the WASM backend's RDM cache has been created. */
+export function hasWasmRdmCache(): boolean {
+  return _rdmCaches.wasm !== undefined;
 }
 
 let _nodeConfigManager: any = null;

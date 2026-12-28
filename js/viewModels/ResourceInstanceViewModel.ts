@@ -12,8 +12,7 @@ import type { Tile } from "../static/handles";
 import { ResourceDescriptors, type DescriptorString, type Node } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { recordNativeTiming } from '../wasmTiming';
-import { getGlobalWasmRdmCache } from '../_wasm';
-import { getRdmCache, getBackend } from '../backend';
+import { getRdmCache } from '../backend';
 import { RDM } from '../rdm';
 import { nodeConfigManager } from '../nodeConfig';
 import { staticStore } from '../staticStore';
@@ -195,7 +194,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
       recordNativeTiming("forDisplayJson: retrieve check", performance.now() - t0);
 
       const lang = language || DEFAULT_LANGUAGE;
-      const rdmCache = getBackend() === 'napi' ? getRdmCache() : getGlobalWasmRdmCache();
+      const rdmCache = getRdmCache();
       const ncm = nodeConfigManager.wasmManager;
 
       // Every tile, then one synchronous call, as forJson.

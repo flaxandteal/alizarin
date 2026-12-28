@@ -5,6 +5,18 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Fixed
+- One RDM cache per backend in the JS package. On WASM there were two:
+  `StaticCollection` (its hierarchy lookups) and `RDM.clear()` used one,
+  `ensureWasmRdmCache()` and `forDisplayJson` the other, so a collection
+  loaded through the first was missing from the second, and display JSON
+  could not label its concepts. The cache was also kept across a backend
+  switch, so `setNapiModule()` after first use still handed out the WASM one.
+  `getRdmCache()`, the active backend's cache, is now exported from the
+  package root; on WASM it is the cache `ensureWasmRdmCache()` returns.
+
 ## 2.0.0-alpha.167
 
 ### Changed

@@ -1,7 +1,7 @@
 import init, { initSync, StaticNode as WasmStaticNode, StaticGraphMeta as WasmStaticGraphMeta, StaticTranslatableString, WasmRdmCache, getRscvTimings, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml } from "../pkg/alizarin";
 import * as wasmPkg from "../pkg/alizarin";
 import { registerRustTimingGetter } from "./tracing";
-import { setWasmModule, setWasmMemory, getBackend, getNapiModule } from "./backend";
+import { setWasmModule, setWasmMemory, getBackend, getNapiModule, getWasmRdmCache, hasWasmRdmCache } from "./backend";
 let wasmURL: string = (() => {
   try {
     return new URL("../pkg/alizarin_bg.wasm", import.meta.url).href;
@@ -19,11 +19,9 @@ export function setWasmURL(url: string) {
 
 let wasmInitialized = false;
 
-// Global WASM RDM cache singleton for concept parent lookups
-let _globalWasmRdmCache: WasmRdmCache | null = null;
-
 /**
- * Get the global WASM RDM cache singleton.
+ * The WASM RDM cache: the same one `getRdmCache()` returns on the WASM
+ * backend, so collections StaticCollection or RDM load are in it.
  * Creates the cache on first access (after WASM initialization).
  * @throws Error if WASM is not yet initialized
  */
@@ -31,17 +29,14 @@ export function getGlobalWasmRdmCache(): WasmRdmCache {
   if (!wasmInitialized) {
     throw new Error("WASM not initialized. Call initWasm() first.");
   }
-  if (!_globalWasmRdmCache) {
-    _globalWasmRdmCache = new WasmRdmCache();
-  }
-  return _globalWasmRdmCache;
+  return getWasmRdmCache();
 }
 
 /**
  * Check if the global WASM RDM cache is available.
  */
 export function hasGlobalWasmRdmCache(): boolean {
-  return wasmInitialized && _globalWasmRdmCache !== null;
+  return wasmInitialized && hasWasmRdmCache();
 }
 
 /**
