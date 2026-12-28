@@ -1492,6 +1492,17 @@ class RustRdmConcept:
         Hidden labels by language (`skos:hiddenLabel`): found by, never shown.
         """
     @property
+    def scope_notes(self) -> builtins.dict[builtins.str, builtins.list[builtins.str]]:
+        r"""
+        Every scope note by language (`skos:scopeNote`), in order.
+        """
+    @property
+    def definitions(self) -> builtins.dict[builtins.str, builtins.list[builtins.str]]:
+        r"""
+        Definitions by language (`skos:definition`), in order: kept apart
+        from scope notes, as SKOS keeps them.
+        """
+    @property
     def broader(self) -> builtins.list[builtins.str]: ...
     @property
     def narrower(self) -> builtins.list[builtins.str]: ...

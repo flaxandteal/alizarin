@@ -4,6 +4,8 @@ WASM and NAPI (tests/dual-backend/rdmEditing.test.ts). The outputs are golden
 routes rdm:editing and rdm:globalEditing.
 """
 
+import json
+
 import pytest
 
 import alizarin
@@ -58,3 +60,22 @@ def test_a_collection_round_trips_through_its_dict():
     assert copy.get_collection(COLOURS).to_dict() == as_dict
     zebra = copy.lookup_by_label(COLOURS, "zebra")
     assert [copy.lookup_concept(COLOURS, c).get_label("en") for c in zebra.narrower] == ["Stripes", "Mane"]
+
+
+def test_a_concepts_every_scope_note_and_its_definitions_are_kept_apart():
+    # SKOS JSON in the shapes found in the wild (strings, Arches' string), as
+    # the golden route rdm:editing's "skos".
+    cache = alizarin.RustRdmCache()
+    cache.load_collection_json(json.dumps({
+        "id": "c1c1c1c1-0000-4000-8000-000000000001",
+        "prefLabels": {"en": {"id": "p", "value": "Materials"}},
+        "concepts": {"k": {
+            "id": "k",
+            "prefLabels": {"en": {"id": "kp", "value": "Stone"}},
+            "scopeNotes": {"en": ["Mineral matter.", {"value": "Not worked stone.", "direction": "ltr"}]},
+            "definitions": "Hard, solid mineral matter.",
+        }},
+    }))
+    stone = cache.lookup_concept("c1c1c1c1-0000-4000-8000-000000000001", "k")
+    assert stone.scope_notes == {"en": ["Mineral matter.", "Not worked stone."]}
+    assert stone.definitions == {"en": ["Hard, solid mineral matter."]}

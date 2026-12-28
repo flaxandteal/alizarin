@@ -2885,6 +2885,10 @@
           "python": "children"
         },
         {
+          "ts": "definitions",
+          "python": "definitions"
+        },
+        {
           "ts": "fromValue",
           "python": "from_value"
         },

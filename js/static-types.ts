@@ -63,6 +63,8 @@ class StaticConcept {
   altLabels?: { [lang: string]: StaticValue[] };
   hiddenLabels?: { [lang: string]: StaticValue[] };
   scopeNotes?: { [lang: string]: StaticValue[] };
+  /** `skos:definition`s, kept apart from scope notes, as SKOS keeps them. */
+  definitions?: { [lang: string]: StaticValue[] };
   source: string | null;
   sortOrder: number | null;
   children: StaticConcept[] | null;
@@ -79,7 +81,7 @@ class StaticConcept {
         value.__conceptId = this.id;
       }
     }
-    for (const key of ['altLabels', 'hiddenLabels', 'scopeNotes'] as const) {
+    for (const key of ['altLabels', 'hiddenLabels', 'scopeNotes', 'definitions'] as const) {
       if (jsonData[key] !== undefined) {
         this[key] = jsonData[key];
       }

@@ -8,6 +8,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
 ## 2.0.0-alpha.165
 
 ### Added
+- SKOS definitions, and every scope note. A concept reads `skos:definition`
+  into `definitions` (`SkosConcept`; TS's and Python's `StaticConcept`), by
+  language in order, and writes it back as `skos:definition`: kept apart
+  from scope notes, as SKOS keeps them. The RDM cache's concept keeps every
+  scope note in `scope_notes` (`scopeNotes`) and the definitions in
+  `definitions`; Python's `RustRdmConcept` has both. `scopeNote` still holds
+  each language's first note, and `scopeNotes` is written only when a
+  language has more than one, so RDM JSON without definitions or second
+  notes is unchanged.
+- `load_collections_reporting` / `load_collections_from_dir_reporting`
+  (Rust): what the collection loaders skipped (each file and serde's reason)
+  and dropped (`concept <id>: <field>`), returned in a `CollectionLoad`
+  rather than printed.
 - Core renders markdown. A resource's render tree
   (`toRenderJson` / `to_render_json`: each value a leaf `{"@kind", ...}`,
   the whole resource or a subtree by `node` and `tile`, down to
@@ -165,6 +178,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ### Fixed
 
+- A `SkosCollection` JSON file whose concept's `altLabels`,
+  `hiddenLabels`, `scopeNotes` (or `definitions`) aren't exactly
+  `{lang: [{id, value}]}` no longer fails to load, losing the whole
+  vocabulary (since alpha.153). Each is read from `{lang: [value]}`,
+  `{lang: value}` or a bare value (English, as a translatable string), a
+  value being a string, Arches' JSON literal (`"{\"id\": ..., \"value\":
+  ...}"`, as in its SKOS), `{id, value}` or Arches' string `{value,
+  direction}`; one without an id takes one derived as a parsed label's. A
+  field in any other shape is dropped and reported against its concept
+  (`SkosConcept.dropped`, the loaders' warnings), not the collection.
 - A browser bundle of a site that installs an extension's JS package no
   longer pulls in `@alizarin/napi`. Each package's `browser` field maps
   its optional NAPI peers away, and `@alizarin/filelist` lost a leftover

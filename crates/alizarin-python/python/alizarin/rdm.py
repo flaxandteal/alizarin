@@ -48,6 +48,7 @@ def _skos_dict(collection: Any) -> Dict[str, Any]:
             "altLabels": value_lists(c.altLabels),
             "hiddenLabels": value_lists(c.hiddenLabels),
             "scopeNotes": value_lists(c.scopeNotes),
+            "definitions": value_lists(c.definitions),
             "source": c.source,
             "sortOrder": c.sortOrder,
             "children": [concept(child) for child in c.children] if c.children else None,

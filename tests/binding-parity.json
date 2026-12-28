@@ -2593,6 +2593,11 @@
         {
           "wasm": null,
           "napi": null,
+          "python": "definitions"
+        },
+        {
+          "wasm": null,
+          "napi": null,
           "python": "from_label",
           "params": [
             [
@@ -2635,6 +2640,11 @@
           "wasm": null,
           "napi": null,
           "python": "pref_label"
+        },
+        {
+          "wasm": null,
+          "napi": null,
+          "python": "scope_notes"
         },
         {
           "wasm": null,

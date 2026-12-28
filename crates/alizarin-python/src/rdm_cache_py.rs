@@ -643,6 +643,19 @@ impl RdmConcept {
         self.inner.hidden_labels.clone()
     }
 
+    /// Every scope note by language (`skos:scopeNote`), in order.
+    #[getter]
+    fn scope_notes(&self) -> HashMap<String, Vec<String>> {
+        self.inner.scope_notes.clone()
+    }
+
+    /// Definitions by language (`skos:definition`), in order: kept apart
+    /// from scope notes, as SKOS keeps them.
+    #[getter]
+    fn definitions(&self) -> HashMap<String, Vec<String>> {
+        self.inner.definitions.clone()
+    }
+
     #[getter]
     fn broader(&self) -> Vec<String> {
         self.inner.broader.clone()

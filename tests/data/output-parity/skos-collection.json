@@ -10,7 +10,22 @@
         "ga": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a4", "value": "Cloch"}]
       },
       "hiddenLabels": {"en": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a5", "value": "Stoen"}]},
-      "scopeNotes": {"en": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a6", "value": "Naturally occurring mineral matter."}]},
+      "scopeNotes": {"en": [
+        {"id": "c1c1c1c1-0000-4000-8000-0000000000a6", "value": "Naturally occurring mineral matter."},
+        {"id": "c1c1c1c1-0000-4000-8000-0000000000a7", "value": "Not for worked stone."}
+      ]},
+      "definitions": {"en": [{"id": "c1c1c1c1-0000-4000-8000-0000000000a8", "value": "Hard, solid, non-metallic mineral matter."}]},
+      "source": null,
+      "sortOrder": null,
+      "children": null
+    },
+    "c1c1c1c1-0000-4000-8000-000000000003": {
+      "id": "c1c1c1c1-0000-4000-8000-000000000003",
+      "prefLabels": {"en": {"id": "c1c1c1c1-0000-4000-8000-0000000000b1", "value": "Sand"}},
+      "altLabels": {"en": ["Grit"]},
+      "hiddenLabels": {"en": "Snad"},
+      "scopeNotes": {"en": {"value": "Loose granular matter.", "direction": "ltr"}},
+      "definitions": "Fine particles of rock.",
       "source": null,
       "sortOrder": null,
       "children": null

@@ -893,6 +893,7 @@ pub fn model_csvs_to_collections(
                 source: None,
                 sort_order: row.sort_order,
                 children: Some(Vec::new()),
+                ..Default::default()
             };
             values.insert(
                 label_vid.to_string(),

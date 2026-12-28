@@ -133,13 +133,33 @@ pub struct RdmConcept {
     /// Narrower concepts (child IDs)
     #[serde(default)]
     pub narrower: Vec<String>,
-    /// Scope notes by language
+    /// Each language's first scope note, as RDM JSON has always held them.
     #[serde(
         default,
         rename = "scopeNote",
         serialize_with = "crate::sorted_serde::sorted_map"
     )]
     pub scope_note: HashMap<String, String>,
+    /// Every scope note by language (`skos:scopeNote`), in order: SKOS allows
+    /// several in a language. A collection keeps it and `scope_note` in step
+    /// (`add_concept` fills either from the other), and it's serialised only
+    /// when a language has more than one, so RDM JSON with no more than one
+    /// note per language reads and writes as it did.
+    #[serde(
+        default,
+        rename = "scopeNotes",
+        skip_serializing_if = "at_most_one_each",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
+    pub scope_notes: HashMap<String, Vec<String>>,
+    /// Definitions by language (`skos:definition`), in order: kept apart
+    /// from scope notes, as SKOS keeps them. Absent when empty.
+    #[serde(
+        default,
+        skip_serializing_if = "HashMap::is_empty",
+        serialize_with = "crate::sorted_serde::sorted_map"
+    )]
+    pub definitions: HashMap<String, Vec<String>>,
     /// Explicit sort order from the source data. Respected on export when set;
     /// falls back to concept id so output is deterministic either way.
     #[serde(
@@ -149,6 +169,11 @@ pub struct RdmConcept {
         skip_serializing_if = "Option::is_none"
     )]
     pub sort_order: Option<i32>,
+}
+
+/// Whether no language has more than one note, so `scopeNote` says it all.
+fn at_most_one_each(notes: &HashMap<String, Vec<String>>) -> bool {
+    notes.values().all(|notes| notes.len() <= 1)
 }
 
 /// Custom deserializer that handles both JSON formats for pref_label:
@@ -324,6 +349,25 @@ impl RdmCollection {
     /// index from its pref and alt labels.
     pub fn add_concept(&mut self, mut concept: RdmConcept) {
         let concept_id = concept.id.clone();
+
+        // `scope_note` is each language's first of `scope_notes`: fill
+        // whichever the concept came without (RDM JSON with one note per
+        // language has no `scopeNotes`; a concept built with only
+        // `scope_notes` has no `scopeNote`).
+        for (lang, note) in &concept.scope_note {
+            concept
+                .scope_notes
+                .entry(lang.clone())
+                .or_insert_with(|| vec![note.clone()]);
+        }
+        for (lang, notes) in &concept.scope_notes {
+            if let Some(first) = notes.first() {
+                concept
+                    .scope_note
+                    .entry(lang.clone())
+                    .or_insert_with(|| first.clone());
+            }
+        }
 
         // Process each label: set back-references and build value index
         for (lang, value) in concept.pref_label.iter_mut() {
@@ -1306,16 +1350,15 @@ pub fn skos_to_rdm_collection(skos: &SkosCollection) -> RdmCollection {
             // values can use it verbatim instead of synthesizing one.
             uri: skos_concept.uri.clone(),
             pref_label,
-            // The cache keeps label strings, and one scope note per language.
+            // The cache keeps label and note strings; `scope_note` (each
+            // language's first) is filled from `scope_notes` as it's added.
             alt_labels: label_strings(&skos_concept.alt_labels),
             hidden_labels: label_strings(&skos_concept.hidden_labels),
             broader,
             narrower,
-            scope_note: skos_concept
-                .scope_notes
-                .iter()
-                .filter_map(|(lang, notes)| Some((lang.clone(), notes.first()?.value.clone())))
-                .collect(),
+            scope_note: HashMap::new(),
+            scope_notes: label_strings(&skos_concept.scope_notes),
+            definitions: label_strings(&skos_concept.definitions),
             // Carry through any explicit sort order from the SKOS input.
             sort_order: skos_concept.sort_order,
         };
@@ -1447,17 +1490,24 @@ pub fn rdm_to_skos_collection_excluding(
             };
             let alt_labels = skos_values(&rdm_concept.alt_labels);
             let hidden_labels = skos_values(&rdm_concept.hidden_labels);
-            let scope_notes = rdm_concept
-                .scope_note
-                .iter()
-                .map(|(lang, value)| {
-                    let note = SkosValue {
-                        id: id_for(value, lang),
-                        value: value.clone(),
-                    };
-                    (lang.clone(), vec![note])
-                })
-                .collect();
+            // Every note; `scope_note` alone for a concept never added to a
+            // collection (which fills `scope_notes` from it).
+            let scope_notes = if rdm_concept.scope_notes.is_empty() {
+                rdm_concept
+                    .scope_note
+                    .iter()
+                    .map(|(lang, value)| {
+                        let note = SkosValue {
+                            id: id_for(value, lang),
+                            value: value.clone(),
+                        };
+                        (lang.clone(), vec![note])
+                    })
+                    .collect()
+            } else {
+                skos_values(&rdm_concept.scope_notes)
+            };
+            let definitions = skos_values(&rdm_concept.definitions);
 
             let skos_concept = SkosConcept {
                 id: emit_id.clone(),
@@ -1466,12 +1516,14 @@ pub fn rdm_to_skos_collection_excluding(
                 alt_labels,
                 hidden_labels,
                 scope_notes,
+                definitions,
                 // dcterms:identifier = canonical concept id (same across every list
                 // the concept appears in) → the importer sets ListItem.uri to it,
                 // so all copies share one identity while pks (from rdf:about) differ.
                 source: Some(concept_id.clone()),
                 sort_order: rdm_concept.sort_order,
                 children: None,
+                dropped: Vec::new(),
             };
 
             // Key by CANONICAL id: the hierarchy pass recurses on canonical

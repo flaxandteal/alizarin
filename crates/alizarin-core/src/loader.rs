@@ -351,52 +351,16 @@ impl PrebuildLoader {
     /// are deserialized directly as `SkosCollection`. When a collection
     /// ID appears in both formats, the XML version takes priority.
     pub fn load_collections(&self, base_uri: &str) -> Result<Vec<SkosCollection>, LoaderError> {
-        let files = self.find_collection_files()?;
-        let mut collections = Vec::new();
-        let mut seen_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+        Ok(self.load_collections_reporting(base_uri)?.warned())
+    }
 
-        for file in &files {
-            let content = fs::read_to_string(file)?;
-            let ext = file.extension().and_then(|e| e.to_str());
-
-            let parsed: Vec<SkosCollection> = match ext {
-                Some("xml") => match parse_skos_to_collections(&content, base_uri) {
-                    Ok(p) => p,
-                    Err(e) => {
-                        eprintln!(
-                            "Warning: Failed to parse XML collection {}: {}",
-                            file.display(),
-                            e
-                        );
-                        continue;
-                    }
-                },
-                Some("json") => {
-                    // Try as a single collection first, then as an array
-                    if let Ok(coll) = serde_json::from_str::<SkosCollection>(&content) {
-                        vec![coll]
-                    } else if let Ok(colls) = serde_json::from_str::<Vec<SkosCollection>>(&content)
-                    {
-                        colls
-                    } else {
-                        eprintln!(
-                            "Warning: Failed to parse JSON collection {}: not a valid SkosCollection",
-                            file.display(),
-                        );
-                        continue;
-                    }
-                }
-                _ => continue,
-            };
-
-            for coll in parsed {
-                if seen_ids.insert(coll.id.clone()) {
-                    collections.push(coll);
-                }
-            }
-        }
-
-        Ok(collections)
+    /// As [`load_collections`](Self::load_collections), with what it
+    /// skipped and dropped returned rather than printed.
+    pub fn load_collections_reporting(
+        &self,
+        base_uri: &str,
+    ) -> Result<CollectionLoad, LoaderError> {
+        load_collection_files(&self.find_collection_files()?, base_uri)
     }
 
     // =========================================================================
@@ -1143,9 +1107,18 @@ pub fn load_collections_from_dir(
     dir: &str,
     base_uri: &str,
 ) -> Result<Vec<SkosCollection>, LoaderError> {
+    Ok(load_collections_from_dir_reporting(dir, base_uri)?.warned())
+}
+
+/// As [`load_collections_from_dir`], with what it skipped and dropped
+/// returned rather than printed.
+pub fn load_collections_from_dir_reporting(
+    dir: &str,
+    base_uri: &str,
+) -> Result<CollectionLoad, LoaderError> {
     let dir_path = Path::new(dir);
     if !dir_path.is_dir() {
-        return Ok(Vec::new());
+        return Ok(CollectionLoad::default());
     }
 
     let mut files: Vec<PathBuf> = Vec::new();
@@ -1158,11 +1131,51 @@ pub fn load_collections_from_dir(
         }
     }
     files.sort();
+    load_collection_files(&files, base_uri)
+}
 
-    let mut collections = Vec::new();
+/// What loading collection files gave: the collections, and what didn't
+/// arrive whole.
+#[derive(Debug, Default)]
+pub struct CollectionLoad {
+    /// The collections, each id once (the first file's).
+    pub collections: Vec<SkosCollection>,
+    /// The files that held no collection that could be read, and why
+    /// (unparseable XML, or JSON that isn't a collection or a list of them).
+    pub skipped: Vec<(PathBuf, String)>,
+    /// A concept's field read in a shape no label or note takes, so dropped,
+    /// by file: `concept <id>: <field>`, each once.
+    pub dropped: Vec<(PathBuf, String)>,
+}
+
+impl CollectionLoad {
+    /// The collections, what was skipped or dropped printed as warnings.
+    fn warned(self) -> Vec<SkosCollection> {
+        for (file, reason) in &self.skipped {
+            eprintln!(
+                "Warning: Failed to parse collection {}: {}",
+                file.display(),
+                reason
+            );
+        }
+        for (file, field) in &self.dropped {
+            eprintln!(
+                "Warning: {}: {}, in a shape no label or note takes, dropped",
+                file.display(),
+                field
+            );
+        }
+        self.collections
+    }
+}
+
+/// Load `files` (XML as SKOS, JSON as `SkosCollection`s), in order, keeping
+/// each collection id's first.
+fn load_collection_files(files: &[PathBuf], base_uri: &str) -> Result<CollectionLoad, LoaderError> {
+    let mut load = CollectionLoad::default();
     let mut seen_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
 
-    for file in &files {
+    for file in files {
         let content = fs::read_to_string(file)?;
         let ext = file.extension().and_then(|e| e.to_str());
 
@@ -1170,38 +1183,66 @@ pub fn load_collections_from_dir(
             Some("xml") => match parse_skos_to_collections(&content, base_uri) {
                 Ok(p) => p,
                 Err(e) => {
-                    eprintln!(
-                        "Warning: Failed to parse XML collection {}: {}",
-                        file.display(),
-                        e
-                    );
+                    load.skipped.push((file.clone(), e));
                     continue;
                 }
             },
             Some("json") => {
-                if let Ok(coll) = serde_json::from_str::<SkosCollection>(&content) {
-                    vec![coll]
-                } else if let Ok(colls) = serde_json::from_str::<Vec<SkosCollection>>(&content) {
-                    colls
-                } else {
-                    eprintln!(
-                        "Warning: Failed to parse JSON collection {}: not a valid SkosCollection",
-                        file.display(),
-                    );
-                    continue;
+                // A single collection, or a list of them: serde's reason for
+                // the form the file has.
+                match serde_json::from_str::<SkosCollection>(&content) {
+                    Ok(coll) => vec![coll],
+                    Err(single) => match serde_json::from_str::<Vec<SkosCollection>>(&content) {
+                        Ok(colls) => colls,
+                        Err(list) => {
+                            let reason = if content.trim_start().starts_with('[') {
+                                list
+                            } else {
+                                single
+                            };
+                            load.skipped.push((
+                                file.clone(),
+                                format!("not a SkosCollection or a list of them: {reason}"),
+                            ));
+                            continue;
+                        }
+                    },
                 }
             }
             _ => continue,
         };
 
+        let mut dropped = std::collections::BTreeSet::new();
+        for coll in &parsed {
+            for concept in coll.concepts.values().chain(coll.all_concepts.values()) {
+                dropped_fields(concept, &mut dropped);
+            }
+        }
+        load.dropped
+            .extend(dropped.into_iter().map(|field| (file.clone(), field)));
+
         for coll in parsed {
             if seen_ids.insert(coll.id.clone()) {
-                collections.push(coll);
+                load.collections.push(coll);
             }
         }
     }
 
-    Ok(collections)
+    Ok(load)
+}
+
+/// `concept <id>: <field>` for each field a concept, or a concept under it,
+/// dropped.
+fn dropped_fields(
+    concept: &crate::skos::SkosConcept,
+    out: &mut std::collections::BTreeSet<String>,
+) {
+    for field in &concept.dropped {
+        out.insert(format!("concept {}: {}", concept.id, field));
+    }
+    for child in concept.children.iter().flatten() {
+        dropped_fields(child, out);
+    }
 }
 
 /// Load RDFS XML files from a directory (non-recursive, `*.xml` only).

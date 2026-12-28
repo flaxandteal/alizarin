@@ -1325,6 +1325,8 @@ class StaticConcept:
     altLabels: Dict[str, List[StaticValue]] = field(default_factory=dict)
     hiddenLabels: Dict[str, List[StaticValue]] = field(default_factory=dict)
     scopeNotes: Dict[str, List[StaticValue]] = field(default_factory=dict)
+    # skos:definition, kept apart from scope notes, as SKOS keeps them.
+    definitions: Dict[str, List[StaticValue]] = field(default_factory=dict)
 
     def get_pref_label(self, language: str = "en") -> Optional[StaticValue]:
         """Get preferred label for language."""
