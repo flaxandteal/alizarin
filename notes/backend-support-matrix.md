@@ -93,8 +93,11 @@ with the host (the same on every binding). Generated: regenerate with
 - **Python — notebooks / interactive ETL.** The fullest surface, because
   notebook users need every primitive directly. It alone takes a row sink,
   since alizarin-pg, its only user, ships for Python only.
-- **Caches on the display methods.** WASM's `toDisplayJson`,
-  `serializeCardDisplay`, `serializeRootCardsDisplay` and
+- **Caches on the display methods.** `toDisplayJson` takes no RDM cache on
+  any binding: core's `display_tree` labels concepts through its global RDM
+  cache, as the renderers do (the ORM's `forDisplayJson` fills it from RDM
+  first). WASM still takes its node configs and registry required, NAPI its
+  node configs. WASM's `serializeCardDisplay`, `serializeRootCardsDisplay` and
   `getValueToResourcesIndex` take their caches and registry as required
   arguments, as wasm-bindgen can't take an optional object (no `Option<&T>`;
   checked at 0.2.104). NAPI takes the caches required; Python reads the global

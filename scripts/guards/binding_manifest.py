@@ -213,10 +213,16 @@ _RENDER_NO_OPTIONAL_OBJECTS = (
     "options required; Python takes all optional. Every binding resolves concepts "
     "through core's global RDM cache"
 )
+_DISPLAY_NO_OPTIONAL_OBJECTS = (
+    "ecosystem: wasm-bindgen can't take an optional object, so WASM's node configs and "
+    "registry are required, and the language before them; NAPI takes the node configs "
+    "required; Python takes all optional. Every binding labels concepts through core's "
+    "global RDM cache (core's display_tree)"
+)
 METHOD_SIGNATURE_REASONS = {
     "instanceWrapper.serialize_card_display": _NO_OPTIONAL_OBJECTS,
     "instanceWrapper.serialize_root_cards_display": _NO_OPTIONAL_OBJECTS,
-    "instanceWrapper.to_display_json": _NO_OPTIONAL_OBJECTS,
+    "instanceWrapper.to_display_json": _DISPLAY_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.to_render_json": _RENDER_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.render_markdown": _RENDER_NO_OPTIONAL_OBJECTS,
     "instanceWrapper.render_flat_markdown": _RENDER_NO_OPTIONAL_OBJECTS,

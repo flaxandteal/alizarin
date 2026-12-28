@@ -1703,7 +1703,9 @@ impl NapiResourceInstanceWrapper {
     }
 
     /// Serialize to display JSON (resolved labels), populating from the loaded
-    /// tiles first if needed. As on WASM and Python.
+    /// tiles first if needed. Concepts are labelled through core's global RDM
+    /// cache (fill it with `RDM.addToGlobalCache()`), as the renderers' are.
+    /// Core's `display_tree`, as on WASM and Python.
     #[napi]
     #[allow(
         clippy::wrong_self_convention,
@@ -1711,22 +1713,24 @@ impl NapiResourceInstanceWrapper {
     )]
     pub fn to_display_json(
         &mut self,
-        rdm_cache: &NapiRdmCache,
         node_config_manager: &NapiNodeConfigManager,
         language: Option<String>,
         resource_registry: Option<&crate::RegistryHandle>,
     ) -> Result<crate::js::Value> {
         let model = self.model()?;
         self.inner.derive_on_render(&model);
-        self.ensure_populated()?;
         let lang = language.unwrap_or_else(|| "en".to_string());
-        self.serialize_with_options(
-            SerializationOptions::display(&lang),
-            Some(&rdm_cache.inner),
-            Some(&node_config_manager.inner),
-            resource_registry.map(|r| &r.inner),
-        )
-        .map(crate::js::Value)
+        let ext_reg = ext_registry();
+        self.inner
+            .display_tree(
+                &model,
+                &lang,
+                Some(&node_config_manager.inner),
+                resource_registry.map(|r| &r.inner),
+                Some(&ext_reg),
+            )
+            .map(crate::js::Value)
+            .map_err(napi::Error::from_reason)
     }
 
     /// The render tree (core's `serialize_tree` in Render mode): each value

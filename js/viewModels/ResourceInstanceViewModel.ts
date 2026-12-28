@@ -12,7 +12,6 @@ import type { Tile } from "../static/handles";
 import { ResourceDescriptors, type DescriptorString, type Node } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { recordNativeTiming } from '../wasmTiming';
-import { getRdmCache } from '../backend';
 import { RDM } from '../rdm';
 import { nodeConfigManager } from '../nodeConfig';
 import { staticStore } from '../staticStore';
@@ -194,15 +193,16 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
       recordNativeTiming("forDisplayJson: retrieve check", performance.now() - t0);
 
       const lang = language || DEFAULT_LANGUAGE;
-      const rdmCache = getRdmCache();
       const ncm = nodeConfigManager.wasmManager;
 
-      // Every tile, then one synchronous call, as forJson.
+      // Every tile, then one synchronous call, as forJson. Core labels
+      // concepts through its global RDM cache, as the renderers do.
       t0 = performance.now();
       if (!this.$.handle.tilesLoaded()) {
         await this.$.ensureTilesLoaded();
       }
-      rootJson = this.$.handle.toDisplayJson(rdmCache, ncm, lang, staticStore.registry.handle);
+      await RDM.addToGlobalCache();
+      rootJson = this.$.handle.toDisplayJson(ncm, lang, staticStore.registry.handle);
       recordNativeTiming("forDisplayJson: toDisplayJson", performance.now() - t0);
     }
     recordNativeTiming("forDisplayJson total (viewModels)", performance.now() - forJsonStart);

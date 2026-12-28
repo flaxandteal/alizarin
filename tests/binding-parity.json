@@ -459,7 +459,7 @@
           "wasm": "toDisplayJson",
           "napi": "toDisplayJson",
           "python": "to_display_json",
-          "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's caches and registry are required, and every argument before them; NAPI takes the caches required; Python uses the global RDM cache. The ORM passes the global caches on every backend (decided 13 Dec 2026)"
+          "params_why": "ecosystem: wasm-bindgen can't take an optional object, so WASM's node configs and registry are required, and the language before them; NAPI takes the node configs required; Python takes all optional. Every binding labels concepts through core's global RDM cache (core's display_tree)"
         },
         {
           "wasm": "toRenderJson",

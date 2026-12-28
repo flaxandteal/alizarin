@@ -1003,9 +1003,11 @@ export declare class NapiResourceInstanceWrapper {
   toJson(): any
   /**
    * Serialize to display JSON (resolved labels), populating from the loaded
-   * tiles first if needed. As on WASM and Python.
+   * tiles first if needed. Concepts are labelled through core's global RDM
+   * cache (fill it with `RDM.addToGlobalCache()`), as the renderers' are.
+   * Core's `display_tree`, as on WASM and Python.
    */
-  toDisplayJson(rdmCache: NapiRdmCache, nodeConfigManager: NapiNodeConfigManager, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
+  toDisplayJson(nodeConfigManager: NapiNodeConfigManager, language?: string | undefined | null, resourceRegistry?: RegistryHandle | undefined | null): any
   /**
    * The render tree (core's `serialize_tree` in Render mode): each value
    * a leaf `{"@kind", ...}`. `options` is core's `RenderRequest` (`node`,

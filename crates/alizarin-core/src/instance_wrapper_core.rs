@@ -1211,6 +1211,39 @@ impl ResourceInstanceWrapperCore {
         Ok(crate::pseudo_value_core::to_json_generic(value, &ctx))
     }
 
+    /// The display tree: [`Self::serialize_tree`] in display mode, labels in
+    /// `language`. Concepts are labelled through core's global RDM cache (as
+    /// the renderers' are), resources named through `resource_registry`, and
+    /// extension datatypes displayed by `extension_registry`. Run the
+    /// on-render derives first. Every binding's `to_display_json`.
+    pub fn display_tree(
+        &self,
+        model: &crate::graph_model_access::GraphModelAccess,
+        language: &str,
+        node_config_manager: Option<&crate::node_config::NodeConfigManager>,
+        resource_registry: Option<&crate::StaticResourceRegistry>,
+        extension_registry: Option<&crate::ExtensionTypeRegistry>,
+    ) -> Result<serde_json::Value, String> {
+        use crate::type_serialization::{ExternalResolver, ResourceDisplayResolver};
+        // Shared, not copied (get_global_rdm_cache copies it).
+        let global_rdm = crate::get_global_rdm_cache_arc();
+        let serialization_context = crate::type_serialization::SerializationContext {
+            node_config: None,
+            external_resolver: global_rdm.as_deref().map(|c| c as &dyn ExternalResolver),
+            concept_lookup: None,
+            resource_resolver: resource_registry.map(|r| r as &dyn ResourceDisplayResolver),
+            extension_registry,
+        };
+        self.serialize_tree(
+            model,
+            crate::SerializationOptions::display(language),
+            serialization_context,
+            node_config_manager,
+            None,
+            None,
+        )
+    }
+
     /// Node ids at most `max_depth` edges below `start`, and `start`.
     fn nodes_within<'e>(
         edges: &'e HashMap<String, Vec<String>>,

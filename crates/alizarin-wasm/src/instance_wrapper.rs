@@ -11,8 +11,6 @@ use crate::graph::StaticTile as WasmStaticTile;
 use crate::node_config_wasm::WasmNodeConfigManager;
 use crate::pseudo_value::{PseudoList, PseudoListInner, PseudoValue, PseudoValueInner};
 use crate::rdm_cache_wasm::WasmRdmCache;
-use alizarin_core::node_config::NodeConfigManager;
-use alizarin_core::rdm_cache::RdmCache;
 use alizarin_core::renderers::{render_resource, RenderFormat, RenderRequest};
 use alizarin_core::StaticTile as CoreStaticTile;
 use alizarin_core::StaticTile;
@@ -883,25 +881,40 @@ impl WASMResourceInstanceWrapper {
     /// - boolean: looks up true/false labels from node config
     /// - Other types: returns tile_data as-is
     ///
-    /// Prerequisites: `populate()` must have been called to fill the pseudo_cache.
+    /// Concepts are labelled through core's global RDM cache (fill it with
+    /// `RDM.addToGlobalCache()`), as the renderers' are. Core's
+    /// `display_tree`, as on NAPI and Python.
     ///
-    /// @param rdmCache - WasmRdmCache for concept label lookups
     /// @param nodeConfigManager - WasmNodeConfigManager for domain value lookups
     /// @param language - Language code for labels (defaults to "en")
+    /// @param resourceRegistry - names the resources values point at
     #[wasm_bindgen(js_name = toDisplayJson)]
     pub fn to_display_json(
         &self,
-        rdm_cache: &WasmRdmCache,
         node_config_manager: &WasmNodeConfigManager,
         language: Option<String>,
         resource_registry: &StaticResourceRegistry,
     ) -> Result<JsValue, JsValue> {
-        self.to_display_json_impl(
-            Some(rdm_cache.inner()),
-            Some(node_config_manager.inner()),
-            Some(resource_registry.inner()),
-            language,
-        )
+        let start = now_ms();
+        self.check_tiles_loaded("toDisplayJson")?;
+        let lang = language.unwrap_or_else(|| "en".to_string());
+        let ext_registry = crate::extension_registry::build_extension_registry();
+        self.derive_on_render()?;
+        let core_ref = self.core.borrow();
+        let json = with_registry_model::<_, _, JsValue>(&core_ref.model_id, |model| {
+            core_ref
+                .display_tree(
+                    &model.model_access,
+                    &lang,
+                    Some(node_config_manager.inner()),
+                    Some(resource_registry.inner()),
+                    Some(&ext_registry),
+                )
+                .map_err(|e| JsValue::from_str(&e))
+        })?;
+        let result = crate::js_json::to_value(&json)?;
+        record_timing("toDisplayJson (Rust)", now_ms() - start);
+        Ok(result)
     }
 
     /// The render tree (core's `serialize_tree` in Render mode): each value
@@ -1029,97 +1042,6 @@ impl WASMResourceInstanceWrapper {
             core.derive_on_render(&model.model_access);
             Ok(())
         })
-    }
-
-    /// Internal implementation for toDisplayJson variants.
-    ///
-    /// Uses the same core `VisitorContext` + `to_json_generic` path as `toJson()`,
-    /// but with display-mode serialization options and a populated `SerializationContext`
-    /// carrying `node_config_manager` and `external_resolver` for label resolution.
-    fn to_display_json_impl(
-        &self,
-        rdm_cache: Option<&RdmCache>,
-        node_config_manager: Option<&NodeConfigManager>,
-        resource_registry: Option<&alizarin_core::StaticResourceRegistry>,
-        language: Option<String>,
-    ) -> Result<JsValue, JsValue> {
-        let start = now_ms();
-
-        // Check that all tiles have been loaded - fail fast if not
-        self.check_tiles_loaded("toDisplayJson")?;
-
-        let lang = language.unwrap_or_else(|| "en".to_string());
-        let ext_registry = crate::extension_registry::build_extension_registry();
-        self.derive_on_render()?;
-
-        // Core's serialisation in display mode: core's pseudo_cache (populated
-        // here if needed, as on NAPI and Python) and the model's own maps.
-        let core_ref = self.core.borrow();
-        let json = with_registry_model::<_, _, JsValue>(&core_ref.model_id, |model| {
-            core_ref
-                .ensure_populated(model)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let root_alias = model
-                .get_root_node()
-                .map_err(|e| JsValue::from_str(&e))?
-                .alias
-                .clone()
-                .unwrap_or_default();
-            let nodes_by_alias = model
-                .get_nodes_by_alias_internal()
-                .ok_or_else(|| JsValue::from_str("nodes_by_alias not built"))?;
-            let edges = model
-                .get_edges_internal()
-                .ok_or_else(|| JsValue::from_str("edges not built"))?;
-            let cache = core_ref.pseudo_cache.read().unwrap();
-
-            let ser_ctx = alizarin_core::type_serialization::SerializationContext {
-                node_config: None,
-                external_resolver: rdm_cache
-                    .map(|r| r as &dyn alizarin_core::type_serialization::ExternalResolver),
-                concept_lookup: None,
-                resource_resolver: resource_registry
-                    .map(|r| r as &dyn alizarin_core::type_serialization::ResourceDisplayResolver),
-                extension_registry: Some(&ext_registry),
-            };
-            let ctx = alizarin_core::pseudo_value_core::VisitorContext {
-                pseudo_cache: &cache,
-                nodes_by_alias,
-                edges,
-                depth: 0,
-                max_depth: 50,
-                serialization_options: alizarin_core::SerializationOptions::display(&lang),
-                serialization_context: ser_ctx,
-                node_config_manager,
-                matches: Default::default(),
-                nodes_by_id: Default::default(),
-                render_leaves: None,
-            };
-
-            // Look up the root pseudo from cache (created in populate())
-            let root_list = cache.get(&root_alias).ok_or_else(|| {
-                JsValue::from_str(&format!(
-                    "Root pseudo not found in cache for alias '{}' - was populate() called?",
-                    root_alias
-                ))
-            })?;
-
-            // Display resolution happens at leaf level via serialize_leaf_value
-            // in to_json_generic.
-            Ok(root_list.to_json(&ctx))
-        })?;
-
-        // Convert serde_json::Value to JSON string, then parse to JS object
-        let json_string = serde_json::to_string(&json)
-            .map_err(|e| JsValue::from_str(&format!("Failed to serialize JSON: {}", e)))?;
-
-        let result = js_sys::JSON::parse(&json_string)
-            .map_err(|e| JsValue::from_str(&format!("Failed to parse JSON: {:?}", e)))?;
-
-        let end = now_ms();
-        record_timing("toDisplayJson (Rust)", end - start);
-
-        Ok(result)
     }
 
     /// Create a PseudoValue or PseudoList from node metadata

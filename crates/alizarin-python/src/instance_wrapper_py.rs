@@ -238,16 +238,14 @@ impl PyResourceInstanceWrapperCore {
     }
 
     /// Serialise the resource as a node-hierarchy tree with `options`,
-    /// populating from the loaded tiles first if needed: what `to_json` and
-    /// `to_display_json` share. `resolve` resolves concept labels through the
-    /// global RDM cache, as display mode needs.
+    /// populating from the loaded tiles first if needed: `to_json`'s.
+    /// Display goes through core's `display_tree`.
     fn serialize(
         &self,
         py: Python,
         options: alizarin_core::SerializationOptions,
         node_config_manager: Option<&alizarin_core::node_config::NodeConfigManager>,
         resource_registry: Option<&alizarin_core::StaticResourceRegistry>,
-        resolve: bool,
     ) -> PyResult<Py<PyAny>> {
         // The model's graph: the registered one (plain or layered), or as
         // pruned since.
@@ -277,18 +275,10 @@ impl PyResourceInstanceWrapperCore {
             ))
         })?;
 
-        // Shared, not copied (get_global_rdm_cache copies it).
-        let global_rdm = if resolve {
-            alizarin_core::get_global_rdm_cache_arc()
-        } else {
-            None
-        };
         let ext_registry = crate::build_extension_registry();
         let ser_ctx = alizarin_core::type_serialization::SerializationContext {
             node_config: None,
-            external_resolver: global_rdm
-                .as_deref()
-                .map(|c| c as &dyn alizarin_core::type_serialization::ExternalResolver),
+            external_resolver: None,
             concept_lookup: None,
             resource_resolver: resource_registry
                 .map(|r| r as &dyn alizarin_core::type_serialization::ResourceDisplayResolver),
@@ -940,13 +930,24 @@ impl PyResourceInstanceWrapperCore {
         let model = self.model()?;
         self.inner.derive_on_render(&model);
         let lang = language.unwrap_or_else(|| "en".to_string());
-        self.serialize(
-            py,
-            alizarin_core::SerializationOptions::display(&lang),
-            node_config_manager.map(|m| m.inner()),
-            resource_registry.map(|r| r.inner()),
-            true,
-        )
+        let ext_registry = crate::build_extension_registry();
+        let json = self
+            .inner
+            .display_tree(
+                &model,
+                &lang,
+                node_config_manager.map(|m| m.inner()),
+                resource_registry.map(|r| r.inner()),
+                Some(&ext_registry),
+            )
+            .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)?;
+        pythonize::pythonize(py, &json)
+            .map(Bound::unbind)
+            .map_err(|e| {
+                PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
+                    "Failed to convert to Python: {e}"
+                ))
+            })
     }
 
     /// The render tree (core's `serialize_tree` in Render mode): each value
@@ -1037,7 +1038,6 @@ impl PyResourceInstanceWrapperCore {
             alizarin_core::SerializationOptions::tile_data(),
             None,
             None,
-            false,
         )
     }
 

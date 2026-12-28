@@ -886,6 +886,11 @@ class ResourceInstanceViewModel:
                 if not self._i:
                     raise ValueError("Could not retrieve resource")
             await self._i.ensure_tiles_loaded()
+            # Core labels concepts through its global RDM cache, as the
+            # renderers do (_loaded). As TypeScript's forDisplayJson.
+            from .rdm import RDM
+
+            await RDM.add_to_global_cache()
             result["root"] = self._i.to_display_json(language)
         return result
 

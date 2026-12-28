@@ -16,6 +16,17 @@ entries is tracked in `PARITY-RESEARCH.md`.
   switch, so `setNapiModule()` after first use still handed out the WASM one.
   `getRdmCache()`, the active backend's cache, is now exported from the
   package root; on WASM it is the cache `ensureWasmRdmCache()` returns.
+- `forDisplayJson` labels concepts from the collections RDM holds, in the
+  language asked for, on every backend. WASM and NAPI read a cache only a
+  hierarchy lookup filled, so a collection added with `RDM.addCollection`
+  displayed as concept ids; Python read core's global RDM cache, as the
+  renderers do. All three now go through core's `display_tree`, which reads
+  the global cache, and `forDisplayJson` / `for_display_json` fill it from
+  RDM first.
+- **Breaking** (for callers of the raw handles): WASM's and NAPI's
+  `toDisplayJson` no longer take an RDM cache: `toDisplayJson(nodeConfigManager,
+  language, resourceRegistry)`, as Python's `to_display_json` and the render
+  methods. Fill core's global cache (`RDM.addToGlobalCache()`) before.
 
 ## 2.0.0-alpha.167
 

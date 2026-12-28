@@ -1,0 +1,112 @@
+{
+  "_doc": "forDisplayJson / for_display_json in a language (tests/dual-backend/displayJson.test.ts, crates/alizarin-python/tests/test_display_json.py), over graph.json: a resource with a concept, a concept list and two resource links; the link targets (Gate named in en and ga, Wall in en only, a third id in neither); the collection, labelled in en and ga.",
+  "resource": {
+    "resourceinstance": {
+      "graph_id": "4a4a4a4a-0000-4000-8000-000000000001",
+      "name": "Probe one",
+      "resourceinstanceid": "4e4e4e4e-0000-4000-8000-000000000001",
+      "legacyid": null,
+      "descriptors": {
+        "en": { "name": "Probe one" },
+        "ga": { "name": "Tástáil a haon" }
+      }
+    },
+    "tiles": [
+      {
+        "tileid": "4f4f4f4f-0000-4000-8000-000000000010",
+        "nodegroup_id": "4a4a4a4a-0000-4000-8000-000000000010",
+        "parenttile_id": null,
+        "resourceinstance_id": "4e4e4e4e-0000-4000-8000-000000000001",
+        "sortorder": 0,
+        "data": { "4a4a4a4a-0000-4000-8000-000000000010": "4c4c4c4c-0000-4000-8000-000000000002" }
+      },
+      {
+        "tileid": "4f4f4f4f-0000-4000-8000-000000000011",
+        "nodegroup_id": "4a4a4a4a-0000-4000-8000-000000000011",
+        "parenttile_id": null,
+        "resourceinstance_id": "4e4e4e4e-0000-4000-8000-000000000001",
+        "sortorder": 0,
+        "data": {
+          "4a4a4a4a-0000-4000-8000-000000000011": [
+            "4c4c4c4c-0000-4000-8000-000000000002",
+            "4c4c4c4c-0000-4000-8000-000000000003"
+          ]
+        }
+      },
+      {
+        "tileid": "4f4f4f4f-0000-4000-8000-000000000012",
+        "nodegroup_id": "4a4a4a4a-0000-4000-8000-000000000012",
+        "parenttile_id": null,
+        "resourceinstance_id": "4e4e4e4e-0000-4000-8000-000000000001",
+        "sortorder": 0,
+        "data": {
+          "4a4a4a4a-0000-4000-8000-000000000012": [
+            { "resourceId": "4d4d4d4d-0000-4000-8000-000000000001", "ontologyProperty": "", "inverseOntologyProperty": "" }
+          ]
+        }
+      },
+      {
+        "tileid": "4f4f4f4f-0000-4000-8000-000000000013",
+        "nodegroup_id": "4a4a4a4a-0000-4000-8000-000000000013",
+        "parenttile_id": null,
+        "resourceinstance_id": "4e4e4e4e-0000-4000-8000-000000000001",
+        "sortorder": 0,
+        "data": {
+          "4a4a4a4a-0000-4000-8000-000000000013": [
+            { "resourceId": "4d4d4d4d-0000-4000-8000-000000000001", "ontologyProperty": "", "inverseOntologyProperty": "" },
+            { "resourceId": "4d4d4d4d-0000-4000-8000-000000000002", "ontologyProperty": "", "inverseOntologyProperty": "" },
+            { "resourceId": "4d4d4d4d-0000-4000-8000-0000000000ff", "ontologyProperty": "", "inverseOntologyProperty": "" }
+          ]
+        }
+      }
+    ]
+  },
+  "targets": [
+    {
+      "resourceinstance": {
+        "graph_id": "4a4a4a4a-0000-4000-8000-000000000001",
+        "name": "Gate",
+        "resourceinstanceid": "4d4d4d4d-0000-4000-8000-000000000001",
+        "legacyid": null,
+        "descriptors": { "en": { "name": "Gate" }, "ga": { "name": "Geata" } }
+      },
+      "tiles": []
+    },
+    {
+      "resourceinstance": {
+        "graph_id": "4a4a4a4a-0000-4000-8000-000000000001",
+        "name": "Wall",
+        "resourceinstanceid": "4d4d4d4d-0000-4000-8000-000000000002",
+        "legacyid": null,
+        "descriptors": { "en": { "name": "Wall" } }
+      },
+      "tiles": []
+    }
+  ],
+  "collection": {
+    "id": "4c4c4c4c-0000-4000-8000-000000000001",
+    "prefLabels": { "en": { "id": "4c4c4c4c-0000-4000-8000-0000000000a1", "value": "Materials" } },
+    "concepts": {
+      "4c4c4c4c-0000-4000-8000-000000000002": {
+        "id": "4c4c4c4c-0000-4000-8000-000000000002",
+        "source": null,
+        "sortOrder": null,
+        "children": null,
+        "prefLabels": {
+          "en": { "id": "4c4c4c4c-0000-4000-8000-0000000000b1", "value": "Stone" },
+          "ga": { "id": "4c4c4c4c-0000-4000-8000-0000000000b2", "value": "Cloch" }
+        }
+      },
+      "4c4c4c4c-0000-4000-8000-000000000003": {
+        "id": "4c4c4c4c-0000-4000-8000-000000000003",
+        "source": null,
+        "sortOrder": null,
+        "children": null,
+        "prefLabels": {
+          "en": { "id": "4c4c4c4c-0000-4000-8000-0000000000b3", "value": "Sand" },
+          "ga": { "id": "4c4c4c4c-0000-4000-8000-0000000000b4", "value": "Gaineamh" }
+        }
+      }
+    }
+  }
+}
