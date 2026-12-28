@@ -99,6 +99,11 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `from_graph_id`. On every binding.
 
 ### Changed
+- The CSV business-data loader resolves an extension datatype's value
+  (e.g. a CLM reference) once per distinct value in the file, as tree
+  conversion does per batch, not once per cell; a value that fails to
+  resolve is tried, and reported, on each line. Handlers are lent the
+  graph's prebuilt node config, not a copy per cell.
 - **Breaking**: `MarkdownRenderer` and `FlatMarkdownRenderer` (TS and
   Python) are core's renderers, and no longer walk view models. They take
   a render request's options (`templates`, `maxDepth`, `language`,

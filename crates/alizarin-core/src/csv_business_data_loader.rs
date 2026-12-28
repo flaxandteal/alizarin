@@ -147,6 +147,12 @@ struct CoerceContext<'a> {
     strict_concepts: bool,
     /// Extension-datatype handlers; `None` = core-only coercion.
     registry: Option<&'a ExtensionTypeRegistry>,
+    /// The graph, for its prebuilt node configs (lent to handlers, not
+    /// cloned per cell).
+    graph: &'a StaticGraph,
+    /// Handlers' resolved values in this file: a node's distinct values are
+    /// resolved once each, as tree conversion's batches do.
+    markers: &'a crate::json_conversion::MarkerCache,
 }
 
 /// The allowed target model graphids for a link node, read from each
@@ -363,24 +369,49 @@ fn coerce_value(
             // conversion does: the tile value is the handler's (for CLM,
             // Arches' references).
             if let Some(reg) = ctx.registry {
-                let cfg = serde_json::Value::Object(node.config.clone().into_iter().collect());
+                // The graph's config for the node, `{}` when it has none (as
+                // the handler was always given).
+                let empty = serde_json::Value::Object(Default::default());
+                let cfg = ctx.graph.node_config_value(&node.nodeid).unwrap_or(&empty);
                 if let Ok(Some(result)) = reg.coerce(
                     datatype,
                     &serde_json::Value::String(raw.to_string()),
-                    Some(&cfg),
+                    Some(cfg),
                 ) {
-                    let resolved = match reg.resolve_markers(
-                        datatype,
-                        &result.tile_data,
+                    // Resolved once per distinct value in the file; an error
+                    // isn't kept, so each of its cells reports it.
+                    let markers = ctx.markers;
+                    let key = crate::json_conversion::MarkerCache::key(
+                        &node.nodeid,
                         language,
-                        Some(&cfg),
-                        ctx.concepts,
-                    ) {
-                        Ok(resolved) => resolved.unwrap_or(result.tile_data),
-                        Err(e) => {
-                            concept_diagnostic(ctx, node, e.message);
-                            result.tile_data
-                        }
+                        &result.tile_data,
+                    );
+                    let held = markers.get(key, &node.nodeid, language, &result.tile_data);
+                    let resolved = match held {
+                        Some(Some(hit)) => (*hit).clone(),
+                        Some(None) => result.tile_data,
+                        None => match reg.resolve_markers(
+                            datatype,
+                            &result.tile_data,
+                            language,
+                            Some(cfg),
+                            ctx.concepts,
+                        ) {
+                            Ok(resolved) => {
+                                markers.insert(
+                                    key,
+                                    &node.nodeid,
+                                    language,
+                                    &result.tile_data,
+                                    resolved.as_ref(),
+                                );
+                                resolved.unwrap_or(result.tile_data)
+                            }
+                            Err(e) => {
+                                concept_diagnostic(ctx, node, e.message);
+                                result.tile_data
+                            }
+                        },
                     };
                     report_unresolved_markers(&resolved, node, ctx);
                     return Some(resolved);
@@ -572,6 +603,8 @@ pub fn build_resources_from_business_csv_with_context(
         .collect();
 
     let concepts = ConceptSources::new(supplied, Some(collections));
+    // One for the file: the concepts are fixed for it, as for a batch.
+    let markers = crate::json_conversion::MarkerCache::default();
 
     // Parse CSV
     let mut reader = csv::ReaderBuilder::new()
@@ -801,6 +834,8 @@ pub fn build_resources_from_business_csv_with_context(
                     line: *line,
                     strict_concepts: options.strict_concepts,
                     registry,
+                    graph,
+                    markers: &markers,
                 };
                 let value = coerce_value(raw, &mapping.node.datatype, language, node, &mut ctx);
 
@@ -1470,6 +1505,130 @@ john-1,John Smith";
             "{:?}",
             err.diagnostics
         );
+    }
+
+    /// An extension datatype whose markers resolve to `{resolved, config}`,
+    /// counting its resolves; "bad" fails to resolve.
+    struct Counted(std::sync::atomic::AtomicUsize);
+    impl crate::extension_type_registry::ExtensionTypeHandler for Counted {
+        fn capabilities(&self) -> crate::extension_type_registry::HandlerCapabilities {
+            crate::extension_type_registry::HandlerCapabilities {
+                can_coerce: true,
+                can_resolve_markers: true,
+                ..Default::default()
+            }
+        }
+        fn coerce(
+            &self,
+            value: &Value,
+            _config: Option<&Value>,
+        ) -> Result<crate::CoercionResult, crate::extension_type_registry::ExtensionError> {
+            let marker = serde_json::json!({"label": value});
+            Ok(crate::CoercionResult::success(marker.clone(), marker))
+        }
+        fn resolve_markers(
+            &self,
+            tile_data: &Value,
+            _language: &str,
+            config: Option<&Value>,
+            _concepts: &crate::label_resolution::ConceptSources,
+        ) -> Result<Option<Value>, crate::extension_type_registry::ExtensionError> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if tile_data["label"] == "bad" {
+                return Err(crate::extension_type_registry::ExtensionError::new(
+                    "no such kind",
+                ));
+            }
+            Ok(Some(
+                serde_json::json!({"resolved": tile_data["label"], "config": config}),
+            ))
+        }
+    }
+
+    /// The test graph with `birth_date` a `counted` node with a config, and a
+    /// registry whose `counted` handler counts its resolves.
+    fn counted_graph() -> (
+        StaticGraph,
+        Vec<SkosCollection>,
+        ExtensionTypeRegistry,
+        std::sync::Arc<Counted>,
+    ) {
+        let (mut graph, collections) = build_test_graph();
+        let node = graph
+            .nodes
+            .iter_mut()
+            .find(|n| n.alias.as_deref() == Some("birth_date"))
+            .unwrap();
+        node.datatype = "counted".to_string();
+        node.config
+            .insert("list".to_string(), serde_json::json!("kinds"));
+        graph.invalidate_indices();
+        let handler = std::sync::Arc::new(Counted(Default::default()));
+        let mut registry = ExtensionTypeRegistry::new();
+        registry.register("counted", handler.clone());
+        (graph, collections, registry, handler)
+    }
+
+    #[test]
+    fn an_extension_value_repeated_in_a_file_resolves_once() {
+        let (graph, collections, registry, handler) = counted_graph();
+        let csv = "ResourceID,birth_date\na-1,Bowl\na-2,Bowl\na-3,Cup\na-4,Bowl";
+        let resources = build_resources_from_business_csv_with_context(
+            csv,
+            &graph,
+            &collections,
+            Some(&registry),
+            BusinessDataCsvOptions::default(),
+            None,
+        )
+        .expect("built");
+        // Two distinct values, two resolves, however many cells hold them.
+        assert_eq!(handler.0.load(std::sync::atomic::Ordering::Relaxed), 2);
+        let node = node_by_alias(&graph, "birth_date");
+        let values: Vec<_> = resources
+            .iter()
+            .map(|r| r.tiles.as_ref().unwrap()[0].data[&node.nodeid].clone())
+            .collect();
+        // Each its own value, with the node's config lent to the handler.
+        let expected =
+            |label: &str| serde_json::json!({"resolved": label, "config": {"list": "kinds"}});
+        assert_eq!(
+            values,
+            vec![
+                expected("Bowl"),
+                expected("Bowl"),
+                expected("Cup"),
+                expected("Bowl")
+            ]
+        );
+    }
+
+    #[test]
+    fn an_extension_value_that_fails_to_resolve_is_resolved_again_on_each_line() {
+        let (graph, collections, registry, handler) = counted_graph();
+        let csv = "ResourceID,birth_date\na-1,bad\na-2,Bowl\na-3,bad";
+        let resources = build_resources_from_business_csv_with_context(
+            csv,
+            &graph,
+            &collections,
+            Some(&registry),
+            BusinessDataCsvOptions {
+                strict_concepts: false,
+                ..Default::default()
+            },
+            None,
+        )
+        .expect("built, its failures warnings");
+        // A failure isn't kept, so each of its cells is resolved (and so
+        // reported, on its own line), and keeps its value unresolved.
+        assert_eq!(handler.0.load(std::sync::atomic::Ordering::Relaxed), 3);
+        let node = node_by_alias(&graph, "birth_date");
+        let bad: Vec<_> = resources
+            .iter()
+            .map(|r| r.tiles.as_ref().unwrap()[0].data[&node.nodeid].clone())
+            .filter(|v| v.get("resolved").is_none())
+            .collect();
+        assert_eq!(bad, vec![serde_json::json!({"label": "bad"}); 2]);
     }
 
     #[test]

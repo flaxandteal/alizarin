@@ -1918,7 +1918,8 @@ fn resolve_extension_markers_cached(
 /// would each resolve every value again, and in parallel they are too small
 /// to pay for themselves. It is split into locked shards, by key, so workers
 /// seldom wait on each other, and a hit holds its lock only to take a pointer.
-struct MarkerCache {
+/// The CSV loader keeps one per file too.
+pub(crate) struct MarkerCache {
     shards: Vec<std::sync::Mutex<HashMap<u64, Vec<MarkerEntry>>>>,
     len: std::sync::atomic::AtomicUsize,
 }
@@ -1952,7 +1953,7 @@ impl MarkerCache {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn key(node_id: &str, language: &str, value: &Value) -> u64 {
+    pub(crate) fn key(node_id: &str, language: &str, value: &Value) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         node_id.hash(&mut h);
@@ -1962,7 +1963,7 @@ impl MarkerCache {
     }
 
     /// `Some(None)`: held, and the handler left it unchanged.
-    fn get(
+    pub(crate) fn get(
         &self,
         key: u64,
         node_id: &str,
@@ -1976,7 +1977,7 @@ impl MarkerCache {
             .map(|e| e.resolved.clone())
     }
 
-    fn insert(
+    pub(crate) fn insert(
         &self,
         key: u64,
         node_id: &str,
