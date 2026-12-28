@@ -232,5 +232,51 @@ git -C "$ROOT_DIR" ls-files README.md docs | grep -E '\.mdx?$' | while read -r d
 done
 echo "  ✓ README.md and docs/ (install pins)"
 
+# Every tracked package-lock.json: its own version, and the alizarin entries.
+# None resolves an alizarin package from the registry (each is the package
+# itself, an exact peer pin or a `file:` link to a local checkout), so no
+# integrity hash depends on these. Third-party ranges (`^2.0.0-alpha.4`) are
+# left alone: only exact prerelease pins of alizarin packages change.
+git -C "$ROOT_DIR" ls-files | grep -E '(^|/)package-lock\.json$' | while read -r lock; do
+    VERSION="$VERSION" node -e "
+        const fs = require('fs'), f = process.argv[1], v = process.env.VERSION;
+        const lock = JSON.parse(fs.readFileSync(f, 'utf8'));
+        const ours = (n) => n === 'alizarin' || (typeof n === 'string' && n.startsWith('@alizarin/'));
+        const pin = (s) => typeof s === 'string' && /^2\.0\.0-(alpha|beta|rc)\.[0-9]+$/.test(s);
+        lock.version = v;
+        for (const [key, entry] of Object.entries(lock.packages || {})) {
+            // '' is the package itself; a key not under node_modules/ is a
+            // local (file:) package, i.e. alizarin or one of its extensions.
+            if (key === '' || !key.includes('node_modules/')) {
+                if (pin(entry.version)) entry.version = v;
+            }
+            for (const field of ['dependencies','peerDependencies','optionalDependencies','devDependencies']) {
+                for (const [name, spec] of Object.entries(entry[field] || {})) {
+                    if (ours(name) && pin(spec)) entry[field][name] = v;
+                }
+            }
+        }
+        fs.writeFileSync(f, JSON.stringify(lock, null, 2) + '\n');
+    " "$ROOT_DIR/$lock"
+    echo "  ✓ $lock"
+done
+
+# Nothing may be left behind: fail on any exact prerelease version in a tracked
+# file that isn't this one. Ranges (^, ~, >=, ||) are someone else's package's.
+# Excepted: build output (dist/) and records of past versions, which name them
+# on purpose.
+STALE=$(git -C "$ROOT_DIR" ls-files \
+    | grep -vE '^dist/|/dist/|^CHANGELOG\.md$|^PARITY-RESEARCH\.md$|^scripts/sync-version\.sh$|^scripts/guards/' \
+    | grep -vE '\.(wasm|node|tgz|png|jpg|gif|ico|woff2?)$' \
+    | (cd "$ROOT_DIR" && xargs grep -nE '2\.0\.0-(alpha|beta|rc)\.[0-9]+|2\.0\.0(a|b|rc)[0-9]+' 2>/dev/null) \
+    | grep -vE "(\^|~|>=|\|\| )2\.0\.0-" \
+    | grep -vE "$VERSION|$PEP440_VERSION([^0-9]|\$)" || true)
+if [ -n "$STALE" ]; then
+    echo ""
+    echo "Error: versions left behind (add them to this script, or to its exceptions if historical):"
+    echo "$STALE"
+    exit 1
+fi
+
 echo ""
 echo "Version synced to $VERSION"
