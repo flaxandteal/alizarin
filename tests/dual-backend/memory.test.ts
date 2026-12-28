@@ -189,5 +189,6 @@ describe(`memory [${backend} backend]`, () => {
     const settled = getMemoryUsage().wasmMemory;
     for (let i = 0; i < 3; i++) await round();
     expect(getMemoryUsage().wasmMemory).toBe(settled);
-  });
+    // 800 graph parses: under 2s locally, past vitest's 5s default on CI.
+  }, 60_000);
 });
