@@ -829,6 +829,23 @@ fn resource_id_for_key(graph_id: &str, key: &str) -> String {
     alizarin_core::resource_id_for_key(graph_id, key)
 }
 
+/// Release the core model model_id names (a model wrapper's model_id), as a
+/// graph manager does with the model it replaces: its indices and, if
+/// nothing else holds it, its graph go. Whether there was one. As WASM and
+/// NAPI give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+fn release_model(model_id: &str) -> bool {
+    alizarin_core::release_model(model_id)
+}
+
+/// How many core models are registered.
+#[gen_stub_pyfunction]
+#[pyfunction]
+fn registered_model_count() -> usize {
+    alizarin_core::registered_model_count()
+}
+
 /// A resource's JSON ({resourceinstance, tiles}) of registered graph
 /// `graph_id`: core's resource_links, each link to another resource
 /// {from, to, toGraph, node, alias, tile, property, inverseProperty}.
@@ -3028,6 +3045,8 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_resource, m)?)?;
     m.add_function(wrap_pyfunction!(resource_id_for_key, m)?)?;
     m.add_function(wrap_pyfunction!(resource_links, m)?)?;
+    m.add_function(wrap_pyfunction!(release_model, m)?)?;
+    m.add_function(wrap_pyfunction!(registered_model_count, m)?)?;
     m.add_function(wrap_pyfunction!(quantize_edtf, m)?)?;
     m.add_function(wrap_pyfunction!(describe_field_group, m)?)?;
     m.add_function(wrap_pyfunction!(resources_from_business_data_json, m)?)?;

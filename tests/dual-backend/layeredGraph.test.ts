@@ -10,7 +10,7 @@
  *   npx vitest run --config vitest.napi.config.js tests/dual-backend/layeredGraph.test.ts
  */
 import { beforeAll, describe, expect, test } from "vitest";
-import { applyGraphMutationsCreate, getBackend, getGraphMeta, parseStaticResources } from "../../js/backend";
+import { applyGraphMutationsCreate, getBackend, getGraphMeta, parseStaticResources, registeredModelCount } from "../../js/backend";
 import { wasmReady } from "../../js/_wasm";
 import { GraphManager, ResourceModelWrapper } from "../../js/graphManager";
 import { Graph, Resource } from "../../js/static-types";
@@ -136,5 +136,31 @@ describe(`layered graph registration [${backend} backend]`, () => {
     expect(vmc!.prototype.__).toBe(plain);
     // By class name too.
     expect(await manager.loadGraph("Layered Recipe")).toBe(plain);
+  });
+
+  test("registering again releases the replaced model, so registrations hold no more memory", async () => {
+    const { base, overlay, title, timed } = layers();
+    const manager = new GraphManager(archesClient);
+    manager.registerLayeredGraph(base, [overlay], true);
+    const replaced = manager.graphs.get(GRAPH_ID)!;
+    const count = registeredModelCount();
+    // Layer switches: each registration replaces the last.
+    for (let i = 0; i < 20; i++) {
+      manager.registerLayeredGraph(base, i % 2 ? [overlay] : [], true);
+    }
+    expect(registeredModelCount()).toBe(count);
+    // A replaced model's instances are refused, not served the new graph.
+    let refused: string | null = null;
+    try {
+      await replaced.fromStaticResource(resource(title, timed), false, false);
+    } catch (e: any) {
+      // WASM throws its message bare; NAPI an Error.
+      refused = String(e?.message ?? e);
+    }
+    expect(refused).toMatch(/model not found|no model registered/i);
+    // And the backend still works.
+    const current = manager.graphs.get(GRAPH_ID)!;
+    const asset = await current.fromStaticResource(resource(title, timed), false, false);
+    expect((await asset.forJson(true)).root.timed).toBe(true);
   });
 });

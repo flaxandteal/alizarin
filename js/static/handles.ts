@@ -109,6 +109,7 @@ export class Graph {
   private byId: Map<string, Node> | null = null;
   private nodegroupById: Map<string, Nodegroup> | null = null;
   private childEdges: Map<string, Edge[]> | null = null;
+  private freed = false;
 
   private constructor(readonly handle: any) {}
 
@@ -191,6 +192,23 @@ export class Graph {
   /** A new graph over a copy of the handle. */
   copy(): Graph {
     return Graph.from(this.handle.copy());
+  }
+
+  /**
+   * Release the backend's graph now, rather than when it's collected. On
+   * WASM a graph lives in the module's memory, which the JS collector
+   * doesn't count, so it sees no reason to collect a graph however many
+   * are parsed: a job parsing graphs in a loop should free each once done
+   * (or parse each once and reuse it). A model, registry or manager built
+   * from the graph holds its own copy, and stays usable; this graph's
+   * fields already read stay readable, and anything else throws. A NAPI
+   * graph is the collector's: a no-op. Freeing twice is a no-op.
+   */
+  free(): void {
+    if (this.freed) return;
+    this.freed = true;
+    Graph.byHandle.delete(this.handle);
+    this.handle.free?.();
   }
 
   /** Override the descriptor template for `descriptorType` (`name`, `slug`,
@@ -346,6 +364,8 @@ export class Tile {
 
 /** A resource instance: reads and writes go through to its handle. */
 export class Resource {
+  private freed = false;
+
   constructor(readonly handle: any) {}
 
   /** A resource built by core from its JSON. */
@@ -388,6 +408,21 @@ export class Resource {
   /** The tiles, or none if none are loaded. */
   getTiles(): Tile[] {
     return this.tiles ?? [];
+  }
+
+  /**
+   * Release the backend's resource now, rather than when it's collected,
+   * as `Graph.free`: on WASM the collector doesn't count it, so a job
+   * parsing resources in a loop should free each once done. An instance
+   * made from it (`fromStaticResource`) may still read it, to load tiles:
+   * free it after the instance (`instance.$.free()`). A registry holds its
+   * own copies. Anything read afterwards throws; a NAPI resource is the
+   * collector's: a no-op. Freeing twice is a no-op.
+   */
+  free(): void {
+    if (this.freed) return;
+    this.freed = true;
+    this.handle.free?.();
   }
 }
 

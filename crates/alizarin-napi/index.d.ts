@@ -540,6 +540,15 @@ export declare function renderResource(resourceJson: string, graphId: string, op
  */
 export declare function resourceIdForKey(graphId: string, key: string): string
 /**
+ * Release the core model `modelId` names (a model wrapper's `modelId`), as
+ * a graph manager does with the model it replaces: its indices and, if
+ * nothing else holds it, its graph go. Whether there was one. As WASM and
+ * Python give it.
+ */
+export declare function releaseModel(modelId: string): boolean
+/** How many core models are registered. */
+export declare function registeredModelCount(): number
+/**
  * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
  * `graphId`: core's `resource_links`, each link to another resource
  * `{from, to, toGraph, node, alias, tile, property, inverseProperty}`.

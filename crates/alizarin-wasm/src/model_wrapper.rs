@@ -216,8 +216,10 @@ impl WASMResourceModelWrapper {
     where
         F: FnOnce(&ResourceModelWrapperCore) -> R,
     {
-        let core =
-            ResourceModelWrapperCore::for_graph(&self.graph_id).unwrap_or_else(|e| panic!("{e}"));
+        // Thrown, not a panic: a released model's wrapper fails its call and
+        // leaves the WASM usable.
+        let core = ResourceModelWrapperCore::for_graph(&self.graph_id)
+            .unwrap_or_else(|e| wasm_bindgen::throw_str(&e));
         f(&core)
     }
 
@@ -765,6 +767,21 @@ pub fn render_resource(
 #[wasm_bindgen(js_name = resourceIdForKey)]
 pub fn resource_id_for_key(graph_id: &str, key: &str) -> String {
     alizarin_core::resource_id_for_key(graph_id, key)
+}
+
+/// Release the core model `modelId` names (a model wrapper's `modelId`),
+/// as a graph manager does with the model it replaces: its indices and, if
+/// nothing else holds it, its graph go. Whether there was one. As NAPI and
+/// Python give it.
+#[wasm_bindgen(js_name = releaseModel)]
+pub fn release_model(model_id: &str) -> bool {
+    alizarin_core::release_model(model_id)
+}
+
+/// How many core models are registered.
+#[wasm_bindgen(js_name = registeredModelCount)]
+pub fn registered_model_count() -> usize {
+    alizarin_core::registered_model_count()
 }
 
 /// A resource's JSON (`{resourceinstance, tiles}`) of registered graph

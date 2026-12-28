@@ -2125,6 +2125,21 @@ pub fn resource_id_for_key(graph_id: String, key: String) -> String {
     alizarin_core::resource_id_for_key(&graph_id, &key)
 }
 
+/// Release the core model `modelId` names (a model wrapper's `modelId`), as
+/// a graph manager does with the model it replaces: its indices and, if
+/// nothing else holds it, its graph go. Whether there was one. As WASM and
+/// Python give it.
+#[napi]
+pub fn release_model(model_id: String) -> bool {
+    alizarin_core::release_model(&model_id)
+}
+
+/// How many core models are registered.
+#[napi]
+pub fn registered_model_count() -> u32 {
+    alizarin_core::registered_model_count() as u32
+}
+
 /// A resource's JSON (`{resourceinstance, tiles}`) of registered graph
 /// `graphId`: core's `resource_links`, each link to another resource
 /// `{from, to, toGraph, node, alias, tile, property, inverseProperty}`.

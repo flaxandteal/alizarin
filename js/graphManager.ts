@@ -36,6 +36,7 @@ import {
   getBackend,
   getGraphMeta,
   registerLayeredGraph,
+  releaseModel,
   loadTilesFromResource,
   safeStringify,
 } from "./backend";
@@ -85,6 +86,7 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   scopes?: string[];
   private tilesLoaded: boolean = false;
   private pruneTiles: boolean = true;
+  private released: boolean = false;
 
   constructor(
     wkri: RIVM,
@@ -130,12 +132,16 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
     if (resource && typeof this.handle.setTileLoader === 'function') {
       // Create a tile loader that loads from staticStore API
       const resourceId = resource.resourceInstance.resourceInstanceId;
+      // Only the store, never `this`: the backend wrapper keeps the loader,
+      // so a loader reaching this wrapper (and so the backend wrapper) is a
+      // cycle through Rust that GC can't see, and no instance is ever freed.
+      const store = this.model.staticStore;
       t0 = performance.now();
       this.handle.setTileLoader(async (nodegroupId: string) => {
         // If nodegroupId is null/undefined, load all tiles
         // Otherwise load tiles for specific nodegroup. The backend takes
         // the tiles' handles.
-        const tiles = await this.model.staticStore.loadTiles(resourceId, nodegroupId);
+        const tiles = await store.loadTiles(resourceId, nodegroupId);
         return tiles.map((tile) => tile.handle);
       });
       recordNativeTiming("setTileLoader", performance.now() - t0);
@@ -663,18 +669,26 @@ export class ResourceInstanceWrapper<RIVM extends IRIVM<RIVM>> implements IInsta
   }
 
   /**
-   * Release WASM memory held by this wrapper.
-   * Call this after extracting data from a resource to free memory when processing many resources.
-   * This clears tiles, pseudo cache, and other internal state.
+   * Release the memory this wrapper holds in the backend (its tiles,
+   * indices and pseudo cache), and on WASM the backend's wrapper itself,
+   * now rather than when collected; the instance isn't usable afterwards.
+   * On WASM it lives in the module's memory, which the JS collector doesn't
+   * count, so a job building instances in a loop can run out of memory
+   * before one is collected: release each once done
+   * (`instance.$.release()`), before freeing its `Resource` (the caller's,
+   * which this doesn't free). Releasing twice is a no-op.
    */
   release(): void {
+    if (this.released) return;
+    this.released = true;
     // Clear JS-side caches
     this._pseudoCache.clear();
     this.cache = undefined;
     this.scopes = undefined;
 
-    // Release WASM-side memory
+    // Release the backend's memory, then (WASM) the wrapper itself.
     this.handle.release();
+    this.handle.free?.();
 
     // Clear resource reference to allow GC
     this.resource = undefined;
@@ -1503,6 +1517,12 @@ class GraphManager {
     vmc.prototype.__ = model;
     this.wkrms.set(model.wkrm.modelClassName, model.wkrm);
     this.graphs.set(graphId, model);
+    // The replaced model's core model goes, with its indices and graph: kept,
+    // each registration would hold another. Its instances then fail, not
+    // read a superseded graph.
+    if (previous && previous.modelId !== model.modelId) {
+      releaseModel(previous.modelId);
+    }
     return graphId;
   }
 

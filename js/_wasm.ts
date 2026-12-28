@@ -1,7 +1,7 @@
 import init, { initSync, StaticNode as WasmStaticNode, StaticGraphMeta as WasmStaticGraphMeta, StaticTranslatableString, WasmRdmCache, getRscvTimings, parseSkosXml, parseSkosXmlToCollection, collectionToSkosXml, collectionsToSkosXml } from "../pkg/alizarin";
 import * as wasmPkg from "../pkg/alizarin";
 import { registerRustTimingGetter } from "./tracing";
-import { setWasmModule, getBackend, getNapiModule } from "./backend";
+import { setWasmModule, setWasmMemory, getBackend, getNapiModule } from "./backend";
 let wasmURL: string = (() => {
   try {
     return new URL("../pkg/alizarin_bg.wasm", import.meta.url).href;
@@ -134,7 +134,7 @@ export async function initWasm() {
         if (wasmURL.startsWith('data:')) {
           const base64Data = wasmURL.slice(wasmURL.indexOf(',') + 1);
           const wasmBuffer = Buffer.from(base64Data, 'base64');
-          initSync({ module: wasmBuffer });
+          setWasmMemory(initSync({ module: wasmBuffer }).memory);
           wasmInitialized = true;
           setWasmModule(wasmPkg);
           console.debug('[alizarin] WASM initialized from inline data URI in Node.js');
@@ -185,7 +185,7 @@ export async function initWasm() {
 
         const wasmBuffer = fs.readFileSync(wasmPath);
         try {
-          initSync({ module: wasmBuffer });
+          setWasmMemory(initSync({ module: wasmBuffer }).memory);
           wasmInitialized = true;
           setWasmModule(wasmPkg);
           console.debug('[alizarin] WASM initialized successfully in Node.js');
@@ -221,7 +221,7 @@ export async function initWasm() {
       }
       console.debug('[alizarin] Initializing WASM in browser environment', { wasmURL });
       try {
-        await init({ module_or_path: wasmURL });
+        setWasmMemory((await init({ module_or_path: wasmURL })).memory);
         console.debug('[alizarin] WASM initialized successfully in browser');
       } catch (error) {
         console.debug('[alizarin] Failed to initialize WASM in browser:', error);

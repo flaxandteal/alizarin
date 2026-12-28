@@ -134,3 +134,18 @@ def test_registering_again_toggles_the_layer_and_replaces_the_model(manager):
     assert "timed" not in plain.get_node_objects_by_alias()
     assert plain.graph.graphid == GRAPH_ID
     assert manager._graph_ids.count(GRAPH_ID) == 1
+
+
+def test_registering_again_releases_the_replaced_model(manager):
+    base, overlay, title, timed = layers()
+    manager.register_layered_graph(base, [overlay])
+    replaced = manager.load_graph(GRAPH_ID)
+    count = alizarin.registered_model_count()
+    # Layer switches: each registration replaces the last, its model loaded.
+    for i in range(20):
+        manager.register_layered_graph(base, [overlay] if i % 2 else [])
+        manager.load_graph(GRAPH_ID)
+    assert alizarin.registered_model_count() == count
+    # A replaced model is released: releasing it again finds nothing.
+    assert not alizarin.release_model(replaced.model_id)
+    assert "timed" in manager.load_graph(GRAPH_ID).get_node_objects_by_alias()

@@ -167,6 +167,34 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - A layer or CSV `uuidNamespace` that isn't a UUID is an error
   (`Namespace '…' is not a UUID`), on every binding, instead of a panic
   inside the WASM.
+- Memory that was never freed:
+  - Registering a graph again (`registerLayeredGraph`, e.g. a layer
+    switch; Python's `register_graph` / `register_layered_graph`) released
+    nothing. Each registration kept another core model, with its indices
+    and merged graph. The manager now releases the model it replaces
+    (`releaseModel` / `release_model`, on every binding;
+    `registeredModelCount` / `registered_model_count` count them). The
+    replaced model's instances are refused ("model not found"), not served
+    a superseded graph, and on WASM that is a thrown error, not a panic.
+  - On WASM, no resource instance was ever freed. Its tile loader, kept by
+    the backend wrapper, reached the instance and so the wrapper: a cycle
+    through Rust that GC can't see. The loader now holds only the store.
+  - `getMemoryUsage().wasmMemory` reports the module's linear memory. It
+    read Node's `arrayBuffers`, which doesn't count it, so it stayed near
+    1 MB. Linear memory only grows (Rust reuses what it frees), so watch
+    whether it levels off.
+- On WASM, the JS collector doesn't count a handle's memory, which is the
+  module's, so it seldom collects a graph, resource or instance: a parsed
+  graph keeps ~80 KB of WASM memory behind a few bytes of JS. Pages churn
+  enough JS to collect them, but a long batch job (tests, builders) can run
+  out of memory, and yielding to the event loop (which finalizers need)
+  doesn't make it collect. `Graph` and `Resource` now have `free()`,
+  releasing the backend's copy at once, and an instance wrapper's
+  `release()` (`instance.$.release()`) now frees the backend's wrapper too,
+  not only its tiles, and is a no-op if called again. On NAPI, whose
+  collector counts its handles, `free()` is a no-op; Python's are
+  refcounted. Release an instance before freeing its resource. Better
+  still, parse each graph once and reuse it.
 
 ## 2.0.0-alpha.164
 

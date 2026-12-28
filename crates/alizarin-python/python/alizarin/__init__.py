@@ -323,6 +323,9 @@ generate_uuid_v5 = _alizarin_rust.generate_uuid_v5
 resource_id_for_key = _alizarin_rust.resource_id_for_key
 # A resource's links to other resources, each with its property.
 resource_links = _alizarin_rust.resource_links
+# Release a replaced model (a graph manager does), and how many are registered.
+release_model = _alizarin_rust.release_model
+registered_model_count = _alizarin_rust.registered_model_count
 # What a plain string is taken as (coercion, edits): core's, as TypeScript's
 # setCurrentLanguage / getCurrentLanguage are.
 get_current_language = _alizarin_rust.get_current_language
@@ -652,6 +655,8 @@ __all__ = [
     "generate_uuid_v5",
     "resource_id_for_key",
     "resource_links",
+    "release_model",
+    "registered_model_count",
     "get_current_language",
     "set_current_language",
     "get_descriptor_languages",

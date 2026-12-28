@@ -5928,11 +5928,28 @@
         ]
       ]
     },
+    "registered_model_count": {
+      "wasm": "registeredModelCount",
+      "napi": "registeredModelCount",
+      "python": "registered_model_count",
+      "params": []
+    },
     "registered_widgets": {
       "wasm": "registeredWidgets",
       "napi": "registeredWidgets",
       "python": "registered_widgets",
       "params": []
+    },
+    "release_model": {
+      "wasm": "releaseModel",
+      "napi": "releaseModel",
+      "python": "release_model",
+      "params": [
+        [
+          "model_id",
+          false
+        ]
+      ]
     },
     "remove_from_global_rdm_cache": {
       "wasm": "removeFromGlobalRdmCache",

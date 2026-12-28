@@ -127,7 +127,9 @@ __all__ = [
     "register_list_datatype",
     "register_widget",
     "register_widget_for_datatype",
+    "registered_model_count",
     "registered_widgets",
+    "release_model",
     "remove_from_global_rdm_cache",
     "render_elements_tree",
     "render_flat_markdown_tree",
@@ -3100,9 +3102,22 @@ def register_widget_for_datatype(datatype: builtins.str, widget_name: builtins.s
         alizarin.register_widget_for_datatype("reference-list", "reference-multiselect-widget")
     """
 
+def registered_model_count() -> builtins.int:
+    r"""
+    How many core models are registered.
+    """
+
 def registered_widgets() -> builtins.list[builtins.str]:
     r"""
     Get all registered widget names.
+    """
+
+def release_model(model_id: builtins.str) -> builtins.bool:
+    r"""
+    Release the core model model_id names (a model wrapper's model_id), as a
+    graph manager does with the model it replaces: its indices and, if
+    nothing else holds it, its graph go. Whether there was one. As WASM and
+    NAPI give it.
     """
 
 def remove_from_global_rdm_cache(collection_id: builtins.str) -> builtins.bool:

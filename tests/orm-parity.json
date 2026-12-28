@@ -716,6 +716,13 @@
           "python": "edges"
         },
         {
+          "ts": "free",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS releases a backend's handle at once, as the JS collector doesn't count WASM memory; Python's dataclass holds plain data, refcounted"
+          }
+        },
+        {
           "ts": "from",
           "python": null,
           "why": {
@@ -1768,6 +1775,13 @@
         {
           "ts": "create",
           "python": "from_dict"
+        },
+        {
+          "ts": "free",
+          "python": null,
+          "why": {
+            "python": "ecosystem: TS releases a backend's handle at once, as the JS collector doesn't count WASM memory; Python's dataclass holds plain data, refcounted"
+          }
         },
         {
           "ts": "getTiles",

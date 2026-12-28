@@ -31,6 +31,14 @@ export function setWasmModule(mod: any) {
   applyCoreLanguage();
 }
 
+/** The WASM module's linear memory, once initialised (its init's output). */
+let _wasmMemory: WebAssembly.Memory | null = null;
+
+/** Note the WASM module's linear memory, for getMemoryUsage. */
+export function setWasmMemory(memory: WebAssembly.Memory | null | undefined) {
+  _wasmMemory = memory ?? null;
+}
+
 // ============================================================================
 // tile.data: one write-through Map per tile, on either backend
 // ============================================================================
@@ -953,6 +961,22 @@ export function resourceIdForKey(graphId: string, key: string): string {
 }
 
 /**
+ * Release the core model `modelId` names (a model wrapper's `modelId`), as
+ * the graph manager does with the model it replaces: its indices and, if
+ * nothing else holds it, its graph go. Whether there was one.
+ */
+export function releaseModel(modelId: string): boolean {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.releaseModel(modelId);
+}
+
+/** How many core models are registered. */
+export function registeredModelCount(): number {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.registeredModelCount();
+}
+
+/**
  * A resource's JSON (`{resourceinstance, tiles}`) of registered graph
  * `graphId` (plain or layered): each link to another resource with its
  * property, by core on either backend. A link's property is its value's own
@@ -1242,13 +1266,15 @@ export interface MemoryUsage {
 /**
  * Get memory usage broken down by JS heap, WASM linear memory, and native (Rust) allocation.
  *
- * For WASM backend: arrayBuffers from process.memoryUsage() captures WASM linear memory.
- * For NAPI backend: native Rust memory is estimated as RSS minus JS heap minus arrayBuffers.
+ * For WASM backend: the module's linear memory, its size now (in a browser
+ * too). It only grows: memory Rust frees is reused, never returned, so watch
+ * whether it levels off rather than whether it falls.
+ * For NAPI backend: native Rust memory is estimated as RSS minus JS heap.
  *
  * Pass a registry (staticStore.registry) to include Rust-side registry breakdown stats.
  *
- * Note: on Node.js, process.memoryUsage().arrayBuffers includes WASM linear memory
- * since V8 tracks it as an external ArrayBuffer.
+ * (Node's process.memoryUsage().arrayBuffers does not count WASM linear
+ * memory, so it is not used for it.)
  */
 export function getMemoryUsage(registry?: any): MemoryUsage {
   let jsHeapUsed = 0;
@@ -1262,10 +1288,9 @@ export function getMemoryUsage(registry?: any): MemoryUsage {
     jsHeapUsed = mem.heapUsed;
     jsHeapTotal = mem.heapTotal;
     rss = mem.rss;
-    // arrayBuffers includes WASM linear memory on Node.js
-    if (_backend === 'wasm') {
-      wasmMemory = (mem as any).arrayBuffers || 0;
-    }
+  }
+  if (_backend === 'wasm' && _wasmMemory) {
+    wasmMemory = _wasmMemory.buffer.byteLength;
   }
 
   const nativeEstimate = Math.max(0, rss - jsHeapTotal - wasmMemory);

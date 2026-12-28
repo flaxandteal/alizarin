@@ -477,6 +477,28 @@ pub fn unregister_model(id: &str) -> Option<Arc<GraphModelAccess>> {
     removed
 }
 
+/// Release the model `model_id` names (a model id, `<graph_id>#<n>`, never a
+/// graph id), as a graph manager does with the model it replaces: its
+/// indices go, and its graph with them if nothing else holds it. Instances
+/// that still name it then fail to find it, not read a superseded graph.
+/// Whether there was one.
+pub fn release_model(model_id: &str) -> bool {
+    let Ok(mut models) = MODEL_REGISTRY.write() else {
+        return false;
+    };
+    if models.by_id.remove(model_id).is_none() {
+        return false;
+    }
+    models.latest.retain(|_, latest| latest != model_id);
+    true
+}
+
+/// How many models are registered (for a manager's tests: each replaced
+/// model released keeps it flat).
+pub fn registered_model_count() -> usize {
+    MODEL_REGISTRY.read().map(|m| m.by_id.len()).unwrap_or(0)
+}
+
 /// Clear every registered model (graphs stay registered).
 pub fn clear_model_registry() {
     if let Ok(mut models) = MODEL_REGISTRY.write() {
@@ -1091,6 +1113,26 @@ mod tests {
             "nodegroups": [{"nodegroupid": "ng1", "cardinality": "1"}]
         });
         StaticGraph::from_json_string(&json.to_string()).expect("Failed to create test graph")
+    }
+
+    #[test]
+    fn a_released_model_goes_and_its_graph_names_the_one_that_replaced_it() {
+        let graph_id = "test-model-release";
+        let (old, _) =
+            register_model_with_id(Arc::new(create_aliased_graph(graph_id)), false).unwrap();
+        let (new, model) =
+            register_model_with_id(Arc::new(create_aliased_graph(graph_id)), false).unwrap();
+        assert!(release_model(&old));
+        assert!(get_model(&old).is_none());
+        assert!(Arc::ptr_eq(&get_model(graph_id).unwrap(), &model));
+        assert!(Arc::ptr_eq(&get_model(&new).unwrap(), &model));
+        // Once only, and only by a model id: a graph id releases nothing.
+        assert!(!release_model(&old));
+        assert!(!release_model(graph_id));
+        assert!(get_model(&new).is_some());
+        // The latest released, the graph id names no model.
+        assert!(release_model(&new));
+        assert!(get_model(graph_id).is_none());
     }
 
     #[test]

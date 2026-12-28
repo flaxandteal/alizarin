@@ -97,6 +97,10 @@ ECO_GRAPH_REGISTRY = (
     "override_descriptor_template)"
 )
 ECO_CORE_INTERNALS = "ecosystem: core's internals (`__cache`, `__scopes`), which TS's wrappers leave out (js/static/fields.json)"
+ECO_FREE = (
+    "ecosystem: TS releases a backend's handle at once, as the JS collector doesn't count WASM memory; "
+    "Python's dataclass holds plain data, refcounted"
+)
 
 # Reasons for one-sided items: ("class:<TS or Python name>" or
 # "op:<class>.<member>", fnmatch) -> {side lacking it: reason}.
@@ -141,6 +145,8 @@ REASONS = [
                               "every core field by name, and toJSON gives the whole"}),
     ("op:ResourceDescriptors.by_language", {"ts": "ecosystem: Python's dataclass field of core's languages; "
                                                   "TS's wrapper reads them from its JSON (toJSON)"}),
+    ("op:Graph.free", {"python": ECO_FREE}),
+    ("op:Resource.free", {"python": ECO_FREE}),
     ("op:Resource.cache", {"ts": ECO_CORE_INTERNALS}),
     ("op:Resource.scopes", {"ts": ECO_CORE_INTERNALS}),
     # GraphManager: TS's loads through its client; Python's is a store (A-3).

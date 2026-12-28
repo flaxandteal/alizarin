@@ -391,11 +391,17 @@ class GraphManager:
     def _replaced(self, graph_id: str, graph: Any) -> None:
         """Note a graph registered under graph_id (its base, if layered),
         dropping what was derived from the graph registered there before: the
-        next load_graph builds a new model."""
+        next load_graph builds a new model, and the replaced one's core model
+        is released (its indices and graph freed; its instances then fail,
+        not read a superseded graph)."""
+        from . import release_model
+
         if graph_id not in self._graph_ids:
             self._graph_ids.append(graph_id)
         self._graphs[graph_id] = graph
-        self._models.pop(graph_id, None)
+        replaced = self._models.pop(graph_id, None)
+        if replaced is not None:
+            release_model(replaced.model_id)
 
     def register_resource(self, resource_dict: Dict[str, Any]) -> str:
         """
