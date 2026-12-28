@@ -5,20 +5,29 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## 2.0.0-alpha.167
+
+### Changed
+- The core WASM is optimised with `wasm-opt -Os` and has no `name` section:
+  6.4 MB on npm 165 and 166, about 3.4 MB now. 166 meant to ship this, but
+  its release job rebuilt the WASM after optimising it. Its debug file,
+  `alizarin_bg.debug.wasm` on the GitHub Release, is the same module with
+  names, and the same JS glue, so a drop-in via `setWasmURL`
+  (`docs/debugging.mdx`).
+
 ## 2.0.0-alpha.166
 
 ### Added
 - Debug files on each GitHub Release, for what the published builds leave
-  out: `alizarin_bg.debug.wasm` (the published WASM with function names, and
-  the same JS glue, so a drop-in via `setWasmURL`) and `@alizarin/napi`'s
-  debug info (`alizarin-napi.linux-x64-gnu.node.debug`, each macOS build's
+  out: `@alizarin/napi`'s debug info
+  (`alizarin-napi.linux-x64-gnu.node.debug`, each macOS build's
   `.dSYM.zip`, Windows' `alizarin_napi.pdb`). Python's come from building
-  the sdist with debug info. All in `docs/debugging.mdx`.
+  the sdist with debug info. All in `docs/debugging.mdx`. 166's
+  `alizarin_bg.debug.wasm` does not match its npm WASM, which is
+  unoptimised and already has its names (fixed in 167).
 
 ### Changed
-- Smaller release builds. The core WASM is optimised with `wasm-opt -Os`
-  (the release job installed binaryen but no longer ran it) and has
-  no `name` section: 6.4 MB on npm 165, about 3.4 MB now. The Linux
+- Smaller release builds. The Linux
   native builds drop their DWARF debug info, keeping symbols, so a panic's
   backtrace still names its functions: `@alizarin/napi`'s Linux binary goes
   from 141 MB to about 10 MB and the Linux wheel from 34 MB to about 4 MB,

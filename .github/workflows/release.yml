@@ -102,7 +102,7 @@ jobs:
           ls -l pkg/alizarin_bg.wasm pkg/alizarin_bg.debug.wasm
 
       # Build WASM for JS extensions that have their own Rust crates.
-      # Must happen before npm run build, as the full bundle inlines extension WASM.
+      # Must happen before the bundle, as the full bundle inlines extension WASM.
       - name: Build extension WASM crates
         run: |
           for wasm_dir in ext/*/wasm/; do
@@ -115,8 +115,20 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      # build:js only: `npm run build` starts with build:wasm, which reruns
+      # wasm-bindgen into pkg/ and undoes wasm:opt (it did, for 166), and the
+      # extension WASM is built above. The check fails a dist/ WASM that isn't
+      # the optimised one, or still has names.
       - name: Build TypeScript/JavaScript bundle
-        run: npm run build
+        run: |
+          npm run build:js
+          cmp dist/alizarin_bg.wasm pkg/alizarin_bg.wasm
+          objcopy=$(command -v llvm-objcopy || ls /usr/bin/llvm-objcopy-* 2>/dev/null | sort -V | tail -1)
+          if [ -n "$objcopy" ]; then
+            "$objcopy" --remove-section=name dist/alizarin_bg.wasm "$RUNNER_TEMP/dist-unnamed.wasm"
+            cmp "$RUNNER_TEMP/dist-unnamed.wasm" dist/alizarin_bg.wasm
+          fi
+          echo "dist/alizarin_bg.wasm is the optimised, unnamed module ($(stat -c %s dist/alizarin_bg.wasm) bytes)"
 
       # Build all JS extensions (ext/*/js/) and pack each to the repo root.
       - name: Build JS extensions and create tarballs
