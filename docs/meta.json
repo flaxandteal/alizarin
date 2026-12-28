@@ -9,6 +9,7 @@
     "core-internals",
     "---Guides---",
     "local-testing",
+    "debugging",
     "resource-references",
     "permissions",
     "batch-etl",

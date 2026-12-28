@@ -152,7 +152,7 @@ Each node is `<az-node alias name>` (its own value, then its children in graph o
 | `transitionResourceLifecycle(resource, lifecycle, target, strict = true)` | Move a resource to another lifecycle state; returns a transition record and event |
 | `parseSkosXml()` | Parse SKOS RDF/XML vocabularies |
 | `setCurrentLanguage()` / `getCurrentLanguage()` | i18n control |
-| `setWasmURL()` | Customise WASM binary location |
+| `setWasmURL()` | Customise WASM binary location (in Node.js, a `data:` URL only); e.g. the [debug WASM](/docs/debugging) |
 | `wasmReady` | Promise that resolves when WASM is initialised |
 
 ## Backend Selection

@@ -30,8 +30,9 @@ Alizarin has three backends over one Rust core: **WASM** (`crates/alizarin-wasm`
 npm run build
 
 # WASM only (requires wasm-pack)
-npm run build:wasm        # release
-npm run build:wasm:dev    # debug
+npm run build:wasm          # release profile, names kept (not wasm-opt'd)
+npm run build:wasm:release  # as published: + `npm run wasm:opt` (binaryen 121 wasm-opt on PATH)
+npm run build:wasm:dev      # debug
 
 # JS only (requires WASM already built in pkg/)
 npm run build:js
@@ -53,6 +54,14 @@ npm run validate
 # Sync version across Cargo.toml, package.json, VERSION
 npm run version:set
 ```
+
+### Release builds and debug files
+
+Published builds are stripped; each release's debug files go on its GitHub Release. Consumer-facing detail is in `docs/debugging.mdx` (and `docs/llm-reference.mdx`); keep those in step with any change here.
+
+- **WASM:** `npm run wasm:opt` writes `pkg/alizarin_bg.debug.wasm` (`wasm-opt -Os -g`) and the shipped `pkg/alizarin_bg.wasm` (`wasm-opt -Os`, no `name` section) from the same wasm-bindgen output. `release.yml` runs it, checks with `llvm-objcopy --remove-section=name` that the debug file less its names is the shipped file, and attaches the debug file. Never put `strip = true` in the `release-wasm` profile: wasm-bindgen then writes heap-array glue rather than externref glue, and the debug file stops matching.
+- **Native:** `[profile.release]` has `strip = "debuginfo"` (symbols kept, so backtraces name functions). `release-napi.yml` builds `@alizarin/napi` with `CARGO_PROFILE_RELEASE_DEBUG=true` / `CARGO_PROFILE_RELEASE_STRIP=none`, then splits the debug info off (Linux `.node.debug` with a GNU debuglink, macOS `.dSYM.zip`, Windows `.pdb`) and attaches it; the shipped binary is stripped. Python has no debug wheel: debug builds come from the sdist with the same environment overrides.
+- **Package contents:** `alizarin` ships `dist/` only (`files` in `package.json`); `@alizarin/napi` ships its binaries, `index.js`, `index.d.ts` and `bin/`. Don't add `pkg/` back, or let a packed tarball land in a published directory.
 
 All JS/test commands need `NODE_OPTIONS='--experimental-wasm-modules'` (already set in package.json scripts).
 

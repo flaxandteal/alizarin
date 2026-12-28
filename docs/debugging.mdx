@@ -1,0 +1,104 @@
+---
+title: Debug builds
+description: What the published builds leave out, and where to get it back
+---
+
+The packages on npm and PyPI are release builds, kept small: each page that
+loads Alizarin downloads its WASM, and each install unpacks its native
+binaries. They leave out the information a debugger uses to say where code
+came from. Nothing else differs, and each release attaches what was left out
+to its [GitHub Release](https://github.com/flaxandteal/alizarin/releases).
+
+## What each build keeps
+
+| Build | Shipped | Left out | Where it is |
+|---|---|---|---|
+| WASM (`alizarin`, `dist/alizarin_bg.wasm`) | the module, optimised with `wasm-opt -Os` | the `name` section: function names in stack traces | `alizarin_bg.debug.wasm` on the GitHub Release |
+| Native, Linux (`@alizarin/napi`) | the binary with its symbols: a panic's backtrace names its functions | DWARF: file and line | `alizarin-napi.linux-x64-gnu.node.debug` on the GitHub Release |
+| Native, macOS (`@alizarin/napi`) | as Linux | the `.dSYM` | `alizarin-napi.darwin-<arch>.node.dSYM.zip` on the GitHub Release |
+| Native, Windows (`@alizarin/napi`) | as Linux | the `.pdb` | `alizarin_napi.pdb` on the GitHub Release |
+| Python wheels | as Linux | DWARF | build from the sdist (below) |
+| Rust (`alizarin-core` on crates.io) | source | — | your own build's profile |
+
+A debug file belongs to the release it is attached to, and only that one:
+builds are not byte-for-byte reproducible, so a file from another build will
+not line up.
+
+## WASM: named stack traces
+
+`alizarin_bg.debug.wasm` is the published module with its `name` section kept,
+and nothing else changed (the release checks that removing the names from it
+gives the published file, byte for byte). Its JS glue is the published glue,
+so it replaces `alizarin_bg.wasm` as it stands.
+
+In a browser, serve the debug file and point Alizarin at it before it loads
+(synchronously, before WASM initialises on the next microtask):
+
+```typescript
+import { setWasmURL } from 'alizarin';
+setWasmURL('/debug/alizarin_bg.debug.wasm');
+```
+
+In Node.js, `setWasmURL()` is used only for a `data:` URL; otherwise Alizarin
+loads the `alizarin_bg.wasm` beside its bundle. Either replace that file (keep
+the original to put back):
+
+```bash
+cp node_modules/alizarin/dist/alizarin_bg.wasm alizarin_bg.release.wasm
+cp alizarin_bg.debug.wasm node_modules/alizarin/dist/alizarin_bg.wasm
+```
+
+or pass the debug file inline:
+
+```typescript
+import { readFileSync } from 'fs';
+import { setWasmURL } from 'alizarin';
+setWasmURL(`data:application/wasm;base64,${readFileSync('alizarin_bg.debug.wasm').toString('base64')}`);
+```
+
+Don't ship the debug file: it is about 0.4 MB larger, for names only a
+developer reads.
+
+## Native (NAPI): file and line
+
+A backtrace (`RUST_BACKTRACE=1`) from the published binary names each
+function. A debugger can also give file and line once it has the debug info:
+
+- **Linux:** put `alizarin-napi.linux-x64-gnu.node.debug` in the same directory
+  as `alizarin-napi.linux-x64-gnu.node` (in `node_modules/@alizarin/napi/`).
+  The binary names its debug file (a GNU debuglink), so `gdb` and `lldb` load
+  it from there without being told.
+- **macOS:** unzip the `.dSYM` for your architecture beside the `.node`, or
+  point `lldb` at it (`add-dsym`).
+- **Windows:** put `alizarin_napi.pdb` on your debugger's symbol path, or
+  beside the `.node`.
+
+Only `@alizarin/napi` has these. The extension packages (`@alizarin/clm-napi`
+and the rest) ship their symbols, with no separate debug info.
+
+## Python: build from the sdist
+
+PyPI holds one wheel per platform, so there is no debug wheel. Build one from
+the source distribution instead, which needs a Rust toolchain; cargo's
+environment overrides the release profile's stripping:
+
+```bash
+CARGO_PROFILE_RELEASE_DEBUG=true CARGO_PROFILE_RELEASE_STRIP=none \
+  pip install --no-binary alizarin "alizarin==2.0.0a166"
+```
+
+The same works for an extension's sdist (`alizarin-clm` and the rest).
+
+## Rust
+
+`alizarin-core` and the extension crates are source; a dependency's profile
+doesn't apply to your build, so your own `[profile.release]` decides
+(`debug = true` for full debug info).
+
+## Building them yourself
+
+From a checkout, `npm run build:wasm:release` builds the WASM as released
+(`wasm-pack`, then `npm run wasm:opt`) and writes both
+`pkg/alizarin_bg.wasm` and `pkg/alizarin_bg.debug.wasm`; it needs binaryen's
+`wasm-opt` on `PATH` (version 121, as the release uses). `npm run build:wasm`
+skips `wasm-opt`: its module keeps its names and is larger.

@@ -50,7 +50,8 @@
   "scripts": {
     "build:wasm": "wasm-pack build crates/alizarin-wasm --target web --out-dir ../../pkg --out-name alizarin --profile release-wasm",
     "build:wasm:dev": "wasm-pack build crates/alizarin-wasm --target web --out-dir ../../pkg --out-name alizarin --dev",
-    "build:wasm:release": "npm run build:wasm && wasm-opt -Os -o pkg/alizarin_bg.wasm pkg/alizarin_bg.wasm",
+    "build:wasm:release": "npm run build:wasm && npm run wasm:opt",
+    "wasm:opt": "wasm-opt -Os -g -o pkg/alizarin_bg.debug.wasm pkg/alizarin_bg.wasm && wasm-opt -Os -o pkg/alizarin_bg.wasm pkg/alizarin_bg.wasm",
     "build:wasm:ext": "for d in ext/*/wasm; do wasm-pack build \"$d\" --target web --release || exit 1; done",
     "build:js": "NODE_OPTIONS='--experimental-wasm-modules' vite build && node scripts/create-inline.mjs && tsc -p tsconfig.build.json",
     "build": "npm run build:wasm && npm run build:wasm:ext && echo '⚠ NAPI not built by default — run napi separately' && npm run build:js",

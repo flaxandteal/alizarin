@@ -51,13 +51,14 @@ opt-level = 3
 strip = "debuginfo"
 
 # The WASM bundle is downloaded, so it optimises for size:
-# `wasm-pack build --profile release-wasm`. Symbols stripped too: the `name`
-# section they make (function names in stack traces) was 2.6 MB of npm 165's
-# 6.4 MB, which every page loading Alizarin downloaded.
+# `wasm-pack build --profile release-wasm`. Not `strip = true`: with it,
+# wasm-bindgen writes its heap-array glue instead of the externref-table one.
+# The `name` section (2.6 MB of npm 165's 6.4 MB) goes after wasm-bindgen:
+# `npm run wasm:opt` (wasm-opt -Os, which writes no names) also writes
+# pkg/alizarin_bg.debug.wasm (wasm-opt -Os -g), the same module with names.
 [profile.release-wasm]
 inherits = "release"
 opt-level = "s"
-strip = true
 
 [profile.dev]
 # Enable debug symbols for better error messages

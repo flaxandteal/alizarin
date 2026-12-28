@@ -353,6 +353,23 @@ add_node,heritage_item,description,Description,string,1,E62_String,P3_has_note
 
 **Cardinality:** `1` (single value) or `n` (repeatable)
 
+## Package Contents and Debug Builds
+
+The published packages are release builds. What each leaves out is attached to the version's GitHub Release (`https://github.com/flaxandteal/alizarin/releases/tag/v<version>`); details in [Debug builds](/docs/debugging).
+
+- **`alizarin` (npm) ships `dist/` only**, from alpha.166: bundles, type declarations and `dist/alizarin_bg.wasm`. There is no `pkg/` in the package, and `alizarin/pkg/...` is not in its `exports`: never import from it or build a path into it. To serve the WASM yourself, copy `dist/alizarin_bg.wasm` and call `setWasmURL(url)` before Alizarin initialises.
+- **The WASM has no function names** (no `name` section; optimised with `wasm-opt -Os`). For named stack traces, use the release's `alizarin_bg.debug.wasm`: the same module with names, and the same JS glue, so it replaces `alizarin_bg.wasm` as it stands. Browser: `setWasmURL('/path/alizarin_bg.debug.wasm')`. Node.js: `setWasmURL()` takes only a `data:` URL there, so pass the file base64-encoded as `data:application/wasm;base64,...`, or replace `node_modules/alizarin/dist/alizarin_bg.wasm`. Never ship the debug file.
+- **Native binaries (`@alizarin/napi`, the wheels) keep symbols but not DWARF**: a backtrace names functions, without file and line. For `@alizarin/napi`, the release attaches `alizarin-napi.linux-x64-gnu.node.debug` (put it beside the `.node`; gdb and lldb find it by its debuglink), each macOS build's `.dSYM.zip` and Windows' `alizarin_napi.pdb`. Extension `*-napi` packages have no separate debug info.
+- **Python has no debug wheel.** Build one from the sdist: `CARGO_PROFILE_RELEASE_DEBUG=true CARGO_PROFILE_RELEASE_STRIP=none pip install --no-binary alizarin "alizarin==<version>"` (needs a Rust toolchain; the same for `alizarin-clm` and the other extensions).
+- **Rust:** crates.io ships source; the consumer's own `[profile.release]` decides.
+- A debug file matches only the build it came from (builds are not byte-reproducible): use the one attached to the exact version installed.
+
+When working **in the Alizarin repository** itself:
+
+- `npm run build:wasm:release` builds the WASM as released: `wasm-pack`, then `npm run wasm:opt`, which writes `pkg/alizarin_bg.debug.wasm` (`wasm-opt -Os -g`) and the shipped `pkg/alizarin_bg.wasm` (`wasm-opt -Os`) from the same wasm-bindgen output. It needs binaryen's `wasm-opt` (version 121) on `PATH`. `npm run build:wasm` skips it, so its WASM keeps names and is larger.
+- Don't add `strip = true` (or `strip = "symbols"`) to the `release-wasm` cargo profile: wasm-bindgen then writes heap-array glue instead of externref glue, and the debug WASM no longer matches. Names are removed by `wasm-opt`, after wasm-bindgen.
+- The native release profile has `strip = "debuginfo"`. The NAPI release job overrides it (`CARGO_PROFILE_RELEASE_DEBUG=true`, `CARGO_PROFILE_RELEASE_STRIP=none`) only to split the debug info off afterwards; the binary it ships is stripped.
+
 ## Common Anti-Patterns to Avoid
 
 1. **Don't parse Arches tiles manually.** Use `tiles_to_tree()` (Python) or `GraphManager.loadGraph()` (JS). The tile format is complex with nested nodegroups and provisional edits.
@@ -374,6 +391,10 @@ add_node,heritage_item,description,Description,string,1,E62_String,P3_has_note
 9. **Don't expect a reference to be loaded.** A resource-instance value is a stub until an attribute is read (or `retrieve()` called), and retrieving needs the target in the registry or reachable by the client. Without a cache entry, `getName()` is `null` until retrieved; `getName(true)` retrieves.
 
 10. **Don't read a `null` field as "no data" until you know its nodegroup is permitted.** A denied nodegroup reads `null`; check `Model.isNodegroupPermitted(nodegroupId, null)` or initialise with `defaultAllowAllNodegroups: true`.
+
+11. **Don't import from `alizarin/pkg/...` or point at `node_modules/alizarin/pkg/`.** The package ships `dist/` only; the WASM is `dist/alizarin_bg.wasm`, located with `setWasmURL()`.
+
+12. **Don't rebuild Alizarin from source to get stack-trace names or line numbers.** Use the debug files attached to the installed version's GitHub Release (see [Package Contents and Debug Builds](#package-contents-and-debug-builds)); only Python, which has no debug wheel, needs a build from its sdist.
 
 ## License
 

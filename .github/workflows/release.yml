@@ -83,6 +83,24 @@ jobs:
           echo "WASM build complete. Contents of pkg/:"
           ls -lh ../../pkg/
 
+      # wasm-opt -Os over wasm-bindgen's output: smaller code, and no `name`
+      # section (function names, 2.6 MB on 165). The same pass with -g writes
+      # pkg/alizarin_bg.debug.wasm, attached to the GitHub Release: the module
+      # with names, a drop-in for the shipped one (same glue) via setWasmURL.
+      # Checked here: the debug file less its names is the shipped file.
+      - name: Optimise WASM, keeping a debug copy with names
+        run: |
+          npm run wasm:opt
+          objcopy=$(command -v llvm-objcopy || ls /usr/bin/llvm-objcopy-* 2>/dev/null | sort -V | tail -1)
+          if [ -n "$objcopy" ]; then
+            "$objcopy" --remove-section=name pkg/alizarin_bg.debug.wasm "$RUNNER_TEMP/unnamed.wasm"
+            cmp "$RUNNER_TEMP/unnamed.wasm" pkg/alizarin_bg.wasm
+            echo "debug WASM is the shipped WASM plus names"
+          else
+            echo "::warning::no llvm-objcopy: debug WASM not checked against the shipped one"
+          fi
+          ls -l pkg/alizarin_bg.wasm pkg/alizarin_bg.debug.wasm
+
       # Build WASM for JS extensions that have their own Rust crates.
       # Must happen before npm run build, as the full bundle inlines extension WASM.
       - name: Build extension WASM crates
@@ -148,6 +166,7 @@ jobs:
           prerelease: ${{ contains(steps.get_version.outputs.version, 'alpha') || contains(steps.get_version.outputs.version, 'beta') }}
           files: |
             *.tgz
+            pkg/alizarin_bg.debug.wasm
           body: |
             ## Installation
 
@@ -202,6 +221,13 @@ jobs:
             Native (NAPI) backends for these extensions ship from the companion
             `release-napi` workflow as `@alizarin/clm-napi`, `@alizarin/filelist-napi`,
             `@alizarin/geo-napi`, `@alizarin/linked-text-napi` and `@alizarin/datetime-napi`.
+
+            ### Debug builds
+
+            The published WASM carries no function names. `alizarin_bg.debug.wasm`,
+            attached here, is the same module with them, for named stack traces:
+            serve it and call `setWasmURL()` with its URL before Alizarin loads.
+            See [docs/debugging.mdx](https://github.com/${{ github.repository }}/blob/${{ steps.get_version.outputs.version }}/docs/debugging.mdx).
 
             ## What's Included
 

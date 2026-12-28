@@ -50,9 +50,41 @@ jobs:
         working-directory: crates/alizarin-napi
         run: npm install
 
+      # Built with debug info (the release profile strips it), which the next
+      # step splits off, so the binary shipped is as small as a stripped one
+      # and its debug files can go on the GitHub Release (docs/debugging.mdx).
       - name: Build NAPI addon
         working-directory: crates/alizarin-napi
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: "true"
+          CARGO_PROFILE_RELEASE_STRIP: none
+          CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO: ${{ runner.os == 'Linux' && 'off' || 'packed' }}
         run: npx napi build --platform --release --target ${{ matrix.settings.target }}
+
+      # Linux: <binary>.debug, and a GNU debuglink to it in the binary (gdb,
+      # lldb and addr2line find it beside the binary). macOS: the .dSYM,
+      # zipped. Windows: the .pdb. Only Linux is checked before release, so a
+      # miss elsewhere warns rather than holding the release.
+      - name: Split off debug info
+        shell: bash
+        continue-on-error: ${{ runner.os != 'Linux' }}
+        run: |
+          set -euo pipefail
+          a=${{ matrix.settings.artifact }}
+          release=target/${{ matrix.settings.target }}/release
+          mkdir -p napi-debug
+          case "$RUNNER_OS" in
+            Linux)
+              ( cd crates/alizarin-napi \
+                && objcopy --only-keep-debug "$a" "$a.debug" \
+                && objcopy --strip-debug --add-gnu-debuglink="$a.debug" "$a" \
+                && mv "$a.debug" ../../napi-debug/ ) ;;
+            macOS)
+              ditto -c -k --keepParent "$release/libalizarin_napi.dylib.dSYM" "napi-debug/$a.dSYM.zip" ;;
+            Windows)
+              cp "$release/alizarin_napi.pdb" napi-debug/ ;;
+          esac
+          ls -l napi-debug "crates/alizarin-napi/$a"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -60,6 +92,14 @@ jobs:
           name: napi-${{ matrix.settings.target }}
           path: crates/alizarin-napi/${{ matrix.settings.artifact }}
           if-no-files-found: error
+
+      # "debug-" first, so the publish job's napi-*/ staging glob misses it.
+      - name: Upload debug info
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-napi-${{ matrix.settings.target }}
+          path: napi-debug/
+          if-no-files-found: warn
 
       # Build the out-of-tree extension NAPI crates for the same platform.
       # Auto-discovered from ext/*/napi/ — a new extension is picked up with no
@@ -187,6 +227,7 @@ jobs:
             crates/alizarin-napi/*.tgz
             crates/alizarin-napi/*.node
             ext/*/napi/*.tgz
+            artifacts/debug-napi-*/*
           body: |
             ## @alizarin/napi ${{ steps.get_version.outputs.version }}
 
@@ -201,6 +242,15 @@ jobs:
             # native extension handlers (optional peers of @alizarin/clm etc.):
             npm install @alizarin/clm-napi @alizarin/filelist-napi @alizarin/geo-napi @alizarin/linked-text-napi @alizarin/datetime-napi
             ```
+
+            ### Debug info
+
+            The published binaries keep their symbols (a panic's backtrace names
+            its functions) but not file and line. For those, `@alizarin/napi`'s
+            debug info is attached here: `alizarin-napi.linux-x64-gnu.node.debug`
+            (put it beside the `.node`), each macOS build's `.dSYM.zip` and
+            Windows' `alizarin_napi.pdb`. See
+            [docs/debugging.mdx](https://github.com/${{ github.repository }}/blob/${{ steps.get_version.outputs.version }}/docs/debugging.mdx).
 
             Each `@alizarin/<ext>-napi` is a monolithic tarball carrying every
             platform's binary; a single `import '@alizarin/<ext>'` wires the WASM

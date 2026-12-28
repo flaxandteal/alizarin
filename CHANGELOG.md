@@ -7,9 +7,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## 2.0.0-alpha.166
 
+### Added
+- Debug files on each GitHub Release, for what the published builds leave
+  out: `alizarin_bg.debug.wasm` (the published WASM with function names, and
+  the same JS glue, so a drop-in via `setWasmURL`) and `@alizarin/napi`'s
+  debug info (`alizarin-napi.linux-x64-gnu.node.debug`, each macOS build's
+  `.dSYM.zip`, Windows' `alizarin_napi.pdb`). Python's come from building
+  the sdist with debug info. All in `docs/debugging.mdx`.
+
 ### Changed
-- Smaller release builds. The core WASM drops its `name` section (function
-  names for stack traces): 6.4 MB on npm 165, about 3.8 MB now. The Linux
+- Smaller release builds. The core WASM is optimised with `wasm-opt -Os`
+  (the release job installed binaryen but no longer ran it) and has
+  no `name` section: 6.4 MB on npm 165, about 3.4 MB now. The Linux
   native builds drop their DWARF debug info, keeping symbols, so a panic's
   backtrace still names its functions: `@alizarin/napi`'s Linux binary goes
   from 141 MB to about 10 MB and the Linux wheel from 34 MB to about 4 MB,

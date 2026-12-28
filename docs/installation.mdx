@@ -28,6 +28,19 @@ On PyPI, the paused `2.0.0bN` betas sort *above* the current alphas, so
 At present, `alizarin` has not reached a stable distribution, so you
 may prefer to check out our [Github repo](https://github.com/flaxandteal/alizarin).
 
+The published packages are release builds: the WASM carries no function names,
+and the native binaries name their functions but leave out file and line. Each
+release's debug files are on its GitHub Release; see
+[Debug builds](/docs/debugging).
+
+## What the `alizarin` package contains
+
+Only `dist/`: the bundles, their type declarations and `dist/alizarin_bg.wasm`.
+wasm-pack's raw output (`pkg/`) is not shipped (it was, to alpha.165, as a
+second copy of the WASM), and `alizarin/pkg/...` was never in the package's
+`exports`. To serve the WASM yourself, copy `dist/alizarin_bg.wasm` and pass
+its URL to `setWasmURL()`.
+
 ## Running Tests
 
 ```bash
