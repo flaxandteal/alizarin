@@ -110,16 +110,13 @@ jobs:
             (cd "$ext_dir" && npm install && npm run build && npm pack && mv alizarin-*.tgz ../../../)
           done
 
-      - name: Prepare package for npm
-        run: |
-          # Remove pkg/.gitignore created by wasm-pack so pkg/ contents are in the tarball.
-          rm -f pkg/.gitignore
-
+      # dist/ only: the bundle holds wasm-pack's glue and dist/alizarin_bg.wasm
+      # is pkg/'s, so shipping pkg/ too carried the WASM twice.
       - name: Create main tarball
         run: |
           npm pack
           echo "Main tarball contents:"
-          tar -tzf alizarin-*.tgz | grep -E "(pkg/|dist/)" | head -20
+          tar -tzf alizarin-*.tgz | grep -E "dist/" | head -20
 
       - name: Run tests
         run: npm test
@@ -209,8 +206,7 @@ jobs:
             ## What's Included
 
             **alizarin:**
-            - Pre-built WASM binary (`pkg/`)
-            - Bundled JavaScript/TypeScript distribution (`dist/`)
+            - Bundled JavaScript/TypeScript distribution and pre-built WASM binary (`dist/`)
             - Type definitions
             - Source maps
 

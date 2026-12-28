@@ -5,6 +5,24 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## 2.0.0-alpha.166
+
+### Changed
+- Smaller release builds. The core WASM drops its `name` section (function
+  names for stack traces): 6.4 MB on npm 165, about 3.8 MB now. The Linux
+  native builds drop their DWARF debug info, keeping symbols, so a panic's
+  backtrace still names its functions: `@alizarin/napi`'s Linux binary goes
+  from 141 MB to about 10 MB and the Linux wheel from 34 MB to about 4 MB,
+  in line with macOS and Windows.
+- **Breaking** (for anyone reaching into the package): `alizarin` no longer
+  ships `pkg/`, wasm-pack's raw output, which carried the WASM a second
+  time. `dist/` has the bundle and `dist/alizarin_bg.wasm`, which Node and
+  `setWasmURL` already used; `alizarin/pkg/...` was never in the package's
+  `exports`. Point any hand-built path at `dist/alizarin_bg.wasm`.
+- `@alizarin/napi` ships only its binaries, `index.js`, `index.d.ts` and
+  `bin/`: 165 also carried its Rust sources, tests and a 39.5 MB copy of its
+  own tarball.
+
 ## 2.0.0-alpha.165
 
 ### Added

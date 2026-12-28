@@ -44,14 +44,20 @@ edition = "2021"
 # across the benchmarks (B-7). mimalloc was tried too: faster on large calls,
 # 18-63% slower on small ones, so not used.
 opt-level = 3
-# Include debug symbols for better panic backtraces
-debug = true
+# DWARF left out: kept, it made the Linux NAPI binary 135 MB and the Linux
+# wheel 34 MB, against 10 MB and 4 MB stripped (macOS and Windows never
+# carried it). The symbol table stays, so a panic's backtrace still names
+# its functions; "line-tables-only", for file and line too, was still 50 MB.
+strip = "debuginfo"
 
 # The WASM bundle is downloaded, so it optimises for size:
-# `wasm-pack build --profile release-wasm`.
+# `wasm-pack build --profile release-wasm`. Symbols stripped too: the `name`
+# section they make (function names in stack traces) was 2.6 MB of npm 165's
+# 6.4 MB, which every page loading Alizarin downloaded.
 [profile.release-wasm]
 inherits = "release"
 opt-level = "s"
+strip = true
 
 [profile.dev]
 # Enable debug symbols for better error messages

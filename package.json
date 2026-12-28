@@ -8,8 +8,7 @@
   },
   "type": "module",
   "files": [
-    "dist",
-    "pkg"
+    "dist"
   ],
   "main": "./dist/alizarin.umd.cjs",
   "module": "./dist/alizarin.js",
