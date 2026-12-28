@@ -401,6 +401,13 @@ export declare function widgetMappings(): Array<Array<string>>
 export declare function getRegisteredExtensionHandlers(): Array<string>
 /** Parse SKOS RDF/XML and return all collections as a JSON array. */
 export declare function parseSkosXml(xmlContent: string, baseUri: string): any
+/**
+ * Read the SKOS collection JSON in `json` (one, or an array): core's
+ * `{collections, dropped}`, each label and note in core's shape whatever
+ * shape it was written in, and each field it could not read as
+ * `concept <id>: <field>`. As WASM's and Python's.
+ */
+export declare function readSkosCollectionJson(json: string): any
 /** Parse SKOS RDF/XML and return a single collection (the first one found). */
 export declare function parseSkosXmlToCollection(xmlContent: string, baseUri: string): any
 /** Serialize a single SkosCollection to SKOS RDF/XML. */
@@ -659,14 +666,15 @@ export declare class NapiRdmCache {
   constructor()
   /**
    * Add the SKOS collections in `jsonStr` (an array, or one): core's, as
-   * WASM's and Python's.
+   * WASM's and Python's: the fields they could not read.
    */
-  loadFromSkosJson(jsonStr: string): void
+  loadFromSkosJson(jsonStr: string): Array<string>
   /**
    * Add the SKOS collection in `jsonStr` (one, or an array): core's, as
-   * WASM's and Python's.
+   * WASM's and Python's: the fields it could not read, as
+   * `concept <id>: <field>`.
    */
-  loadCollectionJson(jsonStr: string): void
+  loadCollectionJson(jsonStr: string): Array<string>
   /**
    * Add (merging into any of the same id) a collection as `getCollection`
    * gives it: `{id, name, concepts}`.

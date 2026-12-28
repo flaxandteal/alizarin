@@ -96,19 +96,19 @@ impl NapiRdmCache {
     }
 
     /// Add the SKOS collections in `jsonStr` (an array, or one): core's, as
-    /// WASM's and Python's.
+    /// WASM's and Python's: the fields they could not read.
     #[napi]
-    pub fn load_from_skos_json(&mut self, json_str: String) -> Result<()> {
+    pub fn load_from_skos_json(&mut self, json_str: String) -> Result<Vec<String>> {
         self.load_collection_json(json_str)
     }
 
     /// Add the SKOS collection in `jsonStr` (one, or an array): core's, as
-    /// WASM's and Python's.
+    /// WASM's and Python's: the fields it could not read, as
+    /// `concept <id>: <field>`.
     #[napi]
-    pub fn load_collection_json(&mut self, json_str: String) -> Result<()> {
+    pub fn load_collection_json(&mut self, json_str: String) -> Result<Vec<String>> {
         self.inner
-            .add_from_skos_json(&json_str)
-            .map(|_| ())
+            .load_skos_json(&json_str)
             .map_err(napi::Error::from_reason)
     }
 

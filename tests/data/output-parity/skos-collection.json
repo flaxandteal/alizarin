@@ -29,6 +29,14 @@
       "source": null,
       "sortOrder": null,
       "children": null
+    },
+    "c1c1c1c1-0000-4000-8000-000000000004": {
+      "id": "c1c1c1c1-0000-4000-8000-000000000004",
+      "prefLabels": {"en": {"id": "c1c1c1c1-0000-4000-8000-0000000000c1", "value": "Clay"}},
+      "hiddenLabels": 7,
+      "source": null,
+      "sortOrder": null,
+      "children": null
     }
   }
 }

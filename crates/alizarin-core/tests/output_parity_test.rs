@@ -315,10 +315,15 @@ fn outputs() -> BTreeMap<String, String> {
                 .unwrap();
         let added_nested = cache.update_collection_nested(colours, &nested).unwrap();
         let red = cache.lookup_by_label(colours, "red").unwrap().clone();
-        cache
-            .add_from_skos_json(&read("skos-collection.json"))
-            .unwrap();
+        let skos_dropped = cache.load_skos_json(&read("skos-collection.json")).unwrap();
+        put(
+            "skos:read".into(),
+            canonical(
+                &alizarin_core::read_skos_collections_json(&read("skos-collection.json")).unwrap(),
+            ),
+        );
         let editing = serde_json::json!({
+            "skosDropped": skos_dropped,
             "added": added,
             "addedNested": added_nested,
             "allByLabel": cache.lookup_all_by_label(colours, "Red"),

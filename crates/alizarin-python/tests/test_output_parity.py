@@ -540,16 +540,19 @@ def routes():
         added = cache.update_collection(colours, ["Red", {"en": "Green", "ga": "Glas"}, " Red "])
         added_nested = cache.update_collection_nested(colours, {"Zebra": {"Stripes": None, "Mane": None}, "Ant": None})
         red = cache.lookup_by_label(colours, "red")
-        cache.load_collection_json(skos_json)
-        return cache, added, added_nested, red
+        skos_dropped = cache.load_collection_json(skos_json)
+        return cache, added, added_nested, red, skos_dropped
+
+    out.append(("SKOS collection JSON read", "skos:read", lambda: alizarin.read_skos_collection_json(skos_json)))
 
     def rdm_editing():
-        cache, added, added_nested, red = edited_cache()
+        cache, added, added_nested, red, skos_dropped = edited_cache()
         # Python gives collection and concept objects; their dicts are core's
         # serialisation, and search's pairs are tuples.
         return {
             "added": added,
             "addedNested": added_nested,
+            "skosDropped": skos_dropped,
             "allByLabel": [c.to_dict() for c in cache.lookup_all_by_label(colours, "Red")],
             "byLabel": cache.lookup_by_label(colours, "glas").to_dict(),
             "collection": cache.get_collection(colours).to_dict(),
@@ -560,7 +563,7 @@ def routes():
         }
 
     def rdm_global_editing():
-        cache, _, _, red = edited_cache()
+        cache, _, _, red, _ = edited_cache()
         alizarin.set_global_rdm_cache(cache)
         try:
             return {

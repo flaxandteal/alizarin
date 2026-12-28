@@ -5845,6 +5845,17 @@
         ]
       ]
     },
+    "read_skos_collection_json": {
+      "wasm": "readSkosCollectionJson",
+      "napi": "readSkosCollectionJson",
+      "python": "read_skos_collection_json",
+      "params": [
+        [
+          "json",
+          false
+        ]
+      ]
+    },
     "register_derive_provider": {
       "wasm": "registerDeriveProvider",
       "napi": "registerDeriveProvider",

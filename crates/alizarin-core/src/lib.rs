@@ -337,8 +337,9 @@ pub use rdm_cache::{
 pub use rdm_editing::{
     add_to_global_rdm_cache_from_skos_json, compose_collections_from_csv_in_global_rdm_cache,
     compose_collections_in_global_rdm_cache, global_rdm_concept_pref_label,
-    global_rdm_lookup_value, skos_collections_from_json, update_collection_in_global_rdm_cache,
-    update_collection_nested_in_global_rdm_cache, NestedLabels, RdmLabel,
+    global_rdm_lookup_value, read_skos_collections_json, skos_collections_from_json,
+    update_collection_in_global_rdm_cache, update_collection_nested_in_global_rdm_cache,
+    NestedLabels, RdmLabel, SkosJsonRead,
 };
 
 // RDM namespace utilities (deterministic UUID generation)

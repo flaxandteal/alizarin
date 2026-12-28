@@ -378,6 +378,7 @@ remove_from_global_rdm_cache = _alizarin_rust.remove_from_global_rdm_cache
 add_collection_to_global_rdm_cache = _alizarin_rust.add_collection_to_global_rdm_cache
 add_to_global_rdm_cache_from_skos_xml = _alizarin_rust.add_to_global_rdm_cache_from_skos_xml
 add_to_global_rdm_cache_from_skos_json = _alizarin_rust.add_to_global_rdm_cache_from_skos_json
+read_skos_collection_json = _alizarin_rust.read_skos_collection_json
 update_collection_in_global_rdm_cache = _alizarin_rust.update_collection_in_global_rdm_cache
 update_collection_nested_in_global_rdm_cache = _alizarin_rust.update_collection_nested_in_global_rdm_cache
 compose_collections_in_global_rdm_cache = _alizarin_rust.compose_collections_in_global_rdm_cache
@@ -616,6 +617,7 @@ __all__ = [
     "add_collection_to_global_rdm_cache",
     "add_to_global_rdm_cache_from_skos_xml",
     "add_to_global_rdm_cache_from_skos_json",
+    "read_skos_collection_json",
     "update_collection_in_global_rdm_cache",
     "update_collection_nested_in_global_rdm_cache",
     "compose_collections_in_global_rdm_cache",

@@ -119,6 +119,7 @@ __all__ = [
     "plan_realignment",
     "propose_concept_map",
     "quantize_edtf",
+    "read_skos_collection_json",
     "register_derive_provider",
     "register_extension_handler",
     "register_extension_mutation",
@@ -1058,15 +1059,16 @@ class RustRdmCache:
         `{diagnostics, unchecked_collections}`. The free
         `validate_concept_values` with this cache, as WASM's and NAPI's.
         """
-    def load_collection_json(self, json_str: builtins.str) -> None:
+    def load_collection_json(self, json_str: builtins.str) -> builtins.list[builtins.str]:
         r"""
         Add the SKOS collection in `json_str` (one, or an array), as NAPI's
-        and WASM's `loadCollectionJson`.
+        and WASM's `loadCollectionJson`: the fields it could not read, as
+        `concept <id>: <field>`.
         """
-    def load_from_skos_json(self, json_str: builtins.str) -> None:
+    def load_from_skos_json(self, json_str: builtins.str) -> builtins.list[builtins.str]:
         r"""
         Add the SKOS collections in `json_str` (an array, or one), as NAPI's
-        and WASM's `loadFromSkosJson`.
+        and WASM's `loadFromSkosJson`: the fields they could not read.
         """
     def add_from_skos_xml(self, xml_content: builtins.str, base_uri: builtins.str) -> builtins.list[builtins.str]:
         r"""
@@ -2989,6 +2991,15 @@ def quantize_edtf(value: builtins.str) -> typing.Any:
     An EDTF value's days and qualifiers: core's {lower, upper, approximate,
     uncertain} (days since 1970-01-01, upper inclusive, None for an open end),
     or None if it can't be read, as WASM and NAPI give it.
+    """
+
+def read_skos_collection_json(json: builtins.str) -> typing.Any:
+    r"""
+    Read the SKOS collection JSON in `json` (one, or an array): core's
+    `{"collections", "dropped"}`, each label and note in core's shape
+    whatever shape it was written in, and each field it could not read as
+    `concept <id>: <field>`. As WASM's and NAPI's `readSkosCollectionJson`;
+    ValueError if `json` is not a SkosCollection or a list of them.
     """
 
 def register_derive_provider(capsule: typing.Any) -> builtins.str:

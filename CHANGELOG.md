@@ -21,6 +21,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
   (Rust): what the collection loaders skipped (each file and serde's reason)
   and dropped (`concept <id>: <field>`), returned in a `CollectionLoad`
   rather than printed.
+- `readSkosCollectionJson` / `read_skos_collection_json` (WASM, NAPI,
+  Python; `read_skos_collections_json` in core): SKOS collection JSON (one,
+  or an array) as core reads it, `{collections, dropped}`, each label and
+  note `{id, value}` whatever shape it was written in.
+- SKOS XML notes written as resources: a `skos:scopeNote` or
+  `skos:definition` whose object is a node (`rdf:parseType="Resource"`, a
+  blank node, or a URI described elsewhere in the file) is read as its
+  `rdf:value`s, each in its own language, in document order with the
+  literal notes. They are written back as literals: the resource's own URI
+  and other properties are not kept. One with no `rdf:value` (a link to a
+  document, say) has no text, so is dropped and reported against its
+  concept. Arches reads neither.
 - Core renders markdown. A resource's render tree
   (`toRenderJson` / `to_render_json`: each value a leaf `{"@kind", ...}`,
   the whole resource or a subtree by `node` and `tile`, down to
@@ -112,6 +124,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `from_graph_id`. On every binding.
 
 ### Changed
+- A TS client's collection file (`ArchesClientLocal`,
+  `ArchesClientRemoteStatic`: what `RDM.retrieveCollection` loads) is read
+  by core, as Python's collections are, so a hand-written or Arches-shaped
+  label or note reaches view models as `{id, value}`. A field core can't
+  read is dropped with a `console.warn` naming it, the rest loading. A JSON
+  file core can't read at all now throws, where `ArchesClientLocal` took a
+  JSON parse error for a missing file and tried SKOS XML.
+- `loadCollectionJson` / `loadFromSkosJson` (`load_collection_json` /
+  `load_from_skos_json`) on an RDM cache return the fields they dropped,
+  as `concept <id>: <field>`, where they returned nothing.
 - The CSV business-data loader resolves an extension datatype's value
   (e.g. a CLM reference) once per distinct value in the file, as tree
   conversion does per batch, not once per cell; a value that fails to

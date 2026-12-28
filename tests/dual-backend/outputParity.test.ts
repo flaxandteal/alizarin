@@ -350,14 +350,19 @@ function routes(): [string, string, () => any][] {
       JSON.parse('{"Zebra": {"Stripes": null, "Mane": null}, "Ant": null}'),
     );
     const red = cache.lookupByLabel(COLOURS, "red");
-    cache.loadCollectionJson(read("skos-collection.json"));
-    return { cache, added, addedNested, red };
+    const skosDropped = cache.loadCollectionJson(read("skos-collection.json"));
+    return { cache, added, addedNested, red, skosDropped };
   };
+  out.push([
+    "SKOS collection JSON read",
+    "skos:read",
+    () => rdm.readSkosCollectionJson(read("skos-collection.json")),
+  ]);
   out.push([
     "RdmCache editing",
     "rdm:editing",
     () => {
-      const { cache, added, addedNested, red } = editedCache();
+      const { cache, added, addedNested, red, skosDropped } = editedCache();
       return {
         added,
         addedNested,
@@ -367,6 +372,7 @@ function routes(): [string, string, () => any][] {
         collectionIds: cache.getCollectionIds(),
         search: cache.searchAll("an", null),
         skos: cache.getCollection(SKOS_ID),
+        skosDropped,
         validConcept: [cache.validateConcept(COLOURS, red.id), cache.validateConcept(COLOURS, "nope")],
       };
     },

@@ -1612,6 +1612,19 @@ pub fn parse_skos_xml(xml_content: String, base_uri: String) -> Result<crate::js
         .map(crate::js::Value)
 }
 
+/// Read the SKOS collection JSON in `json` (one, or an array): core's
+/// `{collections, dropped}`, each label and note in core's shape whatever
+/// shape it was written in, and each field it could not read as
+/// `concept <id>: <field>`. As WASM's and Python's.
+#[napi(js_name = "readSkosCollectionJson")]
+pub fn read_skos_collection_json(json: String) -> Result<crate::js::Value> {
+    let read =
+        alizarin_core::read_skos_collections_json(&json).map_err(napi::Error::from_reason)?;
+    serde_json::to_value(&read)
+        .map_err(|e| napi::Error::from_reason(e.to_string()))
+        .map(crate::js::Value)
+}
+
 /// Parse SKOS RDF/XML and return a single collection (the first one found).
 #[napi(js_name = "parseSkosXmlToCollection")]
 pub fn parse_skos_xml_to_collection(

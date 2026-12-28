@@ -1212,12 +1212,10 @@ fn load_collection_files(files: &[PathBuf], base_uri: &str) -> Result<Collection
             _ => continue,
         };
 
-        let mut dropped = std::collections::BTreeSet::new();
-        for coll in &parsed {
-            for concept in coll.concepts.values().chain(coll.all_concepts.values()) {
-                dropped_fields(concept, &mut dropped);
-            }
-        }
+        let dropped: std::collections::BTreeSet<String> = parsed
+            .iter()
+            .flat_map(|coll| coll.dropped_fields())
+            .collect();
         load.dropped
             .extend(dropped.into_iter().map(|field| (file.clone(), field)));
 
@@ -1229,20 +1227,6 @@ fn load_collection_files(files: &[PathBuf], base_uri: &str) -> Result<Collection
     }
 
     Ok(load)
-}
-
-/// `concept <id>: <field>` for each field a concept, or a concept under it,
-/// dropped.
-fn dropped_fields(
-    concept: &crate::skos::SkosConcept,
-    out: &mut std::collections::BTreeSet<String>,
-) {
-    for field in &concept.dropped {
-        out.insert(format!("concept {}: {}", concept.id, field));
-    }
-    for child in concept.children.iter().flatten() {
-        dropped_fields(child, out);
-    }
 }
 
 /// Load RDFS XML files from a directory (non-recursive, `*.xml` only).

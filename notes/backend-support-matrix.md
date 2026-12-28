@@ -22,6 +22,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | `resourceIdForKey`: a record's id from its key, as conversion and the CSV loader give it | ✓ | ✓ | ✓ |
 | `resourceLinks`: a resource's links with their resolved properties (WASM's registry argument required; the TS wrapper supplies an empty one) | ✓ | ✓ | ✓ |
 | SKOS concepts' `definitions` and every scope note (`SkosConcept`, the RDM cache's `scopeNotes` / `definitions`, read leniently from JSON); Python's `RustRdmConcept.scope_notes` / `definitions` getters (JS reads the JSON) | ✓ | ✓ | ✓ |
+| `readSkosCollectionJson`: SKOS collection JSON as core reads it, with the fields dropped; an RDM cache's `loadCollectionJson` returning them; the TS clients' collection files read through it (Python has no client: its collections come into core's cache) | ✓ | ✓ | ✓ |
 | `load_collections_reporting` / `load_collections_from_dir_reporting`: skipped files and dropped fields returned (Rust only, as the loaders: no binding loads a collection directory) | — | — | — |
 | `releaseModel` / `registeredModelCount`: release a replaced core model, which the graph managers do on re-registration, and count them | ✓ | ✓ | ✓ |
 | `free()` on `Graph` and `Resource` (and an instance wrapper's `release()`, which has it on every binding, now freeing the WASM wrapper too): release the backend's copy now (ecosystem: the JS collector doesn't count WASM memory; NAPI's handles are counted, so it's a no-op; Python's are refcounted, so it has none) | ✓ | — | no-op |

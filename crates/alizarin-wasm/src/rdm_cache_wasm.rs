@@ -348,18 +348,19 @@ impl WasmRdmCache {
         )
     }
 
-    /// Add the SKOS collection in `jsonStr` (one, or an array), as NAPI's.
+    /// Add the SKOS collection in `jsonStr` (one, or an array), as NAPI's:
+    /// the fields it could not read, as `concept <id>: <field>`.
     #[wasm_bindgen(js_name = loadCollectionJson)]
-    pub fn load_collection_json(&mut self, json_str: &str) -> Result<(), JsError> {
+    pub fn load_collection_json(&mut self, json_str: &str) -> Result<Vec<String>, JsError> {
         self.inner
-            .add_from_skos_json(json_str)
-            .map(|_| ())
+            .load_skos_json(json_str)
             .map_err(|e| JsError::new(&e))
     }
 
-    /// Add the SKOS collections in `jsonStr` (an array, or one), as NAPI's.
+    /// Add the SKOS collections in `jsonStr` (an array, or one), as NAPI's:
+    /// the fields they could not read.
     #[wasm_bindgen(js_name = loadFromSkosJson)]
-    pub fn load_from_skos_json(&mut self, json_str: &str) -> Result<(), JsError> {
+    pub fn load_from_skos_json(&mut self, json_str: &str) -> Result<Vec<String>, JsError> {
         self.load_collection_json(json_str)
     }
 

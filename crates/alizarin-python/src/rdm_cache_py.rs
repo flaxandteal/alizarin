@@ -1487,17 +1487,15 @@ impl RdmCache {
     }
 
     /// Add the SKOS collection in `json_str` (one, or an array), as NAPI's
-    /// and WASM's `loadCollectionJson`.
-    fn load_collection_json(&mut self, json_str: &str) -> PyResult<()> {
-        self.inner
-            .add_from_skos_json(json_str)
-            .map(|_| ())
-            .map_err(value_error)
+    /// and WASM's `loadCollectionJson`: the fields it could not read, as
+    /// `concept <id>: <field>`.
+    fn load_collection_json(&mut self, json_str: &str) -> PyResult<Vec<String>> {
+        self.inner.load_skos_json(json_str).map_err(value_error)
     }
 
     /// Add the SKOS collections in `json_str` (an array, or one), as NAPI's
-    /// and WASM's `loadFromSkosJson`.
-    fn load_from_skos_json(&mut self, json_str: &str) -> PyResult<()> {
+    /// and WASM's `loadFromSkosJson`: the fields they could not read.
+    fn load_from_skos_json(&mut self, json_str: &str) -> PyResult<Vec<String>> {
         self.load_collection_json(json_str)
     }
 

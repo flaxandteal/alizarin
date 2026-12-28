@@ -507,6 +507,17 @@ export function registerExtensionMutation(name: string, handler: any, conformanc
   getWasmModule().registerExtensionMutation(name, handler, conformance);
 }
 
+/**
+ * The SKOS collection JSON in `json` (one, or an array) as core reads it on
+ * the active backend: each label and note in core's shape (`{id, value}`)
+ * whatever shape it was written in, and each field core could not read, as
+ * `concept <id>: <field>`. As Python's `read_skos_collection_json`.
+ */
+export function readSkosCollectionJson(json: string): { collections: any[]; dropped: string[] } {
+  const mod = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return mod.readSkosCollectionJson(json);
+}
+
 /** Whether an extension mutation is registered under `name` on the active backend. */
 export function hasExtensionMutation(name: string): boolean {
   const mod = _backend === 'napi' ? getNapiModule() : getWasmModule();

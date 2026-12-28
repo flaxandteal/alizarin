@@ -29,6 +29,7 @@ const SKOS_BROADER: &str = "http://www.w3.org/2004/02/skos/core#broader";
 const SKOS_MEMBER: &str = "http://www.w3.org/2004/02/skos/core#member";
 const SKOS_IN_SCHEME: &str = "http://www.w3.org/2004/02/skos/core#inScheme";
 const RDF_TYPE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
+const RDF_VALUE: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#value";
 const DCTERMS_TITLE: &str = "http://purl.org/dc/terms/title";
 const DCTERMS_IDENTIFIER: &str = "http://purl.org/dc/terms/identifier";
 
@@ -269,6 +270,26 @@ pub struct SkosCollection {
     pub values: HashMap<String, SkosValue>,
 }
 
+impl SkosCollection {
+    /// `concept <id>: <field>` for each field a concept in it dropped as
+    /// unreadable (its [`SkosConcept::dropped`]), sorted, once each.
+    pub fn dropped_fields(&self) -> Vec<String> {
+        fn walk(concept: &SkosConcept, out: &mut std::collections::BTreeSet<String>) {
+            for field in &concept.dropped {
+                out.insert(format!("concept {}: {}", concept.id, field));
+            }
+            for child in concept.children.iter().flatten() {
+                walk(child, out);
+            }
+        }
+        let mut out = std::collections::BTreeSet::new();
+        for concept in self.concepts.values().chain(self.all_concepts.values()) {
+            walk(concept, &mut out);
+        }
+        out.into_iter().collect()
+    }
+}
+
 /// Internal structure for collecting triples during parsing
 #[derive(Debug, Default)]
 struct ParsedData {
@@ -280,6 +301,14 @@ struct ParsedData {
     scope_notes: HashMap<String, Vec<(String, String)>>,
     /// URI -> definitions (language, value)
     definitions: HashMap<String, Vec<(String, String)>>,
+    /// Each scope note or definition (subject, is a definition, note) in
+    /// document order, until [`ParsedData::resolve_notes`] files them
+    notes: Vec<(String, bool, NoteObject)>,
+    /// Node (a URI, or `_:` and a blank node's id) -> its `rdf:value`s
+    /// (language, value)
+    values: HashMap<String, Vec<(String, String)>>,
+    /// URI -> the field of each note it has with no text to keep
+    textless_notes: HashMap<String, Vec<&'static str>>,
     /// URI -> narrower URIs (for ConceptScheme hierarchy)
     narrower: HashMap<String, Vec<String>>,
     /// URI -> broader URIs (for ConceptScheme hierarchy)
@@ -294,6 +323,26 @@ struct ParsedData {
     identifiers: HashMap<String, String>,
     /// URI -> sort order
     sort_orders: HashMap<String, i32>,
+}
+
+/// A note's object: a literal (language, value), or a resource (a URI, or
+/// `_:` and a blank node's id) whose `rdf:value` holds its text.
+#[derive(Debug)]
+enum NoteObject {
+    Text(String, String),
+    Resource(String),
+}
+
+/// A literal's value and language ("en" without a tag).
+fn literal_text(lit: Literal) -> (String, String) {
+    match lit {
+        Literal::LanguageTaggedString { value, language } => {
+            (value.to_string(), language.to_string())
+        }
+        Literal::Simple { value } | Literal::Typed { value, .. } => {
+            (value.to_string(), "en".to_string())
+        }
+    }
 }
 
 /// Extract UUID from URI or generate a deterministic one via UUID5.
@@ -355,6 +404,8 @@ impl ParsedData {
     fn process_triple(&mut self, triple: Triple) {
         let subject_uri = match triple.subject {
             Subject::NamedNode(n) => n.iri.to_string(),
+            // A blank node is read only as a note's resource, for its text.
+            Subject::BlankNode(b) if triple.predicate.iri == RDF_VALUE => format!("_:{}", b.id),
             _ => return,
         };
 
@@ -407,20 +458,27 @@ impl ParsedData {
                 }
             }
             SKOS_SCOPE_NOTE | SKOS_DEFINITION => {
+                let note = match triple.object {
+                    Term::Literal(lit) => {
+                        let (value, lang) = literal_text(lit);
+                        NoteObject::Text(lang, value)
+                    }
+                    // A note as a resource (SKOS allows either): its text is
+                    // its rdf:value, found once every triple is read.
+                    Term::NamedNode(n) => NoteObject::Resource(n.iri.to_string()),
+                    Term::BlankNode(b) => NoteObject::Resource(format!("_:{}", b.id)),
+                    _ => return,
+                };
+                self.notes
+                    .push((subject_uri, predicate == SKOS_DEFINITION, note));
+            }
+            RDF_VALUE => {
                 if let Term::Literal(lit) = triple.object {
-                    let (value, lang) = match lit {
-                        Literal::Simple { value } => (value.to_string(), "en".to_string()),
-                        Literal::LanguageTaggedString { value, language } => {
-                            (value.to_string(), language.to_string())
-                        }
-                        Literal::Typed { value, .. } => (value.to_string(), "en".to_string()),
-                    };
-                    let notes = if predicate == SKOS_DEFINITION {
-                        &mut self.definitions
-                    } else {
-                        &mut self.scope_notes
-                    };
-                    notes.entry(subject_uri).or_default().push((lang, value));
+                    let (value, lang) = literal_text(lit);
+                    self.values
+                        .entry(subject_uri)
+                        .or_default()
+                        .push((lang, value));
                 }
             }
             SKOS_IN_SCHEME => {
@@ -468,6 +526,29 @@ impl ParsedData {
             }
         }
     }
+
+    /// File each note under its subject, in document order: a literal as
+    /// written, a resource as its `rdf:value`s, each in its own language.
+    /// A resource with none (a link to a document, say) has no text to
+    /// keep, so is recorded against its subject instead.
+    fn resolve_notes(&mut self) {
+        for (subject, definition, note) in std::mem::take(&mut self.notes) {
+            let texts = match note {
+                NoteObject::Text(lang, value) => vec![(lang, value)],
+                NoteObject::Resource(node) => self.values.get(&node).cloned().unwrap_or_default(),
+            };
+            let (notes, field) = if definition {
+                (&mut self.definitions, "definitions")
+            } else {
+                (&mut self.scope_notes, "scopeNotes")
+            };
+            if texts.is_empty() {
+                self.textless_notes.entry(subject).or_default().push(field);
+            } else {
+                notes.entry(subject).or_default().extend(texts);
+            }
+        }
+    }
 }
 
 /// Parse SKOS RDF/XML and return collections
@@ -490,6 +571,7 @@ pub fn parse_skos_to_collections(
             Ok(()) as Result<(), std::io::Error>
         })
         .map_err(|e| format!("RDF/XML parse error: {}", e))?;
+    data.resolve_notes();
 
     // Find all concept schemes
     let scheme_uris: Vec<String> = data
@@ -591,7 +673,13 @@ pub fn parse_skos_to_collections(
             source: data.identifiers.get(uri).cloned().or(Some(uri.clone())),
             sort_order: data.sort_orders.get(uri).copied(),
             children: None,
-            dropped: Vec::new(),
+            dropped: data
+                .textless_notes
+                .get(uri)
+                .into_iter()
+                .flatten()
+                .map(|field| format!("{field} (a note resource with no rdf:value)"))
+                .collect(),
         };
 
         all_concepts.insert(uri.clone(), concept);
@@ -1963,6 +2051,59 @@ mod tests {
     <skos:definition xml:lang="ga">Gloine bholcánach.</skos:definition>
   </skos:Concept>
 </rdf:RDF>"#;
+
+    #[test]
+    fn a_note_written_as_a_resource_is_read_as_its_rdf_value() {
+        let xml = r#"<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:skos="http://www.w3.org/2004/02/skos/core#"
+         xmlns:dcterms="http://purl.org/dc/terms/">
+  <skos:ConceptScheme rdf:about="http://example.org/scheme/1">
+    <dcterms:title>Materials</dcterms:title>
+  </skos:ConceptScheme>
+  <skos:Concept rdf:about="http://example.org/concept/1">
+    <skos:inScheme rdf:resource="http://example.org/scheme/1"/>
+    <skos:prefLabel xml:lang="en">flint</skos:prefLabel>
+    <skos:scopeNote xml:lang="en">A literal note.</skos:scopeNote>
+    <skos:scopeNote rdf:parseType="Resource">
+      <rdf:value xml:lang="en">A blank node's note.</rdf:value>
+      <dcterms:creator>Someone</dcterms:creator>
+    </skos:scopeNote>
+    <skos:scopeNote rdf:resource="http://example.org/docs/guide.pdf"/>
+    <skos:definition rdf:resource="http://example.org/notes/d1"/>
+    <skos:scopeNote xml:lang="en">Another literal.</skos:scopeNote>
+  </skos:Concept>
+  <rdf:Description rdf:about="http://example.org/notes/d1">
+    <rdf:value xml:lang="en">A hard grey rock.</rdf:value>
+    <rdf:value xml:lang="ga">Carraig chrua liath.</rdf:value>
+  </rdf:Description>
+</rdf:RDF>"#;
+        let collections = parse_skos_to_collections(xml, "http://example.org/").unwrap();
+        let flint = named(&collections[0], "flint");
+        // In document order, each resource as its rdf:value, by language.
+        assert_eq!(
+            texts(&flint.scope_notes, "en"),
+            [
+                "A literal note.",
+                "A blank node's note.",
+                "Another literal."
+            ]
+        );
+        assert_eq!(texts(&flint.definitions, "en"), ["A hard grey rock."]);
+        assert_eq!(texts(&flint.definitions, "ga"), ["Carraig chrua liath."]);
+        // The document link has no text: dropped, and said so.
+        assert_eq!(
+            flint.dropped,
+            ["scopeNotes (a note resource with no rdf:value)"]
+        );
+        // The rdf:value's node is no concept of its own.
+        assert_eq!(collections[0].concepts.len(), 1);
+        // Written back as literals.
+        let out = collection_to_skos_xml(&collections[0], "http://example.org/");
+        assert!(
+            out.contains("<skos:definition xml:lang=\"ga\">Carraig chrua liath.</skos:definition>")
+        );
+    }
 
     fn texts(by_lang: &HashMap<String, Vec<SkosValue>>, lang: &str) -> Vec<String> {
         by_lang[lang].iter().map(|v| v.value.clone()).collect()

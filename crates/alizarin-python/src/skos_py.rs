@@ -111,8 +111,24 @@ pub fn skos_collections_to_xml(collections_json: &str, base_uri: &str) -> PyResu
     Ok(collections_to_skos_xml(&collections, base_uri))
 }
 
+/// Read the SKOS collection JSON in `json` (one, or an array): core's
+/// `{"collections", "dropped"}`, each label and note in core's shape
+/// whatever shape it was written in, and each field it could not read as
+/// `concept <id>: <field>`. As WASM's and NAPI's `readSkosCollectionJson`;
+/// ValueError if `json` is not a SkosCollection or a list of them.
+#[gen_stub_pyfunction]
+#[pyfunction]
+pub fn read_skos_collection_json(py: Python, json: &str) -> PyResult<Py<PyAny>> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let read = alizarin_core::read_skos_collections_json(json).map_err(value_error)?;
+    pythonize::pythonize(py, &read)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
+}
+
 /// Register SKOS functions with the Python module
 pub fn register_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(read_skos_collection_json, m)?)?;
     m.add_function(wrap_pyfunction!(parse_skos_xml, m)?)?;
     m.add_function(wrap_pyfunction!(parse_skos_xml_to_collection, m)?)?;
     m.add_function(wrap_pyfunction!(skos_collection_to_xml, m)?)?;

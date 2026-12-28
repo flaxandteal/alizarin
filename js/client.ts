@@ -3,7 +3,25 @@ import { GraphMeta, ResourceSummary } from "./static/wrappers";
 import { Graph, Resource, ResourceRegistry } from "./static/handles";
 import type { Tile } from "./static/handles";
 import { StaticCollection } from "./rdm";
-import { parseStaticResources, getBackend, getNapiModule } from "./backend";
+import { parseStaticResources, getBackend, getNapiModule, readSkosCollectionJson } from "./backend";
+
+/**
+ * Collection `collectionId` from its file's JSON, read by core, so each
+ * label and note is `{id, value}` however the file wrote it (Arches' JSON
+ * literals, bare strings, `{value, direction}`). A field core could not read
+ * is dropped, with a warning naming it; the rest of the collection loads.
+ */
+function collectionFromJson(collectionId: string, json: string): StaticCollection {
+  const { collections, dropped } = readSkosCollectionJson(json);
+  if (dropped.length > 0) {
+    console.warn(`Collection ${collectionId}: dropped what could not be read: ${dropped.join("; ")}`);
+  }
+  const collection = collections.find((c) => c.id === collectionId) ?? collections[0];
+  if (collection === undefined) {
+    throw new Error(`Collection ${collectionId} not found: its file holds no collection`);
+  }
+  return collection;
+}
 
 /** The resources in a business_data file (or a bare resource), read by core. */
 function resourcesFromJson(jsonText: string, source: string): Resource[] {
@@ -216,7 +234,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
     const jsonUrl = `${this.archesUrl}/${this.collectionIdToFile(collectionId)}`;
     const response = await fetch(jsonUrl);
     if (response.ok) {
-      return await response.json();
+      return collectionFromJson(collectionId, await response.text());
     }
     // JSON not available — try SKOS XML fallback
     const xmlUrl = jsonUrl.replace(/\.json$/, '.xml');
@@ -405,27 +423,30 @@ class ArchesClientLocal extends ArchesClient {
   async getCollection(collectionId: string): Promise<StaticCollection> {
     const fs = await this.ensureFs();
     const jsonPath = this.collectionIdToFile(collectionId);
+    let json: string | undefined;
     try {
-      const response = await fs.promises.readFile(jsonPath, "utf8");
-      return JSON.parse(response);
+      json = await fs.promises.readFile(jsonPath, "utf8");
     } catch {
-      // JSON not available — try SKOS XML fallback
-      if (getBackend() === 'napi') {
-        const napi = getNapiModule();
-        if (napi && typeof napi.parseSkosXmlToCollection === 'function') {
-          const xmlPath = jsonPath.replace(/\.json$/, '.xml');
-          const xmlContent = await fs.promises.readFile(xmlPath, "utf8");
-          const baseUri = napi.getRdmNamespaceRaw() || "http://localhost/";
-          return napi.parseSkosXmlToCollection(xmlContent, baseUri);
-        }
-        throw new Error(`Collection ${collectionId} not found as JSON and SKOS XML parsing unavailable in NAPI mode`);
-      }
-      const xmlPath = jsonPath.replace(/\.json$/, '.xml');
-      const xmlContent = await fs.promises.readFile(xmlPath, "utf8");
-      const { parseSkosXmlToCollection, getRdmNamespaceRaw } = await import("../pkg/alizarin");
-      const baseUri = getRdmNamespaceRaw() || "http://localhost/";
-      return parseSkosXmlToCollection(xmlContent, baseUri);
+      // Read below, so that a file core can't read is reported as such.
     }
+    if (json !== undefined) {
+      return collectionFromJson(collectionId, json);
+    }
+    // JSON not available — try SKOS XML fallback
+    const xmlPath = jsonPath.replace(/\.json$/, '.xml');
+    if (getBackend() === 'napi') {
+      const napi = getNapiModule();
+      if (napi && typeof napi.parseSkosXmlToCollection === 'function') {
+        const xmlContent = await fs.promises.readFile(xmlPath, "utf8");
+        const baseUri = napi.getRdmNamespaceRaw() || "http://localhost/";
+        return napi.parseSkosXmlToCollection(xmlContent, baseUri);
+      }
+      throw new Error(`Collection ${collectionId} not found as JSON and SKOS XML parsing unavailable in NAPI mode`);
+    }
+    const xmlContent = await fs.promises.readFile(xmlPath, "utf8");
+    const { parseSkosXmlToCollection, getRdmNamespaceRaw } = await import("../pkg/alizarin");
+    const baseUri = getRdmNamespaceRaw() || "http://localhost/";
+    return parseSkosXmlToCollection(xmlContent, baseUri);
   }
 
   async getResources(

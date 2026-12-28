@@ -202,10 +202,44 @@ pub fn skos_collections_from_json(json: &str) -> Result<Vec<SkosCollection>, Str
         .map_err(|_| "Failed to parse JSON as SkosCollection or Vec<SkosCollection>".to_string())
 }
 
+/// SKOS collections read from JSON, each label and note in the one shape
+/// whatever shape it was written in, with what could not be read.
+#[derive(Debug, Clone, Serialize)]
+pub struct SkosJsonRead {
+    /// As read: one for a collection, each of an array's.
+    pub collections: Vec<SkosCollection>,
+    /// `concept <id>: <field>` for each field dropped for a shape not
+    /// recognised (see [`SkosCollection::dropped_fields`]), sorted.
+    pub dropped: Vec<String>,
+}
+
+/// Read the SKOS collections in `json` (one, or an array), reporting the
+/// fields dropped: what each binding's `readSkosCollectionJson` returns.
+pub fn read_skos_collections_json(json: &str) -> Result<SkosJsonRead, String> {
+    let collections = skos_collections_from_json(json)?;
+    let dropped: std::collections::BTreeSet<String> = collections
+        .iter()
+        .flat_map(|c| c.dropped_fields())
+        .collect();
+    Ok(SkosJsonRead {
+        collections,
+        dropped: dropped.into_iter().collect(),
+    })
+}
+
 impl RdmCache {
     /// Add the SKOS collections in `json` (one or an array): their ids.
     pub fn add_from_skos_json(&mut self, json: &str) -> Result<Vec<String>, String> {
         Ok(self.add_from_skos_collections(&skos_collections_from_json(json)?))
+    }
+
+    /// As [`RdmCache::add_from_skos_json`], returning the fields dropped
+    /// instead (see [`SkosJsonRead::dropped`]): each binding's
+    /// `loadCollectionJson`.
+    pub fn load_skos_json(&mut self, json: &str) -> Result<Vec<String>, String> {
+        let read = read_skos_collections_json(json)?;
+        self.add_from_skos_collections(&read.collections);
+        Ok(read.dropped)
     }
 
     /// Edit a copy of collection `collection_id` with `edit`, storing it back
