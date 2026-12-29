@@ -11,7 +11,10 @@ pub struct StaticTranslatableString {
 }
 
 impl StaticTranslatableString {
-    /// Create a new translatable string from a map of translations
+    /// Create a new translatable string from a map of translations, its
+    /// default language `default_lang` (else "en") if it has text there, else
+    /// its lowest language, as `get` falls back: never the map's (random)
+    /// first key.
     pub fn from_translations(
         translations: HashMap<String, String>,
         default_lang: Option<String>,
@@ -19,10 +22,12 @@ impl StaticTranslatableString {
         let lang = default_lang.unwrap_or_else(|| "en".to_string());
         let actual_lang = if translations.contains_key(&lang) {
             lang
+        } else if translations.contains_key("en") {
+            "en".to_string()
         } else {
             translations
                 .keys()
-                .next()
+                .min()
                 .cloned()
                 .unwrap_or_else(|| "en".to_string())
         };
@@ -167,5 +172,22 @@ mod tests {
         let ts = StaticTranslatableString::from_translations(translations, None);
         // Should fall back to any available language
         assert_eq!(ts.get("en"), "Hallo");
+    }
+
+    #[test]
+    fn the_default_language_is_by_rule_not_map_order() {
+        let translations: HashMap<String, String> =
+            [("ga", "Duine"), ("de", "Person"), ("fr", "Personne")]
+                .into_iter()
+                .map(|(l, t)| (l.to_string(), t.to_string()))
+                .collect();
+        // Asked for one it lacks, no English: the lowest, every time.
+        let ts =
+            StaticTranslatableString::from_translations(translations.clone(), Some("pl".into()));
+        assert_eq!(ts.lang, "de");
+        let mut with_en = translations;
+        with_en.insert("en".to_string(), "Person".to_string());
+        let ts = StaticTranslatableString::from_translations(with_en, Some("pl".into()));
+        assert_eq!(ts.lang, "en");
     }
 }

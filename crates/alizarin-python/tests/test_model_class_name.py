@@ -25,3 +25,17 @@ def test_the_wkrm_s_is_the_slug_s_in_studly_case():
         graphid="4a4a4a4a-0000-4000-8000-000000000001", name={"en": "Monument"}, slug="heritage_asset"
     )
     assert WKRM.from_meta(meta).model_class_name == "HeritageAsset"
+
+
+def test_without_a_slug_the_english_names_whatever_the_current_language():
+    before = alizarin.get_current_language()
+    alizarin.set_current_language("ga")
+    try:
+        meta = StaticGraphMeta(
+            graphid="4a4a4a4a-0000-4000-8000-000000000002",
+            name={"en": "Heritage asset", "ga": "Sócmhainn oidhreachta"},
+        )
+        wkrm = WKRM.from_meta(meta)
+        assert (wkrm.model_name, wkrm.model_class_name) == ("Heritage asset", "HeritageAsset")
+    finally:
+        alizarin.set_current_language(before)

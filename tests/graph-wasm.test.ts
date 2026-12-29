@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { StaticGraphMeta, StaticNode, StaticTranslatableString } from '../pkg/alizarin';
+import { StaticGraphMeta, StaticNode, StaticTranslatableString, getCurrentLanguage, setCurrentLanguage } from '../pkg/alizarin';
 import { initWasmForTests } from './wasm-init';
 
 describe('WASM Graph Module', () => {
@@ -115,6 +115,18 @@ describe('WASM Graph Module', () => {
       expect(node.name).toBe('Test Node');
       expect(node.datatype).toBe('string');
       expect(node.istopnode).toBe(true);
+    });
+
+    it('a translatable string reads in the current language, else English, else the lowest', () => {
+      const before = getCurrentLanguage();
+      try {
+        setCurrentLanguage('ga');
+        expect(String(new StaticTranslatableString({ en: 'Person', ga: 'Duine' }))).toBe('Duine');
+        expect(String(new StaticTranslatableString({ en: 'Person', de: 'Mensch' }))).toBe('Person');
+        expect(String(new StaticTranslatableString({ fr: 'Personne', de: 'Mensch' }))).toBe('Mensch');
+      } finally {
+        setCurrentLanguage(before);
+      }
     });
 
     it('should get and set node properties', () => {

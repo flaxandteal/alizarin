@@ -62,9 +62,11 @@ impl StaticTranslatableString {
         StaticTranslatableString(CoreTranslatableString::from_string(""))
     }
 
+    /// The text in the current language, falling back as core's `get` does
+    /// (English, then the lowest language), as the TS `TranslatableString`'s.
     #[wasm_bindgen(js_name = toString)]
     pub fn to_string_js(&self) -> String {
-        self.0.to_string_default()
+        self.0.get(&alizarin_core::get_current_language())
     }
 
     #[wasm_bindgen(js_name = copy)]

@@ -647,7 +647,9 @@ export class WKRM {
   constructor(meta: GraphMeta | StaticGraphMetaJson) {
     this.meta = meta instanceof GraphMeta ? meta : GraphMeta.create(meta);
     this.graphId = this.meta.graphId;
-    this.modelName = this.meta.name?.toString() || 'Unnamed';
+    // English, else the lowest language's, as core and Python read a model's
+    // name: not the current language, which would change the class name.
+    this.modelName = this.meta.name?.get('en') || 'Unnamed';
     this.modelClassName = modelClassName(this.meta.slug || null, this.modelName);
   }
 }
@@ -810,22 +812,6 @@ export function createStaticPublication(data: any): any {
 
 export function createStaticCardsXNodesXWidgets(data: any): any {
   return createWasmType('StaticCardsXNodesXWidgets', data);
-}
-
-export function createStaticTranslatableString(data: any): any {
-  if (_backend === 'napi') {
-    // Plain object or string — mimic the interface consumers expect
-    if (typeof data === 'string') {
-      return { en: data, toString() { return data; }, toJSON() { return data; }, toStringDefault() { return data; } };
-    }
-    if (typeof data === 'object' && data !== null) {
-      const first = Object.values(data)[0] as string || '';
-      return { ...data, toString() { return (data as any)[Object.keys(data)[0]] || ''; }, toJSON() { return data; }, toStringDefault() { return first; } };
-    }
-    return { toString() { return String(data ?? ''); }, toJSON() { return data; }, toStringDefault() { return String(data ?? ''); } };
-  }
-  const { StaticTranslatableString } = getWasmModule();
-  return new StaticTranslatableString(data);
 }
 
 /**

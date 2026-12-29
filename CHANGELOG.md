@@ -51,6 +51,16 @@ entries is tracked in `PARITY-RESEARCH.md`.
   serialise absent fields as `null`. New `resourceReference` /
   `resource_reference` (from a cache entry) and the instance wrapper's
   `getReference` / `get_reference` build it.
+- A model's name (`WKRM.modelName`), and so a slug-less model's class name,
+  is its English name, else its lowest language's, on TypeScript too, as
+  core and Python read it: it followed the current language, so a model's
+  class changed with it.
+- A translatable string built from a map (`from_translations`, the WASM
+  `StaticTranslatableString` constructor) lacking the language asked for
+  defaults to English, else its lowest language, not the map's first key,
+  which varied from one process to the next. The WASM class's `toString`
+  follows the current language, as `TranslatableString`'s does.
+- Removed the unexported, unused `createStaticTranslatableString`.
 
 ## 2.0.0-alpha.167
 
