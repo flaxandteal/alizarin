@@ -141,6 +141,22 @@ const { graph, collections } = buildGraphFromModelCsvs(
 );
 ```
 
+`nodes.csv` columns: `parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property`,
+then optionally `description,collection_name,required,searchable,exportable,sortorder,graphs,config`.
+`datatype` is a core one (the mutation CSV's list below) or one an extension
+registered, so import the extension before building: `linked-text`, `reference`,
+`file-list`. `config` is the node's config as JSON, for any datatype, laid over
+what `collection_name` (concepts) and `graphs` (resource-instance) give;
+quote it, doubling its quotes:
+
+```csv
+parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config
+,body,Body,linked-text,1,http://www.cidoc-crm.org/cidoc-crm/E33_Linguistic_Object,http://www.cidoc-crm.org/cidoc-crm/P3_has_note,"{""models"": {""place"": ""<place graph id>""}}"
+```
+
+A linked-text node's rendered `string` node and its `on_render` declaration
+are not generated: add them to the graph after building it.
+
 ### Pattern 3: Mutate a graph schema
 
 ```typescript

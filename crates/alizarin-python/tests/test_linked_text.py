@@ -129,6 +129,35 @@ def test_a_link_without_a_model_the_node_config_maps_fails_conversion():
         convert("See [[person/ann]]")
 
 
+def test_a_model_csv_declares_a_linked_text_node_its_config_a_json_column():
+    crm = "http://www.cidoc-crm.org/cidoc-crm/"
+    config = json.dumps({"models": {"place": "91ace000-0000-4000-8000-000000000001"}}).replace('"', '""')
+    built = json.loads(alizarin.build_graph_from_model_csvs(
+        f"name,ontology_class,author,description,is_resource\nLetter,{crm}E31_Document,,,true",
+        "parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config\n"
+        f',body,Body,linked-text,1,{crm}E33_Linguistic_Object,{crm}P3_has_note,"{config}"',
+        None,
+        "https://example.org/linked-text",
+    ))
+    graph = built["graph"]
+    body = next(n for n in graph["nodes"] if n["alias"] == "body")
+    assert body["datatype"] == "linked-text"
+    assert body["config"]["models"] == {"place": "91ace000-0000-4000-8000-000000000001"}
+    # The widget linked-text declares, core's text widget.
+    assert any(w["node_id"] == body["nodeid"] for w in graph["cards_x_nodes_x_widgets"])
+
+    # Its links are checked against that config.
+    graph_id = alizarin.register_graph(json.dumps(graph))
+
+    def convert(text):
+        tree = {"resourceinstanceid": "1e77e400-0000-4000-8000-000000000001", "body": text}
+        return alizarin.tree_to_tiles(json.dumps(tree), graph_id, strict=True)
+
+    convert("At [[place/culmore]]")
+    with pytest.raises(Exception, match="no model 'person'"):
+        convert("To [[person/ann]]")
+
+
 def test_a_layered_graph_runs_its_render_function_with_every_layers_sources():
     from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
     from alizarin.model_wrapper import ResourceModelWrapper

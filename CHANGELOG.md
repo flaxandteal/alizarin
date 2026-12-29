@@ -35,6 +35,14 @@ entries is tracked in `PARITY-RESEARCH.md`.
   the simplified JSON; Python's `RustRdmCollection` has `pref_labels`.
   `name` is still one string: English's, else the first language's in code
   order, where a collection with no English name was named by its id.
+- Model CSVs (`buildGraphFromModelCsvs`) take any datatype an extension
+  has registered (`linked-text`, `reference`, ...) and core's `edtf` and
+  `url`, where a fixed list refused them as "invalid datatype"; import the
+  extension before building. `nodes.csv` has an optional `config` column,
+  the node's config as a JSON object for any datatype, laid over what
+  `collection_name` and `graphs` give. linked-text now declares a widget,
+  core's `text-widget`, so a linked-text node builds with cards and widgets
+  on, as a model CSV builds.
 
 ### Fixed
 - SKOS XML read a scheme's `dcterms:title`s as one, the last in the file,

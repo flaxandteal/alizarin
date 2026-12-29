@@ -17,6 +17,11 @@
 //! pipe-separated; each entry names an allowed target model (by model name or
 //! literal graph UUID) and populates one `config.graphs` entry.
 //!
+//! `datatype` is one of core's or one an extension has registered (load the
+//! extension first). `config` is optional: the node's config as a JSON object,
+//! for any datatype (linked-text's `{"models": {...}}`), laid over what
+//! `collection_name` and `graphs` give, its keys winning.
+//!
 //! ### collections.csv
 //! `collection_name,concept_label,parent_label,sort_order`
 //!
@@ -32,6 +37,7 @@ use std::collections::{HashMap, HashSet};
 
 use uuid::Uuid;
 
+use crate::extension_type_registry::ExtensionTypeRegistry;
 use crate::graph_mutator::{GraphInstruction, MutatorOptions};
 use crate::rdm_namespace::{
     generate_collection_uuid, generate_concept_uuid, generate_value_uuid, parse_rdm_namespace,
@@ -120,6 +126,11 @@ pub struct NodeRow {
     /// `config.graphs` so the business-data loader can resolve non-UUID ResourceIDs
     /// for this link (C4).
     pub graphs: Option<String>,
+    /// The node's config, as a JSON object: any datatype's, an extension's
+    /// included (linked-text's `models`). Laid over what `collection_name`
+    /// and `graphs` give, its keys winning.
+    #[serde(default)]
+    pub config: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// Parsed row from collections.csv
@@ -154,7 +165,15 @@ const VALID_DATATYPES: &[&str] = &[
     "file-list",
     "resource-instance",
     "resource-instance-list",
+    "edtf",
+    "url",
 ];
+
+/// Whether `datatype` is core's or one an extension registered: a node of
+/// any other is refused.
+fn is_known_datatype(datatype: &str, registry: Option<&ExtensionTypeRegistry>) -> bool {
+    VALID_DATATYPES.contains(&datatype) || registry.is_some_and(|r| r.has(datatype))
+}
 
 const CRM_PREFIX: &str = "http://www.cidoc-crm.org/cidoc-crm/";
 
@@ -380,6 +399,22 @@ fn parse_nodes_csv(csv_text: &str, diagnostics: &mut Vec<CsvModelDiagnostic>) ->
             continue; // already reported
         }
 
+        let config = match get_field(&record, &headers, "config") {
+            None => None,
+            Some(raw) => match serde_json::from_str::<serde_json::Value>(raw) {
+                Ok(serde_json::Value::Object(config)) => Some(config),
+                Ok(_) | Err(_) => {
+                    diagnostics.push(CsvModelDiagnostic {
+                        level: DiagnosticLevel::Error,
+                        file: "nodes.csv".to_string(),
+                        line: Some(line),
+                        message: format!("config of \"{alias}\" is not a JSON object: {raw}"),
+                    });
+                    None
+                }
+            },
+        };
+
         rows.push(NodeRow {
             parent_alias: get_field(&record, &headers, "parent_alias").map(String::from),
             alias,
@@ -395,6 +430,7 @@ fn parse_nodes_csv(csv_text: &str, diagnostics: &mut Vec<CsvModelDiagnostic>) ->
             exportable: get_field(&record, &headers, "exportable").map(|v| v == "true"),
             sortorder: get_field(&record, &headers, "sortorder").and_then(|v| v.parse().ok()),
             graphs: get_field(&record, &headers, "graphs").map(String::from),
+            config,
         });
     }
     rows
@@ -480,6 +516,8 @@ pub fn validate_model_csvs(bundle: &ModelCsvBundle) -> Vec<CsvModelDiagnostic> {
     let mut aliases: HashSet<&str> = HashSet::new();
     let mut parent_aliases: HashSet<&str> = HashSet::new();
     let mut collection_refs: HashSet<&str> = HashSet::new();
+    // The datatypes extensions have registered, as the model is loaded.
+    let registry = crate::get_global_extension_registry();
 
     for (i, node) in bundle.nodes.iter().enumerate() {
         let line = i + 2;
@@ -495,12 +533,15 @@ pub fn validate_model_csvs(bundle: &ModelCsvBundle) -> Vec<CsvModelDiagnostic> {
         }
 
         // Valid datatype
-        if !VALID_DATATYPES.contains(&node.datatype.as_str()) {
+        if !is_known_datatype(&node.datatype, registry.as_ref()) {
             diagnostics.push(CsvModelDiagnostic {
                 level: DiagnosticLevel::Error,
                 file: "nodes.csv".to_string(),
                 line: Some(line),
-                message: format!("invalid datatype \"{}\"", node.datatype),
+                message: format!(
+                    "invalid datatype \"{}\": not a core datatype, and no extension registers it",
+                    node.datatype
+                ),
             });
         }
 
@@ -811,6 +852,16 @@ pub fn model_csvs_to_instructions(
                     instr = instr.with_param("config", config);
                 }
             }
+        }
+
+        // The `config` column, over what the columns above gave.
+        if let Some(ref given) = node.config {
+            let mut config = match instr.params.get("config") {
+                Some(serde_json::Value::Object(generated)) => generated.clone(),
+                _ => serde_json::Map::new(),
+            };
+            config.extend(given.clone());
+            instr = instr.with_param("config", serde_json::Value::Object(config));
         }
 
         instructions.push(instr);

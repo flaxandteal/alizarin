@@ -36,6 +36,8 @@ import { Graph, GraphMeta, Resource } from "../../js/static-types";
 import { nodeConfigManager } from "../../js/nodeConfig";
 import { staticStore } from "../../js/staticStore";
 import FIXTURE from "../data/linked-text/fixture.json";
+import * as wasm from "../../pkg/alizarin";
+import { buildGraphFromModelCsvs } from "../../js/csvModelLoader";
 
 const COMPUTE_TILES = "60000000-0000-0000-0000-000000000002";
 const backend = getBackend();
@@ -220,5 +222,32 @@ describe(`linked-text [${backend} backend]`, () => {
     );
     expect(() => convert("See [[derry]]")).toThrow(/needs a model/);
     expect(() => convert("See [[person/ann]]")).toThrow(/no model 'person'/);
+  });
+
+  test("a model CSV declares a linked-text node, its config a JSON column", () => {
+    const crm = "http://www.cidoc-crm.org/cidoc-crm/";
+    const config = JSON.stringify({ models: { place: "91ace000-0000-4000-8000-000000000001" } }).replace(/"/g, '""');
+    const { graph } = buildGraphFromModelCsvs(
+      `name,ontology_class,author,description,is_resource\nLetter,${crm}E31_Document,,,true`,
+      "parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config\n"
+        + `,body,Body,linked-text,1,${crm}E33_Linguistic_Object,${crm}P3_has_note,"${config}"`,
+      null,
+      "https://example.org/linked-text",
+    );
+    const body = graph.nodes.find((n: any) => n.alias === "body");
+    expect(body.datatype).toBe("linked-text");
+    expect(body.config.models).toEqual({ place: "91ace000-0000-4000-8000-000000000001" });
+    // The widget linked-text declares, core's text widget.
+    expect(graph.cards_x_nodes_x_widgets.some((w: any) => w.node_id === body.nodeid)).toBe(true);
+
+    // Its links are checked against that config.
+    const native: any = backend === "napi" ? getNapiModule() : wasm;
+    const graphId = native.registerGraph(JSON.stringify(graph));
+    const convert = (text: string) => treeToTiles(
+      JSON.stringify({ resourceinstanceid: "1e77e400-0000-4000-8000-000000000001", body: text }),
+      graphId, null, null, false, true,
+    );
+    expect(() => convert("At [[place/culmore]]")).not.toThrow();
+    expect(() => convert("To [[person/ann]]")).toThrow(/no model 'person'/);
   });
 });

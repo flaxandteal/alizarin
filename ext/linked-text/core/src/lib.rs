@@ -40,9 +40,10 @@ pub mod render;
 /// The datatype this extension handles.
 pub const DATATYPE_NAME: &str = "linked-text";
 
-/// What the datatype brings with it, for core to apply at registration: nothing
-/// beyond its handler (its value is not a list).
-pub const DECLARATIONS: &str = "{}";
+/// What the datatype brings with it, for core to apply at registration: its
+/// widget, core's text widget, as a node added without one gets (its value is
+/// text in each language, as a `string`'s, and not a list).
+pub const DECLARATIONS: &str = r#"{"widget_for_datatype": {"linked-text": "text-widget"}}"#;
 
 /// alizarin's base namespace for the ids its graph mutations generate
 /// (alizarin-core's `generate_uuid_v5`).
