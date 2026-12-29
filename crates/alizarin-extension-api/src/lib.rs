@@ -9,7 +9,8 @@
 //! Extensions register a [`TypeHandlerInfo`] via PyCapsule at import time. It
 //! carries an [`AbiFingerprint`] (checked by the host at load) plus up to six
 //! optional capabilities — coerce, display render, marker resolution, validate,
-//! search render, and index spec, among others (render leaves, ABI 13) — each
+//! search render, and index spec, among others (render leaves, ABI 13; node
+//! config merges across layers, ABI 14) — each
 //! called directly from Rust. Validate, search render, render leaves, index
 //! spec and resolve markers pass the tile value by pointer
 //! (`*const serde_json::Value`); coerce and render_display marshal JSON bytes.
@@ -47,7 +48,7 @@ pub mod js_json;
 /// the shared struct layouts or function signatures below. Extensions stamp
 /// their compiled fingerprint into [`TypeHandlerInfo`]; the host refuses to load
 /// an extension whose [`AbiFingerprint`] does not match its own.
-pub const ABI_VERSION: u32 = 13;
+pub const ABI_VERSION: u32 = 14;
 
 /// A compatibility token an extension embeds so the host can confirm — once, at
 /// load — that both sides share the same ABI before any raw pointers cross the
@@ -526,6 +527,21 @@ pub type CheckNodeConfigFn =
 
 /// Free a [`CheckNodeConfigResult`] allocated by a [`CheckNodeConfigFn`].
 pub type FreeCheckNodeConfigFn = unsafe extern "C" fn(result: CheckNodeConfigResult);
+
+/// Result of `merge_node_configs`: the merged config as JSON, or an error
+/// message refusing the merge. Same layout as [`IndexSpecResult`].
+pub type MergeNodeConfigsResult = IndexSpecResult;
+
+/// Merge the configs a graph's layers give one node of this datatype
+/// (ABI 14). `configs_ptr` is a `*const serde_json::Value`, a JSON array of
+/// the configs, topmost layer first, each set and no two the same: a layer
+/// that leaves the config empty or null isn't among them. An error is why
+/// they can't be merged, and the layered graph doesn't register.
+pub type MergeNodeConfigsFn =
+    unsafe extern "C" fn(configs_ptr: *const c_void) -> MergeNodeConfigsResult;
+
+/// Free a [`MergeNodeConfigsResult`] allocated by a [`MergeNodeConfigsFn`].
+pub type FreeMergeNodeConfigsFn = unsafe extern "C" fn(result: MergeNodeConfigsResult);
 
 /// Whether a display of this datatype is a list of labels (one per item)
 /// rather than one string, given the node's raw config (`config_ptr` is a
@@ -1152,6 +1168,14 @@ pub struct TypeHandlerInfo {
     /// Free function for RenderLeavesResult (null iff render_leaves_fn is null)
     pub free_render_leaves_fn: Option<FreeRenderLeavesFn>,
 
+    /// Node-config merge (optional, ABI 14): one config from those a graph's
+    /// layers give a node of this datatype. Without it, layers that set
+    /// different configs conflict.
+    pub merge_node_configs_fn: Option<MergeNodeConfigsFn>,
+
+    /// Free function for MergeNodeConfigsResult (null iff merge_node_configs_fn is null)
+    pub free_merge_node_configs_fn: Option<FreeMergeNodeConfigsFn>,
+
     /// What the datatype brings with it, as static JSON the host applies to its
     /// registries when it registers the handler (ABI 8; null for nothing):
     /// `{"list": bool, "widgets": [{"widget_id", "widget_name", "datatype",
@@ -1215,6 +1239,8 @@ impl TypeHandlerInfo {
             set_host_fn: None,
             render_leaves_fn: None,
             free_render_leaves_fn: None,
+            merge_node_configs_fn: None,
+            free_merge_node_configs_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1262,6 +1288,8 @@ impl TypeHandlerInfo {
             set_host_fn: None,
             render_leaves_fn: None,
             free_render_leaves_fn: None,
+            merge_node_configs_fn: None,
+            free_merge_node_configs_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1310,6 +1338,8 @@ impl TypeHandlerInfo {
             set_host_fn: None,
             render_leaves_fn: None,
             free_render_leaves_fn: None,
+            merge_node_configs_fn: None,
+            free_merge_node_configs_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),
@@ -1360,6 +1390,8 @@ impl TypeHandlerInfo {
             set_host_fn: None,
             render_leaves_fn: None,
             free_render_leaves_fn: None,
+            merge_node_configs_fn: None,
+            free_merge_node_configs_fn: None,
             declarations_ptr: std::ptr::null(),
             declarations_len: 0,
             abi: abi_fingerprint(),

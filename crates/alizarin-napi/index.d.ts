@@ -282,9 +282,17 @@ export declare function registerGraph(graphJson: string): string
 /**
  * Parse a base graph and a JSON array of overlay graphs (lowest first) and
  * register them as one layered graph under the base's id, replacing what was
- * registered there: the base's id.
+ * registered there: the base's id. Strict unless `strict` is false: then a
+ * node its layers configure differently, whose datatype has no merge, keeps
+ * the topmost layer's config, as `layeredGraphWarnings` reports.
  */
-export declare function registerLayeredGraph(baseJson: string, overlaysJson: string): string
+export declare function registerLayeredGraph(baseJson: string, overlaysJson: string, strict?: boolean | undefined | null): string
+/**
+ * What composing a registered graph's layers set aside (an overlay's
+ * lifecycle, a node's config kept from the topmost layer): none for a plain
+ * graph.
+ */
+export declare function layeredGraphWarnings(graphId: string): Array<string>
 /**
  * A registered graph's metadata (a layered graph's base's, with the merged
  * counts), for a model's WKRM.

@@ -153,3 +153,16 @@ pub fn linked_text_merge_declarations(configs: JsValue) -> Result<JsValue, JsErr
         .map_err(|e| JsError::new(&e))?;
     to_js(&merged)
 }
+
+/// A linked-text node's configs from a graph's layers merged (topmost
+/// first; every layer's `models`), for the handler's `mergeNodeConfigs`.
+#[wasm_bindgen(js_name = linkedTextMergeNodeConfigs)]
+pub fn linked_text_merge_node_configs(configs: JsValue) -> Result<JsValue, JsError> {
+    let configs = from_js(configs, "node configs")?;
+    let configs = configs
+        .as_array()
+        .ok_or_else(|| JsError::new("node configs: not an array"))?;
+    let merged =
+        alizarin_linked_text_core::merge_node_configs(configs).map_err(|e| JsError::new(&e))?;
+    to_js(&merged)
+}

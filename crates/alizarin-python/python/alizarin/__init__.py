@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 from . import alizarin as _alizarin_rust
 register_graph = _alizarin_rust.register_graph
 register_layered_graph = _alizarin_rust.register_layered_graph
+layered_graph_warnings = _alizarin_rust.layered_graph_warnings
 get_graph_meta = _alizarin_rust.get_graph_meta
 apply_aggregate_functions_from_file = _alizarin_rust.apply_aggregate_functions_from_file
 fold_may_match = _alizarin_rust.fold_may_match
@@ -472,6 +473,7 @@ __all__ = [
     # Graph registry
     "register_graph",
     "register_layered_graph",
+    "layered_graph_warnings",
     "get_graph_json",
     "get_graph_meta",
     # Aggregate functions

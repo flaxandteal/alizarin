@@ -5603,6 +5603,17 @@
         ]
       ]
     },
+    "layered_graph_warnings": {
+      "wasm": "layeredGraphWarnings",
+      "napi": "layeredGraphWarnings",
+      "python": "layered_graph_warnings",
+      "params": [
+        [
+          "graph_id",
+          false
+        ]
+      ]
+    },
     "list_datatypes": {
       "wasm": "listDatatypes",
       "napi": "listDatatypes",
@@ -5923,6 +5934,10 @@
         [
           "overlays_json",
           false
+        ],
+        [
+          "strict",
+          true
         ]
       ]
     },

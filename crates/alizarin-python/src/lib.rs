@@ -2431,14 +2431,31 @@ fn register_graph(graph_json: String) -> PyResult<String> {
 /// Args:
 ///     base_json: The base graph as JSON (the graph, or {"graph": [...]})
 ///     overlays_json: A JSON array of overlay graphs, lowest first
+///     strict: When false, a node its layers configure differently, whose
+///         datatype has no merge, keeps the topmost layer's config, as
+///         layered_graph_warnings reports, rather than failing
 ///
 /// Returns:
 ///     The base's graph_id
 #[gen_stub_pyfunction]
 #[pyfunction]
-#[pyo3(signature = (base_json, overlays_json))]
-fn register_layered_graph(base_json: String, overlays_json: String) -> PyResult<String> {
-    alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json)
+#[pyo3(signature = (base_json, overlays_json, strict=true))]
+fn register_layered_graph(
+    base_json: String,
+    overlays_json: String,
+    strict: bool,
+) -> PyResult<String> {
+    alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json, strict)
+        .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
+}
+
+/// What composing a registered graph's layers set aside (an overlay's
+/// lifecycle, a node's config kept from the topmost layer): none for a plain
+/// graph.
+#[gen_stub_pyfunction]
+#[pyfunction]
+fn layered_graph_warnings(graph_id: &str) -> PyResult<Vec<String>> {
+    alizarin_core::layered_graph_warnings(graph_id)
         .map_err(PyErr::new::<pyo3::exceptions::PyValueError, _>)
 }
 
@@ -3026,6 +3043,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Graph registry (for batch_merge_resources descriptor computation)
     m.add_function(wrap_pyfunction!(register_graph, m)?)?;
     m.add_function(wrap_pyfunction!(register_layered_graph, m)?)?;
+    m.add_function(wrap_pyfunction!(layered_graph_warnings, m)?)?;
     m.add_function(wrap_pyfunction!(get_graph_meta, m)?)?;
     m.add_function(wrap_pyfunction!(apply_aggregate_functions_from_file, m)?)?;
     m.add_function(wrap_pyfunction!(fold_may_match, m)?)?;

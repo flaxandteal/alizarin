@@ -7,6 +7,28 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- **Breaking** (extension ABI 14): layers configuring one node differently
+  are merged by its datatype. A handler's new optional `merge_node_configs`
+  (on WASM, `mergeNodeConfigs(configs)`) gets the configs the layers set,
+  topmost first, and returns one, or refuses. linked-text unions `models`,
+  so text in a shared model can link to a model only some layers have; two
+  layers mapping one model to different graphs refuse the registration. A
+  layer that leaves a node's config empty or null no longer counts: before,
+  the topmost layer's description won whole, so an empty config there hid
+  a lower layer's. Rebuild every extension against this version; an ABI 13
+  build is refused at load.
+- **Breaking**: `register_layered_graph` / `registerLayeredGraph` is strict
+  by default. A node the layers configure differently, whose datatype has
+  no merge (every core datatype), refuses the registration, where the
+  topmost layer's config won silently. Pass `strict` false (`strict=False`
+  in Python; the ORM's `registerLayeredGraph(base, overlays, defaultAllow,
+  strict)`) to keep the topmost layer's config, and read what was set aside
+  with the new `layeredGraphWarnings` / `layered_graph_warnings`, which also
+  reports an overlay redefining the lifecycle. In Rust,
+  `register_layered_graph_with(base, overlays, strict)`, and
+  `register_layered_graph_from_json` takes `strict`.
+
 ### Fixed
 - One RDM cache per backend in the JS package. On WASM there were two:
   `StaticCollection` (its hierarchy lookups) and `RDM.clear()` used one,

@@ -111,6 +111,28 @@ async def test_a_model_of_the_layers_reads_every_layers_nodes_and_values(manager
     assert display["root"] == {"title": "Bread", "timed": "timed"}
 
 
+async def test_layers_configuring_a_node_differently_need_a_merge_unless_not_strict(manager):
+    base, overlay, title, timed = layers()
+    # A second overlay labelling the boolean otherwise: a boolean has no merge.
+    rival = json.loads(json.dumps(overlay))
+    next(n for n in rival["nodes"] if n["nodeid"] == timed["nodeid"])["config"] = {
+        "trueLabel": {"en": "quick"}, "falseLabel": {"en": "slow"},
+    }
+    with pytest.raises(ValueError, match="node timed is configured differently.*has no merge"):
+        manager.register_layered_graph(base, [overlay, rival])
+
+    # Not strict: the topmost layer's config, and a warning saying so.
+    manager.register_layered_graph(base, [overlay, rival], strict=False)
+    warnings = alizarin.layered_graph_warnings(GRAPH_ID)
+    assert len(warnings) == 1 and "topmost layer's config is used" in warnings[0]
+    manager.register_resource(resource(title, timed))
+    asset = await manager.getResource(RESOURCE_ID, lazy=False)
+    assert (await asset.for_display_json(cascade=True))["root"]["timed"] == "quick"
+    # Re-registered with one overlay: nothing set aside.
+    manager.register_layered_graph(base, [overlay])
+    assert alizarin.layered_graph_warnings(GRAPH_ID) == []
+
+
 def test_a_layered_model_has_no_one_graph(manager):
     base, overlay, _, _ = layers()
     manager.register_layered_graph(base, [overlay])

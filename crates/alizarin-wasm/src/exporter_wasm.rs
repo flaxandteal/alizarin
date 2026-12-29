@@ -56,11 +56,29 @@ pub fn register_graph(graph_json: &str) -> Result<String, JsError> {
 
 /// Parse a base graph and a JSON array of overlay graphs (lowest first) and
 /// register them as one layered graph under the base's id, replacing what was
-/// registered there: the base's id.
+/// registered there: the base's id. Strict unless `strict` is false: then a
+/// node its layers configure differently, whose datatype has no merge, keeps
+/// the topmost layer's config, as `layeredGraphWarnings` reports.
 #[wasm_bindgen(js_name = registerLayeredGraph)]
-pub fn register_layered_graph(base_json: &str, overlays_json: &str) -> Result<String, JsError> {
-    alizarin_core::register_layered_graph_from_json(base_json, overlays_json)
-        .map_err(|e| JsError::new(&e))
+pub fn register_layered_graph(
+    base_json: &str,
+    overlays_json: &str,
+    strict: Option<bool>,
+) -> Result<String, JsError> {
+    alizarin_core::register_layered_graph_from_json(
+        base_json,
+        overlays_json,
+        strict.unwrap_or(true),
+    )
+    .map_err(|e| JsError::new(&e))
+}
+
+/// What composing a registered graph's layers set aside (an overlay's
+/// lifecycle, a node's config kept from the topmost layer): none for a plain
+/// graph.
+#[wasm_bindgen(js_name = layeredGraphWarnings)]
+pub fn layered_graph_warnings(graph_id: &str) -> Result<Vec<String>, JsError> {
+    alizarin_core::layered_graph_warnings(graph_id).map_err(|e| JsError::new(&e))
 }
 
 /// A registered graph's metadata (a layered graph's base's, with the merged

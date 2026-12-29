@@ -33,7 +33,7 @@ needs. This is a deliberate, supported contract as of 2.0, not partial work.
 | Node and graft identity (`addedNodeId`, `graftedId`, `nodeDefinition`, `nodeDefinitionFingerprint`) | ✓ | ✓ | ✓ |
 | clm base URI (`setClmBaseUri`, from `@alizarin/clm` / `alizarin_clm`) | ✓ | ✓ | ✓ |
 | Layer composition (`composeResourceLayers`) | ✓ | ✓ | ✓ |
-| Layered graph registration (`registerLayeredGraph`, `getGraphMeta`, a model wrapper for a registered graph: `forRegisteredGraph` / Python's constructor, node configs' `loadRegisteredGraph`; ORM: `graphManager.registerLayeredGraph`, `ResourceModelWrapper.fromGraphId`) | ✓ | ✓ | ✓ |
+| Layered graph registration (`registerLayeredGraph`, strict by default about node configs the layers set differently, merged by their datatype (ABI 14: linked-text unions `models`); `layeredGraphWarnings`, `getGraphMeta`, a model wrapper for a registered graph: `forRegisteredGraph` / Python's constructor, node configs' `loadRegisteredGraph`; ORM: `graphManager.registerLayeredGraph`, `ResourceModelWrapper.fromGraphId`) | ✓ | ✓ | ✓ |
 | Resource lifecycle state / transitions | ✓ | ✓ | ✓ |
 | CSV → business_data (`buildResourcesFromBusinessCsv`) | ✓ | ✓ | ✓ |
 | `batch_trees_to_tiles` / `batch_tiles_to_trees` | ✓ | ✓ | ✓ |

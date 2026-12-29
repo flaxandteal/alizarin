@@ -179,7 +179,7 @@ fn a_layered_graph_registers_from_json_and_reads_its_bases_meta() {
     // An overlay in the wrapped form an Arches export has.
     let overlays_json = json!([{"graph": [overlay("layered-json-overlay")]}]).to_string();
     let graph_id =
-        alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json).unwrap();
+        alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json, true).unwrap();
     assert_eq!(graph_id, "layered-json");
     assert!(get_graph("layered-json").unwrap().is_layered());
 
@@ -193,7 +193,8 @@ fn a_layered_graph_registers_from_json_and_reads_its_bases_meta() {
     assert_eq!(publication["publicationid"].as_deref(), Some("p1"));
     assert!(!publication.contains_key("user_id"));
 
-    let error = alizarin_core::register_layered_graph_from_json(&base_json, "{}").unwrap_err();
+    let error =
+        alizarin_core::register_layered_graph_from_json(&base_json, "{}", true).unwrap_err();
     assert!(error.contains("a JSON array"), "{error}");
 }
 
@@ -216,6 +217,87 @@ fn node_configs_load_from_every_layer() {
     configs.build_from_registered("layered-configs").unwrap();
     assert!(configs.get_boolean("n1").is_some());
     assert!(configs.get_boolean("n2").is_some());
+}
+
+/// The base, its `name` node a boolean configured with `labels` (none if
+/// `null`), as layer `id` describes it.
+fn labelled(base_id: &str, id: &str, labels: Value) -> Arc<StaticGraph> {
+    // Through the graph's JSON, as a layer is read: a null config is one.
+    let mut graph = serde_json::to_value(base(base_id)).unwrap();
+    graph["graphid"] = json!(id);
+    graph["nodes"][1]["datatype"] = json!("boolean");
+    graph["nodes"][1]["config"] = labels;
+    let mut graph: StaticGraph = serde_json::from_value(graph).unwrap();
+    graph.build_indices();
+    Arc::new(graph)
+}
+
+fn yes_no(yes: &str) -> Value {
+    json!({"trueLabel": {"en": yes}, "falseLabel": {"en": "No"}})
+}
+
+/// The `name` node's config in the graph registered under `graph_id`.
+fn name_config(graph_id: &str) -> Option<Value> {
+    get_graph(graph_id)
+        .unwrap()
+        .node_config_value("n1")
+        .cloned()
+}
+
+#[test]
+fn layers_configuring_a_node_differently_without_a_merge_refuse_the_registration() {
+    let id = "layered-config-conflict";
+    let stack = || {
+        (
+            labelled(id, id, yes_no("Yes")),
+            vec![labelled(id, "layered-config-conflict-o", yes_no("Is"))],
+        )
+    };
+    let (base, overlays) = stack();
+    let error = register_layered_graph(base, overlays).unwrap_err();
+    assert!(error.contains("node name"), "{error}");
+    assert!(error.contains("has no merge"), "{error}");
+    assert!(get_graph(id).is_none());
+
+    // Not strict: the topmost layer's config, and a warning saying so.
+    let (base, overlays) = stack();
+    alizarin_core::register_layered_graph_with(base, overlays, false).unwrap();
+    assert_eq!(name_config(id), Some(yes_no("Is")));
+    let warnings = alizarin_core::layered_graph_warnings(id).unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("the topmost layer's config is used"));
+}
+
+#[test]
+fn a_layer_leaving_a_node_unconfigured_neither_conflicts_nor_overrides() {
+    let id = "layered-config-unset";
+    for unset in [json!({}), Value::Null] {
+        // The topmost layer leaves it unset: the base's stands.
+        register_layered_graph(
+            labelled(id, id, yes_no("Yes")),
+            vec![labelled(id, "layered-config-unset-o", unset.clone())],
+        )
+        .unwrap();
+        assert_eq!(name_config(id), Some(yes_no("Yes")));
+        assert!(alizarin_core::layered_graph_warnings(id)
+            .unwrap()
+            .is_empty());
+    }
+    // The same config in every layer is no conflict either.
+    register_layered_graph(
+        labelled(id, id, yes_no("Yes")),
+        vec![labelled(id, "layered-config-unset-o", yes_no("Yes"))],
+    )
+    .unwrap();
+    assert_eq!(name_config(id), Some(yes_no("Yes")));
+    // A plain graph has nothing to warn of; an unregistered one is an error.
+    register_graph_owned(base("layered-config-plain")).unwrap();
+    assert!(
+        alizarin_core::layered_graph_warnings("layered-config-plain")
+            .unwrap()
+            .is_empty()
+    );
+    assert!(alizarin_core::layered_graph_warnings("layered-config-none").is_err());
 }
 
 /// A provider whose declarations merge by their `sources`' union, the rest

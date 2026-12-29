@@ -187,6 +187,31 @@ describe(`linked-text [${backend} backend]`, () => {
       .toThrow(/fxg-description.*differ in `nodes`/);
   });
 
+  test("sibling layers each add the models a text links to", () => {
+    // Its own id: the registries are process-wide.
+    const base = graphJson();
+    base.graphid = "d0c00000-0000-4000-8000-0000000000a3";
+    base.functions_x_graphs = [];
+    // Each overlay re-describes the text node, mapping one more model.
+    const overlay = (id: string, slug: string, graphId: string) => {
+      const layer = JSON.parse(JSON.stringify(base));
+      layer.graphid = id;
+      layer.nodes.find((n: any) => n.alias === "description").config = { models: { [slug]: graphId } };
+      return layer;
+    };
+    const person = overlay("d0c00000-0000-4000-8000-0000000000a4", "person", "9e750000-0000-4000-8000-000000000001");
+    const ship = overlay("d0c00000-0000-4000-8000-0000000000a5", "ship", "5e190000-0000-4000-8000-000000000001");
+    registerLayeredGraph(JSON.stringify(base), JSON.stringify([person, ship]));
+    const model = ResourceModelWrapper.fromGraphId(base.graphid, true);
+    const config = model.getNodeObjectsByAlias().get("description")!.config as any;
+    expect(Object.keys(config.models).sort()).toEqual(["company", "person", "place", "ship"]);
+
+    // Two layers mapping one model to different graphs don't register.
+    const rival = overlay("d0c00000-0000-4000-8000-0000000000a6", "place", "9e750000-0000-4000-8000-000000000002");
+    expect(() => registerLayeredGraph(JSON.stringify(base), JSON.stringify([rival]), false))
+      .toThrow(/node description.*model 'place' to different graphs/);
+  });
+
   test("a link without a model the node's config maps fails conversion", () => {
     const graphId = JSON.parse(JSON.stringify(applyGraphMutationsCreate(JSON.stringify(FIXTURE.mutations)))).graphid;
     const convert = (text: string) => treeToTiles(

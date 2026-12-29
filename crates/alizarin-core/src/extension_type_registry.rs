@@ -328,6 +328,14 @@ pub trait ExtensionTypeHandler: Send + Sync {
         Ok(())
     }
 
+    /// One config from those a graph's layers give a node of this datatype
+    /// (`configs`, topmost first, each set and no two the same); an error is
+    /// why they can't be merged. `None` (the default): the datatype has no
+    /// merge, and the layers conflict.
+    fn merge_node_configs(&self, _configs: &[Value]) -> Option<Result<Value, String>> {
+        None
+    }
+
     /// The collection this datatype's values come from, given the node's raw
     /// `config`, or `None` if it has none. Label resolution uses it to map an
     /// extension node to the collection its labels resolve in; core reads only
@@ -731,6 +739,17 @@ impl ExtensionTypeRegistry {
             Some(handler) => handler.check_node_config(old, new),
             None => Ok(()),
         }
+    }
+
+    /// One config from those a graph's layers give a node of `datatype` (see
+    /// [`ExtensionTypeHandler::merge_node_configs`]). `None` without a handler
+    /// or a merge.
+    pub fn merge_node_configs(
+        &self,
+        datatype: &str,
+        configs: &[Value],
+    ) -> Option<Result<Value, String>> {
+        self.handlers.get(datatype)?.merge_node_configs(configs)
     }
 
     /// Validate a value via the registered handler, if it participates.

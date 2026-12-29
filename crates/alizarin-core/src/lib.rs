@@ -419,10 +419,11 @@ pub use ontology::{OntologyConfig, OntologyError, OntologyValidationDetail, Onto
 // Graph registry (for looking up graphs by graph_id)
 pub use registry::{
     clear_registry, get_graph, get_registered_graph_ids, is_graph_registered,
-    override_registered_graph_descriptor_template, register_graph, register_graph_from_json,
-    register_graph_owned, register_layered_graph, register_layered_graph_from_json,
-    registered_graph, registered_graph_json, registered_graph_meta, registered_graph_schema,
-    registered_static_graph, registry_size, unregister_graph,
+    layered_graph_warnings, override_registered_graph_descriptor_template, register_graph,
+    register_graph_from_json, register_graph_owned, register_layered_graph,
+    register_layered_graph_from_json, register_layered_graph_with, registered_graph,
+    registered_graph_json, registered_graph_meta, registered_graph_schema, registered_static_graph,
+    registry_size, unregister_graph,
 };
 
 // Model registry: a model per model wrapper, by id; a graph id names its latest

@@ -10,12 +10,16 @@ use serde_json::Value;
 
 use alizarin_extension_api::{
     abi_fingerprint, alizarin_free_coerce_result, alizarin_free_render_display_result, CoerceFn,
-    CoerceResult, DeriveProviderInfo, FreeDisplayFn, FreeFn, FreeIndexSpecFn, FreeRenderSearchFn,
-    HostGraph, IndexSpecFn, IndexSpecResult, RenderDisplayFn, RenderDisplayResult, RenderSearchFn,
-    RenderSearchResult, TypeHandlerInfo,
+    CoerceResult, DeriveProviderInfo, FreeDisplayFn, FreeFn, FreeIndexSpecFn,
+    FreeMergeNodeConfigsFn, FreeRenderSearchFn, HostGraph, IndexSpecFn, IndexSpecResult,
+    MergeNodeConfigsFn, MergeNodeConfigsResult, RenderDisplayFn, RenderDisplayResult,
+    RenderSearchFn, RenderSearchResult, TypeHandlerInfo,
 };
 
-use crate::{coerce, index_spec, render_display, render_search, DATATYPE_NAME, DECLARATIONS};
+use crate::{
+    coerce, index_spec, merge_node_configs, render_display, render_search, DATATYPE_NAME,
+    DECLARATIONS,
+};
 
 /// # Safety
 /// `ptr` must be valid for `len` bytes, or null.
@@ -94,6 +98,20 @@ unsafe extern "C" fn linked_text_index_spec(
     }
 }
 
+unsafe extern "C" fn merge_linked_text_node_configs(
+    configs_ptr: *const c_void,
+) -> MergeNodeConfigsResult {
+    let Some(configs) = value_arg(configs_ptr).and_then(Value::as_array) else {
+        return MergeNodeConfigsResult::error("linked-text: node configs are not a list".into());
+    };
+    match merge_node_configs(configs)
+        .and_then(|merged| serde_json::to_vec(&merged).map_err(|e| e.to_string()))
+    {
+        Ok(json) => MergeNodeConfigsResult::success(json),
+        Err(e) => MergeNodeConfigsResult::error(e),
+    }
+}
+
 /// Free a buffer pair a search or index-spec result owns.
 ///
 /// # Safety
@@ -165,6 +183,8 @@ pub fn linked_text_handler_type_info() -> *const TypeHandlerInfo {
                 set_host_fn: None,
                 render_leaves_fn: None,
                 free_render_leaves_fn: None,
+                merge_node_configs_fn: Some(merge_linked_text_node_configs as MergeNodeConfigsFn),
+                free_merge_node_configs_fn: Some(free_index_spec as FreeMergeNodeConfigsFn),
                 declarations_ptr: DECLARATIONS.as_ptr(),
                 declarations_len: DECLARATIONS.len(),
                 abi: abi_fingerprint(),

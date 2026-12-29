@@ -170,3 +170,32 @@ def test_a_layered_graph_runs_its_render_function_with_every_layers_sources():
 
     with pytest.raises(Exception, match="fxg-description.*differ in `nodes`"):
         alizarin.register_layered_graph(json.dumps(base), json.dumps([overlay(disagree)]))
+
+
+def test_sibling_layers_each_add_the_models_a_text_links_to():
+    # Its own id: the registries are process-wide.
+    base = _graph()
+    base["graphid"] = "d0c00000-0000-4000-8000-0000000000a3"
+    base["functions_x_graphs"] = []
+
+    def overlay(layer_id, slug, graph_id):
+        """The text node re-described, mapping one more model."""
+        layer = json.loads(json.dumps(base))
+        layer["graphid"] = layer_id
+        node = next(n for n in layer["nodes"] if n.get("alias") == "description")
+        node["config"] = {"models": {slug: graph_id}}
+        return layer
+
+    person = overlay("d0c00000-0000-4000-8000-0000000000a4", "person", "9e750000-0000-4000-8000-000000000001")
+    ship = overlay("d0c00000-0000-4000-8000-0000000000a5", "ship", "5e190000-0000-4000-8000-000000000001")
+    alizarin.register_layered_graph(json.dumps(base), json.dumps([person, ship]))
+    from alizarin.model_wrapper import ResourceModelWrapper
+
+    model = ResourceModelWrapper.from_graph_id(base["graphid"], True)
+    config = model.get_node_objects_by_alias()["description"].config
+    assert sorted(config["models"]) == ["company", "person", "place", "ship"]
+
+    # Two layers mapping one model to different graphs don't register.
+    rival = overlay("d0c00000-0000-4000-8000-0000000000a6", "place", "9e750000-0000-4000-8000-000000000002")
+    with pytest.raises(Exception, match="node description.*model 'place' to different graphs"):
+        alizarin.register_layered_graph(json.dumps(base), json.dumps([rival]), strict=False)

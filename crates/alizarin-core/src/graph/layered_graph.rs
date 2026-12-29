@@ -46,6 +46,11 @@ struct MergedSlices {
     all_fxg: Vec<StaticFunctionsXGraphs>,
     /// One per function whose layers' declarations didn't merge.
     fxg_merge_errors: Vec<String>,
+    /// One per node whose datatype refused to merge its layers' configs.
+    node_config_errors: Vec<String>,
+    /// One per node its layers configure differently whose datatype has no
+    /// merge: the topmost layer's config is kept.
+    node_config_conflicts: Vec<String>,
     nodes_by_nodegroup_flat: HashMap<String, Vec<usize>>,
     // Node CONTENT lookups resolve into `all_nodes` (not per-layer graphs) so that
     // callers see the cross-layer ONTOLOGY-CLASS UNION baked into the merged node,
@@ -151,6 +156,40 @@ impl LayeredGraph {
         } else {
             Err(errors.join("; "))
         }
+    }
+
+    /// Whether every node its layers configure differently merged (an empty
+    /// or null config doesn't count): by its datatype's
+    /// [`merge_node_configs`](crate::ExtensionTypeHandler::merge_node_configs),
+    /// with the handlers registered when the merged view was first built. A
+    /// datatype refusing the merge is an error; one with no merge is too when
+    /// `strict`, else the topmost layer's config is kept, as
+    /// [`Self::node_config_conflicts`] says.
+    pub fn check_node_configs(&self, strict: bool) -> Result<(), String> {
+        let slices = self.merged_slices();
+        let mut errors = slices.node_config_errors.clone();
+        if strict {
+            errors.extend(slices.node_config_conflicts.iter().cloned());
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("; "))
+        }
+    }
+
+    /// One per node its layers configure differently whose datatype has no
+    /// merge: the topmost layer's config is the one kept.
+    pub fn node_config_conflicts(&self) -> &[String] {
+        &self.merged_slices().node_config_conflicts
+    }
+
+    /// What composing the layers set aside: [`Self::lifecycle_warnings`] and
+    /// [`Self::node_config_conflicts`].
+    pub fn warnings(&self) -> Vec<String> {
+        let mut warnings = self.lifecycle_warnings();
+        warnings.extend(self.node_config_conflicts().iter().cloned());
+        warnings
     }
 
     /// Number of layers (including the base).
@@ -287,14 +326,25 @@ impl LayeredGraph {
         let mut fxg_idx_by_id: HashMap<String, usize> = HashMap::new();
         let mut fxg_configs: Vec<Vec<serde_json::Value>> = Vec::new();
 
+        // Each node's configs, topmost first, as the layers set them: an empty
+        // config isn't one, and a repeated one is listed once.
+        let mut node_configs: Vec<Vec<&HashMap<String, serde_json::Value>>> = Vec::new();
+
         for graph in self.layers.iter().rev() {
             for node in &graph.nodes {
+                let set = (!node.config.is_empty()).then_some(&node.config);
                 match node_idx_by_id.get(&node.nodeid) {
                     None => {
                         node_idx_by_id.insert(node.nodeid.clone(), all_nodes.len());
                         all_nodes.push(node.clone());
+                        node_configs.push(set.into_iter().collect());
                     }
                     Some(&idx) => {
+                        if let Some(config) = set {
+                            if !node_configs[idx].contains(&config) {
+                                node_configs[idx].push(config);
+                            }
+                        }
                         // The same node, re-described by a LOWER layer. Keep the
                         // topmost description, but UNION its ontology classes: a model
                         // may be typed under a different ontology in each layer, and
@@ -376,6 +426,50 @@ impl LayeredGraph {
             }
         }
 
+        // A node the layers configure differently has its datatype's merge of
+        // the configs (linked-text unions the models it links to); without
+        // one, the topmost layer's config, and a conflict. A layer that leaves
+        // the config empty doesn't count.
+        let mut node_config_errors = Vec::new();
+        let mut node_config_conflicts = Vec::new();
+        let extensions = crate::get_global_extension_registry();
+        for (node, configs) in all_nodes.iter_mut().zip(&node_configs) {
+            let name = node.alias.as_deref().unwrap_or(&node.nodeid).to_string();
+            match configs.as_slice() {
+                [] => {}
+                [config] => node.config = (*config).clone(),
+                [topmost, ..] => {
+                    let values: Vec<serde_json::Value> = configs
+                        .iter()
+                        .map(|c| serde_json::Value::Object((*c).clone().into_iter().collect()))
+                        .collect();
+                    let merged = extensions
+                        .as_ref()
+                        .and_then(|registry| registry.merge_node_configs(&node.datatype, &values));
+                    match merged {
+                        Some(Ok(serde_json::Value::Object(merged))) => {
+                            node.config = merged.into_iter().collect()
+                        }
+                        Some(Ok(_)) => node_config_errors.push(format!(
+                            "node {name}: its datatype's merge of the layers' configs is not an object"
+                        )),
+                        Some(Err(error)) => node_config_errors.push(format!(
+                            "node {name} is configured in more than one layer, and they don't merge: \
+                             {error}"
+                        )),
+                        None => {
+                            node.config = (*topmost).clone();
+                            node_config_conflicts.push(format!(
+                                "node {name} is configured differently in more than one layer, and \
+                                 its datatype ({}) has no merge: the topmost layer's config is used",
+                                node.datatype
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+
         let mut nodes_by_nodegroup_flat: HashMap<String, Vec<usize>> = HashMap::new();
         let mut node_pos_by_alias: HashMap<String, usize> = HashMap::new();
         let mut nodes_by_alias_arc: HashMap<String, Arc<StaticNode>> = HashMap::new();
@@ -412,6 +506,8 @@ impl LayeredGraph {
             all_cxnxw,
             all_fxg,
             fxg_merge_errors,
+            node_config_errors,
+            node_config_conflicts,
             nodes_by_nodegroup_flat,
         }
     }

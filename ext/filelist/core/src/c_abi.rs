@@ -154,6 +154,8 @@ pub fn filelist_handler_type_info() -> *const TypeHandlerInfo {
             set_host_fn: None,
             render_leaves_fn: Some(render_filelist_leaves as RenderLeavesFn),
             free_render_leaves_fn: Some(free_render_filelist_leaves as FreeRenderLeavesFn),
+            merge_node_configs_fn: None,
+            free_merge_node_configs_fn: None,
             declarations_ptr: crate::DECLARATIONS.as_ptr(),
             declarations_len: crate::DECLARATIONS.len(),
             abi: abi_fingerprint(),

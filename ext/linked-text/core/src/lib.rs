@@ -140,6 +140,58 @@ pub fn resolve_links(text: &str, config: Option<&Value>) -> Result<Vec<ResolvedL
         .collect()
 }
 
+/// The config of a linked-text node a graph's layers each configure
+/// (`configs`, topmost first): one whose `models` maps every layer's models,
+/// so a text links to a model any layer has. Every other key must be the
+/// same in each, as must the graph a slug maps to, else an error naming it:
+/// picking one would hide a modelling mistake.
+pub fn merge_node_configs(configs: &[Value]) -> Result<Value, String> {
+    let objects = configs
+        .iter()
+        .map(|config| {
+            config
+                .as_object()
+                .ok_or("linked-text: a node config is not an object")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(topmost) = objects.first() else {
+        return Err("linked-text: no node configs to merge".to_string());
+    };
+    let mut merged = (*topmost).clone();
+    let mut models = serde_json::Map::new();
+    for config in &objects {
+        if let Some(mapped) = config.get("models") {
+            let mapped = mapped
+                .as_object()
+                .ok_or("linked-text: a node config's `models` is not an object")?;
+            for (slug, graph) in mapped {
+                match models.get(slug) {
+                    Some(known) if known != graph => {
+                        return Err(format!(
+                            "linked-text: the layers map model '{slug}' to different graphs"
+                        ))
+                    }
+                    Some(_) => {}
+                    None => {
+                        models.insert(slug.clone(), graph.clone());
+                    }
+                }
+            }
+        }
+        for key in config.keys().chain(topmost.keys()) {
+            if key != "models" && config.get(key) != topmost.get(key) {
+                return Err(format!(
+                    "linked-text: the layers' node configs differ in `{key}`"
+                ));
+            }
+        }
+    }
+    if !models.is_empty() {
+        merged.insert("models".to_string(), Value::Object(models));
+    }
+    Ok(Value::Object(merged))
+}
+
 /// `text` with each link replaced by its label.
 pub fn render_links(text: &str) -> String {
     link_pattern()

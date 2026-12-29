@@ -381,6 +381,74 @@ fn a_layered_graph_renders_with_every_layers_sources() {
 }
 
 #[test]
+fn sibling_layers_each_add_link_targets() {
+    use alizarin_core::GraphLookup;
+    register();
+    let fixture = fixture();
+    // Its own id: the registries are process-wide.
+    let mut base = graph(&fixture);
+    base.graphid = "d0c00000-0000-4000-8000-0000000000a3".to_string();
+    base.functions_x_graphs = None;
+    let description = node_id(&base, "description");
+    // Each overlay re-describes the text node, mapping one more model: links
+    // into a model only that layer has.
+    let overlay = |id: &str, slug: &str, graph_id: &str| {
+        let mut overlay = base.clone();
+        overlay.graphid = id.to_string();
+        let node = overlay
+            .nodes
+            .iter_mut()
+            .find(|n| n.nodeid == description)
+            .unwrap();
+        node.config = [("models".to_string(), json!({ slug: graph_id }))]
+            .into_iter()
+            .collect();
+        Arc::new(overlay)
+    };
+    alizarin_core::register_layered_graph(
+        Arc::new(base.clone()),
+        vec![
+            overlay(
+                "d0c00000-0000-4000-8000-0000000000a4",
+                "person",
+                "9e750000-0000-4000-8000-000000000001",
+            ),
+            overlay(
+                "d0c00000-0000-4000-8000-0000000000a5",
+                "ship",
+                "5e190000-0000-4000-8000-000000000001",
+            ),
+        ],
+    )
+    .expect("registers");
+    let graph = alizarin_core::get_graph(&base.graphid).unwrap();
+    let config = graph.node_config_value(&description).cloned();
+    let links = alizarin_linked_text_core::resolve_links(
+        "[[place/derry]], [[company/acme]], [[person/ann]] and [[ship/argo]]",
+        config.as_ref(),
+    );
+    assert_eq!(links.map(|l| l.len()), Ok(4), "{config:?}");
+
+    // Two layers mapping one model to different graphs don't register, even
+    // when not strict: the datatype refuses the merge.
+    let error = alizarin_core::register_layered_graph_with(
+        Arc::new(base.clone()),
+        vec![overlay(
+            "d0c00000-0000-4000-8000-0000000000a6",
+            "place",
+            "9e750000-0000-4000-8000-000000000002",
+        )],
+        false,
+    )
+    .unwrap_err();
+    assert!(error.contains("node description"), "{error}");
+    assert!(
+        error.contains("model 'place' to different graphs"),
+        "{error}"
+    );
+}
+
+#[test]
 fn a_link_without_a_known_model_fails_conversion() {
     register();
     let fixture = fixture();

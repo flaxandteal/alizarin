@@ -18,6 +18,7 @@ import initLinkedTextWasm, {
   linkedTextIndexSpec,
   linkedTextDerive,
   linkedTextMergeDeclarations,
+  linkedTextMergeNodeConfigs,
   linkedTextDeclarations,
 } from "../../wasm/pkg/alizarin_linked_text_wasm";
 
@@ -49,6 +50,8 @@ export function linkedTextHandler() {
     renderDisplayJson: (tileData: string | null, language: string) =>
       renderLinkedTextDisplayJson(tileData, language) ?? null,
     indexSpec: (value: unknown, config: unknown) => linkedTextIndexSpec(value, config),
+    // A layered graph's layers' configs of one node: their models unioned.
+    mergeNodeConfigs: (configs: unknown[]) => linkedTextMergeNodeConfigs(configs),
     declarations: linkedTextDeclarations(),
   };
 }

@@ -360,6 +360,7 @@ class GraphManager:
         self,
         base: Dict[str, Any],
         overlays: List[Dict[str, Any]],
+        strict: bool = True,
     ) -> str:
         """
         Register a base graph with overlays (lowest first) as one layered
@@ -367,10 +368,14 @@ class GraphManager:
         TypeScript's graphManager.registerLayeredGraph. load_graph then gives
         its model: every layer's nodes, the base's root, metadata and
         descriptors. A layered model has no one graph to export or mutate.
+        A node the layers configure differently takes its datatype's merge of
+        the configs; without one it raises, unless strict is False, when the
+        topmost layer's is kept (see layered_graph_warnings).
 
         Args:
             base: The base graph (dict or StaticGraph)
             overlays: The overlay graphs (dicts or StaticGraphs)
+            strict: Whether a node config conflict without a merge raises
 
         Returns:
             graph_id: The base's graph ID
@@ -385,6 +390,7 @@ class GraphManager:
         graph_id = rust_register_layered_graph(
             json.dumps(base_graph.to_dict()),
             json.dumps([as_graph(overlay).to_dict() for overlay in overlays]),
+            strict=strict,
         )
         self._replaced(graph_id, base_graph)
         return graph_id

@@ -45,6 +45,7 @@ struct JsHandlerCallbacks {
     validate_fn: Option<js_sys::Function>,
     node_config_fn: Option<js_sys::Function>,
     check_node_config_fn: Option<js_sys::Function>,
+    merge_node_configs_fn: Option<js_sys::Function>,
     display_as_list_fn: Option<js_sys::Function>,
     fold_identity_fn: Option<js_sys::Function>,
     fold_fn: Option<js_sys::Function>,
@@ -429,6 +430,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
     let render_display_json_fn = optional_callback(&options, "renderDisplayJson")?;
     let node_config_fn = optional_callback(&options, "nodeConfig")?;
     let check_node_config_fn = optional_callback(&options, "checkNodeConfig")?;
+    let merge_node_configs_fn = optional_callback(&options, "mergeNodeConfigs")?;
     let display_as_list_fn = optional_callback(&options, "displayAsList")?;
     let fold_identity_fn = optional_callback(&options, "foldIdentity")?;
     let fold_fn = optional_callback(&options, "fold")?;
@@ -487,6 +489,7 @@ pub fn register_extension_handler(datatype: &str, options: JsValue) -> Result<()
                 validate_fn,
                 node_config_fn,
                 check_node_config_fn,
+                merge_node_configs_fn,
                 display_as_list_fn,
                 fold_identity_fn,
                 fold_fn,
@@ -1047,6 +1050,23 @@ impl ExtensionTypeHandler for JsExtensionTypeHandler {
                 Ok(result) => result.as_string().map_or(Ok(()), Err),
                 Err(e) => Err(callback_error(&e, "checkNodeConfig").to_string()),
             }
+        })
+    }
+
+    /// `mergeNodeConfigs(configs)`: the merged config it returns, or an
+    /// exception it throws refusing the merge. Without one, no merge.
+    fn merge_node_configs(&self, configs: &[Value]) -> Option<Result<Value, String>> {
+        JS_TYPE_HANDLERS.with(|handlers| {
+            let handlers = handlers.borrow();
+            let callback = handlers
+                .get(&self.datatype)
+                .and_then(|cbs| cbs.merge_node_configs_fn.as_ref())?;
+            let js_configs = json_to_js(&Value::Array(configs.to_vec())).unwrap_or(JsValue::NULL);
+            Some(match callback.call1(&JsValue::NULL, &js_configs) {
+                Ok(result) => js_to_json(&result)
+                    .ok_or_else(|| "mergeNodeConfigs: did not return JSON".to_string()),
+                Err(e) => Err(callback_error(&e, "mergeNodeConfigs").to_string()),
+            })
         })
     }
 

@@ -123,12 +123,29 @@ pub fn register_graph(graph_id: &str, graph: Arc<StaticGraph>) -> Result<(), Str
 /// toggled off). A function more than one layer declares (the same
 /// `functions_x_graphs` id) runs as its provider merges the declarations
 /// (`DeriveProvider::merge_declarations`), so register the providers first;
-/// without a merge, the topmost layer's runs. An error, registering nothing,
-/// if a layer has a node but the root without an alias, or a function's
-/// declarations don't merge. The base's id.
+/// without a merge, the topmost layer's runs. A node more than one layer
+/// configures differently (an empty or null config doesn't count) takes its
+/// datatype's merge of the configs
+/// ([`ExtensionTypeHandler::merge_node_configs`](crate::ExtensionTypeHandler::merge_node_configs)),
+/// so register the handlers first too. An error, registering nothing, if a
+/// layer has a node but the root without an alias, a function's declarations
+/// or a node's configs don't merge, or a node's datatype has no merge: see
+/// [`register_layered_graph_with`] to keep the topmost layer's config
+/// instead. The base's id.
 pub fn register_layered_graph(
     base: Arc<StaticGraph>,
     overlays: Vec<Arc<StaticGraph>>,
+) -> Result<String, String> {
+    register_layered_graph_with(base, overlays, true)
+}
+
+/// [`register_layered_graph`], strict or not: when not, a node its layers
+/// configure differently whose datatype has no merge keeps the topmost
+/// layer's config, which [`layered_graph_warnings`] then reports.
+pub fn register_layered_graph_with(
+    base: Arc<StaticGraph>,
+    overlays: Vec<Arc<StaticGraph>>,
+    strict: bool,
 ) -> Result<String, String> {
     let graph_id = base.graph_id().to_string();
     let layered = if overlays.is_empty() {
@@ -136,6 +153,7 @@ pub fn register_layered_graph(
     } else {
         let layered = LayeredGraph::new(base, overlays);
         layered.check_function_declarations()?;
+        layered.check_node_configs(strict)?;
         RegisteredGraph::Layered(Arc::new(layered))
     };
     check_aliases(&layered)?;
@@ -145,11 +163,12 @@ pub fn register_layered_graph(
 
 /// Parse a base graph and a JSON array of overlay graphs (lowest first; each
 /// the graph, or `{"graph": [graph]}`) and register them with
-/// [`register_layered_graph`]: the base's id. Every binding's
-/// `register_layered_graph`.
+/// [`register_layered_graph_with`]: the base's id. Every binding's
+/// `register_layered_graph`, strict unless told not to be.
 pub fn register_layered_graph_from_json(
     base_json: &str,
     overlays_json: &str,
+    strict: bool,
 ) -> Result<String, String> {
     let base = StaticGraph::from_json_string(base_json)
         .map_err(|e| format!("Failed to parse base graph: {e}"))?;
@@ -164,7 +183,18 @@ pub fn register_layered_graph_from_json(
                 .map_err(|e| format!("Failed to parse overlay graph {index}: {e}"))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    register_layered_graph(Arc::new(base), overlays)
+    register_layered_graph_with(Arc::new(base), overlays, strict)
+}
+
+/// What composing a registered graph's layers set aside
+/// ([`LayeredGraph::warnings`]): an overlay's lifecycle, a node's config
+/// kept from the topmost layer. None for a plain graph; an error if no graph
+/// is registered under `graph_id`. Every binding's `layered_graph_warnings`.
+pub fn layered_graph_warnings(graph_id: &str) -> Result<Vec<String>, String> {
+    match registered_graph(graph_id)? {
+        RegisteredGraph::Plain(_) => Ok(Vec::new()),
+        RegisteredGraph::Layered(layered) => Ok(layered.warnings()),
+    }
 }
 
 /// A registered graph's metadata, as a graph's JSON reads as a

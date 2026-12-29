@@ -106,6 +106,7 @@ __all__ = [
     "is_list_datatype",
     "is_valid_uuid",
     "labels_to_deterministic_string",
+    "layered_graph_warnings",
     "list_datatypes",
     "merge_resources",
     "model_class_name",
@@ -2855,6 +2856,13 @@ def labels_to_deterministic_string(labels: typing.Mapping[builtins.str, builtins
     Labels (language to text) as the deterministic string ids are made from: core's.
     """
 
+def layered_graph_warnings(graph_id: builtins.str) -> builtins.list[builtins.str]:
+    r"""
+    What composing a registered graph's layers set aside (an overlay's
+    lifecycle, a node's config kept from the topmost layer): none for a plain
+    graph.
+    """
+
 def list_datatypes() -> builtins.list[builtins.str]:
     r"""
     Get all registered list datatypes.
@@ -3077,7 +3085,7 @@ def register_graph(graph_json: builtins.str) -> builtins.str:
         The graph_id that was registered
     """
 
-def register_layered_graph(base_json: builtins.str, overlays_json: builtins.str) -> builtins.str:
+def register_layered_graph(base_json: builtins.str, overlays_json: builtins.str, strict: builtins.bool = True) -> builtins.str:
     r"""
     Register a base graph and its overlays as one layered graph under the
     base's id, replacing what was registered there, as WASM's and NAPI's
@@ -3086,6 +3094,9 @@ def register_layered_graph(base_json: builtins.str, overlays_json: builtins.str)
     Args:
         base_json: The base graph as JSON (the graph, or {"graph": [...]})
         overlays_json: A JSON array of overlay graphs, lowest first
+        strict: When false, a node its layers configure differently, whose
+            datatype has no merge, keeps the topmost layer's config, as
+            layered_graph_warnings reports, rather than failing
     
     Returns:
         The base's graph_id

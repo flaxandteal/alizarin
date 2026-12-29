@@ -142,6 +142,30 @@ merge runs the topmost layer's declaration. Register providers before the
 layered graph. (The same function declared under two ids runs twice.) See the
 [extension ABI](/docs/extension-abi#merging-layers-declarations).
 
+**A node more than one layer configures** keeps its config if every layer
+that sets one sets the same; a layer that leaves it empty or null doesn't
+count. Configs that differ are merged by the node's datatype: linked-text
+unions their `models`, so text in a shared model can link to a model only
+some layers have, and refuses the registration if two layers map one model
+to different graphs. A datatype with no merge, which includes every core
+datatype, refuses the registration. Pass `strict` false to keep the topmost
+layer's config instead, and read what was set aside with
+`layeredGraphWarnings` / `layered_graph_warnings`:
+
+```ts
+graphManager.registerLayeredGraph(base, overlays, undefined, false); // TS ORM
+registerLayeredGraph(baseJson, overlaysJson, false); // WASM / NAPI
+layeredGraphWarnings(graphId); // ["node timed is configured differently in more than one layer, ..."]
+```
+
+```python
+graph_manager.register_layered_graph(base, overlays, strict=False)
+alizarin.layered_graph_warnings(graph_id)
+```
+
+Register extension handlers before the layered graph, as with providers. See
+the [extension ABI](/docs/extension-abi#merging-layers-node-configs).
+
 ## Layer-isolated tile ids — required
 
 > **Give each layer its own `uuidNamespace`.** Tile ids are derived

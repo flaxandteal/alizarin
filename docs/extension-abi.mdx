@@ -1,6 +1,6 @@
 ---
 title: Extension ABI
-description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v13)
+description: Frozen C ABI contract for out-of-tree datatype extensions, derive providers and graph mutations (ABI v14)
 ---
 
 Out-of-tree datatype extensions plug into alizarin through a small C ABI. An
@@ -28,7 +28,7 @@ extension's core crate may keep an in-process `ExtensionTypeHandler` behind a
 it with `default-features = false`, and `scripts/guards/no_second_core.py`
 checks in CI that no binding links core.
 
-This document is the committed contract for 2.0. `ABI_VERSION` is **12**.
+This document is the committed contract for 2.0. `ABI_VERSION` is **14**.
 
 > **How each binding registers the same `TypeHandlerInfo`:**
 > - **Python** — wraps the pointer in a `PyCapsule`; `import alizarin_clm` calls
@@ -38,14 +38,15 @@ This document is the committed contract for 2.0. `ABI_VERSION` is **12**.
 >   (base `alizarin-napi` no longer compiles the handler cores in).
 > - **WASM** — a *different*, JS-callback mechanism (portable code can't pass raw
 >   pointers): `registerExtensionHandler(datatype, { coerce, renderDisplay,
->   resolveMarkers, validate, nodeConfig, checkNodeConfig, displayAsList,
+>   resolveMarkers, validate, nodeConfig, checkNodeConfig, mergeNodeConfigs, displayAsList,
 >   foldIdentity, fold, foldMerge, foldRemove, foldMayMatch, rewriteConcepts,
 >   indexSpec, cacheEntries, renderLeavesJson })`, each optional (at least one of `coerce`,
 >   `renderDisplay`, `resolveMarkers`, `validate`, `nodeConfig`,
 >   `foldIdentity`, `indexSpec` or `cacheEntries` is required).
 >   `renderDisplay(value, language, config)` gets the node's config, as the
 >   native one does. `checkNodeConfig(old, new)` refuses a config by
->   returning a message or throwing. `resolveMarkers`, as natively, must give
+>   returning a message or throwing. `mergeNodeConfigs(configs)` returns the
+>   merged config, or throws to refuse the merge. `resolveMarkers`, as natively, must give
 >   the same result for the same arguments: a batch reuses it for repeats.
 >   `renderLeavesJson(valuesJson, language, configJson)` gives a node's
 >   values' render leaves (as `render_leaves` below) as JSON text: an array,
@@ -83,6 +84,7 @@ which pointers are present.
 | index spec | `index_spec_fn` / `free_index_spec_fn` | value **by pointer** + config → `Option<IndexSpec>` (semantic `IndexClass` + **raw** keys) |
 | node config | `node_config_fn` / `free_node_config_fn` | raw node config **by pointer** → the datatype's normalised config (`null` for none); core models only its own datatypes' configs |
 | node config check | `check_node_config_fn` / `free_check_node_config_fn` | the node's current config (null for a new node, or one changing to this datatype) + the new one **by pointer** → an error message refuses it. Graph mutations ask before adding a node, changing its config or changing its datatype, and fail with the message, e.g. for a change that would reinterpret stored values |
+| node config merge | `merge_node_configs_fn` / `free_merge_node_configs_fn` | the configs a [layered graph](#merging-layers-node-configs)'s layers give one node of this datatype, as a JSON array **by pointer**, topmost first → the merged config, or an error message, which refuses the registration (ABI 14) |
 | list display | `display_as_list_fn` (no free) | raw node config **by pointer** → `bool`: does a value display as a list of labels? |
 | fold | `fold_identity_fn`, `fold_fn`, `fold_merge_fn`, `fold_remove_fn` / `free_fold_fn` | reduce many values into a summary (for [aggregate functions](/docs/functions#aggregate-functions)). A summary from `fold_identity_fn` opts in, and then `fold_fn` and `fold_merge_fn` are required; `fold_remove_fn` is optional (`null` ⇒ host re-folds). Values pass **by pointer**, a batch as an array of pointers |
 | fold match | `fold_may_match_fn` (no free) | summary + predicate **by pointer** → `bool`; conservative, `false` only when nothing folded can match |
@@ -116,7 +118,7 @@ structural knowledge into the handler.
 
 ```rust
 AbiFingerprint {
-    version: ABI_VERSION,                          // 13
+    version: ABI_VERSION,                          // 14
     value_size: size_of::<serde_json::Value>(),
     handler_info_size: size_of::<TypeHandlerInfo>(),
     derive_info_size: size_of::<DeriveProviderInfo>(),
@@ -190,6 +192,9 @@ and cut a coordinated release.
   batch, for core's renderers to link an extension value as they link
   core's own), and `DeriveProviderInfo`'s optional `merge_fn` (layers'
   declarations of one function merged, for a layered graph).
+- **14** — added `merge_node_configs` (the configs a layered graph's layers
+  give one node merged; without it, layers that configure a node
+  differently conflict).
 
 ## Derive providers
 
@@ -253,6 +258,24 @@ layered graph is registered, so register the providers first.
 linked-text merges its render function's declarations by unioning their
 `sources`, the topmost layer's first, so text that embeds a field from
 another layer has it loaded; every other key must be the same in each.
+
+### Merging layers' node configs
+
+The layers of a layered graph can each describe one node, each with its
+own config. A layer that leaves the config empty or null doesn't count, and
+the same config in every layer is no conflict. Configs that differ go to the
+node's datatype: a handler with `merge_node_configs_fn` (ABI 14; on WASM,
+`mergeNodeConfigs(configs)`) gets the set ones as a JSON array, topmost
+first, and returns the one config, or an error, which refuses the
+registration. A datatype without a merge (every core datatype, and an
+extension that leaves it null) conflicts: `register_layered_graph` refuses
+the graph, unless told not to be strict, when the topmost layer's config is
+kept and `layered_graph_warnings` says so. The host merges when the layered
+graph is registered, so register the handlers first.
+
+linked-text merges a node's configs by unioning their `models`, so a text
+can link to a model only some layers have. Two layers mapping one slug to
+different graphs refuse the merge, as does any other key that differs.
 
 ## Graph mutations
 

@@ -1490,13 +1490,17 @@ class GraphManager {
    *  configs; the base's root, metadata and descriptors), built now, with
    *  `defaultAllow` (else `initialize`'s), keeping the view model class a
    *  model of that id had. A layered model has no one graph to export or
-   *  mutate. Re-register to toggle a layer. */
-  registerLayeredGraph(base: Graph, overlays: Graph[], defaultAllow?: boolean): string {
+   *  mutate. Re-register to toggle a layer. A node the layers configure
+   *  differently takes its datatype's merge of the configs; without one it
+   *  throws, unless `strict` is false, when the topmost layer's is kept (see
+   *  `layeredGraphWarnings`). */
+  registerLayeredGraph(base: Graph, overlays: Graph[], defaultAllow?: boolean, strict: boolean = true): string {
     graphHandle(base, 'registerLayeredGraph');
     overlays.forEach((overlay) => graphHandle(overlay, 'registerLayeredGraph'));
     const graphId = registerLayeredGraph(
       safeStringify(base.toJSON()),
       safeStringify(overlays.map((overlay) => overlay.toJSON())),
+      strict,
     );
 
     // Everything derived from what was registered under the id goes.

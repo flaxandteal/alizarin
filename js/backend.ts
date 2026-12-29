@@ -615,11 +615,22 @@ export function createResourceModelWrapperForRegisteredGraph(graphId: string, de
 /**
  * Register a base graph and its overlays (lowest first), as JSON, as one
  * layered graph under the base's id, replacing what was registered there:
- * the base's id. Core does the work, on either backend.
+ * the base's id. Core does the work, on either backend. Strict unless
+ * `strict` is false: then a node its layers configure differently, whose
+ * datatype has no merge, keeps the topmost layer's config, as
+ * `layeredGraphWarnings` reports.
  */
-export function registerLayeredGraph(baseJson: string, overlaysJson: string): string {
+export function registerLayeredGraph(baseJson: string, overlaysJson: string, strict: boolean = true): string {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
-  return module.registerLayeredGraph(baseJson, overlaysJson);
+  return module.registerLayeredGraph(baseJson, overlaysJson, strict);
+}
+
+/** What composing a registered graph's layers set aside (an overlay's
+ *  lifecycle, a node's config kept from the topmost layer): none for a plain
+ *  graph. Core's, on either backend. */
+export function layeredGraphWarnings(graphId: string): string[] {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.layeredGraphWarnings(graphId);
 }
 
 /** A registered graph's metadata (a layered graph's base's, with the merged

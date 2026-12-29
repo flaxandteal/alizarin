@@ -10,7 +10,7 @@
  *   npx vitest run --config vitest.napi.config.js tests/dual-backend/layeredGraph.test.ts
  */
 import { beforeAll, describe, expect, test } from "vitest";
-import { applyGraphMutationsCreate, getBackend, getGraphMeta, parseStaticResources, registeredModelCount } from "../../js/backend";
+import { applyGraphMutationsCreate, getBackend, getGraphMeta, layeredGraphWarnings, parseStaticResources, registeredModelCount } from "../../js/backend";
 import { wasmReady } from "../../js/_wasm";
 import { GraphManager, ResourceModelWrapper } from "../../js/graphManager";
 import { Graph, Resource } from "../../js/static-types";
@@ -110,6 +110,27 @@ describe(`layered graph registration [${backend} backend]`, () => {
     expect(json.root.timed).toBe(true);
     const display = await asset.forDisplayJson(true, "en");
     expect(display.root).toEqual({ title: "Bread", timed: "timed" });
+  });
+
+  test("layers configuring a node differently need a merge, unless not strict", async () => {
+    const { base, overlay, title, timed } = layers();
+    // A second overlay labelling the boolean otherwise: a boolean has no merge.
+    const relabelled = JSON.parse(JSON.stringify(overlay.toJSON()));
+    relabelled.nodes.find((n: any) => n.nodeid === timed.nodeid).config =
+      { trueLabel: { en: "quick" }, falseLabel: { en: "slow" } };
+    const rival = Graph.fromJson(JSON.stringify({ graph: [relabelled] }));
+    const manager = new GraphManager(archesClient);
+    expect(() => manager.registerLayeredGraph(base, [overlay, rival], true))
+      .toThrow(/node timed is configured differently.*has no merge/);
+
+    // Not strict: the topmost layer's config, and a warning saying so.
+    manager.registerLayeredGraph(base, [overlay, rival], true, false);
+    expect(layeredGraphWarnings(GRAPH_ID)).toEqual([expect.stringMatching(/topmost layer's config is used/)]);
+    const asset = await manager.graphs.get(GRAPH_ID)!.fromStaticResource(resource(title, timed), false, false);
+    expect((await asset.forDisplayJson(true, "en")).root.timed).toBe("quick");
+    // Re-registered with one overlay: nothing set aside.
+    manager.registerLayeredGraph(base, [overlay], true);
+    expect(layeredGraphWarnings(GRAPH_ID)).toEqual([]);
   });
 
   test("a layered model has no one graph", () => {

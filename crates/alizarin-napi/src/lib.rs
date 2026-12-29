@@ -1259,11 +1259,29 @@ pub fn register_graph(graph_json: String) -> Result<String> {
 
 /// Parse a base graph and a JSON array of overlay graphs (lowest first) and
 /// register them as one layered graph under the base's id, replacing what was
-/// registered there: the base's id.
+/// registered there: the base's id. Strict unless `strict` is false: then a
+/// node its layers configure differently, whose datatype has no merge, keeps
+/// the topmost layer's config, as `layeredGraphWarnings` reports.
 #[napi]
-pub fn register_layered_graph(base_json: String, overlays_json: String) -> Result<String> {
-    alizarin_core::register_layered_graph_from_json(&base_json, &overlays_json)
-        .map_err(napi::Error::from_reason)
+pub fn register_layered_graph(
+    base_json: String,
+    overlays_json: String,
+    strict: Option<bool>,
+) -> Result<String> {
+    alizarin_core::register_layered_graph_from_json(
+        &base_json,
+        &overlays_json,
+        strict.unwrap_or(true),
+    )
+    .map_err(napi::Error::from_reason)
+}
+
+/// What composing a registered graph's layers set aside (an overlay's
+/// lifecycle, a node's config kept from the topmost layer): none for a plain
+/// graph.
+#[napi]
+pub fn layered_graph_warnings(graph_id: String) -> Result<Vec<String>> {
+    alizarin_core::layered_graph_warnings(&graph_id).map_err(napi::Error::from_reason)
 }
 
 /// A registered graph's metadata (a layered graph's base's, with the merged

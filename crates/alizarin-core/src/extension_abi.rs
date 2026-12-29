@@ -17,11 +17,11 @@ use std::sync::{Arc, RwLock};
 use alizarin_extension_api::{
     abi_fingerprint, CacheEntriesFn, CheckNodeConfigFn, CoerceFn, DisplayAsListFn, FoldFn,
     FoldIdentityFn, FoldMayMatchFn, FoldMergeFn, FoldRemoveFn, FoldResult, FreeCacheEntriesFn,
-    FreeCheckNodeConfigFn, FreeDisplayFn, FreeFn, FreeFoldFn, FreeIndexSpecFn, FreeNodeConfigFn,
-    FreeRenderLeavesFn, FreeRenderSearchFn, FreeResolveMarkersFn, FreeRewriteConceptsFn,
-    FreeValidateFn, HostBytes, HostCacheLookups, HostServices, IndexSpecFn, NodeConfigFn,
-    RenderDisplayFn, RenderLeavesFn, RenderSearchFn, ResolveMarkersFn, RewriteConceptsFn,
-    TypeHandlerInfo, ValidateFn,
+    FreeCheckNodeConfigFn, FreeDisplayFn, FreeFn, FreeFoldFn, FreeIndexSpecFn,
+    FreeMergeNodeConfigsFn, FreeNodeConfigFn, FreeRenderLeavesFn, FreeRenderSearchFn,
+    FreeResolveMarkersFn, FreeRewriteConceptsFn, FreeValidateFn, HostBytes, HostCacheLookups,
+    HostServices, IndexSpecFn, MergeNodeConfigsFn, NodeConfigFn, RenderDisplayFn, RenderLeavesFn,
+    RenderSearchFn, ResolveMarkersFn, RewriteConceptsFn, TypeHandlerInfo, ValidateFn,
 };
 
 use crate::extension_type_registry::{
@@ -77,6 +77,9 @@ struct RegisteredHandler {
     /// Optional render leaves (a node's values and config by pointer).
     render_leaves_fn: Option<RenderLeavesFn>,
     free_render_leaves_fn: Option<FreeRenderLeavesFn>,
+    /// Optional node-config merge across layers (configs by pointer).
+    merge_node_configs_fn: Option<MergeNodeConfigsFn>,
+    free_merge_node_configs_fn: Option<FreeMergeNodeConfigsFn>,
 }
 
 /// A `*const serde_json::Value` for the ABI, or null.
@@ -600,6 +603,38 @@ impl ExtensionTypeHandler for AbiExtensionTypeHandler {
         }
     }
 
+    fn merge_node_configs(
+        &self,
+        configs: &[serde_json::Value],
+    ) -> Option<Result<serde_json::Value, String>> {
+        let (merge_fn, free_fn) = {
+            let handlers = TYPE_HANDLERS.read().unwrap();
+            handlers
+                .get(&self.type_name)
+                .and_then(|h| h.merge_node_configs_fn.zip(h.free_merge_node_configs_fn))?
+        };
+        let configs = serde_json::Value::Array(configs.to_vec());
+        // SAFETY: the configs live for the call; the ext casts the pointer
+        // back to the same type; the result is freed below.
+        unsafe {
+            let result = merge_fn(value_ptr(Some(&configs)));
+            let merged = if !result.error_ptr.is_null() {
+                Err(String::from_utf8_lossy(std::slice::from_raw_parts(
+                    result.error_ptr,
+                    result.error_len,
+                ))
+                .into_owned())
+            } else if !result.json_ptr.is_null() {
+                serde_json::from_slice(std::slice::from_raw_parts(result.json_ptr, result.json_len))
+                    .map_err(|e| format!("{}: merged node config: {e}", self.type_name))
+            } else {
+                Err(format!("{}: no merged node config", self.type_name))
+            };
+            free_fn(result);
+            Some(merged)
+        }
+    }
+
     fn display_as_list(&self, config: Option<&serde_json::Value>) -> bool {
         let display_as_list_fn = {
             let handlers = TYPE_HANDLERS.read().unwrap();
@@ -1017,6 +1052,8 @@ pub unsafe fn register_handler_from_ptr(ptr: *const TypeHandlerInfo) -> Result<S
             free_cache_entries_fn: info.free_cache_entries_fn,
             render_leaves_fn: info.render_leaves_fn,
             free_render_leaves_fn: info.free_render_leaves_fn,
+            merge_node_configs_fn: info.merge_node_configs_fn,
+            free_merge_node_configs_fn: info.free_merge_node_configs_fn,
         },
     );
     if let Some(set_host) = info.set_host_fn {
