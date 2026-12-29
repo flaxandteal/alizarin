@@ -317,8 +317,8 @@ struct ParsedData {
     members: HashMap<String, Vec<String>>,
     /// URI -> scheme URIs
     in_scheme: HashMap<String, Vec<String>>,
-    /// Scheme URI -> title
-    scheme_titles: HashMap<String, String>,
+    /// Scheme URI -> its titles (language, value), in document order
+    scheme_titles: HashMap<String, Vec<(String, String)>>,
     /// URI -> identifier
     identifiers: HashMap<String, String>,
     /// URI -> sort order
@@ -491,12 +491,11 @@ impl ParsedData {
             }
             DCTERMS_TITLE => {
                 if let Term::Literal(lit) = triple.object {
-                    let value = match lit {
-                        Literal::Simple { value } => value.to_string(),
-                        Literal::LanguageTaggedString { value, .. } => value.to_string(),
-                        Literal::Typed { value, .. } => value.to_string(),
-                    };
-                    self.scheme_titles.insert(subject_uri, value);
+                    let (value, lang) = literal_text(lit);
+                    self.scheme_titles
+                        .entry(subject_uri)
+                        .or_default()
+                        .push((lang, value));
                 }
             }
             DCTERMS_IDENTIFIER => {
@@ -789,11 +788,11 @@ pub fn parse_skos_to_collections(
 
     for scheme_uri in &scheme_uris {
         let scheme_id = extract_or_generate_id(scheme_uri);
-        let title = data
-            .scheme_titles
-            .get(scheme_uri)
-            .cloned()
-            .unwrap_or_else(|| scheme_id.clone());
+        // Its title in each language (a language's first), else its id.
+        let titles = match data.scheme_titles.get(scheme_uri) {
+            Some(titles) if !titles.is_empty() => titles.clone(),
+            _ => vec![("en".to_string(), scheme_id.clone())],
+        };
 
         // Find concepts in this scheme
         let scheme_concept_uris: Vec<&String> = data
@@ -821,13 +820,14 @@ pub fn parse_skos_to_collections(
         }
 
         let mut pref_labels = HashMap::new();
-        pref_labels.insert(
-            "en".to_string(),
-            SkosValue {
-                id: generate_value_id(&scheme_id, "en", &title),
-                value: title,
-            },
-        );
+        for (lang, title) in titles {
+            pref_labels
+                .entry(lang.clone())
+                .or_insert_with(|| SkosValue {
+                    id: generate_value_id(&scheme_id, &lang, &title),
+                    value: title,
+                });
+        }
 
         // Build alt_labels for this scheme
         let mut alt_labels: HashMap<String, Vec<SkosValue>> = HashMap::new();
@@ -1725,6 +1725,39 @@ mod tests {
         let collections = result.unwrap();
         assert_eq!(collections.len(), 1);
         assert!(!collections[0].concepts.is_empty());
+    }
+
+    #[test]
+    fn a_schemes_title_in_each_language_is_its_name_in_each() {
+        let xml = TEST_SKOS.replace(
+            "<dcterms:title>Test Scheme</dcterms:title>",
+            r#"<dcterms:title xml:lang="ga">Scéim Tástála</dcterms:title>
+    <dcterms:title xml:lang="ga">Scéim Eile</dcterms:title>
+    <dcterms:title>Test Scheme</dcterms:title>"#,
+        );
+        let names = |xml: &str| -> Vec<(String, String)> {
+            let collections = parse_skos_to_collections(xml, "http://example.org/").unwrap();
+            let mut names: Vec<_> = collections[0]
+                .pref_labels
+                .iter()
+                .map(|(lang, v)| (lang.clone(), v.value.clone()))
+                .collect();
+            names.sort();
+            names
+        };
+        // Untagged is English, as it was; a language's first title is its.
+        let read = names(&xml);
+        assert_eq!(
+            read,
+            [
+                ("en".to_string(), "Test Scheme".to_string()),
+                ("ga".to_string(), "Scéim Tástála".to_string())
+            ]
+        );
+        // And it writes and reads back the same.
+        let collections = parse_skos_to_collections(&xml, "http://example.org/").unwrap();
+        let again = collection_to_skos_xml(&collections[0], "http://example.org/");
+        assert_eq!(names(&again), read);
     }
 
     #[test]

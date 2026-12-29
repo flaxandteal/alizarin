@@ -28,8 +28,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
   reports an overlay redefining the lifecycle. In Rust,
   `register_layered_graph_with(base, overlays, strict)`, and
   `register_layered_graph_from_json` takes `strict`.
+- A collection keeps its name in each language. The JSON every binding
+  gives and takes for one (`getCollection`, `to_dict`) has `prefLabels`,
+  `{language: name}`, when its source had names by language (a SKOS
+  scheme's or collection's labels), and they're written back to SKOS and to
+  the simplified JSON; Python's `RustRdmCollection` has `pref_labels`.
+  `name` is still one string: English's, else the first language's in code
+  order, where a collection with no English name was named by its id.
 
 ### Fixed
+- SKOS XML read a scheme's `dcterms:title`s as one, the last in the file,
+  always taken for English, so a bilingual scheme came back with one
+  English name in its other language. Each language's first title is now
+  its name in that language; an untagged one is still English.
 - One RDM cache per backend in the JS package. On WASM there were two:
   `StaticCollection` (its hierarchy lookups) and `RDM.clear()` used one,
   `ensureWasmRdmCache()` and `forDisplayJson` the other, so a collection

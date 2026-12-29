@@ -1160,5 +1160,28 @@ def test_url_namespace():
     print(f"✓ URL namespace works ('{url}' → '{derived_uuid}')")
 
 
+def test_a_collection_keeps_its_name_in_each_language():
+    """A scheme's prefLabel in each language survives SKOS in and out"""
+    fixture = os.path.join(
+        os.path.dirname(__file__), "..", "..", "..", "tests", "data", "output-parity", "skos-collection.json"
+    )
+    with open(fixture) as f:
+        skos_json = f.read()
+    collection_id = json.loads(skos_json)["id"]
+    cache = alizarin.RustRdmCache()
+    cache.load_from_skos_json(skos_json)
+    collection = cache.get_collection(collection_id)
+    assert collection.name == "Materials"
+    assert collection.pref_labels == {"en": "Materials", "ga": "Ábhair"}
+
+    base_uri = "http://example.org/test/"
+    again = alizarin.RustRdmCache()
+    again.add_from_skos_xml(collection.to_skos_xml(base_uri), base_uri)
+    assert again.get_collection(collection_id).pref_labels == {"en": "Materials", "ga": "Ábhair"}
+
+    # A collection with one name has no names by language.
+    assert alizarin.RustRdmCollection("c").pref_labels == {}
+
+
 if __name__ == '__main__':
     pytest.main([__file__, "-v"])

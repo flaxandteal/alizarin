@@ -200,9 +200,10 @@ impl<'a> CacheLookups<'a> {
             .entry(collection_id.to_string())
             .or_insert_with(|| {
                 let mut collection = RdmCollection::new(collection_id.to_string());
-                collection.name = cache
-                    .get_collection(collection_id)
-                    .and_then(|c| c.name.clone());
+                if let Some(source) = cache.get_collection(collection_id) {
+                    collection.name = source.name.clone();
+                    collection.pref_labels = source.pref_labels.clone();
+                }
                 collection
             });
         if !collection.has_concept(&concept.id) {

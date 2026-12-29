@@ -1186,6 +1186,12 @@ class RustRdmCollection:
     @property
     def name(self) -> typing.Optional[builtins.str]: ...
     @property
+    def pref_labels(self) -> builtins.dict[builtins.str, builtins.str]:
+        r"""
+        The collection's name in each language (`skos:prefLabel`), when its
+        source gave them; empty otherwise.
+        """
+    @property
     def node_type(self) -> builtins.str:
         r"""
         Get the node type ("ConceptScheme" or "Collection")

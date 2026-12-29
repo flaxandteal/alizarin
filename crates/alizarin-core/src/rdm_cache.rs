@@ -228,8 +228,12 @@ impl RdmConcept {
 pub struct RdmCollection {
     /// Collection ID
     pub id: String,
-    /// Collection name (optional, for display)
+    /// Collection name (optional, for display). From a source with names by
+    /// language, it's [`default_name`]'s pick of `pref_labels`.
     pub name: Option<String>,
+    /// The collection's name in each language (`skos:prefLabel`), when its
+    /// source gave them; empty otherwise, `name` then standing alone.
+    pub pref_labels: BTreeMap<String, String>,
     /// Concepts indexed by their ID (BTreeMap so iteration/merge order is
     /// deterministic — HashMap's randomized order was making the SKOS export
     /// and last-writer-wins merge non-reproducible build-to-build).
@@ -254,8 +258,23 @@ struct RdmCollectionJson<C> {
     id: String,
     #[serde(default)]
     name: Option<String>,
+    #[serde(
+        default,
+        rename = "prefLabels",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pref_labels: BTreeMap<String, String>,
     #[serde(default = "Vec::new")]
     concepts: Vec<C>,
+}
+
+/// A collection's name from its names by language: English's, else the
+/// first language's in code order (as a translatable string defaults).
+pub fn default_name(pref_labels: &BTreeMap<String, String>) -> Option<String> {
+    pref_labels
+        .get("en")
+        .or_else(|| pref_labels.values().next())
+        .cloned()
 }
 
 impl Serialize for RdmCollection {
@@ -263,6 +282,7 @@ impl Serialize for RdmCollection {
         RdmCollectionJson {
             id: self.id.clone(),
             name: self.name.clone(),
+            pref_labels: self.pref_labels.clone(),
             concepts: self.concepts.values().collect(),
         }
         .serialize(serializer)
@@ -273,7 +293,8 @@ impl<'de> Deserialize<'de> for RdmCollection {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let json = RdmCollectionJson::<RdmConcept>::deserialize(deserializer)?;
         let mut collection = RdmCollection::new(json.id);
-        collection.name = json.name;
+        collection.name = json.name.or_else(|| default_name(&json.pref_labels));
+        collection.pref_labels = json.pref_labels;
         for concept in json.concepts {
             collection.add_concept(concept);
         }
@@ -286,6 +307,7 @@ impl RdmCollection {
         Self {
             id,
             name: None,
+            pref_labels: BTreeMap::new(),
             concepts: BTreeMap::new(),
             top_concepts: vec![],
             value_index: HashMap::new(),
@@ -298,6 +320,7 @@ impl RdmCollection {
         Self {
             id,
             name: Some(name),
+            pref_labels: BTreeMap::new(),
             concepts: BTreeMap::new(),
             top_concepts: vec![],
             value_index: HashMap::new(),
@@ -434,10 +457,22 @@ impl RdmCollection {
         for concept in top_concepts {
             concepts_map.insert(concept.id.clone(), self.concept_to_simplified_json(concept));
         }
-        let name = self.name.clone().unwrap_or_else(|| self.id.clone());
+        // Its names by language, else its one name under no language.
+        let pref_labels: serde_json::Map<String, serde_json::Value> = if self.pref_labels.is_empty()
+        {
+            let name = self.name.clone().unwrap_or_else(|| self.id.clone());
+            [(String::new(), serde_json::json!({ "value": name }))]
+                .into_iter()
+                .collect()
+        } else {
+            self.pref_labels
+                .iter()
+                .map(|(lang, name)| (lang.clone(), serde_json::json!({ "value": name })))
+                .collect()
+        };
         serde_json::json!({
             "id": self.id,
-            "prefLabels": { "": { "value": name } },
+            "prefLabels": pref_labels,
             "concepts": concepts_map
         })
     }
@@ -814,9 +849,10 @@ impl RdmCache {
             // rebuild the index so it exactly reflects the merged concepts.
             existing.rebuild_label_index();
             // Merge top_concepts (deduplicated by add_concept)
-            // Update name if incoming has one
+            // Update name if incoming has one, with its names by language
             if collection.name.is_some() {
                 existing.name = collection.name;
+                existing.pref_labels = collection.pref_labels;
             }
         } else {
             self.collections.insert(collection.id.clone(), collection);
@@ -973,8 +1009,11 @@ impl RdmCache {
         // Ensure the target exists (create empty if absent), applying the name.
         match self.collections.get_mut(target_id) {
             Some(existing) => {
+                // The composed name is one string: names it had by
+                // language would contradict it.
                 if resolved_name.is_some() {
                     existing.name = resolved_name.clone();
+                    existing.pref_labels.clear();
                 }
             }
             None => {
@@ -996,6 +1035,7 @@ impl RdmCache {
                 let mut relabeled = src;
                 relabeled.id = target_id.to_string();
                 relabeled.name = None;
+                relabeled.pref_labels.clear();
                 self.add_collection(relabeled);
             }
             if self.remove_collection(sid) {
@@ -1315,13 +1355,16 @@ fn label_strings(labels: &HashMap<String, Vec<SkosValue>>) -> HashMap<String, Ve
 /// Walks the hierarchical `concepts` tree recursively, setting broader/narrower
 /// relationships. Falls back to `all_concepts` for flat structures.
 pub fn skos_to_rdm_collection(skos: &SkosCollection) -> RdmCollection {
+    let pref_labels: BTreeMap<String, String> = skos
+        .pref_labels
+        .iter()
+        .map(|(lang, v)| (lang.clone(), v.value.clone()))
+        .collect();
     let mut rdm = RdmCollection::with_name(
         skos.id.clone(),
-        skos.pref_labels
-            .get("en")
-            .map(|v| v.value.clone())
-            .unwrap_or_else(|| skos.id.clone()),
+        default_name(&pref_labels).unwrap_or_else(|| skos.id.clone()),
     );
+    rdm.pref_labels = pref_labels;
 
     fn add_concept_recursive(
         rdm: &mut RdmCollection,
@@ -1408,7 +1451,17 @@ pub fn rdm_to_skos_collection_excluding(
 ) -> SkosCollection {
     // Build collection pref_labels
     let mut collection_pref_labels = HashMap::new();
-    if let Some(ref name) = rdm.name {
+    for (lang, name) in &rdm.pref_labels {
+        collection_pref_labels.insert(
+            lang.clone(),
+            SkosValue {
+                id: generate_value_uuid(&rdm.id, name, lang).to_string(),
+                value: name.clone(),
+            },
+        );
+    }
+    // A collection with one name only: it in English, as before.
+    if let Some(name) = rdm.name.as_ref().filter(|_| rdm.pref_labels.is_empty()) {
         collection_pref_labels.insert(
             "en".to_string(),
             SkosValue {
@@ -1699,6 +1752,55 @@ mod tests {
             c.uri.as_deref(),
             Some("https://vocab.example/aat/300021147")
         );
+    }
+
+    #[test]
+    fn a_collection_keeps_its_name_in_each_language() {
+        let skos = |labels: serde_json::Value| -> crate::skos::SkosCollection {
+            serde_json::from_value(json!({"id": "coll", "prefLabels": labels, "concepts": {}}))
+                .unwrap()
+        };
+        let rdm = skos_to_rdm_collection(&skos(json!({
+            "ga": {"id": "vg", "value": "Ábhair"},
+            "en": {"id": "ve", "value": "Materials"}
+        })));
+        assert_eq!(rdm.name.as_deref(), Some("Materials"));
+        let both: BTreeMap<String, String> = [
+            ("en".to_string(), "Materials".to_string()),
+            ("ga".to_string(), "Ábhair".to_string()),
+        ]
+        .into();
+        assert_eq!(rdm.pref_labels, both);
+
+        // Through the JSON every binding gives and takes, and back to SKOS.
+        let json = serde_json::to_value(&rdm).unwrap();
+        assert_eq!(
+            json["prefLabels"],
+            json!({"en": "Materials", "ga": "Ábhair"})
+        );
+        let read: RdmCollection = serde_json::from_value(json).unwrap();
+        assert_eq!(read.pref_labels, both);
+        let out = rdm_to_skos_collection(&read, "ConceptScheme");
+        let mut names: Vec<_> = out
+            .pref_labels
+            .iter()
+            .map(|(lang, v)| (lang.as_str(), v.value.as_str()))
+            .collect();
+        names.sort();
+        assert_eq!(names, [("en", "Materials"), ("ga", "Ábhair")]);
+
+        // With no English name, the first language's, not the id.
+        let irish = skos_to_rdm_collection(&skos(json!({"ga": {"id": "vg", "value": "Ábhair"}})));
+        assert_eq!(irish.name.as_deref(), Some("Ábhair"));
+        // JSON with names by language but no `name` takes the same default.
+        let named: RdmCollection = serde_json::from_value(
+            json!({"id": "c", "prefLabels": {"ga": "Ábhair", "cy": "Deunyddiau"}}),
+        )
+        .unwrap();
+        assert_eq!(named.name.as_deref(), Some("Deunyddiau"));
+        // One name only serialises as it always has.
+        let plain = serde_json::to_value(RdmCollection::with_name("c".into(), "C".into())).unwrap();
+        assert!(plain.get("prefLabels").is_none(), "{plain}");
     }
 
     #[test]

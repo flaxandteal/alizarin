@@ -915,6 +915,13 @@ impl RdmCollection {
         self.inner.name.as_deref()
     }
 
+    /// The collection's name in each language (`skos:prefLabel`), when its
+    /// source gave them; empty otherwise.
+    #[getter]
+    fn pref_labels(&self) -> BTreeMap<String, String> {
+        self.inner.pref_labels.clone()
+    }
+
     /// Get the node type ("ConceptScheme" or "Collection")
     #[getter]
     fn node_type(&self) -> &str {
