@@ -1,0 +1,12 @@
+{
+  "datatype": "resource-instance",
+  "id": "0e0e0e0e-0000-4000-8000-0000000000aa",
+  "type": "",
+  "graphId": "0a0a0a0a-0000-4000-8000-000000000001",
+  "title": "Rath",
+  "descriptors": {
+    "en": { "name": "Great rath", "description": "An enclosure" },
+    "ga": { "name": "Ráth Mór" }
+  },
+  "meta": { "zeta": 1, "alpha": "a" }
+}

@@ -360,6 +360,14 @@ def routes():
 
     out.append(("resource_id_for_key", "resource:id_for_key", id_for_key))
 
+    def reference():
+        from alizarin.alizarin import RegistryHandle, resource_reference
+
+        entry = load("reference-entry.json")
+        return [resource_reference(entry, language, RegistryHandle()) for language in ("ga", "en")]
+
+    out.append(("resource_reference", "resource:reference", reference))
+
     def links():
         from alizarin.alizarin import resource_links
 

@@ -76,6 +76,22 @@ async def test_concepts_are_labelled_in_the_language_from_a_collection_rdm_holds
     assert (ga["material"], ga["materials"]) == ("Cloch", ["Cloch", "Gaineamh"])
 
 
+async def test_the_reference_around_the_tree_is_cores_in_the_language(manager):
+    reference = await display(manager, "ga")
+    del reference["root"]
+    meta = FIXTURE["resource"]["resourceinstance"]
+    assert reference == {
+        "id": RESOURCE_ID,
+        "graphId": GRAPH["graphid"],
+        "type": "ProbeModel",
+        "typeName": "Samhail Thástála",
+        "title": "Tástáil a haon",
+        "descriptors": meta["descriptors"],
+        "legacyid": None,
+        "meta": None,
+    }
+
+
 async def test_linked_resources_are_named_in_the_language_else_their_only_one_else_their_id(manager):
     ga = (await display(manager, "ga"))["root"]
     assert ga["part_of"] == "Geata"

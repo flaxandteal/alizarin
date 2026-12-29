@@ -98,6 +98,7 @@ pub use graph::{
     // Graph pruning
     prune_graph,
     resolve_derive_nodes,
+    resource_reference_from_json,
     stored_derive_functions,
     streamed_merge_from_files,
     tile_namespace,

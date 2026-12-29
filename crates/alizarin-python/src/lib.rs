@@ -839,6 +839,31 @@ fn model_class_name(slug: Option<&str>, name: &str) -> String {
     alizarin_core::model_class_name(slug, name)
 }
 
+/// The reference in `language` (default: the current language) of the
+/// resource a cache entry ({datatype, id, type, graphId, title, descriptors,
+/// meta}) is of: core's StaticResourceReference, from `registry`'s summary of
+/// it if that holds it, else from the entry; `root` None. for_json's and
+/// for_display_json's until loaded. As WASM and NAPI give it.
+#[gen_stub_pyfunction]
+#[pyfunction]
+#[pyo3(signature = (entry, language, registry))]
+fn resource_reference(
+    py: Python,
+    entry: Bound<'_, PyAny>,
+    language: Option<&str>,
+    registry: &ResourceRegistry,
+) -> PyResult<Py<PyAny>> {
+    let value_error = |e: String| PyErr::new::<pyo3::exceptions::PyValueError, _>(e);
+    let entry: serde_json::Value = pythonize::depythonize(&entry)
+        .map_err(|e| value_error(format!("Invalid cache entry: {e}")))?;
+    let reference =
+        alizarin_core::resource_reference_from_json(entry, language, Some(registry.inner()))
+            .map_err(value_error)?;
+    pythonize::pythonize(py, &reference)
+        .map(Bound::unbind)
+        .map_err(|e| value_error(e.to_string()))
+}
+
 /// Release the core model model_id names (a model wrapper's model_id), as a
 /// graph manager does with the model it replaces: its indices and, if
 /// nothing else holds it, its graph go. Whether there was one. As WASM and
@@ -3055,6 +3080,7 @@ fn alizarin(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(render_resource, m)?)?;
     m.add_function(wrap_pyfunction!(resource_id_for_key, m)?)?;
     m.add_function(wrap_pyfunction!(model_class_name, m)?)?;
+    m.add_function(wrap_pyfunction!(resource_reference, m)?)?;
     m.add_function(wrap_pyfunction!(resource_links, m)?)?;
     m.add_function(wrap_pyfunction!(release_model, m)?)?;
     m.add_function(wrap_pyfunction!(registered_model_count, m)?)?;

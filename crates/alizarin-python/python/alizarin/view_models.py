@@ -876,10 +876,12 @@ class ResourceInstanceViewModel:
 
     async def for_display_json(self, cascade: bool = False, language: Optional[str] = None) -> Any:
         """
-        As for_json, with display strings (labels, not tile data) in `language`
-        (default: the current language). As TypeScript's forDisplayJson.
+        As for_json, with display strings (labels, not tile data) and the
+        reference's names in `language` (default: English). As TypeScript's
+        forDisplayJson.
         """
-        result = await self.for_json()
+        language = language or "en"
+        root = None
         if cascade:
             if not self._i:
                 await self.retrieve()
@@ -891,8 +893,10 @@ class ResourceInstanceViewModel:
             from .rdm import RDM
 
             await RDM.add_to_global_cache()
-            result["root"] = self._i.to_display_json(language)
-        return result
+            root = self._i.to_display_json(language)
+        reference = self._reference(language)
+        reference["root"] = root
+        return reference
 
     async def _loaded(self) -> Any:
         """The resource's wrapper, retrieved and its tiles loaded, for core's
@@ -997,42 +1001,40 @@ class ResourceInstanceViewModel:
         """Convert to tile data format"""
         return {'resourceId': self.id}
 
+    def _reference(self, language: Optional[str] = None) -> Dict[str, Any]:
+        """This resource's reference in `language` (default: the current
+        language), core's StaticResourceReference with `root` None: the
+        loaded resource's, else its cache entry's (or the registry's summary
+        of it), else its model's. As TypeScript's __reference."""
+        from . import ResourceRegistry, resource_reference
+
+        if self._i:
+            loaded = self._i._rust_core.get_reference(language)
+            if loaded:
+                return loaded
+        entry = self.__cacheEntry
+        model = self.__.wkrm if self.__ else None
+        gm = viewContext.graphManager
+        return resource_reference(
+            {
+                "datatype": "resource-instance",
+                "id": entry.id if entry else self.id,
+                "type": entry.type if entry else (model.model_class_name if model else ""),
+                "graphId": entry.graphId if entry else (model.graph_id if model else ""),
+                "title": entry.title if entry else None,
+                "descriptors": entry.descriptors if entry else None,
+                "meta": entry.meta if entry else None,
+            },
+            language,
+            gm.registry if gm is not None else ResourceRegistry(),
+        )
+
     async def for_json(self, cascade: bool = False) -> Any:
         """
-        Convert to JSON (StaticResourceReference).
-
-        Matches TypeScript ResourceInstanceViewModel.forJson
+        Core's StaticResourceReference of this resource in the current
+        language, its tree in `root` if `cascade`. As TypeScript's forJson.
         """
-        from .static_types import StaticResourceReference
-
-        if not cascade and self.__cacheEntry:
-            basic = StaticResourceReference(
-                type=self.__cacheEntry.type,
-                graphId=self.__cacheEntry.graphId,
-                id=self.__cacheEntry.id,
-                title=self.__cacheEntry.title,
-                meta=self.__cacheEntry.meta,
-                root=None,
-            )
-        elif self.__:
-            basic = StaticResourceReference(
-                type=self.__.wkrm.model_class_name,
-                graphId=self.__.wkrm.graph_id,
-                id=self.id,
-                title=None,
-                meta=None,
-                root=None,
-            )
-        else:
-            basic = StaticResourceReference(
-                type="(unknown)",
-                graphId="",
-                id=self.id,
-                title=None,
-                meta=None,
-                root=None,
-            )
-
+        root = None
         if cascade:
             if not self._i:
                 await self.retrieve()
@@ -1041,19 +1043,11 @@ class ResourceInstanceViewModel:
 
             # Every tile, then core's tree, as TypeScript's (its toJson).
             await self._i.ensure_tiles_loaded()
-            basic.root = self._i._rust_core.to_json()
+            root = self._i._rust_core.to_json()
 
-        # The cache entry's descriptors, as TypeScript's: not part of the
-        # reference type (core's has none), so added beside it.
-        descriptors = self.__cacheEntry.descriptors if (not cascade and self.__cacheEntry) else None
-
-        # As TypeScript's: unset title, meta and descriptors are left out; root
-        # is null unless cascaded.
-        return {
-            key: value
-            for key, value in {**basic.to_dict(), "descriptors": descriptors}.items()
-            if value is not None or key == "root"
-        }
+        reference = self._reference()
+        reference["root"] = root
+        return reference
 
     async def retrieve(self) -> tuple[Any, Any]:
         """

@@ -83,11 +83,11 @@ pub use registered_graph::RegisteredGraph;
 pub use resources::{
     batch_merge_resources, batch_merge_resources_from_json, compose_resource_across_layers,
     compose_resource_layers_from_json, merge_resources, merge_resources_from_json,
-    parse_resources_from_json_str, streamed_merge_from_files, unify_cardinality_one_tiles,
-    BatchMergeResult, ComposedResource, MergeAccumulator, MergeResult, PopulateCachesOutput,
-    PopulateCachesResult, RelatedResourceEntry, ResourceEntry, StaticResource,
-    StaticResourceMetadata, StaticResourceReference, StaticResourceRegistry, StaticResourceSummary,
-    StreamedMerge, StreamedMergeError, TileMergeMode, UnknownReference,
+    parse_resources_from_json_str, resource_reference_from_json, streamed_merge_from_files,
+    unify_cardinality_one_tiles, BatchMergeResult, ComposedResource, MergeAccumulator, MergeResult,
+    PopulateCachesOutput, PopulateCachesResult, RelatedResourceEntry, ResourceEntry,
+    StaticResource, StaticResourceMetadata, StaticResourceReference, StaticResourceRegistry,
+    StaticResourceSummary, StreamedMerge, StreamedMergeError, TileMergeMode, UnknownReference,
 };
 pub use static_graph::{model_class_name, GraphWrapper, StaticGraph};
 pub use tile::{

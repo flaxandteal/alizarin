@@ -979,6 +979,18 @@ fn outputs() -> BTreeMap<String, String> {
                 "ráth-mór",
             )),
         );
+        // A resource's reference (forJson's envelope) from its cache entry,
+        // in Irish and English: the graph's class name and name, the
+        // descriptors' name as the title.
+        let entry: serde_json::Value = serde_json::from_str(&read("reference-entry.json")).unwrap();
+        let references: Vec<_> = ["ga", "en"]
+            .iter()
+            .map(|language| {
+                alizarin_core::resource_reference_from_json(entry.clone(), Some(language), None)
+                    .unwrap()
+            })
+            .collect();
+        put("resource:reference".into(), canonical(&references));
     }
 
     // A resource's links with their properties, one from each source: the

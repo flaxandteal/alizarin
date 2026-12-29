@@ -11,7 +11,7 @@
  */
 
 import type { ResourceHandle } from "../pkg/alizarin";
-import type { StaticGraphMeta as StaticGraphMetaJson } from "./static/data";
+import type { StaticGraphMeta as StaticGraphMetaJson, StaticResourceReference } from "./static/data";
 import type { RenderRequest, RenderFormat, ResourceLink } from "./interfaces";
 import { GraphMeta } from "./static/wrappers";
 
@@ -985,6 +985,18 @@ export function resourceIdForKey(graphId: string, key: string): string {
 export function modelClassName(slug: string | null, name: string): string {
   const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
   return module.modelClassName(slug, name);
+}
+
+/**
+ * The reference in `language` (default: the current language) of the
+ * resource a cache entry (`{datatype, id, type, graphId, title, descriptors,
+ * meta}`, plain JSON) is of: core's `StaticResourceReference`, from
+ * `registry`'s summary of it if that holds it, else from the entry; `root`
+ * null.
+ */
+export function resourceReference(entry: object, language: string | undefined, registry: any): StaticResourceReference {
+  const module = _backend === 'napi' ? getNapiModule() : getWasmModule();
+  return module.resourceReference(entry, language, registry);
 }
 
 /**

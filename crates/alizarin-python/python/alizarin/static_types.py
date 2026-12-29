@@ -1183,29 +1183,40 @@ class StaticResourceReference:
     Matches TypeScript/Rust StaticResourceReference.
     """
     id: str
-    type: str
+    type: Optional[str]
     graphId: str
+    typeName: Optional[str] = None
     title: Optional[str] = None
+    descriptors: Optional[StaticResourceDescriptors] = None
+    legacyid: Optional[str] = None
     meta: Optional[Dict[str, Any]] = None
     root: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
+        """Core's JSON, in its field order, every field written."""
         return {
             "id": self.id,
-            "type": self.type,
             "graphId": self.graphId,
+            "type": self.type,
+            "typeName": self.typeName,
             "title": self.title,
+            "descriptors": self.descriptors.to_dict() if self.descriptors is not None else None,
+            "legacyid": self.legacyid,
             "meta": self.meta,
             "root": self.root,
         }
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> StaticResourceReference:
+        descriptors = data.get("descriptors")
         return cls(
             id=data["id"],
-            type=data.get("type", "(unknown)"),
+            type=data.get("type"),
             graphId=data.get("graphId", ""),
+            typeName=data.get("typeName"),
             title=data.get("title"),
+            descriptors=StaticResourceDescriptors.from_dict(descriptors) if descriptors is not None else None,
+            legacyid=data.get("legacyid"),
             meta=data.get("meta"),
             root=data.get("root"),
         )

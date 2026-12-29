@@ -553,6 +553,15 @@ export declare function resourceIdForKey(graphId: string, key: string): string
  */
 export declare function modelClassName(slug: string | undefined | null, name: string): string
 /**
+ * The reference in `language` (default: the current language) of the
+ * resource a cache entry (`{datatype, id, type, graphId, title,
+ * descriptors, meta}`) is of: core's `StaticResourceReference`, from
+ * `registry`'s summary of it if that holds it, else from the entry; `root`
+ * null. `forJson`'s and `forDisplayJson`'s until loaded. As WASM and Python
+ * give it.
+ */
+export declare function resourceReference(entry: any, language: string | undefined | null, registry: RegistryHandle): any
+/**
  * Release the core model `modelId` names (a model wrapper's `modelId`), as
  * a graph manager does with the model it replaces: its indices and, if
  * nothing else holds it, its graph go. Whether there was one. As WASM and
@@ -972,6 +981,13 @@ export declare class NapiResourceInstanceWrapper {
    * (default false) or none are cached: core's, as WASM uses.
    */
   getDescriptors(recompute?: boolean | undefined | null): any
+  /**
+   * This resource's reference in `language` (default: the current
+   * language): core's `StaticResourceReference` from its metadata and
+   * descriptors, `root` null; `null` without metadata. `forJson`'s and
+   * `forDisplayJson`'s once loaded. As WASM and Python give it.
+   */
+  getReference(language?: string | undefined | null): any
   /** Populate the pseudo cache for the given nodegroups. */
   populate(lazy: boolean, nodegroupIds: Array<string>, rootNodeAlias: string): NapiPopulateResult
   /**

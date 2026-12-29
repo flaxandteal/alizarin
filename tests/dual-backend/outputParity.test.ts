@@ -46,6 +46,7 @@ import {
   renderResource,
   resourceIdForKey,
   resourceLinks,
+  resourceReference,
   quantizeEdtf,
   createStaticResourceFromSummary,
   summaryToMetadata,
@@ -698,6 +699,12 @@ function routes(): [string, string, () => any][] {
       "resourceIdForKey",
       "resource:id_for_key",
       () => resourceIdForKey(graph.graphid, "ráth-mór"),
+    ]);
+    out.push([
+      "resourceReference",
+      "resource:reference",
+      () => ["ga", "en"].map((language) =>
+        resourceReference(JSON.parse(read("reference-entry.json")), language, createResourceRegistry())),
     ]);
   }
   out.push([

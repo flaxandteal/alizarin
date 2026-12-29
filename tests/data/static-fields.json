@@ -181,12 +181,15 @@
     "resourceinstanceid"
   ],
   "resource_reference": [
+    "descriptors",
     "graphId",
     "id",
+    "legacyid",
     "meta",
     "root",
     "title",
-    "type"
+    "type",
+    "typeName"
   ],
   "resource_summary": [
     "createdtime",

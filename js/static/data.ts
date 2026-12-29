@@ -186,10 +186,13 @@ export interface StaticResourceMetadata {
 export interface StaticResourceReference {
   id: string;
   graphId: string;
-  type?: string;
-  title?: string;
+  type?: string | null;
+  typeName?: string | null;
+  title?: string | null;
+  descriptors?: StaticResourceDescriptors | null;
+  legacyid?: string | null;
+  meta?: { [key: string]: unknown } | null;
   root?: unknown;
-  meta?: { [key: string]: unknown };
 }
 
 // The types held in Rust behind a handle (./handles): their JSON is what the

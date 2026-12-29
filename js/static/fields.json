@@ -105,6 +105,7 @@
   "tiles_loaded": "tilesLoaded",
   "title": "title",
   "type": "type",
+  "typeName": "typeName",
   "uniquetoallinstances": "uniqueToAllInstances",
   "user_permissions": "userPermissions",
   "version": "version",

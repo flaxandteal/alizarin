@@ -1502,6 +1502,25 @@ impl NapiResourceInstanceWrapper {
             .map(crate::js::Value)
     }
 
+    /// This resource's reference in `language` (default: the current
+    /// language): core's `StaticResourceReference` from its metadata and
+    /// descriptors, `root` null; `null` without metadata. `forJson`'s and
+    /// `forDisplayJson`'s once loaded. As WASM and Python give it.
+    #[napi]
+    pub fn get_reference(&mut self, language: Option<String>) -> Result<crate::js::Value> {
+        let model_id = self.inner.model_id.clone();
+        let reference = self
+            .inner
+            .reference(language.as_deref(), || {
+                let model = model_for(&model_id).map_err(|e| e.reason)?;
+                Ok((model.get_graph().base_arc().clone(), ext_registry()))
+            })
+            .map_err(napi::Error::from_reason)?;
+        serde_json::to_value(&reference)
+            .map_err(|e| napi::Error::from_reason(format!("Serialization failed: {}", e)))
+            .map(crate::js::Value)
+    }
+
     // =========================================================================
     // Populate & tree building
     // =========================================================================

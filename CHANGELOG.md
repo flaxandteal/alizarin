@@ -36,6 +36,21 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `model_class_name` gives it. Core's related-resource entries' `type` is
   that class name too, not the graph's name (`"HeritageAsset"`, not
   `"Heritage asset"`), as TypeScript's cache entries had it.
+- **Breaking**: `forJson` and `forDisplayJson` / `for_json` and
+  `for_display_json` give core's `StaticResourceReference` on every binding,
+  every field present and `null` when absent: `{id, graphId, type, typeName,
+  title, descriptors, legacyid, meta, root}`. New: `typeName` (the graph's
+  name) and `title` (the resource's, from its descriptors) in the language
+  (`forDisplayJson`'s `language`, `forJson`'s current one), as Rós Madair
+  asked; `legacyid`, as Arches' resource API gives it. A loaded resource's
+  title and descriptors are now given (they were `undefined`); a resource
+  with no known model has `type: null`, not `"(unknown)"`; empty `meta` is
+  `null`; descriptors are core's, by language. `StaticResourceReference`
+  (and the TS `ResourceReference` wrapper, Python's dataclass) gain
+  `typeName`, `descriptors` and `legacyid` (`legacyId` on the wrapper), and
+  serialise absent fields as `null`. New `resourceReference` /
+  `resource_reference` (from a cache entry) and the instance wrapper's
+  `getReference` / `get_reference` build it.
 
 ## 2.0.0-alpha.167
 

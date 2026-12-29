@@ -74,8 +74,24 @@ as its computed name. A template whose node has no tile gives its placeholder
 
 ## Serialising
 
-`forJson()` on a reference never retrieves it. It gives `{id, type, graphId,
-title, descriptors, meta}`: from the cache entry if there is one, else from
-the model if the resource has been retrieved, else with `type: "(unknown)"`
-and only the id. `forJson(true)` (cascade) retrieves the resource and adds it
-in full as `root`.
+`forJson()` on a reference never retrieves it. It gives core's
+`StaticResourceReference`, the same on every binding, every field present
+(`null` when absent):
+
+| Field | |
+|---|---|
+| `id`, `graphId` | the resource's |
+| `type` | the model's class name (its slug, else its name, in studly case) |
+| `typeName` | the graph's name, in the language |
+| `title` | the resource's name in the language, from its descriptors |
+| `descriptors` | its descriptors, by language |
+| `legacyid` | Arches' legacy id |
+| `meta` | the cache entry's extra metadata |
+| `root` | the resource's tree, when cascaded |
+
+It comes from the resource once retrieved, else the registry's summary of it,
+else its cache entry, else its model (only `id`, `graphId` and `type`).
+`forJson(true)` (cascade) retrieves the resource and adds it in full as
+`root`. `forJson` reads names in the current language; `forDisplayJson(cascade,
+language)` gives the same reference in `language` (default English), with the
+tree's values as display strings.

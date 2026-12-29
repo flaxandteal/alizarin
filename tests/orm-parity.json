@@ -2624,12 +2624,20 @@
           "python": "from_dict"
         },
         {
+          "ts": "descriptors",
+          "python": "descriptors"
+        },
+        {
           "ts": "graphId",
           "python": "graphId"
         },
         {
           "ts": "id",
           "python": "id"
+        },
+        {
+          "ts": "legacyId",
+          "python": "legacyid"
         },
         {
           "ts": "meta",
@@ -2646,6 +2654,10 @@
         {
           "ts": "type",
           "python": "type"
+        },
+        {
+          "ts": "typeName",
+          "python": "typeName"
         },
         {
           "ts": null,

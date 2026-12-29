@@ -1705,6 +1705,25 @@ impl ResourceInstanceWrapperCore {
         Ok(descriptors)
     }
 
+    /// This resource's reference in `language`
+    /// ([`crate::StaticResourceReference::from_metadata`]), from its metadata
+    /// and [`Self::descriptors`] (`context` as there): every binding's
+    /// `get_reference`, `forJson`'s and `forDisplayJson`'s once loaded.
+    /// `None` without metadata.
+    pub fn reference(
+        &mut self,
+        language: Option<&str>,
+        context: impl FnOnce() -> Result<(Arc<StaticGraph>, ExtensionTypeRegistry), String>,
+    ) -> Result<Option<crate::StaticResourceReference>, String> {
+        if self.resource_instance.is_none() {
+            return Ok(None);
+        }
+        let descriptors = self.descriptors(false, context)?;
+        Ok(self.resource_instance.as_ref().map(|metadata| {
+            crate::StaticResourceReference::from_metadata(metadata, descriptors, language)
+        }))
+    }
+
     fn computed_descriptors(
         &mut self,
         recompute: bool,

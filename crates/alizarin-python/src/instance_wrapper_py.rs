@@ -721,6 +721,28 @@ impl PyResourceInstanceWrapperCore {
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
+    /// This resource's reference in `language` (default: the current
+    /// language): core's StaticResourceReference from its metadata and
+    /// descriptors, `root` None; None without metadata. for_json's and
+    /// for_display_json's once loaded. As WASM and NAPI give it.
+    #[pyo3(signature = (language=None))]
+    fn get_reference(&mut self, py: Python, language: Option<String>) -> PyResult<Py<PyAny>> {
+        let model_id = self.inner.model_id.clone();
+        let reference = self
+            .inner
+            .reference(language.as_deref(), || {
+                let model = model_for(&model_id).map_err(|e| e.to_string())?;
+                Ok((
+                    model.get_graph().base_arc().clone(),
+                    crate::build_extension_registry(),
+                ))
+            })
+            .map_err(PyErr::new::<pyo3::exceptions::PyRuntimeError, _>)?;
+        pythonize::pythonize(py, &reference)
+            .map(Bound::unbind)
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
+    }
+
     /// Every semantic child of a parent node, by alias. Errors propagate: in
     /// lazy mode, `TILES_NOT_LOADED:<nodegroups>`. As NAPI's and WASM's
     /// `getAllSemanticChildValues`.

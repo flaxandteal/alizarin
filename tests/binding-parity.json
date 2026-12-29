@@ -117,6 +117,17 @@
           ]
         },
         {
+          "wasm": "getReference",
+          "napi": "getReference",
+          "python": "get_reference",
+          "params": [
+            [
+              "language",
+              true
+            ]
+          ]
+        },
+        {
           "wasm": "getMissingNodegroupsForChildren",
           "napi": "getMissingNodegroupsForChildren",
           "python": "get_missing_nodegroups_for_children",
@@ -6107,6 +6118,25 @@
       "napi": "resourceLinks",
       "python": "resource_links",
       "params_why": "ecosystem: wasm-bindgen can't take an optional object (no Option<&T>; checked at 0.2.104), so WASM's registry is required (the TS wrapper gives an empty one); NAPI and Python take it optional"
+    },
+    "resource_reference": {
+      "wasm": "resourceReference",
+      "napi": "resourceReference",
+      "python": "resource_reference",
+      "params": [
+        [
+          "entry",
+          false
+        ],
+        [
+          "language",
+          false
+        ],
+        [
+          "registry",
+          false
+        ]
+      ]
     },
     "resources_from_business_data_json": {
       "wasm": null,

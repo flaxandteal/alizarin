@@ -7,7 +7,8 @@ import {
   IRIVM,
   type RenderRequest,
 } from "../interfaces";
-import type { StaticTile as StaticTileJson } from "../static/data";
+import type { StaticResourceReference, StaticTile as StaticTileJson } from "../static/data";
+import { resourceReference } from "../backend";
 import type { Tile } from "../static/handles";
 import { ResourceDescriptors, type DescriptorString, type Node } from "../static/wrappers";
 import { AttrPromise } from "../utils";
@@ -110,6 +111,29 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     };
   }
 
+  /**
+   * This resource's reference in `language` (default: the current
+   * language), core's `StaticResourceReference` with `root` null: the loaded
+   * resource's, else its cache entry's (or the registry's summary of it),
+   * else its model's. As Python's.
+   */
+  __reference(language?: string): StaticResourceReference {
+    const loaded = this.$?.handle.getReference(language);
+    if (loaded) {
+      return loaded;
+    }
+    const entry = this.__cacheEntry;
+    return resourceReference({
+      datatype: 'resource-instance',
+      id: entry?.id ?? this.id,
+      type: entry?.type ?? this.__?.wkrm.modelClassName ?? '',
+      graphId: entry?.graphId ?? this.__?.wkrm.graphId ?? '',
+      title: entry?.title ?? null,
+      descriptors: entry?.descriptors ?? null,
+      meta: entry?.meta ?? null,
+    }, language, staticStore.registry.handle);
+  }
+
   async forJson(cascade: boolean=false) {
     const forJsonStart = performance.now();
     let rootJson = null;
@@ -134,37 +158,9 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     }
     recordNativeTiming("forJson total (viewModels)", performance.now() - forJsonStart);
 
-    if (!cascade && this.__cacheEntry) {
-      return {
-        type: this.__cacheEntry.type,
-        graphId: this.__cacheEntry.graphId,
-        id: this.__cacheEntry.id,
-        title: this.__cacheEntry.title || undefined,
-        descriptors: this.__cacheEntry.descriptors || undefined,
-        meta: this.__cacheEntry.meta || undefined,
-        root: rootJson
-      };
-    } else if (this.__) {
-      return {
-        type: this.__.wkrm.modelClassName,
-        graphId: this.__.wkrm.graphId,
-        id: this.id,
-        title: undefined,
-        descriptors: undefined,
-        meta: undefined,
-        root: rootJson
-      };
-    } else {
-      return {
-        type: "(unknown)",
-        graphId: "",
-        id: this.id,
-        title: undefined,
-        descriptors: undefined,
-        meta: undefined,
-        root: rootJson
-      };
-    }
+    const reference = this.__reference();
+    reference.root = rootJson;
+    return reference;
   }
 
   /**
@@ -207,37 +203,9 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     }
     recordNativeTiming("forDisplayJson total (viewModels)", performance.now() - forJsonStart);
 
-    if (!cascade && this.__cacheEntry) {
-      return {
-        type: this.__cacheEntry.type,
-        graphId: this.__cacheEntry.graphId,
-        id: this.__cacheEntry.id,
-        title: this.__cacheEntry.title || undefined,
-        descriptors: this.__cacheEntry.descriptors || undefined,
-        meta: this.__cacheEntry.meta || undefined,
-        root: rootJson
-      };
-    } else if (this.__) {
-      return {
-        type: this.__.wkrm.modelClassName,
-        graphId: this.__.wkrm.graphId,
-        id: this.id,
-        title: undefined,
-        descriptors: undefined,
-        meta: undefined,
-        root: rootJson
-      };
-    } else {
-      return {
-        type: "(unknown)",
-        graphId: "",
-        id: this.id,
-        title: undefined,
-        descriptors: undefined,
-        meta: undefined,
-        root: rootJson
-      };
-    }
+    const reference = this.__reference(language || DEFAULT_LANGUAGE);
+    reference.root = rootJson;
+    return reference;
   }
 
   /**

@@ -30,16 +30,23 @@
     "str": "Accepted, Returned"
   },
   "resource": {
-    "forJson": { "type": "(unknown)", "graphId": "", "id": "eeeeeeee-1111-2222-3333-555555555555", "root": null },
+    "forJson": {
+      "id": "eeeeeeee-1111-2222-3333-555555555555", "graphId": "", "type": null, "typeName": null,
+      "title": null, "descriptors": null, "legacyid": null, "meta": null, "root": null
+    },
     "str": "[Resource:eeeeeeee-1111-2222-3333-555555555555]"
   },
   "resources": {
     "forJson": [
-      { "type": "(unknown)", "graphId": "", "id": "eeeeeeee-1111-2222-3333-555555555555", "root": null },
       {
-        "type": "Probe", "graphId": "46daa2ad-3225-4a86-86f6-84aa72a16997", "id": "eeeeeeee-1111-2222-3333-444444444444",
-        "title": "P", "meta": {}, "root": null,
-        "descriptors": { "en": { "name": "P", "description": "", "map_popup": "" }, "slug": "" }
+        "id": "eeeeeeee-1111-2222-3333-555555555555", "graphId": "", "type": null, "typeName": null,
+        "title": null, "descriptors": null, "legacyid": null, "meta": null, "root": null
+      },
+      {
+        "id": "eeeeeeee-1111-2222-3333-444444444444", "graphId": "46daa2ad-3225-4a86-86f6-84aa72a16997",
+        "type": "Probe", "typeName": "Probe", "title": "P",
+        "descriptors": { "en": { "name": "P", "description": "", "map_popup": "" }, "slug": "" },
+        "legacyid": null, "meta": null, "root": null
       }
     ],
     "items": ["[Resource:eeeeeeee-1111-2222-3333-555555555555]", "[Resource:eeeeeeee-1111-2222-3333-444444444444]"],

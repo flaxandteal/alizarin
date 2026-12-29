@@ -102,8 +102,11 @@ async def test_a_cached_references_for_json_carries_its_descriptors():
         id=RESOURCE_ID, type="Parity", graphId=GRAPH["graphid"], descriptors={"name": "Parity one"}
     )
     reference = ResourceInstanceViewModel(RESOURCE_ID, cacheEntry=entry)
-    # As TypeScript's forJson: the cache entry's descriptors beside the reference.
-    assert (await reference.for_json())["descriptors"] == {"name": "Parity one"}
+    # As TypeScript's forJson: the cache entry's descriptors, as core reads
+    # them (the flat form is English), and its name as the title.
+    json = await reference.for_json()
+    assert json["descriptors"] == {"en": {"name": "Parity one"}}
+    assert json["title"] == "Parity one"
 
 
 async def test_the_model_wrappers_lookups(manager):

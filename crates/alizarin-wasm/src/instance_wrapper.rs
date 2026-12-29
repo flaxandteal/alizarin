@@ -527,6 +527,25 @@ impl WASMResourceInstanceWrapper {
             .map_err(|e| JsValue::from_str(&e))
     }
 
+    /// This resource's reference in `language` (default: the current
+    /// language): core's `StaticResourceReference` from its metadata and
+    /// descriptors, `root` null; `null` without metadata. `forJson`'s and
+    /// `forDisplayJson`'s once loaded. As NAPI and Python give it.
+    #[wasm_bindgen(js_name = getReference)]
+    pub fn get_reference(&self, language: Option<String>) -> Result<JsValue, JsValue> {
+        let graph_id = self.core.borrow().model_id.clone();
+        self.core
+            .borrow_mut()
+            .reference(language.as_deref(), || {
+                let graph = with_registry_model::<_, _, String>(&graph_id, |model| {
+                    Ok(model.model_access.get_graph().base_arc().clone())
+                })?;
+                Ok((graph, crate::extension_registry::build_extension_registry()))
+            })
+            .and_then(|reference| crate::js_json::to_value(&reference).map_err(|e| e.to_string()))
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
     /// Export all tiles as a JSON string.
     /// Returns the wrapper's stored tiles as they now stand (edits committed by
     /// `applyEdits` included; on-load derived tiles left out).

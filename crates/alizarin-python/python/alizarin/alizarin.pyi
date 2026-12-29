@@ -141,6 +141,7 @@ __all__ = [
     "resource_id_for_key",
     "resource_lifecycle_state",
     "resource_links",
+    "resource_reference",
     "resources_from_business_data_json",
     "set_current_language",
     "set_descriptor_languages",
@@ -1748,6 +1749,13 @@ class RustResourceInstanceWrapperCore:
         The cached descriptors, built from the tiles (and cached) if
         `recompute` or none are cached. Core's, as on NAPI and WASM.
         """
+    def get_reference(self, language: typing.Optional[builtins.str] = None) -> typing.Any:
+        r"""
+        This resource's reference in `language` (default: the current
+        language): core's StaticResourceReference from its metadata and
+        descriptors, `root` None; None without metadata. for_json's and
+        for_display_json's once loaded. As WASM and NAPI give it.
+        """
     def get_all_semantic_child_values(self, parent_tile_id: typing.Optional[builtins.str], parent_node_id: builtins.str, parent_nodegroup_id: typing.Optional[builtins.str] = None) -> builtins.dict[builtins.str, typing.Any]:
         r"""
         Every semantic child of a parent node, by alias. Errors propagate: in
@@ -3218,6 +3226,15 @@ def resource_links(resource_json: builtins.str, graph_id: builtins.str, resource
     {from, to, toGraph, node, alias, tile, property, inverseProperty}.
     Targets' graphs come from `resource_registry` if given, then the
     resource's own __cache. As WASM and NAPI give it.
+    """
+
+def resource_reference(entry: typing.Any, language: typing.Optional[builtins.str], registry: RegistryHandle) -> typing.Any:
+    r"""
+    The reference in `language` (default: the current language) of the
+    resource a cache entry ({datatype, id, type, graphId, title, descriptors,
+    meta}) is of: core's StaticResourceReference, from `registry`'s summary of
+    it if that holds it, else from the entry; `root` None. for_json's and
+    for_display_json's until loaded. As WASM and NAPI give it.
     """
 
 def resources_from_business_data_json(json: builtins.str) -> typing.Any:

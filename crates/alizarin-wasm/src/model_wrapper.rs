@@ -777,6 +777,29 @@ pub fn model_class_name(slug: Option<String>, name: &str) -> String {
     alizarin_core::model_class_name(slug.as_deref(), name)
 }
 
+/// The reference in `language` (default: the current language) of the
+/// resource a cache entry (`{datatype, id, type, graphId, title,
+/// descriptors, meta}`) is of: core's `StaticResourceReference`, from
+/// `registry`'s summary of it if that holds it, else from the entry; `root`
+/// null. `forJson`'s and `forDisplayJson`'s until loaded. As NAPI and Python
+/// give it.
+#[wasm_bindgen(js_name = resourceReference)]
+pub fn resource_reference(
+    entry: JsValue,
+    language: Option<String>,
+    registry: &crate::graph::StaticResourceRegistry,
+) -> Result<JsValue, JsValue> {
+    let entry: serde_json::Value =
+        crate::js_json::from_value(entry).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    let reference = alizarin_core::resource_reference_from_json(
+        entry,
+        language.as_deref(),
+        Some(registry.inner()),
+    )
+    .map_err(|e| JsValue::from_str(&e))?;
+    Ok(crate::js_json::to_value(&reference)?)
+}
+
 /// Release the core model `modelId` names (a model wrapper's `modelId`),
 /// as a graph manager does with the model it replaces: its indices and, if
 /// nothing else holds it, its graph go. Whether there was one. As NAPI and

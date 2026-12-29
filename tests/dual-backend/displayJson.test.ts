@@ -59,6 +59,20 @@ describe(`forDisplayJson in a language [${getBackend()} backend]`, () => {
     expect((await display("ga")).root).toMatchObject({ material: "Cloch", materials: ["Cloch", "Gaineamh"] });
   });
 
+  test("the reference around the tree is core's, in the language", async () => {
+    const { root: _root, ...reference } = await display("ga");
+    expect(reference).toEqual({
+      id: RESOURCE.resourceinstance.resourceinstanceid,
+      graphId: GRAPH.graphid,
+      type: "ProbeModel",
+      typeName: "Samhail Thástála",
+      title: "Tástáil a haon",
+      descriptors: RESOURCE.resourceinstance.descriptors,
+      legacyid: null,
+      meta: null,
+    });
+  });
+
   test("linked resources are named in the language, else their only one, else their id", async () => {
     expect((await display("ga")).root).toMatchObject({
       part_of: "Geata",

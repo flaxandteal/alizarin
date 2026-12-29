@@ -704,8 +704,16 @@ export class ResourceReference extends JsonWrapper<StaticResourceReference> {
   set graphId(value: string) { this.json.graphId = value; }
   get type(): string | null { return optional(this.json.type); }
   set type(value: string | null) { setOptional(this.json, 'type', value); }
+  get typeName(): string | null { return optional(this.json.typeName); }
+  set typeName(value: string | null) { setOptional(this.json, 'typeName', value); }
   get title(): string | null { return optional(this.json.title); }
   set title(value: string | null) { setOptional(this.json, 'title', value); }
+  get descriptors(): ResourceDescriptors | null { return readDescriptors(this.json.descriptors ?? undefined); }
+  set descriptors(value: ResourceDescriptors | StaticResourceDescriptors | null) {
+    setOptional(this.json, 'descriptors', value === null ? null : unwrap(value));
+  }
+  get legacyId(): string | null { return optional(this.json.legacyid); }
+  set legacyId(value: string | null) { setOptional(this.json, 'legacyid', value); }
   get root(): unknown { return optional(this.json.root); }
   set root(value: unknown) { setOptional(this.json, 'root', value); }
   get meta(): { [key: string]: unknown } | null { return optional(this.json.meta); }

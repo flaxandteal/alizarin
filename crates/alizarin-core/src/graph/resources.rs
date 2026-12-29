@@ -90,10 +90,12 @@ impl StaticResourceSummary {
     }
 }
 
-/// Reference to another resource instance (for resource-instance datatype)
-///
-/// Used in ResourceInstanceViewModel to represent relationships between resources.
-/// Can include the full resource tree if cascade is enabled.
+/// A resource as the ORM gives it: `forJson`'s and `forDisplayJson`'s
+/// result on every binding, its tree in `root` when cascaded. In one
+/// language: `typeName` and `title` are the graph's and the resource's names
+/// in it. Every field is written, an absent one `null`. Built by
+/// [`Self::describe`] from a cache entry, a summary or a loaded resource's
+/// metadata, so as not to be another record of a resource: those hold it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StaticResourceReference {
     /// Resource instance ID
@@ -101,21 +103,27 @@ pub struct StaticResourceReference {
     /// Graph ID for the resource model
     #[serde(rename = "graphId")]
     pub graph_id: String,
-    /// Resource model type/name (optional)
-    #[serde(skip_serializing_if = "Option::is_none", rename = "type")]
+    /// The model class name ([`super::model_class_name`])
+    #[serde(default, rename = "type")]
     pub resource_type: Option<String>,
-    /// Display title for the resource (optional)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The graph's name, in the reference's language
+    #[serde(default, rename = "typeName")]
+    pub type_name: Option<String>,
+    /// The resource's name, in the reference's language
+    #[serde(default)]
     pub title: Option<String>,
-    /// Full resource tree data (when cascaded, optional)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub root: Option<serde_json::Value>,
-    /// Additional metadata (optional)
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        serialize_with = "crate::sorted_serde::sorted_opt_map"
-    )]
+    /// The resource's descriptors, core's, by language
+    #[serde(default)]
+    pub descriptors: Option<StaticResourceDescriptors>,
+    /// Arches' legacy id, as its resource API gives it
+    #[serde(default)]
+    pub legacyid: Option<String>,
+    /// Additional metadata
+    #[serde(default, serialize_with = "crate::sorted_serde::sorted_opt_map")]
     pub meta: Option<HashMap<String, serde_json::Value>>,
+    /// Full resource tree data (when cascaded)
+    #[serde(default)]
+    pub root: Option<serde_json::Value>,
 }
 
 impl StaticResourceReference {
@@ -125,22 +133,93 @@ impl StaticResourceReference {
             id,
             graph_id,
             resource_type: None,
+            type_name: None,
             title: None,
-            root: None,
+            descriptors: None,
+            legacyid: None,
             meta: None,
+            root: None,
         }
     }
 
     /// Create a reference with type information
     pub fn with_type(id: String, graph_id: String, resource_type: String) -> Self {
         StaticResourceReference {
-            id,
-            graph_id,
             resource_type: Some(resource_type),
-            title: None,
-            root: None,
-            meta: None,
+            ..Self::new(id, graph_id)
         }
+    }
+
+    /// A resource's reference in `language` (else the current language),
+    /// from its cache entry and legacy id. `type` is the registered graph's
+    /// model class name, else the entry's; `typeName` the graph's name in
+    /// `language` (as a translatable string falls back); `title` the
+    /// descriptors' name in `language` (as descriptors fall back), else the
+    /// entry's title. Empty strings, descriptors and meta are `null`; `root`
+    /// is `null`, for the ORM to set.
+    pub fn describe(
+        entry: &RelatedResourceEntry,
+        legacyid: Option<&str>,
+        language: Option<&str>,
+    ) -> Self {
+        use super::descriptors::DescriptorField;
+        use super::graph_lookup::GraphLookup;
+        let language = language
+            .map(str::to_string)
+            .unwrap_or_else(crate::type_coercion::get_current_language);
+        let graph = Some(entry.graph_id.as_str())
+            .filter(|g| !g.is_empty())
+            .and_then(crate::get_graph);
+        let descriptors = entry.descriptors.clone().filter(|d| !d.is_empty());
+        let nonempty = |s: &str| (!s.is_empty()).then(|| s.to_string());
+        StaticResourceReference {
+            id: entry.id.clone(),
+            graph_id: entry.graph_id.clone(),
+            resource_type: graph
+                .as_ref()
+                .and_then(|g| g.get_model_class_name())
+                .or_else(|| nonempty(&entry.resource_type)),
+            type_name: graph
+                .as_ref()
+                .and_then(|g| nonempty(&g.name().get(&language))),
+            title: descriptors
+                .as_ref()
+                .and_then(|d| d.get(DescriptorField::Name, Some(&language)))
+                .and_then(nonempty)
+                .or_else(|| entry.title.as_deref().and_then(nonempty)),
+            descriptors,
+            legacyid: legacyid.and_then(nonempty),
+            meta: entry.meta.clone().filter(|m| !m.is_empty()),
+            root: None,
+        }
+    }
+
+    /// [`Self::describe`] of a resource from its summary
+    pub fn from_summary(summary: &StaticResourceSummary, language: Option<&str>) -> Self {
+        // Its type is the graph's class name, never the graph id the entry
+        // falls back to.
+        let mut entry = RelatedResourceEntry::from_summary(summary, None);
+        entry.resource_type.clear();
+        Self::describe(&entry, summary.legacyid.as_deref(), language)
+    }
+
+    /// [`Self::describe`] of a loaded resource, from its metadata and its
+    /// descriptors as it has them now
+    pub fn from_metadata(
+        metadata: &StaticResourceMetadata,
+        descriptors: StaticResourceDescriptors,
+        language: Option<&str>,
+    ) -> Self {
+        let entry = RelatedResourceEntry {
+            datatype: "resource-instance".to_string(),
+            id: metadata.resourceinstanceid.clone(),
+            resource_type: String::new(),
+            graph_id: metadata.graph_id.clone(),
+            title: Some(metadata.name.clone()),
+            descriptors: Some(descriptors),
+            meta: None,
+        };
+        Self::describe(&entry, metadata.legacyid.as_deref(), language)
     }
 
     /// Add title to reference (builder pattern)
@@ -322,6 +401,31 @@ impl RelatedResourceEntry {
     pub fn resourceinstanceid(&self) -> &str {
         &self.id
     }
+}
+
+/// The reference ([`StaticResourceReference::describe`]) of the resource a
+/// cache entry (core's JSON for a [`RelatedResourceEntry`]) is of, in
+/// `language`, as JSON: from `registry`'s summary of it if that holds it
+/// (with the entry's meta if the summary has none), else from the entry.
+/// Every binding's `resource_reference`.
+pub fn resource_reference_from_json(
+    entry: serde_json::Value,
+    language: Option<&str>,
+    registry: Option<&StaticResourceRegistry>,
+) -> Result<serde_json::Value, String> {
+    let entry: RelatedResourceEntry =
+        serde_json::from_value(entry).map_err(|e| format!("Invalid resource cache entry: {e}"))?;
+    let reference = match registry.and_then(|r| r.get_summary(&entry.id)) {
+        Some(summary) => {
+            let mut reference = StaticResourceReference::from_summary(&summary, language);
+            if reference.meta.is_none() {
+                reference.meta = entry.meta.filter(|m| !m.is_empty());
+            }
+            reference
+        }
+        None => StaticResourceReference::describe(&entry, None, language),
+    };
+    serde_json::to_value(reference).map_err(|e| e.to_string())
 }
 
 impl From<&StaticResourceSummary> for RelatedResourceEntry {
