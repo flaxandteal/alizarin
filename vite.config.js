@@ -106,7 +106,8 @@ export default defineConfig({
         if (entryName === 'alizarin.full') {
           return 'alizarin.full.js';
         }
-        return format === 'es' ? 'alizarin.js' : 'alizarin.umd.cjs';
+        // ES only: the bundle uses top-level await, which CommonJS can't load.
+        return 'alizarin.js';
       },
       formats: ['es'],
     },

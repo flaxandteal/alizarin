@@ -2,7 +2,7 @@
   "name": "@alizarin/linked-text",
   "version": "2.0.0-alpha.168",
   "description": "Alizarin linked-text extension: text with links to resources and embedded node values (WASM)",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/flaxandteal/alizarin.git",

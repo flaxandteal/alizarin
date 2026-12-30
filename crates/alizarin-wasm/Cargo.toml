@@ -3,6 +3,7 @@ name = "alizarin-wasm"
 version = "2.0.0-alpha.168"
 authors = ["Phil Weir <phil.weir@flaxandteal.co.uk>"]
 edition = "2021"
+license = "AGPL-3.0-or-later"
 description = "WASM bindings for Alizarin"
 
 [lib]

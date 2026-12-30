@@ -3,7 +3,7 @@ name = "alizarin-python"
 version = "2.0.0-alpha.168"
 authors = ["Phil Weir <phil.weir@flaxandteal.co.uk>"]
 edition = "2021"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 
 [lib]
 name = "alizarin"

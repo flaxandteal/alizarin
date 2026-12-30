@@ -7,6 +7,25 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Fixed
+- `alizarin`'s `package.json` named a CommonJS build (`main` and the
+  `require` export, `dist/alizarin.umd.cjs`) that hasn't been built since
+  0.2.1-alpha.113, so `require('alizarin')` failed. The package is ES only (the
+  bundle uses top-level await): `main` is `dist/alizarin.js`, and there is no
+  `require` export, as for the extension packages.
+- Four of the shipped declaration files (`backend`, `nodeConfig`, `pseudos`,
+  `_wasm`) imported `../pkg/alizarin`, which the package doesn't contain, so
+  those types came through as `any`, or as errors without `skipLibCheck`. The
+  WASM bindings' declarations now ship as `dist/pkg/alizarin.d.ts`, and the
+  imports point there.
+- Licence metadata: every package is `AGPL-3.0-or-later`. The Python wheels
+  declared none (`alizarin`'s crate said MIT), several crates had no licence,
+  the extension JS packages used the deprecated `AGPL-3.0`, and
+  `alizarin-explorer` said `MIT OR Apache-2.0`. Building the Python packages
+  from source now needs maturin 1.9 or later.
+
+## 2.0.0-alpha.168
+
 ### Added
 - **Breaking** (extension ABI 14): layers configuring one node differently
   are merged by its datatype. A handler's new optional `merge_node_configs`

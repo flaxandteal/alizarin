@@ -10,7 +10,7 @@
   "files": [
     "dist"
   ],
-  "main": "./dist/alizarin.umd.cjs",
+  "main": "./dist/alizarin.js",
   "module": "./dist/alizarin.js",
   "types": "./dist/main.d.ts",
   "browser": {
@@ -27,8 +27,7 @@
   "exports": {
     ".": {
       "types": "./dist/main.d.ts",
-      "import": "./dist/alizarin.js",
-      "require": "./dist/alizarin.umd.cjs"
+      "import": "./dist/alizarin.js"
     },
     "./full": {
       "types": "./dist/main.d.ts",
@@ -53,7 +52,7 @@
     "build:wasm:release": "npm run build:wasm && npm run wasm:opt",
     "wasm:opt": "wasm-opt -Os -g -o pkg/alizarin_bg.debug.wasm pkg/alizarin_bg.wasm && wasm-opt -Os -o pkg/alizarin_bg.wasm pkg/alizarin_bg.wasm",
     "build:wasm:ext": "for d in ext/*/wasm; do wasm-pack build \"$d\" --target web --release || exit 1; done",
-    "build:js": "NODE_OPTIONS='--experimental-wasm-modules' vite build && node scripts/create-inline.mjs && tsc -p tsconfig.build.json",
+    "build:js": "NODE_OPTIONS='--experimental-wasm-modules' vite build && node scripts/create-inline.mjs && tsc -p tsconfig.build.json && node scripts/fix-dts.mjs",
     "build": "npm run build:wasm && npm run build:wasm:ext && echo '⚠ NAPI not built by default — run napi separately' && npm run build:js",
     "build:release": "npm run build:wasm:release && npm run build:js",
     "build:all": "npm run build:wasm && npm run build:wasm:ext && npm run build:js",

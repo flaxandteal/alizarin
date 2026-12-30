@@ -1,11 +1,12 @@
 [build-system]
-requires = ["maturin>=1.0,<2.0"]
+requires = ["maturin>=1.9,<2.0"]
 build-backend = "maturin"
 
 [project]
 name = "alizarin"
 version = "2.0.0a168"
 description = "Python bindings for Alizarin tree conversion"
+license = "AGPL-3.0-or-later"
 requires-python = ">=3.10"
 classifiers = [
     "Programming Language :: Rust",

@@ -147,6 +147,7 @@ jobs:
           npm pack
           echo "Main tarball contents:"
           tar -tzf alizarin-*.tgz | grep -E "dist/" | head -20
+          node scripts/pack-smoke.mjs alizarin-*.tgz
 
       - name: Run tests
         run: npm test

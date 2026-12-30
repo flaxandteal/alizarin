@@ -179,6 +179,8 @@ jobs:
       # the flag to its trailing echo.
       - run: npm run test:all -- --bail=0
       - run: npx eslint js scripts
+      - name: Guard - the packed package imports and its types resolve
+        run: node scripts/pack-smoke.mjs
       - name: Guard - strict tsc baseline
         run: python3 scripts/guards/type_baselines.py --tsc
 

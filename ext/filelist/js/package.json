@@ -2,7 +2,7 @@
   "name": "@alizarin/filelist",
   "version": "2.0.0-alpha.168",
   "description": "Alizarin display serializers and view models for file-list datatypes",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "https://github.com/flaxandteal/alizarin",

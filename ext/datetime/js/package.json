@@ -2,7 +2,7 @@
   "name": "@alizarin/datetime",
   "version": "2.0.0-alpha.168",
   "description": "Alizarin datetime extension: durations and times relative to an epoch, as whole ticks on a node's scale (WASM)",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/flaxandteal/alizarin.git",

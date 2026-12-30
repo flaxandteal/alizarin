@@ -2,7 +2,7 @@
   "name": "@alizarin/geo",
   "version": "2.0.0-alpha.168",
   "description": "Alizarin geojson-feature-collection validation extension (WASM)",
-  "license": "AGPL-3.0",
+  "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/flaxandteal/alizarin.git",
