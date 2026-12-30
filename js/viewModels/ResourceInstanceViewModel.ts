@@ -4,7 +4,6 @@ import {
   IModelWrapper,
   IViewModel,
   IPseudo,
-  IRIVM,
   type RenderRequest,
 } from "../interfaces";
 import type { StaticResourceReference, StaticTile as StaticTileJson } from "../static/data";
@@ -19,11 +18,36 @@ import { staticStore } from '../staticStore';
 import { viewContext, DEFAULT_LANGUAGE } from "./types";
 import { ResourceInstanceCacheEntry } from "./cacheEntries";
 
-export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStringKeyedObject {
+/**
+ * A resource model's instances (exported as `AlizarinModel`). A subclass
+ * names its model by `static modelName`, which `of` sets, else by its class
+ * name, which a minifier may rename:
+ *
+ *     class Person extends AlizarinModel.of('Person') {}
+ *
+ * The wrappers are typed by the subclass (`this`), so the type parameter is
+ * unused: it stays so that `extends AlizarinModel<Person>` still compiles.
+ */
+export class ResourceInstanceViewModel<_RIVM = unknown> implements IStringKeyedObject {
+  /** The model this class's instances are of: its class name, or graph id. */
+  static modelName?: string;
+
+  /**
+   * A base for a model's class, naming the model: `class Person extends
+   * AlizarinModel.of('Person') {}`. A string survives minification, where a
+   * class's own name may not.
+   */
+  static of<C extends abstract new (...args: any[]) => ResourceInstanceViewModel>(this: C, modelName: string): C {
+    // @ts-expect-error TS can't extend an abstract constructor type param here.
+    const named = class extends this {};
+    Object.defineProperty(named, 'modelName', { value: modelName, enumerable: true });
+    return named as unknown as C;
+  }
+
   [key: string | symbol]: any;
   _: IViewModel | Promise<IViewModel> | undefined = undefined;
-  $: IInstanceWrapper<RIVM> | null;
-  __: IModelWrapper<RIVM> | null;
+  $: IInstanceWrapper<this> | null;
+  __: IModelWrapper<this> | null;
   __parentPseudo: IPseudo | undefined = undefined;
   __cacheEntry: ResourceInstanceCacheEntry | null = null;
   id: string;
@@ -277,9 +301,9 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
     return this.renderWith("renderValue", options);
   }
 
-  async retrieve(): Promise<[IInstanceWrapper<RIVM>, IModelWrapper<RIVM>]> {
-    let iw: IInstanceWrapper<RIVM>;
-    let mw: IModelWrapper<RIVM>;
+  async retrieve(): Promise<[IInstanceWrapper<this>, IModelWrapper<this>]> {
+    let iw: IInstanceWrapper<this>;
+    let mw: IModelWrapper<this>;
     if (viewContext.graphManager) {
       const replacement = await viewContext.graphManager.getResource(this.id, true);
 
@@ -297,15 +321,13 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
 
   constructor(
     id: string,
-    modelWrapper: IModelWrapper<RIVM> | null,
+    modelWrapper: IModelWrapper<any> | null,
     instanceWrapperFactory: ((
-      rivm: RIVM,
-    ) => IInstanceWrapper<RIVM>) | null,
+      rivm: any,
+    ) => IInstanceWrapper<any>) | null,
     cacheEntry: object | null,
   ) {
     this.id = id;
-    // @ts-expect-error I believe some deep type magic would be required to
-    // convince TS that `this` is a valid RIVM.
     this.$ = instanceWrapperFactory ? instanceWrapperFactory(this) : null;
     this.__ = modelWrapper;
     if (cacheEntry instanceof ResourceInstanceCacheEntry) {
@@ -314,7 +336,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
 
     return new Proxy(this, {
       // Synchronous, so an assignment the graph rules out throws where it's made.
-      set: (object: ResourceInstanceViewModel<RIVM>, key, value): boolean => {
+      set: (object: ResourceInstanceViewModel, key, value): boolean => {
         const k: string = typeof key === 'symbol' ? key.description || '' : key;
         if (key in object) {
           object[key] = value;
@@ -334,7 +356,7 @@ export class ResourceInstanceViewModel<RIVM extends IRIVM<RIVM>> implements IStr
         }
         return true;
       },
-      get: (object: ResourceInstanceViewModel<RIVM>, key) => {
+      get: (object: ResourceInstanceViewModel, key) => {
         const k: string = typeof key === 'symbol' ? key.description || '' : key;
         if (key in object) {
           return object[key];

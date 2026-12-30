@@ -1307,6 +1307,13 @@ class ResourceModelWrapper<RIVM extends IRIVM<RIVM>> {
   }
 }
 
+/** The model a `get`/`loadGraph` argument names: a string as given, else the
+ *  class's `static modelName` (as `AlizarinModel.of` sets), else its class
+ *  name, which a minifier may have renamed. */
+function modelNameOf(modelClass: { name: string; modelName?: string } | string): string {
+  return typeof modelClass == 'string' ? modelClass : (modelClass.modelName ?? modelClass.name);
+}
+
 function makeResourceModelWrapper<T extends IRIVM<T>>(
   viewModelClass: ResourceInstanceViewModelConstructor<T> | undefined,
   wkrm: IWKRM,
@@ -1318,6 +1325,32 @@ function makeResourceModelWrapper<T extends IRIVM<T>>(
   const wrapper = new ResourceModelWrapper<T>(wkrm, graph, vmc, defaultAllow, store);
   vmc.prototype.__ = wrapper;
   return vmc;
+}
+
+/** The classes `viewModelClassFor` made for a model named by string or id,
+ *  which a caller's own class may replace (see `bindViewModelClass`). */
+const defaultViewModelClasses = new WeakSet<object>();
+
+/** `wrapper`, given `modelClass` as its view-model class where it may take
+ *  it: in place of a default class (one made for a model first loaded by
+ *  name or id, e.g. by `getResource`), or of a class `modelClass` extends.
+ *  Otherwise the bound class stays: the first class given for a model keeps
+ *  it, so independent code each defining its own class for one model (the
+ *  docs' examples sharing a page, a hot reload) still runs. Instances made
+ *  already keep their class. */
+function bindViewModelClass<T extends IRIVM<T>>(
+  wrapper: ResourceModelWrapper<T>,
+  modelClass: ResourceInstanceViewModelConstructor<T> | string,
+): ResourceModelWrapper<T> {
+  const bound = wrapper.viewModelClass;
+  if (typeof modelClass == 'string' || bound === modelClass) {
+    return wrapper;
+  }
+  if (!bound || defaultViewModelClasses.has(bound) || modelClass.prototype instanceof bound) {
+    wrapper.viewModelClass = modelClass;
+    modelClass.prototype.__ = wrapper;
+  }
+  return wrapper;
 }
 
 /** `viewModelClass`, or a class for the model named after its WKRM. */
@@ -1336,6 +1369,7 @@ function viewModelClassFor<T extends IRIVM<T>>(
       },
     };
     vmc = viewModelClassObj[wkrm.modelClassName];
+    defaultViewModelClasses.add(vmc);
   } else {
     vmc = viewModelClass;
   }
@@ -1437,12 +1471,19 @@ class GraphManager {
     );
   }
 
-  /** The error for a model name `resolveWkrm` does not know: which it does. */
-  private unknownModel(modelClassName: string): Error {
+  /** The error for a model name `resolveWkrm` does not know: which it does,
+   *  and, for a name taken from a class's own name, that a minifier may have
+   *  renamed the class. */
+  private unknownModel(modelClassName: string, modelClass?: unknown): Error {
     const known = [...this.wkrms.keys()].sort().join(', ') || 'none: has initialize() run?';
+    const renamed =
+      typeof modelClass == 'function' && !(modelClass as { modelName?: string }).modelName
+        ? '. If a minifier renamed the class, name its model: `extends AlizarinModel.of("Name")`, ' +
+          '`static modelName = "Name"`, or the name as a string'
+        : '';
     return Error(
       `No graph metadata for model ${modelClassName}. Give a model's class name ` +
-      `(case and spaces aside) or its graph id; known: ${known}`,
+      `(case and spaces aside) or its graph id; known: ${known}${renamed}`,
     );
   }
 
@@ -1451,16 +1492,16 @@ class GraphManager {
    *  (false: denied until granted). A model already loaded keeps its own. */
   async loadGraph<RIVM extends IRIVM<RIVM>>(modelClass: ResourceInstanceViewModelConstructor<RIVM> | string, defaultAllow?: boolean): Promise<ResourceModelWrapper<RIVM>> {
     defaultAllow = defaultAllow ?? this.defaultAllow;
-    const modelClassName = typeof modelClass == 'string' ? modelClass : modelClass.name;
+    const modelClassName = modelNameOf(modelClass);
 
     const wkrm = this.resolveWkrm(modelClassName);
     if (wkrm === undefined) {
-      throw this.unknownModel(modelClassName);
+      throw this.unknownModel(modelClassName, modelClass);
     }
 
     const wrapper = this.graphs.get(wkrm.graphId);
     if (wrapper !== undefined) {
-      return wrapper;
+      return bindViewModelClass(wrapper, modelClass);
     }
 
     const graph = await this.archesClient.getGraph(wkrm.meta);
@@ -1531,12 +1572,7 @@ class GraphManager {
   }
 
   async get<RIVM extends IRIVM<RIVM>>(modelClass: ResourceInstanceViewModelConstructor<RIVM> | string, defaultAllow?: boolean): Promise<ResourceModelWrapper<RIVM>> {
-    let modelClassName: string;
-    if (typeof modelClass == 'string') {
-      modelClassName = modelClass;
-    } else {
-      modelClassName = modelClass.name;
-    }
+    const modelClassName = modelNameOf(modelClass);
 
     // Wait for an initialize() in flight, so a get() racing it does not see an
     // empty registry; with none, there is no default to initialise with.
@@ -1546,7 +1582,7 @@ class GraphManager {
     await this._initializing;
     const wkrm = this.resolveWkrm(modelClassName);
     if (wkrm === undefined) {
-      throw this.unknownModel(modelClassName);
+      throw this.unknownModel(modelClassName, modelClass);
     }
 
     const wrapper = this.graphs.get(wkrm.graphId);
@@ -1555,7 +1591,7 @@ class GraphManager {
       // non-exact name that resolved here also resolves there (N1).
       return this.loadGraph(modelClass, defaultAllow);
     }
-    return wrapper;
+    return bindViewModelClass(wrapper, modelClass);
   }
 
   async getResource<T extends IRIVM<T>>(resourceId: string, lazy: boolean = true, pruneTiles?: boolean): Promise<T> {

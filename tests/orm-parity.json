@@ -2028,6 +2028,20 @@
           "python": "id"
         },
         {
+          "ts": "modelName",
+          "python": null,
+          "why": {
+            "python": "ecosystem: names a model class's model where a JS minifier renames the class; Python's names survive"
+          }
+        },
+        {
+          "ts": "of",
+          "python": null,
+          "why": {
+            "python": "ecosystem: sets `modelName`, for JS minifiers; Python's class names survive"
+          }
+        },
+        {
           "ts": "renderElements",
           "python": "render_elements"
         },

@@ -189,6 +189,10 @@ REASONS = [
     ("op:ReferenceDataManager.archesClient", {"python": ECO_CLIENT}),
     # The resource view model and its wrapper.
     ("op:ResourceInstanceViewModel.$", {"python": "ecosystem: TS's instance wrapper is `$`; Python's is `_i`"}),
+    ("op:ResourceInstanceViewModel.modelName", {"python": "ecosystem: names a model class's model where a JS "
+                                                          "minifier renames the class; Python's names survive"}),
+    ("op:ResourceInstanceViewModel.of", {"python": "ecosystem: sets `modelName`, for JS minifiers; Python's "
+                                                   "class names survive"}),
     ("op:ResourceInstanceWrapper.*OrmAttribute", {"python": "ecosystem: Python's view model's __getattr__ and "
                                                             "__setattr__ (A-2)"}),
     ("op:ResourceInstanceWrapper.handle", {"python": "ecosystem: TS's backend wrapper; Python's is private "
