@@ -5,6 +5,8 @@
  * extension's `/inline` build). One implementation for every extension.
  */
 
+import { getBackend } from './backend';
+
 /** Where an extension's WASM comes from: its URL, or its bytes. */
 export type ExtensionWasmSource = string | URL | BufferSource;
 
@@ -70,6 +72,12 @@ export interface ExtensionWasmLoader {
  * The loader an extension exports `setWasmURL` from and loads its WASM with
  * (see {@link loadExtensionWasm} for `base` and `files`); `name` is for its
  * errors.
+ *
+ * The WASM starts loading on a timer, so it downloads beside core's rather
+ * than after it: the extension still registers only once core's is ready.
+ * A timer, not a microtask, so `setWasmURL` can still be called straight
+ * after the import, including after `await import(...)`. Not on the NAPI
+ * backend, which doesn't use it (an extension that does loads it itself).
  */
 export function extensionWasmLoader(
   name: string,
@@ -80,7 +88,7 @@ export function extensionWasmLoader(
   let source: ExtensionWasmSource | undefined;
   let loading: Promise<void> | null = null;
   let loaded = false;
-  return {
+  const loader: ExtensionWasmLoader = {
     setWasmURL(next: ExtensionWasmSource): void {
       if (loading) {
         throw new Error(`Cannot set ${name}'s WASM URL after it has started loading`);
@@ -97,4 +105,15 @@ export function extensionWasmLoader(
       return loaded;
     },
   };
+  setTimeout(() => {
+    const napi =
+      getBackend() === 'napi' ||
+      (typeof process !== 'undefined' && process.env?.ALIZARIN_BACKEND?.toLowerCase() === 'napi');
+    if (!loading && !napi) {
+      // A failure surfaces where the extension awaits load(); this only
+      // keeps the early start from being an unhandled rejection.
+      loader.load().catch(() => {});
+    }
+  }, 0);
+  return loader;
 }

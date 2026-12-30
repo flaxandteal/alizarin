@@ -39,10 +39,6 @@ use alizarin_extension_api::{IndexClass, IndexSpec};
 
 lazy_static::lazy_static! {
     static ref CLM_BASE_URI: RwLock<Option<String>> = RwLock::new(None);
-    /// Compiled once: building it is ~18µs, more than the rest of a coerce.
-    static ref UUID_REGEX: regex::Regex =
-        regex::Regex::new(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-            .expect("hardcoded UUID regex is valid");
 }
 
 pub fn set_clm_base_uri(uri: &str) {
@@ -249,8 +245,16 @@ pub fn coerce_reference_value(
 // Index Key Extraction
 // =============================================================================
 
+/// A UUID in canonical lowercase form, `8-4-4-4-12` hex digits: what Arches
+/// writes. Checked by hand rather than with `regex`, whose Unicode tables were
+/// most of the clm WASM's size.
 fn is_uuid(s: &str) -> bool {
-    UUID_REGEX.is_match(s)
+    let bytes = s.as_bytes();
+    bytes.len() == 36
+        && bytes.iter().enumerate().all(|(i, &c)| match i {
+            8 | 13 | 18 | 23 => c == b'-',
+            _ => c.is_ascii_digit() || (b'a'..=b'f').contains(&c),
+        })
 }
 
 /// Extract the list-item UUID(s) a reference tile value indexes on — the concept
@@ -1000,6 +1004,27 @@ pub fn register(registry: &mut alizarin_core::extension_type_registry::Extension
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The same rule the regex it replaced had:
+    /// `^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`.
+    #[test]
+    fn a_uuid_is_canonical_lowercase_hex() {
+        assert!(is_uuid("0a0a0a0a-0000-4000-8000-0000000000ee"));
+        assert!(is_uuid("7c135419-df13-58b0-9ffe-a862d8c189c0"));
+        for not in [
+            "",
+            "7C135419-DF13-58B0-9FFE-A862D8C189C0", // uppercase
+            "7c135419df1358b09ffea862d8c189c0",     // no hyphens
+            "{7c135419-df13-58b0-9ffe-a862d8c189c0}", // braces
+            "7c135419-df13-58b0-9ffe-a862d8c189c",  // short
+            "7c135419-df13-58b0-9ffe-a862d8c189c00", // long
+            "7c135419-df13-58b0-9ffe_a862d8c189c0", // wrong separator
+            "7c135419-df13-58b0-9ffe-a862d8c189cg", // not hex
+            "7c135419-df13-58b0-9ffe-a862d8c18cé",  // multibyte, 36 bytes
+        ] {
+            assert!(!is_uuid(not), "{not:?}");
+        }
+    }
 
     /// Serializes tests that mutate the process-wide `CLM_BASE_URI`, so the
     /// global-state races don't make them flaky under the parallel test runner.

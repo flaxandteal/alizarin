@@ -27,6 +27,14 @@ entries is tracked in `PARITY-RESEARCH.md`.
   so a consumer awaiting `initWasm()` beside the package's own auto-init
   fetched and compiled the WASM twice or more (four times in the test). Calls
   now share the one under way.
+- Extension WASM (`@alizarin/clm`, `@alizarin/filelist`, …) began downloading
+  only once core's had loaded, one after the other. It now starts on a timer
+  after the import, beside core's; the extension still registers once core's
+  is ready, `setWasmURL` can still be called straight after the import (also
+  after `await import(...)`), and the NAPI backend still doesn't load it.
+- clm's WASM is a fifth of its size (1.24 MB to 240 KB, 446 KB to 102 KB
+  gzipped): its one regular expression, a UUID check, pulled in `regex` and
+  its Unicode tables. It is now checked by hand, with the same rule.
 
 ## 2.0.0-alpha.168
 
