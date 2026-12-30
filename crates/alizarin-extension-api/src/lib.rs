@@ -36,7 +36,10 @@ pub use derive::{
     merge_declarations_with, DeriveConfig, DeriveLookup, DeriveMode, ExtDeriveProvider,
     ResolvedNode,
 };
-pub use graph::{StaticEdge, StaticNode, StaticNodegroup, StaticTile, StaticTranslatableString};
+pub use graph::{
+    is_transient_alias, StaticEdge, StaticNode, StaticNodegroup, StaticTile,
+    StaticTranslatableString,
+};
 pub use handler::{ExtensionError, IndexClass, IndexSpec, ValidationResult};
 pub use mutation::{mutate_with, mutation_handler_info, ExtMutationHandler};
 

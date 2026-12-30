@@ -8,10 +8,14 @@
 //! - **Links**: `[[model/key]]` or `[[model/key|label]]`. `model` is a slug
 //!   the node's config maps to a graph id (`{"models": {"place": "<graph
 //!   id>"}}`); the target resource's id is the UUIDv5 alizarin's mutations
-//!   give it ([`resource_id`]). A link without a model, or with one the config
-//!   doesn't map, is an error at coercion. The node's `index_spec` names the
-//!   targets as `Link` keys, so the value cache holds them as related
-//!   resources, as it does a resource-instance node's.
+//!   give it ([`resource_id`]). A link with a model the config doesn't map is
+//!   an error at coercion. The node's `index_spec` names the targets as `Link`
+//!   keys, so the value cache holds them as related resources, as it does a
+//!   resource-instance node's.
+//! - **Bare names**: `[[Name]]` or `[[Name|label]]`, with no `model/`, are kept
+//!   as written and shown as their words (the label, else the name). They
+//!   aren't links: no target, no related resource. Turning one into a link,
+//!   by whatever rules the consumer has, is for its editor or build.
 //! - **Embeds**: `{{#a.b}}` is the value of node `b`, reached from the root
 //!   through `a`; `{{#.a.b}}` is relative, reached from this node down: the
 //!   value in this entry's tile, or in the tiles under it (child nodegroups,
@@ -43,26 +47,30 @@ pub const DATATYPE_NAME: &str = "linked-text";
 /// What the datatype brings with it, for core to apply at registration: its
 /// widget, core's text widget, as a node added without one gets (its value is
 /// text in each language, as a `string`'s, and not a list); and, for a model
-/// CSV row of it, its rendered `string` node, `<alias>_rendered`, in a child
-/// nodegroup, and the on-render declaration rendering the row's text (and
-/// what it embeds from the rows under it) into that node.
+/// CSV row of it, its rendered `string` node, `@<alias>`, transient (a display
+/// artifact: never written, edited or serialized as data), in a child
+/// nodegroup, neither searchable nor exported; and the on-render declaration
+/// rendering the row's text into that node. Its sources are every nodegroup
+/// under the row, in the graph as registered, so a layer's field under the
+/// text is one.
 pub const DECLARATIONS: &str = r#"{
     "widget_for_datatype": {"linked-text": "text-widget"},
     "model_row": {
         "nodes": [{
-            "alias": "{alias}_rendered",
+            "alias": "@{alias}",
             "name": "{name} (rendered)",
             "datatype": "string",
-            "options": {"is_collector": true}
+            "options": {"is_collector": true, "issearchable": false, "exportable": false,
+                        "transient": true}
         }],
         "functions": [{
             "function_id": "60000000-0000-0000-0000-000000000002",
             "config": {
                 "provider": "linked-text",
                 "mode": "on_render",
-                "nodegroup": "{alias}_rendered",
-                "sources": ["{alias}", "{descendants}"],
-                "nodes": {"source": "{alias}", "rendered": "{alias}_rendered"}
+                "nodegroup": "@{alias}",
+                "sources": [{"under": "{alias}"}],
+                "nodes": {"source": "{alias}", "rendered": "@{alias}"}
             }
         }]
     }
@@ -99,30 +107,28 @@ pub struct ResolvedLink {
     pub id: String,
 }
 
-/// The links in `text`, in order. An error for one without a `model/` prefix.
+/// The links in `text`, in order: each `[[model/key]]`. A bare name, without
+/// a `model/` prefix, is no link and isn't among them.
 pub fn parse_links(text: &str) -> Result<Vec<Link>, String> {
-    link_pattern()
+    Ok(link_pattern()
         .captures_iter(text)
-        .map(|caps| {
+        .filter_map(|caps| {
             let target = caps[1].trim();
             let (model, key) = target
                 .split_once('/')
                 .map(|(m, k)| (m.trim(), k.trim()))
-                .filter(|(m, k)| !m.is_empty() && !k.is_empty())
-                .ok_or_else(|| {
-                    format!("linked-text: link [[{target}]] needs a model: [[model/key]]")
-                })?;
+                .filter(|(m, k)| !m.is_empty() && !k.is_empty())?;
             let label = caps
                 .get(2)
                 .map(|l| l.as_str().trim().to_string())
                 .unwrap_or_else(|| target.to_string());
-            Ok(Link {
+            Some(Link {
                 model: model.to_string(),
                 key: key.to_string(),
                 label,
             })
         })
-        .collect()
+        .collect())
 }
 
 /// The id of the resource `key` in graph `graph_id`, as alizarin's mutations
@@ -474,8 +480,13 @@ mod tests {
 
     #[test]
     fn a_link_needs_a_model_the_config_maps() {
-        let bare = parse_links("[[derry]]").unwrap_err();
-        assert!(bare.contains("needs a model"), "{bare}");
+        // A bare name is words, not a link: kept, and no error.
+        let bare = resolve_links("[[Derry]] and [[Derry|the city]]", Some(&config())).unwrap();
+        assert!(bare.is_empty(), "{bare:?}");
+        assert_eq!(
+            render_links("[[Derry]] and [[Derry|the city]]"),
+            "Derry and the city"
+        );
         let unknown = resolve_links("[[person/ann]]", Some(&config())).unwrap_err();
         assert!(unknown.contains("no model 'person'"), "{unknown}");
     }

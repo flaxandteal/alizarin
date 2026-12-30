@@ -1404,6 +1404,11 @@ fn build_pseudo_values_from_json(
             Some(v) => v,
             None => continue,
         };
+        if child_node.is_transient() {
+            return Err(format!(
+                "{child_alias} is transient, shown on display only: it can't be written"
+            ));
+        }
 
         let nodegroup_id = child_node
             .nodegroup_id

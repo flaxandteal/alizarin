@@ -222,6 +222,7 @@ impl ResourceEdit {
         let node = model
             .get_node_by_alias(alias)
             .ok_or_else(|| format!("no node {alias}"))?;
+        check_not_transient(&node)?;
         let nodegroup_id = node
             .nodegroup_id
             .clone()
@@ -583,6 +584,7 @@ fn writable_node(
     let node = model
         .get_node_by_alias(alias)
         .ok_or_else(|| format!("no node {alias}"))?;
+    check_not_transient(&node)?;
     if node.datatype == "semantic" {
         return Err(format!(
             "{alias} is a semantic node: set the nodes under it"
@@ -594,6 +596,17 @@ fn writable_node(
         .ok_or_else(|| format!("{alias} has no nodegroup"))?;
     check_not_derived(alias, &nodegroup_id, model)?;
     Ok(node)
+}
+
+/// An error if `node` is transient (a display artifact).
+fn check_not_transient(node: &StaticNode) -> Result<(), String> {
+    if node.is_transient() {
+        return Err(format!(
+            "{} is transient, shown on display only: it can't be edited",
+            node.display_alias()
+        ));
+    }
+    Ok(())
 }
 
 /// An error if a Derive function (stored or on-load) fills `nodegroup_id`.

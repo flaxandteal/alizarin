@@ -304,18 +304,21 @@ refuses the registration.
   then the functions, so a declaration can name rows below its row. The
   mutation CSV expands nothing: it adds what it says.
 
-linked-text declares its widget and, for a row, its rendered node and
-render function:
+linked-text declares its widget and, for a row, its rendered node, transient
+(see [Transient nodes](/docs/functions#transient-nodes)), and render function,
+whose sources are every nodegroup under the row
+([`{"under": alias}`](/docs/functions#sources-under-a-node)):
 
 ```json
 {"widget_for_datatype": {"linked-text": "text-widget"},
  "model_row": {
-   "nodes": [{"alias": "{alias}_rendered", "name": "{name} (rendered)",
-              "datatype": "string", "options": {"is_collector": true}}],
+   "nodes": [{"alias": "@{alias}", "name": "{name} (rendered)", "datatype": "string",
+              "options": {"is_collector": true, "issearchable": false,
+                          "exportable": false, "transient": true}}],
    "functions": [{"function_id": "60000000-0000-0000-0000-000000000002",
      "config": {"provider": "linked-text", "mode": "on_render",
-                "nodegroup": "{alias}_rendered", "sources": ["{alias}", "{descendants}"],
-                "nodes": {"source": "{alias}", "rendered": "{alias}_rendered"}}}]}}
+                "nodegroup": "@{alias}", "sources": [{"under": "{alias}"}],
+                "nodes": {"source": "{alias}", "rendered": "@{alias}"}}}]}}
 ```
 
 ## Graph mutations

@@ -1015,6 +1015,12 @@ where
                 continue;
             }
         };
+        // A transient node is a display artifact: in display output only.
+        if child_node.is_transient()
+            && !(ctx.serialization_options.is_display() || ctx.serialization_options.is_render())
+        {
+            continue;
+        }
 
         let pseudo_list = match ctx.pseudo_cache.get(child_alias) {
             Some(list) => list,

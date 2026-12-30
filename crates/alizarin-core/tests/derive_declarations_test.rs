@@ -119,3 +119,54 @@ fn a_declaration_written_by_alias_reads_as_one_written_by_id() {
     assert_eq!(read[0].nodegroup, nodegroup(&graph, "body_rendered"));
     assert_eq!(read[0].sources, [nodegroup(&graph, "body")]);
 }
+
+#[test]
+fn a_source_under_a_node_is_every_nodegroup_under_it_but_the_one_filled() {
+    let under = |graph: &StaticGraph| {
+        let mut graph = graph.clone();
+        graph.functions_x_graphs = Some(vec![serde_json::from_value(json!({
+            "id": "d0000000-0000-4000-8000-000000000002",
+            "function_id": COMPUTE_TILES_FUNCTION_ID,
+            "graph_id": graph.graphid,
+            "config": {
+                "provider": "echo", "mode": "on_render",
+                "nodegroup": "body_rendered", "sources": [{"under": "body"}],
+                "nodes": {"source": "body", "rendered": "body_rendered"}
+            }
+        }))
+        .unwrap()]);
+        let mut sources = derive_functions(&graph).remove(0).sources;
+        sources.sort();
+        sources
+    };
+    // body and a field two nodegroups down; not body_rendered, nor note.
+    let graph = build(vec![
+        node("body", "gate", true),
+        node("gate", "gate_keeper", true),
+    ])
+    .unwrap();
+    let mut expected = vec![
+        nodegroup(&graph, "body"),
+        nodegroup(&graph, "gate"),
+        nodegroup(&graph, "gate_keeper"),
+    ];
+    expected.sort();
+    assert_eq!(under(&graph), expected);
+
+    // Stored as written by add_function, so it's read against the graph as
+    // registered.
+    let declared = build(vec![GraphInstruction::new(
+        "add_function",
+        COMPUTE_TILES_FUNCTION_ID,
+        "",
+    )
+    .with_param(
+        "config",
+        json!({"provider": "echo", "mode": "on_render", "nodegroup": "body_rendered",
+                   "sources": [{"under": "body"}],
+                   "nodes": {"source": "body", "rendered": "body_rendered"}}),
+    )])
+    .unwrap();
+    let config = &declared.functions_x_graphs.as_ref().unwrap()[0].config;
+    assert_eq!(config["sources"], json!([{"under": "body"}]));
+}

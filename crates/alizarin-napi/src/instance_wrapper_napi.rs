@@ -2618,9 +2618,7 @@ impl NapiResourceModelWrapper {
     #[napi(js_name = "getChildNodeAliases")]
     pub fn get_child_node_aliases(&self, node_id: String) -> Vec<String> {
         self.model()
-            .map(|model| {
-                alizarin_core::sorted_serde::sorted_keys(model.get_child_nodes(&node_id).keys())
-            })
+            .map(|model| model.get_child_node_aliases(&node_id))
             .unwrap_or_default()
     }
 

@@ -1117,6 +1117,11 @@ pub struct NodeOptions {
     pub istopnode: Option<bool>,
     /// Display order within the card/nodegroup.
     pub sortorder: Option<i32>,
+    /// The node is transient, a display artifact (`StaticNode::is_transient`):
+    /// required for an alias beginning `@`, and refused for any other.
+    /// Generated nodes set it, such as an extension's model CSV row template's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transient: Option<bool>,
 }
 
 /// Parameters for adding a card
@@ -2784,6 +2789,19 @@ fn apply_add_node(
     if graph.find_node_by_alias(&params.alias).is_some() {
         return Err(MutationError::AliasAlreadyExists(params.alias.clone()));
     }
+    // An `@` alias is a transient node's, and only one said to be.
+    let transient = params.options.transient == Some(true);
+    if alizarin_extension_api::is_transient_alias(&params.alias) != transient {
+        return Err(MutationError::Other(if transient {
+            format!("node {}: a transient node's alias begins '@'", params.alias)
+        } else {
+            format!(
+                "node {}: an alias beginning '@' is a transient node's (display only), \
+                 which only a generated node is (options.transient)",
+                params.alias
+            )
+        }));
+    }
 
     // Find parent node
     let parent = if let Some(ref parent_alias) = params.parent_alias {
@@ -3330,7 +3348,18 @@ fn apply_add_function(
     // graph may make, one per nodegroup it fills: keyed by that, its
     // `nodegroup` and `sources` given as node aliases stored as ids.
     let target = if function_id == crate::COMPUTE_TILES_FUNCTION_ID {
-        Some(resolve_declared_nodegroups(graph, &mut config)?)
+        let target = resolve_declared_nodegroups(graph, &mut config)?;
+        // Its mode, provider and target; `{"under": ...}` sources are read
+        // when the graph is registered.
+        let mut checked = config.clone();
+        if let Some(object) = checked.as_object_mut() {
+            object.remove("sources");
+        }
+        let declared: crate::DeriveConfig = serde_json::from_value(checked)
+            .map_err(|e| MutationError::Other(format!("Derive function: {e}")))?;
+        crate::graph::check_transient_target(&declared, &target, &*graph)
+            .map_err(MutationError::Other)?;
+        Some(target)
     } else {
         None
     };
@@ -4100,6 +4129,14 @@ fn apply_rename_node(
             .any(|n| n.nodeid != node_id && n.alias.as_ref() == Some(new_alias));
         if alias_exists {
             return Err(MutationError::AliasAlreadyExists(new_alias.clone()));
+        }
+        // A rename keeps a node transient, or not.
+        if alizarin_extension_api::is_transient_alias(new_alias) != node.is_transient() {
+            return Err(MutationError::Other(format!(
+                "node {}: renaming it to {new_alias} would change whether it is transient \
+                 (an alias beginning '@')",
+                node.display_alias()
+            )));
         }
     }
 

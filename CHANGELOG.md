@@ -56,10 +56,22 @@ entries is tracked in `PARITY-RESEARCH.md`.
   declarations: a template filled from the row (`{alias}`, `{name}`,
   `"{descendants}"`). No ABI change: declarations are the JSON a handler
   already gives. A linked-text row now brings its rendered `string` node,
-  `<alias>_rendered`, and its on-render declaration, sourced from the row
-  and the rows under it, so one row is a whole linked-text field. A row of
-  the rendered node's alias, given in the CSV, is kept instead (to choose its
-  ontology).
+  `@<alias>` (transient, unsearchable, unexported), and its on-render
+  declaration, sourced from every nodegroup under the row, so one row is a
+  whole linked-text field.
+- Transient nodes: a node whose alias begins `@` is a display artifact
+  (`StaticNode::is_transient`). Only an `on_render` Derive function may fill
+  it; it appears in display output only, not in `forJson`, exports or the
+  ORM's fields (`getChildNodeAliases` leaves it out); a tree giving it fails
+  conversion, and an edit of it is refused. `add_node` takes an `@` alias
+  only with `options.transient` true, and a rename can't change whether a
+  node is transient. Every binding.
+- A Derive declaration's `sources` may give `{"under": "<alias>"}`: every
+  nodegroup under that node, read against the graph as registered (a
+  layered graph composed), so a layer's field under it is a source.
+- linked-text: a bare name, `[[Name]]` or `[[Name|label]]`, is kept as
+  written and shown as its words, not a link. It was an error that failed
+  the whole value. Alizarin doesn't resolve names to links.
 
 ### Fixed
 - SKOS XML read a scheme's `dcterms:title`s as one, the last in the file,

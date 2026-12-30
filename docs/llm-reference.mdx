@@ -154,16 +154,30 @@ parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,conf
 ,body,Body,linked-text,1,http://www.cidoc-crm.org/cidoc-crm/E33_Linguistic_Object,http://www.cidoc-crm.org/cidoc-crm/P3_has_note,"{""models"": {""place"": ""<place graph id>""}}"
 ```
 
-A linked-text row brings its rendered `string` node, `<alias>_rendered` (in a
-child nodegroup, with the row's ontology class and parent property), and its
-`on_render` declaration. That declaration's sources are the row and the rows
-under it, so an embed of a child (`{{#.year}}`) renders. Give a
-`<alias>_rendered` row yourself to choose its ontology; the declaration is
-still added. An extension declares this as its handler's `model_row`
+A model's graph id is deterministic, so a build can compute a target's without
+loading it: UUIDv5 under alizarin's fixed base namespace, group `"skeleton"`
+(`"branch"` for a branch), key the graph's exact name (`generate_uuid_v5`). It
+is **not** under the `rdmNamespace` passed to the loader, which covers the
+collections and concepts only.
+
+A linked-text row brings its rendered `string` node, `@<alias>` (in a child
+nodegroup, with the row's ontology class and parent property), and its
+`on_render` declaration. The node is
+[transient](/docs/functions#transient-nodes): it shows in display output only
+(`display.body["@body"]`), never in `forJson` or as an ORM field, and can't be
+written. The declaration's sources are every nodegroup under the row, in the
+graph as registered, so an embed of a child (`{{#.year}}`) renders, a layer's
+child included. An extension declares this as its handler's `model_row`
 ([What a datatype brings with it](/docs/extension-abi#what-a-datatype-brings-with-it)).
 In the mutation CSV, nothing is generated: add the `string` node
-(`params.options.is_collector` true) and an `add_function` of the
-declaration by alias yourself (see [AddFunction](/docs/mutations#addfunction)).
+(`params.options` with `is_collector` and `transient` true, alias `@body`) and
+an `add_function` of the declaration by alias yourself (see
+[AddFunction](/docs/mutations#addfunction)).
+
+A link is `[[model/key]]` or `[[model/key|label]]`. A bare name, `[[Name]]` or
+`[[Name|label]]`, is kept as written and shown as its words: it isn't a link
+or a related resource. Alizarin doesn't resolve names; an editor or build that
+wants the link writes `[[model/key|Name]]`.
 
 ### Pattern 3: Mutate a graph schema
 

@@ -66,8 +66,8 @@ def test_display_shows_links_as_labels():
 
 
 def test_a_link_needs_a_model_the_config_maps(graph_id):
-    with pytest.raises(Exception, match="needs a model"):
-        convert(graph_id, "[[derry]]")
+    # A bare name is no link: kept as written, no error.
+    convert(graph_id, "[[Derry]] or [[Derry|the city]]")
     with pytest.raises(Exception, match="no model 'person'"):
         convert(graph_id, "[[person/ann]]")
 

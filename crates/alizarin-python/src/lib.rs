@@ -2134,9 +2134,7 @@ impl PyResourceModelWrapper {
     /// A node's children's aliases, in order. As WASM's and NAPI's
     /// `getChildNodeAliases`.
     fn get_child_node_aliases(&self, node_id: &str) -> PyResult<Vec<String>> {
-        let model = self.model()?;
-        let children = model.get_child_nodes(node_id);
-        Ok(alizarin_core::sorted_serde::sorted_keys(children.keys()))
+        Ok(self.model()?.get_child_node_aliases(node_id))
     }
 
     /// The node with `alias`. As WASM's and NAPI's `getNodeObjectFromAlias`.

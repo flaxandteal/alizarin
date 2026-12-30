@@ -59,6 +59,10 @@ impl ResourceModelWrapperCore {
         Ok(self.model_access.get_child_nodes(node_id))
     }
 
+    pub fn get_child_node_aliases(&self, node_id: &str) -> Vec<String> {
+        self.model_access.get_child_node_aliases(node_id)
+    }
+
     pub fn get_node_objects(&self) -> Result<&HashMap<String, Arc<StaticNode>>, String> {
         self.model_access
             .get_nodes_internal()
@@ -478,12 +482,7 @@ impl WASMResourceModelWrapper {
     /// Returns array of alias strings instead of full node objects
     #[wasm_bindgen(js_name = getChildNodeAliases)]
     pub fn get_child_node_aliases(&self, node_id: &str) -> Result<Vec<String>, JsValue> {
-        self.with_core(|core| {
-            let child_nodes = core
-                .get_child_nodes(node_id)
-                .map_err(|e| JsValue::from_str(&e))?;
-            Ok(alizarin_core::sorted_serde::sorted_keys(child_nodes.keys()))
-        })
+        self.with_core(|core| Ok(core.get_child_node_aliases(node_id)))
     }
 
     /// Get nodegroup IDs

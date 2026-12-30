@@ -67,6 +67,76 @@ pub fn resolve_derive_nodes(
     })
 }
 
+/// A declaration's JSON `config` as `graph` reads it. A `sources` entry
+/// `{"under": "<alias>"}` is the nodegroups of that node and of every node
+/// under it, at any depth, less the nodegroup the declaration fills. It's
+/// expanded against the graph as registered, a layered graph composed, so a
+/// layer's field under the node is a source with nothing restated.
+pub fn parse_derive_config(
+    config: &serde_json::Value,
+    graph: &dyn GraphLookup,
+) -> Result<DeriveConfig, String> {
+    use serde_json::Value;
+    let mut config = config.clone();
+    let target = config
+        .get("nodegroup")
+        .and_then(Value::as_str)
+        .map(|name| resolve_nodegroup(name, graph));
+    if let Some(sources) = config.get_mut("sources").and_then(Value::as_array_mut) {
+        let mut expanded = Vec::new();
+        for source in sources.drain(..) {
+            let Some(name) = source.get("under").and_then(Value::as_str) else {
+                expanded.push(source);
+                continue;
+            };
+            let node = graph
+                .get_node_by_alias(name)
+                .or_else(|| graph.get_node_by_id(name))
+                .ok_or_else(|| {
+                    format!("derive function: source {{\"under\": \"{name}\"}} names no node of the graph")
+                })?;
+            let mut stack = vec![node];
+            while let Some(node) = stack.pop() {
+                if let Some(nodegroup) = &node.nodegroup_id {
+                    if Some(nodegroup) != target.as_ref() {
+                        expanded.push(Value::String(nodegroup.clone()));
+                    }
+                }
+                stack.extend(graph.get_children(&node.nodeid));
+            }
+        }
+        *sources = expanded;
+    }
+    let parsed: DeriveConfig = serde_json::from_value(config).map_err(|e| e.to_string())?;
+    check_transient_target(&parsed, target.as_deref().unwrap_or_default(), graph)?;
+    Ok(parsed)
+}
+
+/// An error if a declaration fills a transient node's nodegroup (see
+/// `StaticNode::is_transient`) in any mode but `on_render`, which would keep
+/// or expose a display artifact as data.
+pub fn check_transient_target(
+    config: &DeriveConfig,
+    nodegroup: &str,
+    graph: &dyn GraphLookup,
+) -> Result<(), String> {
+    if config.mode == DeriveMode::OnRender {
+        return Ok(());
+    }
+    match graph
+        .get_nodes_in_nodegroup(nodegroup)
+        .into_iter()
+        .find(|node| node.is_transient())
+    {
+        Some(node) => Err(format!(
+            "derive function {}: it fills transient node {}, so it must be on_render",
+            config.provider,
+            node.display_alias()
+        )),
+        None => Ok(()),
+    }
+}
+
 /// The Derive declarations (compute-tiles functions) of every
 /// `functions_x_graphs` entry visible through the lookup, with their [`nodes`]
 /// (DeriveConfig::nodes) resolved. For a [`LayeredGraph`] this includes
@@ -78,7 +148,7 @@ pub fn derive_functions(graph: &dyn GraphLookup) -> Vec<DeriveConfig> {
         .functions_x_graphs()
         .into_iter()
         .filter(|f| f.function_id == COMPUTE_TILES_FUNCTION_ID)
-        .filter_map(|f| serde_json::from_value::<DeriveConfig>(f.config.clone()).ok())
+        .filter_map(|f| parse_derive_config(&f.config, graph).ok())
         .filter_map(|config| resolve_derive_nodes(&config, graph).ok())
         .collect()
 }

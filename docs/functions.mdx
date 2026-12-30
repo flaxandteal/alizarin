@@ -99,6 +99,30 @@ parent tile or resource, nodegroup, provider and index), so a rerun replaces the
 function's own earlier tiles and nothing else. A derived nodegroup can't be
 edited directly; edit its sources instead.
 
+### Sources under a node
+
+A `sources` entry may be `{"under": "<alias>"}`: the nodegroups of that node
+and of every node under it, at any depth, less the nodegroup the declaration
+fills. It's read against the graph as registered, so for a layered graph it's
+the composed graph: a field a layer adds under the node becomes a source with
+no declaration restated. `AddFunction` stores it as written.
+
+### Transient nodes
+
+A node whose alias begins `@` is **transient**: a display artifact, such as
+linked-text's rendered text. Core holds every binding to the same rules:
+
+- Only an `on_render` declaration may fill its nodegroup. Any other mode is
+  refused, by `AddFunction` and when the graph's declarations are read.
+- It's in display output only (`forDisplayJson` / `to_display_json`, the
+  renderers). `forJson`, exports and the ORM's fields leave it out, so it has
+  no attribute on a view model.
+- It can't be written: a tree giving it fails conversion, and an edit of it is
+  refused.
+- Only a node added with `options.transient` true may have an `@` alias, and
+  such a node must have one. A rename can't make a node transient, or stop it
+  being. Extensions' generated nodes set it; a model CSV row can't.
+
 Providers implement core's `DeriveProvider` trait and register under their key,
 on each binding: `registerDeriveProvider` / `hasDeriveProvider` in TypeScript
 (WASM: JS callbacks; NAPI: a native pointer), `register_derive_provider` /

@@ -449,7 +449,7 @@ fn sibling_layers_each_add_link_targets() {
 }
 
 #[test]
-fn a_link_without_a_known_model_fails_conversion() {
+fn a_link_to_an_unknown_model_fails_conversion_and_a_bare_name_is_words() {
     register();
     let fixture = fixture();
     let graph = graph(&fixture);
@@ -472,8 +472,14 @@ fn a_link_without_a_known_model_fails_conversion() {
             None,
         )
     };
-    let bare = convert("See [[derry]]").expect_err("a bare name fails");
-    assert!(bare.contains("needs a model"), "{bare}");
+    // A bare name is kept as written: no link, so no related resource.
+    let bare = convert("See [[Derry]] or [[Derry|the city]]").expect("a bare name converts");
+    let tile = &bare.business_data.resources[0].tiles.as_ref().unwrap()[0];
+    let stored = serde_json::to_string(&tile.data).unwrap();
+    assert!(
+        stored.contains("See [[Derry]] or [[Derry|the city]]"),
+        "{stored}"
+    );
     let unknown = convert("See [[person/ann]]").expect_err("an unknown model fails");
     assert!(unknown.contains("no model 'person'"), "{unknown}");
 }

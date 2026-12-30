@@ -53,7 +53,8 @@ pub use cards::{
     StaticPublication,
 };
 pub use computed_tiles::{
-    derive_functions, resolve_derive_nodes, DeriveConfig, DeriveMode, ResolvedNode,
+    check_transient_target, derive_functions, parse_derive_config, resolve_derive_nodes,
+    DeriveConfig, DeriveMode, ResolvedNode,
 };
 pub use descriptors::{
     DescriptorConfig, DescriptorField, DescriptorTypeConfig, LanguageDescriptors,

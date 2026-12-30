@@ -21,6 +21,10 @@ npm install @alizarin/clm@alpha @alizarin/filelist@alpha @alizarin/geo@alpha
 pip install "alizarin==2.0.0a167"
 ```
 
+Install the native packages (`@alizarin/napi`, `@alizarin/*-napi`) as ordinary
+dependencies. Listed under `optionalDependencies`, some npm versions (seen with
+11.6) leave them out without an error, and everything then runs on WASM.
+
 On PyPI, the paused `2.0.0bN` betas sort *above* the current alphas, so
 `pip install --pre alizarin` picks an older beta. Pin the alpha version instead
 (the npm `alpha` tag already points at the current one).

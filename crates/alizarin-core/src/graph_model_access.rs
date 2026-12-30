@@ -425,6 +425,19 @@ impl GraphModelAccess {
         ModelAccess::get_child_nodes(self, node_id).unwrap_or_default()
     }
 
+    /// The aliases of a node's children as the ORM sees them, sorted: every
+    /// child but a transient one, which is display output only
+    /// (`StaticNode::is_transient`). Every binding's `getChildNodeAliases`.
+    pub fn get_child_node_aliases(&self, node_id: &str) -> Vec<String> {
+        let children = self.get_child_nodes(node_id);
+        crate::sorted_serde::sorted_keys(
+            children
+                .iter()
+                .filter(|(_, node)| !node.is_transient())
+                .map(|(alias, _)| alias),
+        )
+    }
+
     /// The model's tree of aliases from the root: each node's children by
     /// alias, a leaf as its datatype, a branch that isn't semantic with its
     /// datatype under `_`, and a list-valued child (a collector of a

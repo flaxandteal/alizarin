@@ -58,6 +58,12 @@ pub struct StaticNode {
     pub is_immutable: Option<bool>,
 }
 
+/// Whether `alias` is a transient node's: it begins `@`
+/// ([`StaticNode::is_transient`]).
+pub fn is_transient_alias(alias: &str) -> bool {
+    alias.starts_with('@')
+}
+
 impl StaticNode {
     /// Check if this node is the root node (no nodegroup_id)
     pub fn is_root(&self) -> bool {
@@ -67,6 +73,14 @@ impl StaticNode {
                 .as_ref()
                 .map(|s| s.is_empty())
                 .unwrap_or(true)
+    }
+
+    /// Whether the node is transient: its alias begins `@`. A transient node
+    /// is a display artifact, such as linked-text's rendered text. It's
+    /// filled only by an `on_render` Derive function, shown only in display
+    /// output, and never written, edited or serialized as data.
+    pub fn is_transient(&self) -> bool {
+        is_transient_alias(self.alias.as_deref().unwrap_or(""))
     }
 
     /// Get the display name

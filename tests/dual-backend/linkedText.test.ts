@@ -203,6 +203,31 @@ describe(`linked-text [${backend} backend]`, () => {
       return wrapper.nodegroupsToFetch(nodegroup("description_rendered"));
     };
 
+    // A source under the description is every nodegroup under it in the
+    // composed graph: a field an overlay adds there among them.
+    const under = JSON.parse(JSON.stringify(base));
+    under.functions_x_graphs.find((f: any) => f.id === "fxg-description").config.sources = [{ under: "description" }];
+    const added = JSON.parse(JSON.stringify(under));
+    added.graphid = "d0c00000-0000-4000-8000-0000000000a2";
+    const gmNote = { ...added.nodes.find((n: any) => n.alias === "caption") };
+    Object.assign(gmNote, {
+      nodeid: "d0c00000-0000-4000-8000-0000000000c1", nodegroup_id: "d0c00000-0000-4000-8000-0000000000c1",
+      alias: "gm_note", name: "GM note",
+    });
+    added.nodes.push(gmNote);
+    added.nodegroups.push({
+      ...added.nodegroups.find((ng: any) => ng.nodegroupid === nodegroup("caption")),
+      nodegroupid: gmNote.nodeid, parentnodegroup_id: nodegroup("description"),
+    });
+    added.edges.push({
+      ...added.edges.find((e: any) => e.rangenode_id === added.nodes.find((n: any) => n.alias === "caption").nodeid),
+      edgeid: "d0c00000-0000-4000-8000-0000000000c2", rangenode_id: gmNote.nodeid,
+    });
+    added.functions_x_graphs = [];
+    registerLayeredGraph(JSON.stringify(under), JSON.stringify([added]));
+    expect(toFetch()).toEqual(expect.arrayContaining([nodegroup("description"), gmNote.nodeid]));
+    expect(toFetch()).not.toContain(nodegroup("title"));
+
     registerLayeredGraph(JSON.stringify(base), JSON.stringify([overlay()]));
     expect(toFetch()).toEqual(expect.arrayContaining(
       [nodegroup("title"), nodegroup("description"), nodegroup("caption")],
@@ -241,13 +266,15 @@ describe(`linked-text [${backend} backend]`, () => {
       .toThrow(/node description.*model 'place' to different graphs/);
   });
 
-  test("a link without a model the node's config maps fails conversion", () => {
+  test("a link to a model the node's config doesn't map fails conversion; a bare name is words", () => {
     const graphId = JSON.parse(JSON.stringify(applyGraphMutationsCreate(JSON.stringify(FIXTURE.mutations)))).graphid;
     const convert = (text: string) => treeToTiles(
       JSON.stringify({ resourceinstanceid: "d0c00000-0000-4000-8000-0000000000bb", description: text }),
       graphId, null, null, false, true,
     );
-    expect(() => convert("See [[derry]]")).toThrow(/needs a model/);
+    // A bare name is kept as written: not a link.
+    const bare = JSON.parse(JSON.stringify(convert("See [[Derry]] or [[Derry|the city]]")));
+    expect(JSON.stringify(bare.business_data.resources[0].tiles)).toContain("See [[Derry]] or [[Derry|the city]]");
     expect(() => convert("See [[person/ann]]")).toThrow(/no model 'person'/);
   });
 
@@ -292,15 +319,34 @@ describe(`linked-text [${backend} backend]`, () => {
       null,
       "https://example.org/linked-text",
     );
-    const rendered = graph.nodes.find((n: any) => n.alias === "body_rendered");
+    // Transient: a display artifact, never searched, exported or written.
+    const rendered = graph.nodes.find((n: any) => n.alias === "@body");
     expect(rendered.datatype).toBe("string");
+    expect([rendered.issearchable, rendered.exportable]).toEqual([false, false]);
     expect(graph.functions_x_graphs.filter((f: any) => f.function_id === COMPUTE_TILES)).toHaveLength(1);
 
-    const { asset } = await documentResource(graph, {
+    const tree = {
       resourceinstanceid: "1e77e400-0000-4000-8000-000000000002",
-      body: { _: { en: "Walled in {{#.year}} around [[place/derry|Derry]]; gates: {{#.gate}}" }, year: 1613, gate: ["Bishop's", "Ferryquay"] },
-    });
+      body: { _: { en: "Walled in {{#.year}} around [[place/derry|Derry]] by [[The Irish Society]]; gates: {{#.gate}}" }, year: 1613, gate: ["Bishop's", "Ferryquay"] },
+    };
+    const { asset, graphId } = await documentResource(graph, tree);
     const display = await asset.forDisplayJson(true, "en");
-    expect(display.root.body.body_rendered).toBe("Walled in 1613 around Derry; gates: Bishop's, Ferryquay");
+    expect(display.root.body["@body"]).toBe("Walled in 1613 around Derry by The Irish Society; gates: Bishop's, Ferryquay");
+
+    // Not in the data, not a field of the ORM's, and not written.
+    expect((await asset.forJson(true)).root.body).not.toHaveProperty("@body");
+    const body = graph.nodes.find((n: any) => n.alias === "body");
+    expect(asset.$.model.getChildNodeAliases(body.nodeid)).toEqual(["gate", "year"]);
+    const written = { ...tree, body: { ...tree.body, "@body": { en: "Written" } } };
+    expect(() => treeToTiles(JSON.stringify(written), graphId, null, null, false, true))
+      .toThrow(/@body is transient/);
+    // Nor can a model CSV give an `@` alias of its own.
+    expect(() => buildGraphFromModelCsvs(
+      `name,ontology_class,author,description,is_resource\nLetter,${crm}E31_Document,,,true`,
+      ["parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config",
+        row("", "@note", "string", "1")].join("\n"),
+      null,
+      "https://example.org/linked-text",
+    )).toThrow(/only a generated node is/);
   });
 });

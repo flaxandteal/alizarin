@@ -136,7 +136,7 @@ async def test_links_are_cached_as_related_resources(document):
         assert found == sorted(targets.values()), alias
 
 
-def test_a_link_without_a_model_the_node_config_maps_fails_conversion():
+def test_a_link_to_a_model_the_node_config_doesnt_map_fails_conversion_a_bare_name_is_words():
     graph = _graph()
     alizarin.register_graph(json.dumps(graph))
 
@@ -144,8 +144,9 @@ def test_a_link_without_a_model_the_node_config_maps_fails_conversion():
         tree = {"resourceinstanceid": "d0c00000-0000-4000-8000-0000000000bb", "description": text}
         return alizarin.tree_to_tiles(json.dumps(tree), graph["graphid"], strict=True)
 
-    with pytest.raises(Exception, match="needs a model"):
-        convert("See [[derry]]")
+    # A bare name is kept as written: not a link.
+    bare = convert("See [[Derry]] or [[Derry|the city]]")
+    assert "See [[Derry]] or [[Derry|the city]]" in json.dumps(bare["business_data"]["resources"][0]["tiles"])
     with pytest.raises(Exception, match="no model 'person'"):
         convert("See [[person/ann]]")
 
@@ -198,15 +199,18 @@ async def test_a_model_csv_row_of_linked_text_brings_its_rendered_node_and_rende
         None,
         "https://example.org/linked-text",
     ))["graph"]
-    rendered = next(n for n in graph["nodes"] if n["alias"] == "body_rendered")
+    # Transient: a display artifact, never searched, exported or written.
+    rendered = next(n for n in graph["nodes"] if n["alias"] == "@body")
     assert rendered["datatype"] == "string"
+    assert (rendered["issearchable"], rendered["exportable"]) == (False, False)
     assert len([f for f in graph["functions_x_graphs"] if f["function_id"] == COMPUTE_TILES]) == 1
 
     gm = GraphManager(default_allow_all_nodegroups=True)
     gm.register_graph(graph)
     tree = {
         "resourceinstanceid": "1e77e400-0000-4000-8000-000000000002",
-        "body": {"_": {"en": "Walled in {{#.year}} around [[place/derry|Derry]]; gates: {{#.gate}}"},
+        "body": {"_": {"en": "Walled in {{#.year}} around [[place/derry|Derry]] by [[The Irish Society]]; "
+                             "gates: {{#.gate}}"},
                  "year": 1613, "gate": ["Bishop's", "Ferryquay"]},
     }
     resource = alizarin.tree_to_tiles(json.dumps(tree), graph["graphid"])["business_data"]["resources"][0]
@@ -214,9 +218,31 @@ async def test_a_model_csv_row_of_linked_text_brings_its_rendered_node_and_rende
     viewContext.graphManager = gm
     try:
         display = await _display(gm, graph, resource, "en")
+        asset = await gm.getResource(resource["resourceinstance"]["resourceinstanceid"], lazy=False)
+        data = (await asset.for_json(cascade=True))["root"]
+        body = next(n for n in graph["nodes"] if n["alias"] == "body")
+        aliases = asset._i.model.get_child_node_aliases(body["nodeid"])
     finally:
         viewContext.graphManager = None
-    assert display["body"]["body_rendered"] == "Walled in 1613 around Derry; gates: Bishop's, Ferryquay"
+    assert display["body"]["@body"] == "Walled in 1613 around Derry by The Irish Society; gates: Bishop's, Ferryquay"
+
+    # Not in the data, not a field of the ORM's, and not written.
+    assert "@body" not in data["body"]
+    assert aliases == ["gate", "year"]
+    written = {**tree, "body": {**tree["body"], "@body": {"en": "Written"}}}
+    with pytest.raises(Exception, match="@body is transient"):
+        alizarin.tree_to_tiles(json.dumps(written), graph["graphid"], strict=True)
+    # Nor can a model CSV give an `@` alias of its own.
+    with pytest.raises(Exception, match="only a generated node is"):
+        alizarin.build_graph_from_model_csvs(
+            f"name,ontology_class,author,description,is_resource\nLetter,{crm}E31_Document,,,true",
+            "\n".join([
+                "parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config",
+                row("", "@note", "string", "1"),
+            ]),
+            None,
+            "https://example.org/linked-text",
+        )
 
 
 def test_a_layered_graph_runs_its_render_function_with_every_layers_sources():
@@ -245,6 +271,32 @@ def test_a_layered_graph_runs_its_render_function_with_every_layers_sources():
         wrapper = RustResourceInstanceWrapperCore(model.model_id)
         wrapper.set_lazy(True)
         return wrapper.nodegroups_to_fetch(nodegroup["description_rendered"])
+
+    # A source under the description is every nodegroup under it in the
+    # composed graph: a field an overlay adds there among them.
+    under = json.loads(json.dumps(base))
+    next(f for f in under["functions_x_graphs"] if f["id"] == "fxg-description")["config"]["sources"] = [
+        {"under": "description"}
+    ]
+    added = json.loads(json.dumps(under))
+    added["graphid"] = "d0c00000-0000-4000-8000-0000000000a2"
+    caption = next(n for n in added["nodes"] if n["alias"] == "caption")
+    gm_note = {**caption, "nodeid": "d0c00000-0000-4000-8000-0000000000c1",
+               "nodegroup_id": "d0c00000-0000-4000-8000-0000000000c1", "alias": "gm_note", "name": "GM note"}
+    added["nodes"].append(gm_note)
+    added["nodegroups"].append({
+        **next(ng for ng in added["nodegroups"] if ng["nodegroupid"] == nodegroup["caption"]),
+        "nodegroupid": gm_note["nodeid"], "parentnodegroup_id": nodegroup["description"],
+    })
+    added["edges"].append({
+        **next(e for e in added["edges"] if e["rangenode_id"] == caption["nodeid"]),
+        "edgeid": "d0c00000-0000-4000-8000-0000000000c2", "rangenode_id": gm_note["nodeid"],
+    })
+    added["functions_x_graphs"] = []
+    alizarin.register_layered_graph(json.dumps(under), json.dumps([added]))
+    fetched = to_fetch()
+    assert nodegroup["description"] in fetched and gm_note["nodeid"] in fetched
+    assert nodegroup["title"] not in fetched
 
     alizarin.register_layered_graph(json.dumps(base), json.dumps([overlay()]))
     fetched = to_fetch()
