@@ -784,6 +784,70 @@ pub struct HandlerDeclarations {
     /// Datatype -> widget name.
     #[serde(default)]
     pub widget_for_datatype: std::collections::BTreeMap<String, String>,
+    /// What a model CSV row of the datatype brings with it.
+    #[serde(default)]
+    pub model_row: Option<ModelRowTemplate>,
+}
+
+/// The nodes and functions a model CSV (`nodes.csv`) row of a datatype
+/// expands to, besides its own node: linked-text's rendered node and its
+/// on-render declaration. In any string, `{alias}` and `{name}` are the
+/// row's; an array element `"{descendants}"` is the aliases of the rows
+/// under it, in file order, less the nodes this template adds.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRowTemplate {
+    #[serde(default)]
+    pub nodes: Vec<ModelRowNode>,
+    #[serde(default)]
+    pub functions: Vec<ModelRowFunction>,
+}
+
+/// A node a [`ModelRowTemplate`] adds under its row, unless the CSV has a row
+/// of its alias already. Its ontology class and parent property are the
+/// row's unless given.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRowNode {
+    pub alias: String,
+    pub name: String,
+    pub datatype: String,
+    #[serde(default = "one")]
+    pub cardinality: String,
+    #[serde(default)]
+    pub ontology_class: Option<String>,
+    #[serde(default)]
+    pub parent_property: Option<String>,
+    #[serde(default)]
+    pub options: Option<serde_json::Value>,
+    #[serde(default)]
+    pub config: Option<serde_json::Value>,
+}
+
+fn one() -> String {
+    "1".to_string()
+}
+
+/// A function mapping a [`ModelRowTemplate`] adds, as `add_function` takes it.
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRowFunction {
+    pub function_id: String,
+    #[serde(default)]
+    pub config: serde_json::Value,
+}
+
+lazy_static::lazy_static! {
+    static ref MODEL_ROW_TEMPLATES: RwLock<HashMap<String, ModelRowTemplate>> =
+        RwLock::new(HashMap::new());
+}
+
+/// The model CSV row template the handler of `datatype` declared, if any.
+pub fn model_row_template(datatype: &str) -> Option<ModelRowTemplate> {
+    MODEL_ROW_TEMPLATES
+        .read()
+        .ok()
+        .and_then(|templates| templates.get(datatype).cloned())
 }
 
 /// A widget, as a [`HandlerDeclarations`] gives it.
@@ -823,6 +887,11 @@ pub fn apply_handler_declarations(
     }
     for (datatype, widget_name) in &declarations.widget_for_datatype {
         register_widget_for_datatype(datatype, widget_name);
+    }
+    if let Some(template) = declarations.model_row {
+        if let Ok(mut templates) = MODEL_ROW_TEMPLATES.write() {
+            templates.insert(datatype.to_string(), template);
+        }
     }
     Ok(())
 }

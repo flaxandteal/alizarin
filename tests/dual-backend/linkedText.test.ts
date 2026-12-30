@@ -88,7 +88,7 @@ function mutatedGraphJson(): any {
 }
 
 /** The fixture's resource, through the ORM. */
-async function documentResource(raw: any = graphJson()): Promise<{ asset: any; graphId: string; resource: any }> {
+async function documentResource(raw: any = graphJson(), tree: any = FIXTURE.tree): Promise<{ asset: any; graphId: string; resource: any }> {
   const graph = Graph.fromJson(JSON.stringify({ graph: [raw] }));
   nodeConfigManager.loadFromGraph(graph);
   const wkrm = createWKRM(GraphMeta.create({
@@ -102,7 +102,7 @@ async function documentResource(raw: any = graphJson()): Promise<{ asset: any; g
   const wrapper = new ResourceModelWrapper(wkrm, graph, Document, true);
   Document.prototype.__ = wrapper;
   const converted = JSON.parse(JSON.stringify(
-    treeToTiles(JSON.stringify(FIXTURE.tree), graph.graphId, null, null, false, true),
+    treeToTiles(JSON.stringify(tree), graph.graphId, null, null, false, true),
   ));
   const resource = converted.business_data.resources[0];
   const resources = parseStaticResources(JSON.stringify({
@@ -276,5 +276,31 @@ describe(`linked-text [${backend} backend]`, () => {
     );
     expect(() => convert("At [[place/culmore]]")).not.toThrow();
     expect(() => convert("To [[person/ann]]")).toThrow(/no model 'person'/);
+  });
+
+  test("a model CSV row of linked-text brings its rendered node and render function", async () => {
+    const crm = "http://www.cidoc-crm.org/cidoc-crm/";
+    const config = JSON.stringify({ models: { place: "91ace000-0000-4000-8000-000000000001" } }).replace(/"/g, '""');
+    const row = (parent: string, alias: string, datatype: string, cardinality: string, extra = "") =>
+      `${parent},${alias},${alias},${datatype},${cardinality},${crm}E33_Linguistic_Object,${crm}P3_has_note,${extra}`;
+    const { graph } = buildGraphFromModelCsvs(
+      `name,ontology_class,author,description,is_resource\nLetter,${crm}E31_Document,,,true`,
+      ["parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config",
+        row("", "body", "linked-text", "1", `"${config}"`),
+        row("body", "year", "number", "1"),
+        row("body", "gate", "string", "n")].join("\n"),
+      null,
+      "https://example.org/linked-text",
+    );
+    const rendered = graph.nodes.find((n: any) => n.alias === "body_rendered");
+    expect(rendered.datatype).toBe("string");
+    expect(graph.functions_x_graphs.filter((f: any) => f.function_id === COMPUTE_TILES)).toHaveLength(1);
+
+    const { asset } = await documentResource(graph, {
+      resourceinstanceid: "1e77e400-0000-4000-8000-000000000002",
+      body: { _: { en: "Walled in {{#.year}} around [[place/derry|Derry]]; gates: {{#.gate}}" }, year: 1613, gate: ["Bishop's", "Ferryquay"] },
+    });
+    const display = await asset.forDisplayJson(true, "en");
+    expect(display.root.body.body_rendered).toBe("Walled in 1613 around Derry; gates: Bishop's, Ferryquay");
   });
 });

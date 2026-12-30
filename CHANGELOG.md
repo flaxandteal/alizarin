@@ -51,6 +51,15 @@ entries is tracked in `PARITY-RESEARCH.md`.
   ids; `AddFunction` stores the ids. A Derive declaration's mapping id is
   now derived from the nodegroup it fills, so a graph that `AddFunction`
   built with one gets a different `functions_x_graphs` id when rebuilt.
+- A model CSV row of an extension's datatype can bring nodes and function
+  mappings with it, declared by its handler as `model_row` in its
+  declarations: a template filled from the row (`{alias}`, `{name}`,
+  `"{descendants}"`). No ABI change: declarations are the JSON a handler
+  already gives. A linked-text row now brings its rendered `string` node,
+  `<alias>_rendered`, and its on-render declaration, sourced from the row
+  and the rows under it, so one row is a whole linked-text field. A row of
+  the rendered node's alias, given in the CSV, is kept instead (to choose its
+  ontology).
 
 ### Fixed
 - SKOS XML read a scheme's `dcterms:title`s as one, the last in the file,

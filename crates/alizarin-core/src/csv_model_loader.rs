@@ -867,7 +867,130 @@ pub fn model_csvs_to_instructions(
         instructions.push(instr);
     }
 
+    // What rows of an extension's datatype bring with them (its handler's
+    // `model_row` template), after every row's own node, so a declaration's
+    // sources may name rows below its row: its nodes, then its functions.
+    let defined: HashSet<&str> = bundle.nodes.iter().map(|n| n.alias.as_str()).collect();
+    let mut functions = Vec::new();
+    for node in &sorted {
+        let Some(template) = crate::registry::model_row_template(&node.datatype) else {
+            continue;
+        };
+        let fill = |text: &str| {
+            text.replace("{alias}", &node.alias)
+                .replace("{name}", &node.name)
+        };
+        let added: Vec<String> = template.nodes.iter().map(|n| fill(&n.alias)).collect();
+        let descendants: Vec<String> = descendants_of(&bundle.nodes, &node.alias)
+            .into_iter()
+            .filter(|alias| !added.contains(alias))
+            .collect();
+        let values = |value: &serde_json::Value| fill_template(value, &fill, &descendants);
+
+        for (extra, alias) in template.nodes.iter().zip(&added) {
+            if defined.contains(alias.as_str()) {
+                continue; // the CSV gives it
+            }
+            let mut instr = GraphInstruction::new("add_node", &node.alias, alias)
+                .with_str("name", &fill(&extra.name))
+                .with_str("datatype", &extra.datatype)
+                .with_str("cardinality", &extra.cardinality);
+            instr = match &extra.ontology_class {
+                Some(class) => instr.with_str("ontology_class", class),
+                None => match instructions_param(&instructions, &node.alias, "ontology_class") {
+                    Some(class) => instr.with_param("ontology_class", class),
+                    None => instr,
+                },
+            };
+            instr = instr.with_str(
+                "parent_property",
+                extra
+                    .parent_property
+                    .as_deref()
+                    .unwrap_or(&node.parent_property),
+            );
+            if let Some(ref options) = extra.options {
+                instr = instr.with_param("options", values(options));
+            }
+            if let Some(ref config) = extra.config {
+                instr = instr.with_param("config", values(config));
+            }
+            instructions.push(instr);
+        }
+        for function in &template.functions {
+            functions.push(
+                GraphInstruction::new("add_function", &fill(&function.function_id), "")
+                    .with_param("config", values(&function.config)),
+            );
+        }
+    }
+    instructions.extend(functions);
+
     Ok(instructions)
+}
+
+/// A row's `param`, as its `add_node` instruction has it.
+fn instructions_param(
+    instructions: &[GraphInstruction],
+    alias: &str,
+    param: &str,
+) -> Option<serde_json::Value> {
+    instructions
+        .iter()
+        .find(|i| i.action == "add_node" && i.object == alias)
+        .and_then(|i| i.params.get(param).cloned())
+}
+
+/// The aliases of the rows under `alias`, at any depth, in file order.
+fn descendants_of(nodes: &[NodeRow], alias: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let mut frontier = vec![alias.to_string()];
+    while let Some(parent) = frontier.pop() {
+        for node in nodes {
+            if node.parent_alias.as_deref() == Some(parent.as_str()) && !found.contains(&node.alias)
+            {
+                found.push(node.alias.clone());
+                frontier.push(node.alias.clone());
+            }
+        }
+    }
+    // In file order, however deep.
+    nodes
+        .iter()
+        .map(|n| n.alias.clone())
+        .filter(|a| found.contains(a))
+        .collect()
+}
+
+/// `value` with each string filled (`{alias}`, `{name}`), and each array
+/// element `"{descendants}"` replaced by `descendants`.
+fn fill_template(
+    value: &serde_json::Value,
+    fill: &dyn Fn(&str) -> String,
+    descendants: &[String],
+) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::String(text) => Value::String(fill(text)),
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .flat_map(|item| match item {
+                    Value::String(text) if text == "{descendants}" => descendants
+                        .iter()
+                        .map(|d| Value::String(d.clone()))
+                        .collect::<Vec<_>>(),
+                    item => vec![fill_template(item, fill, descendants)],
+                })
+                .collect(),
+        ),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| (key.clone(), fill_template(item, fill, descendants)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 /// Build [`SkosCollection`]s from the collections rows in a [`ModelCsvBundle`].

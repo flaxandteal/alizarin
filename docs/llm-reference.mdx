@@ -154,12 +154,16 @@ parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,conf
 ,body,Body,linked-text,1,http://www.cidoc-crm.org/cidoc-crm/E33_Linguistic_Object,http://www.cidoc-crm.org/cidoc-crm/P3_has_note,"{""models"": {""place"": ""<place graph id>""}}"
 ```
 
-A linked-text node's rendered `string` node and its `on_render` declaration
-are not generated. Add them as mutations: an `add_node` of a `string` under
-the linked-text node with `params.options.is_collector` true, and an
-`add_function` of the Derive declaration naming both by alias (see
-[AddFunction](/docs/mutations#addfunction)). A graph takes one declaration per
-rendered node.
+A linked-text row brings its rendered `string` node, `<alias>_rendered` (in a
+child nodegroup, with the row's ontology class and parent property), and its
+`on_render` declaration. That declaration's sources are the row and the rows
+under it, so an embed of a child (`{{#.year}}`) renders. Give a
+`<alias>_rendered` row yourself to choose its ontology; the declaration is
+still added. An extension declares this as its handler's `model_row`
+([What a datatype brings with it](/docs/extension-abi#what-a-datatype-brings-with-it)).
+In the mutation CSV, nothing is generated: add the `string` node
+(`params.options.is_collector` true) and an `add_function` of the
+declaration by alias yourself (see [AddFunction](/docs/mutations#addfunction)).
 
 ### Pattern 3: Mutate a graph schema
 

@@ -179,6 +179,46 @@ def test_a_model_csv_declares_a_linked_text_node_its_config_a_json_column():
         convert("To [[person/ann]]")
 
 
+@pytest.mark.asyncio
+async def test_a_model_csv_row_of_linked_text_brings_its_rendered_node_and_render_function():
+    crm = "http://www.cidoc-crm.org/cidoc-crm/"
+    config = json.dumps({"models": {"place": "91ace000-0000-4000-8000-000000000001"}}).replace('"', '""')
+
+    def row(parent, alias, datatype, cardinality, extra=""):
+        return f"{parent},{alias},{alias},{datatype},{cardinality},{crm}E33_Linguistic_Object,{crm}P3_has_note,{extra}"
+
+    graph = json.loads(alizarin.build_graph_from_model_csvs(
+        f"name,ontology_class,author,description,is_resource\nLetter,{crm}E31_Document,,,true",
+        "\n".join([
+            "parent_alias,alias,name,datatype,cardinality,ontology_class,parent_property,config",
+            row("", "body", "linked-text", "1", f'"{config}"'),
+            row("body", "year", "number", "1"),
+            row("body", "gate", "string", "n"),
+        ]),
+        None,
+        "https://example.org/linked-text",
+    ))["graph"]
+    rendered = next(n for n in graph["nodes"] if n["alias"] == "body_rendered")
+    assert rendered["datatype"] == "string"
+    assert len([f for f in graph["functions_x_graphs"] if f["function_id"] == COMPUTE_TILES]) == 1
+
+    gm = GraphManager(default_allow_all_nodegroups=True)
+    gm.register_graph(graph)
+    tree = {
+        "resourceinstanceid": "1e77e400-0000-4000-8000-000000000002",
+        "body": {"_": {"en": "Walled in {{#.year}} around [[place/derry|Derry]]; gates: {{#.gate}}"},
+                 "year": 1613, "gate": ["Bishop's", "Ferryquay"]},
+    }
+    resource = alizarin.tree_to_tiles(json.dumps(tree), graph["graphid"])["business_data"]["resources"][0]
+    gm.register_resource(resource)
+    viewContext.graphManager = gm
+    try:
+        display = await _display(gm, graph, resource, "en")
+    finally:
+        viewContext.graphManager = None
+    assert display["body"]["body_rendered"] == "Walled in 1613 around Derry; gates: Bishop's, Ferryquay"
+
+
 def test_a_layered_graph_runs_its_render_function_with_every_layers_sources():
     from alizarin.instance_wrapper import RustResourceInstanceWrapperCore
     from alizarin.model_wrapper import ResourceModelWrapper

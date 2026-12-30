@@ -277,6 +277,47 @@ linked-text merges a node's configs by unioning their `models`, so a text
 can link to a model only some layers have. Two layers mapping one slug to
 different graphs refuse the merge, as does any other key that differs.
 
+## What a datatype brings with it
+
+A handler's `declarations` (the C ABI's `declarations_ptr`/`_len`, a WASM
+handler's `declarations`) are static JSON the host applies when it registers
+the handler, the same on every binding. Every key is optional; an unknown one
+refuses the registration.
+
+- `list`: the datatype's tile value is a list (an array is its one value).
+- `widgets`: widgets it brings, each `{widget_id, widget_name, datatype, default_config}`.
+- `widget_for_datatype`: `{datatype: widget_name}`, the widget a node of it
+  gets when cards and widgets are made for it. Without one, building such a
+  node with widgets on fails.
+- `model_row`: what a model CSV (`nodes.csv`) row of the datatype brings
+  with it, besides its own node:
+  - `nodes`, each `{alias, name, datatype, cardinality?, ontology_class?,
+    parent_property?, options?, config?}`, added under the row. Its ontology
+    class and parent property are the row's unless given. A node isn't added
+    when the CSV has a row of its alias already.
+  - `functions`, each `{function_id, config}`, added as `add_function` takes
+    it, so a Derive declaration may name its nodegroups by alias.
+
+  In any string, `{alias}` and `{name}` are the row's. An array element
+  `"{descendants}"` is the aliases of the rows under the row, in file order,
+  less the template's own nodes. The nodes are added after every row's own,
+  then the functions, so a declaration can name rows below its row. The
+  mutation CSV expands nothing: it adds what it says.
+
+linked-text declares its widget and, for a row, its rendered node and
+render function:
+
+```json
+{"widget_for_datatype": {"linked-text": "text-widget"},
+ "model_row": {
+   "nodes": [{"alias": "{alias}_rendered", "name": "{name} (rendered)",
+              "datatype": "string", "options": {"is_collector": true}}],
+   "functions": [{"function_id": "60000000-0000-0000-0000-000000000002",
+     "config": {"provider": "linked-text", "mode": "on_render",
+                "nodegroup": "{alias}_rendered", "sources": ["{alias}", "{descendants}"],
+                "nodes": {"source": "{alias}", "rendered": "{alias}_rendered"}}}]}}
+```
+
 ## Graph mutations
 
 An extension can add a graph mutation (e.g. `clm.reference_change_collection`),

@@ -42,8 +42,31 @@ pub const DATATYPE_NAME: &str = "linked-text";
 
 /// What the datatype brings with it, for core to apply at registration: its
 /// widget, core's text widget, as a node added without one gets (its value is
-/// text in each language, as a `string`'s, and not a list).
-pub const DECLARATIONS: &str = r#"{"widget_for_datatype": {"linked-text": "text-widget"}}"#;
+/// text in each language, as a `string`'s, and not a list); and, for a model
+/// CSV row of it, its rendered `string` node, `<alias>_rendered`, in a child
+/// nodegroup, and the on-render declaration rendering the row's text (and
+/// what it embeds from the rows under it) into that node.
+pub const DECLARATIONS: &str = r#"{
+    "widget_for_datatype": {"linked-text": "text-widget"},
+    "model_row": {
+        "nodes": [{
+            "alias": "{alias}_rendered",
+            "name": "{name} (rendered)",
+            "datatype": "string",
+            "options": {"is_collector": true}
+        }],
+        "functions": [{
+            "function_id": "60000000-0000-0000-0000-000000000002",
+            "config": {
+                "provider": "linked-text",
+                "mode": "on_render",
+                "nodegroup": "{alias}_rendered",
+                "sources": ["{alias}", "{descendants}"],
+                "nodes": {"source": "{alias}", "rendered": "{alias}_rendered"}
+            }
+        }]
+    }
+}"#;
 
 /// alizarin's base namespace for the ids its graph mutations generate
 /// (alizarin-core's `generate_uuid_v5`).
