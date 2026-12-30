@@ -7,6 +7,18 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Added
+- A model class can name its model, which survives minification where its
+  class name may not (a minifier renamed `Site` to `l`, so `graphManager.get`
+  couldn't find its model): `class Site extends AlizarinModel.of('Site') {}`,
+  or `static modelName = 'Site'`. `get` and `loadGraph` read `modelName`
+  before the class name; a subclass of a named class is of the same model.
+  Without one, the unknown-model error now says how to name it. TypeScript
+  only: Python's class names survive.
+- `AlizarinModel` needs no type argument: `$` and `__` are typed by the
+  subclass (`this`), so `class Site extends AlizarinModel {}` gives `Site`
+  instances. `extends AlizarinModel<Site>` still compiles.
+
 ### Fixed
 - `alizarin`'s `package.json` named a CommonJS build (`main` and the
   `require` export, `dist/alizarin.umd.cjs`) that hasn't been built since
@@ -35,6 +47,40 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - clm's WASM is a fifth of its size (1.24 MB to 240 KB, 446 KB to 102 KB
   gzipped): its one regular expression, a UUID check, pulled in `regex` and
   its Unicode tables. It is now checked by hand, with the same rule.
+- **Breaking** (business-data CSV): a cell an extension datatype's handler
+  refuses (for `linked-text`, a malformed value, or a link to a model the
+  node doesn't map) was stored as a bare string under the warning "Unknown
+  datatype … storing as raw string". It is now an error naming the handler's
+  reason, on its line, and fails the load, as other bad cells do. A handler's
+  warnings are reported on their line; a handler that can't coerce gets its
+  own warning, not "Unknown datatype".
+- `@alizarin/linked-text` and `alizarin_linked_text` register no view model,
+  so a `linked-text` value didn't read through the ORM as text. It now reads
+  as a `string` node's (`StringViewModel`), on every binding.
+- A slug descriptor template spanning nodegroups recorded whichever
+  nodegroup a hash set gave first, so the same mutation could write a
+  different graph on each run. It records its first placeholder's.
+- The shipped declarations had seven errors a consumer without
+  `skipLibCheck` saw: an undeclared `StaticResource` in the WASM bindings'
+  (now `ResourceHandle`), missing `WasmPseudoValue`/`WasmPseudoList` imports,
+  `SkosNodeType` exported twice, and `NodeViewModel` clashing with
+  `IViewModel`. None remains, and the package smoke test now fails on any.
+- **Breaking:** `NodeViewModel.toString()` returned a promise, so
+  `String(node)` was `"[object Promise]"`. It returns the alias directly;
+  `await node.toString()` still works. `NodeViewModel` no longer claims to be
+  an `IViewModel` (it is a graph node's structure, not a value).
+- `all()` on a model fetched its business-data files again each time, even
+  from a static client (`ArchesClientRemoteStatic`, `ArchesClientLocal`)
+  whose files can't change, so the docs examples' warm-up fetched every file
+  twice. A graph such a client has given the registry in full is now read
+  from it. `staticStore.loadAll(graphId, limit, false)`, a new registry or a
+  new client fetches again.
+- `graphManager.get(Person)` after the model had been loaded by name or graph
+  id (as `getResource` does) returned the model with its default class, so
+  `Person`'s methods and getters were missing from its instances. The class
+  passed now replaces the default one, and a subclass of the bound class
+  replaces that. An unrelated class still leaves the first class in place
+  (documented in the LLM reference).
 
 ## 2.0.0-alpha.168
 

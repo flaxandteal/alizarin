@@ -23,6 +23,10 @@ function registryWrapper(registry: ResourceRegistry, where: string): ResourceReg
 class StaticStore {
   private _registry: ResourceRegistry | null = null;
   private _archesClient: ArchesClient | null = null;
+  /** Graphs an unchanging client has given this registry every resource of:
+   *  another `loadAll` of one needs no fetch. Forgotten with the registry or
+   *  the client. */
+  private _fetchedInFull = new Set<string>();
 
   constructor(registry?: ResourceRegistry) {
     if (registry) {
@@ -36,6 +40,7 @@ class StaticStore {
 
   set archesClient(client: ArchesClient | null) {
     this._archesClient = client;
+    this._fetchedInFull.clear();
     if (client) {
       client.registry = this.registry;
     }
@@ -56,6 +61,7 @@ class StaticStore {
    */
   set registry(registry: ResourceRegistry) {
     this._registry = registryWrapper(registry, 'staticStore.registry =');
+    this._fetchedInFull.clear();
     // Keep client's registry reference in sync
     if (this._archesClient) {
       this._archesClient.registry = registry;
@@ -101,10 +107,13 @@ class StaticStore {
       }
     }
 
-    // Second: load remaining via archesClient if available
-    if (this.archesClient && (!limit || count < limit)) {
+    // Second: load remaining via archesClient if available, unless it is
+    // unchanging and has given this registry the graph in full already.
+    const inFull = useCache && this._fetchedInFull.has(graphId);
+    if (this.archesClient && !inFull && (!limit || count < limit)) {
+      const client = this.archesClient;
       const remaining = limit ? limit - count : undefined;
-      const resources = await this.archesClient.getResources(graphId, remaining || 0, !useCache);
+      const resources = await client.getResources(graphId, remaining || 0, !useCache);
 
       for (const resource of resources) {
         if (limit && count >= limit) return;
@@ -123,6 +132,11 @@ class StaticStore {
           yield fresh;
           count++;
         }
+      }
+      // Recorded only once every one is merged: a consumer that stops early
+      // leaves the graph to be fetched again.
+      if (!remaining && client.unchanging) {
+        this._fetchedInFull.add(graphId);
       }
     }
   }

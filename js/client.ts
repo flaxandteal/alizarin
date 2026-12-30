@@ -51,6 +51,10 @@ class GraphResult {
 abstract class ArchesClient {
   registry: ResourceRegistry | null = null;
 
+  /** Whether what it serves never changes once fetched (static files), so a
+   *  graph's resources, fetched in full once, need no fetching again. */
+  readonly unchanging: boolean = false;
+
   abstract getGraphs(): Promise<GraphResult>;
 
   abstract getGraph(graph: GraphMeta): Promise<Graph | null>;
@@ -153,6 +157,7 @@ class ArchesClientRemote extends ArchesClient {
 }
 
 class ArchesClientRemoteStatic extends ArchesClient {
+  override readonly unchanging = true;
   archesUrl: string;
   allGraphFile: () => string;
   graphToGraphFile?: (graph: GraphMeta) => string;
@@ -304,6 +309,7 @@ class ArchesClientRemoteStatic extends ArchesClient {
 }
 
 class ArchesClientLocal extends ArchesClient {
+  override readonly unchanging = true;
   allGraphFile: () => string;
   graphToGraphFile?: (graph: GraphMeta) => string;
   graphIdToGraphFile: (graphId: string) => string;
