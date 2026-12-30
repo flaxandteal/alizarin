@@ -19,7 +19,7 @@ async function run() {
           sites.map(async (site: Site, i: number) => {
             const name = await site.getName(true);          // computed descriptor
             const description = await site.getDescription(true);
-            const slug = slugify(name);                      // URL-safe, deterministic
+            const slug = name ? slugify(name.toString()) : '';  // URL-safe, deterministic
             return (
               <tr key={ i }>
                 <td>{ name }</td>
