@@ -7,7 +7,7 @@
 // WASM backend: both run in the linked-text WASM module.
 // NAPI backend: wired via the optional @alizarin/linked-text-napi native peer,
 // if present.
-import { registerExtensionHandler, registerDeriveProvider, wasmReady, getBackend, extensionWasmLoader } from "alizarin";
+import { registerExtensionHandler, registerDeriveProvider, wasmReady, getBackend, extensionWasmLoader, viewModels } from "alizarin";
 import type { ExtensionWasmSource } from "alizarin";
 import initLinkedTextWasm, {
   coerceLinkedText,
@@ -63,6 +63,10 @@ export const linkedTextProvider = {
   // A layered graph's layers' declarations: their sources unioned.
   mergeDeclarations: (configs: unknown[]) => linkedTextMergeDeclarations(configs),
 };
+
+// A value is a `string`'s shape (texts by language), so it reads as one: as
+// Python's alizarin_linked_text. On either backend: view models are the ORM's.
+viewModels.CUSTOM_DATATYPES.set("linked-text", "string");
 
 // On the NAPI backend the native ext registers both (below): a JS derive
 // provider is refused there.

@@ -28,6 +28,7 @@ import {
   registerLayeredGraph,
   treeToTiles,
 } from "../../js/backend";
+import { viewModels } from "../../js/main";
 import { wasmReady } from "../../js/_wasm";
 import { ResourceModelWrapper } from "../../js/graphManager";
 import type { ResourceInstanceWrapper } from "../../js/graphManager";
@@ -121,6 +122,17 @@ async function documentResource(raw: any = graphJson(), tree: any = FIXTURE.tree
 describe(`linked-text [${backend} backend]`, () => {
   test("its render function is registered", () => {
     expect(hasDeriveProvider("linked-text")).toBe(true);
+  });
+
+  test("a value reads through the ORM as a string", async () => {
+    expect(viewModels.CUSTOM_DATATYPES.get("linked-text")).toBe("string");
+    const { asset } = await documentResource();
+    // A node with children is its own value (its children are under `_`).
+    const description = await asset.description;
+    expect(description).toBeInstanceOf(viewModels.StringViewModel);
+    // Its source text, in each language, as a string node's.
+    expect(description.toString()).toBe(FIXTURE.tree.description._.en);
+    expect(description.lang("ga")).toBe(FIXTURE.tree.description._.ga);
   });
 
   test("display renders each linked-text node into its string node", async () => {

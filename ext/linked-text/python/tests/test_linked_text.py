@@ -54,6 +54,31 @@ def test_importing_registers_the_handler_and_the_render_function():
     assert alizarin.has_derive_provider("linked-text")
 
 
+def test_a_value_reads_through_the_orm_as_a_string(graph_id):
+    import asyncio
+    from alizarin.graph_manager import GraphManager
+    from alizarin.view_models import CUSTOM_DATATYPES, StringViewModel, viewContext
+
+    assert CUSTOM_DATATYPES["linked-text"] == "string"
+    source = "Near [[place/derry|Derry]]"
+    tree = json.dumps({"resourceinstanceid": RESOURCE_ID, "text": source})
+    [resource] = alizarin.tree_to_tiles(tree, graph_id, strict=True)["business_data"]["resources"]
+
+    async def read():
+        gm = GraphManager(default_allow_all_nodegroups=True)
+        gm.register_graph(json.loads(alizarin.get_graph_json(graph_id)))
+        gm.register_resource(resource)
+        viewContext.graphManager = gm
+        try:
+            return await (await gm.getResource(RESOURCE_ID, lazy=False)).text
+        finally:
+            viewContext.graphManager = None
+
+    text = asyncio.run(read())
+    assert isinstance(text, StringViewModel)
+    assert str(text) == source
+
+
 def test_a_value_is_stored_as_its_source_text(graph_id):
     [tile] = convert(graph_id, "Near [[place/derry|Derry]]")
     [value] = tile["data"].values()

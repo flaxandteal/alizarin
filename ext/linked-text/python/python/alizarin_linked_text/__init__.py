@@ -42,7 +42,17 @@ def _register_rust_handler() -> bool:
         raise RuntimeError(f"Failed to register linked-text Rust handler: {e}") from e
 
 
+def _register_view_model() -> None:
+    """A value is a ``string``'s shape (texts by language), so it reads as one,
+    as in @alizarin/linked-text. Done whether or not the Rust extension is
+    built: view models are the ORM's."""
+    from alizarin.view_models import CUSTOM_DATATYPES
+
+    CUSTOM_DATATYPES["linked-text"] = "string"
+
+
 # Auto-register on import.
+_register_view_model()
 _rust_available = _register_rust_handler()
 
 
