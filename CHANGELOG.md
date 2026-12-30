@@ -23,6 +23,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
   the extension JS packages used the deprecated `AGPL-3.0`, and
   `alizarin-explorer` said `MIT OR Apache-2.0`. Building the Python packages
   from source now needs maturin 1.9 or later.
+- `initWasm()` called while an initialisation was under way started another,
+  so a consumer awaiting `initWasm()` beside the package's own auto-init
+  fetched and compiled the WASM twice or more (four times in the test). Calls
+  now share the one under way.
 
 ## 2.0.0-alpha.168
 

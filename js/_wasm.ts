@@ -94,7 +94,27 @@ function applyPrototypePatches(): void {
   patchStringLikePrototype(StaticTranslatableString.prototype);
 }
 
-export async function initWasm() {
+// The initialisation under way, so concurrent calls (the package's own
+// auto-init and a consumer's explicit initWasm()) share one fetch and compile
+// rather than instantiating the module twice. Cleared when an attempt leaves
+// WASM uninitialised (failure, or the NAPI backend), so a later call retries.
+let initInFlight: Promise<void> | null = null;
+
+export function initWasm(): Promise<void> {
+  if (wasmInitialized) {
+    return Promise.resolve();
+  }
+  if (!initInFlight) {
+    initInFlight = initWasmOnce().finally(() => {
+      if (!wasmInitialized) {
+        initInFlight = null;
+      }
+    });
+  }
+  return initInFlight;
+}
+
+async function initWasmOnce(): Promise<void> {
   if (!wasmInitialized) {
     // Skip WASM entirely if NAPI backend is active — no need to load ~16MB binary
     if (getBackend() === 'napi' ||
