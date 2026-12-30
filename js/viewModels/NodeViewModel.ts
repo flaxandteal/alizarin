@@ -1,9 +1,11 @@
-import { IStringKeyedObject, IViewModel } from "../interfaces";
+import { IStringKeyedObject } from "../interfaces";
 import type { Edge } from "../static/wrappers";
 import { AttrPromise } from "../utils";
 import { PseudoNode } from "../pseudos";
 
-export class NodeViewModel implements IStringKeyedObject, IViewModel {
+// A graph node's structure (its edges and children), not a tile value: its
+// parent is a PseudoNode, not an IPseudo, so it isn't an IViewModel.
+export class NodeViewModel implements IStringKeyedObject {
   [key: string | symbol]: any;
   then: undefined;
   [Symbol.toPrimitive]: undefined;
@@ -55,7 +57,9 @@ export class NodeViewModel implements IStringKeyedObject, IViewModel {
     });
   }
 
-  async toString(): Promise<string> {
+  // Synchronous, as every toString: `String(node)` was "[object Promise]".
+  // `await node.toString()` still gives the alias.
+  toString(): string {
     if (!this.__parentPseudo) {
       return "[NodeViewModel]";
     }

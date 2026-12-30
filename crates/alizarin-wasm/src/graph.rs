@@ -2214,7 +2214,7 @@ impl StaticResourceRegistry {
     }
 
     /// Get the full resource if stored (or null if only summary, or not known)
-    #[wasm_bindgen(js_name = getFull, unchecked_return_type = "StaticResource | null")]
+    #[wasm_bindgen(js_name = getFull, unchecked_return_type = "ResourceHandle | null")]
     pub fn get_full(&self, resource_id: &str) -> JsValue {
         crate::js_json::or_null(
             self.0
@@ -2383,7 +2383,7 @@ impl StaticResourceRegistry {
     #[wasm_bindgen(js_name = mergeFromResources)]
     pub fn merge_from_resources(
         &mut self,
-        #[wasm_bindgen(unchecked_param_type = "StaticResource[]")] resources: js_sys::Array,
+        #[wasm_bindgen(unchecked_param_type = "ResourceHandle[]")] resources: js_sys::Array,
         store_full: Option<bool>,
         include_caches: Option<bool>,
     ) -> Result<(), JsValue> {

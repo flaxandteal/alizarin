@@ -418,7 +418,6 @@ export {
   StaticConcept,
   StaticDomainValue,
   type IStaticDescriptorConfig,
-  type SkosNodeType
 };
 
 // Core's JSON for each static type, as types only: the backend's classes

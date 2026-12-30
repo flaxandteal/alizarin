@@ -107,10 +107,8 @@ export async function smoke(): Promise<void> {
       files: ['consumer.ts'],
     }),
   );
-  // Fails on a declaration that can't be resolved (a missing file or module)
-  // and on any error in the consumer's own code. Other errors inside the
-  // shipped declarations are counted, not failed: the strict-tsc work
-  // (tsconfig.build.json's noCheck) is still open.
+  // Fails on any error: in the shipped declarations (a consumer with
+  // skipLibCheck off sees them all) or in the consumer's own code.
   let output = '';
   try {
     run(process.execPath, [join(root, 'node_modules', 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json'], {
@@ -120,13 +118,11 @@ export async function smoke(): Promise<void> {
     output = String(e.stdout ?? '');
   }
   const errors = output.split('\n').filter((line) => / error TS\d+/.test(line));
-  const fatal = errors.filter((line) => /^consumer\.ts|error TS(2307|2834|2835|2306):/.test(line));
-  if (fatal.length) {
-    fatal.forEach((line) => console.error(line));
-    fail("the shipped declarations don't resolve, or the consumer doesn't type-check");
+  if (errors.length) {
+    errors.forEach((line) => console.error(line));
+    fail("the shipped declarations, or the consumer importing them, don't type-check");
   } else {
-    const known = errors.length ? ` (${errors.length} known error(s) inside the declarations)` : '';
-    console.log(`[pack-smoke] types: ok${known}`);
+    console.log('[pack-smoke] types: ok');
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

@@ -5,7 +5,10 @@ import { IViewModel, IPseudo, IRIVM } from "./interfaces";
 import { getViewModel } from "./viewModels";
 import { AttrPromise } from "./utils";
 import { describeField, describeFieldGroup } from "./backend";
-import { PseudoNode, WasmPseudoValue, WasmPseudoList } from '../pkg/alizarin';
+import { PseudoNode } from '../pkg/alizarin';
+// Core's pseudo classes, exported from the WASM as PseudoValue and PseudoList
+// (names this module's own wrappers take).
+import type { PseudoValue as WasmPseudoValue, PseudoList as WasmPseudoList } from '../pkg/alizarin';
 
 class PseudoUnavailable implements IPseudo {
   parentValue: PseudoValue<any> | null = null;
