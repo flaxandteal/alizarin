@@ -638,7 +638,6 @@ impl StaticGraph {
     ) -> Result<(), String> {
         use crate::graph::descriptors::DESCRIPTOR_FUNCTION_ID;
         use crate::graph::StaticFunctionsXGraphs;
-        use std::collections::HashSet;
 
         let fxg = self.functions_x_graphs.get_or_insert_with(Vec::new);
 
@@ -683,7 +682,9 @@ impl StaticGraph {
                 ));
             }
 
-            let mut nodegroup_ids = HashSet::new();
+            // In template order, so a slug spanning nodegroups records its
+            // first placeholder's, the same on every run.
+            let mut nodegroup_ids: Vec<String> = Vec::new();
             for placeholder in &placeholders {
                 let node_name = placeholder.trim_start_matches('<').trim_end_matches('>');
                 let node = self
@@ -697,7 +698,9 @@ impl StaticGraph {
                     .nodegroup_id
                     .as_ref()
                     .ok_or_else(|| format!("Node '{}' has no nodegroup_id", node_name))?;
-                nodegroup_ids.insert(ng_id.clone());
+                if !nodegroup_ids.contains(ng_id) {
+                    nodegroup_ids.push(ng_id.clone());
+                }
             }
 
             if nodegroup_ids.len() != 1 && descriptor_type != "slug" {
@@ -708,7 +711,8 @@ impl StaticGraph {
                 ));
             }
 
-            let nodegroup_id = nodegroup_ids.into_iter().next().unwrap();
+            // Non-empty: each placeholder added its nodegroup or returned.
+            let nodegroup_id = nodegroup_ids.swap_remove(0);
             serde_json::json!({
                 "nodegroup_id": nodegroup_id,
                 "string_template": string_template,
@@ -1512,6 +1516,67 @@ mod model_class_name_tests {
         assert_eq!(model_class_name(None, "iPhone app"), "IPhoneApp");
         assert_eq!(model_class_name(None, "Duine ó Éirinn"), "DuineÓÉirinn");
         assert_eq!(model_class_name(None, ""), "Unnamed");
+    }
+}
+
+#[cfg(test)]
+mod descriptor_template_tests {
+    use super::*;
+
+    /// A graph with `Alpha` in nodegroup `ng-a` and `Zeta` in `ng-z`.
+    fn two_nodegroups() -> StaticGraph {
+        serde_json::from_value(serde_json::json!({
+            "graphid": "g",
+            "name": {"en": "G"},
+            "root": {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": "g"},
+            "nodes": [
+                {"nodeid": "root", "name": "Root", "datatype": "semantic", "graph_id": "g"},
+                {"nodeid": "a", "name": "Alpha", "alias": "alpha", "datatype": "string",
+                 "nodegroup_id": "ng-a", "graph_id": "g"},
+                {"nodeid": "z", "name": "Zeta", "alias": "zeta", "datatype": "string",
+                 "nodegroup_id": "ng-z", "graph_id": "g"}
+            ],
+            "nodegroups": [{"nodegroupid": "ng-a", "cardinality": "1"},
+                           {"nodegroupid": "ng-z", "cardinality": "1"}],
+            "edges": []
+        }))
+        .expect("graph")
+    }
+
+    fn slug_nodegroup(template: &str) -> serde_json::Value {
+        let mut graph = two_nodegroups();
+        graph
+            .set_descriptor_template("slug", template)
+            .expect("a slug may span nodegroups");
+        graph.functions_x_graphs.unwrap()[0].config["descriptor_types"]["slug"]["nodegroup_id"]
+            .clone()
+    }
+
+    #[test]
+    fn a_slug_spanning_nodegroups_records_its_first_placeholders() {
+        // Either order, every run: not whichever a hash set yields first.
+        for _ in 0..8 {
+            assert_eq!(slug_nodegroup("<Zeta>-<Alpha>"), "ng-z");
+            assert_eq!(slug_nodegroup("<Alpha>-<Zeta>"), "ng-a");
+        }
+    }
+
+    #[test]
+    fn a_name_spanning_nodegroups_is_refused_naming_them_in_order() {
+        let mut graph = two_nodegroups();
+        let err = graph
+            .set_descriptor_template("name", "<Zeta> <Alpha>")
+            .unwrap_err();
+        assert_eq!(
+            err,
+            r#"Template placeholders span 2 nodegroups (["ng-z", "ng-a"]), expected exactly 1"#
+        );
+    }
+
+    #[test]
+    fn a_template_with_no_placeholders_is_refused_not_a_panic() {
+        let mut graph = two_nodegroups();
+        assert!(graph.set_descriptor_template("slug", "fixed").is_err());
     }
 }
 
