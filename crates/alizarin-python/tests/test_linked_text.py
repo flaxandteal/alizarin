@@ -25,7 +25,7 @@ FIXTURE_PATH = os.path.join(
     os.path.dirname(__file__), "../../../tests/data/linked-text/fixture.json"
 )
 
-with open(FIXTURE_PATH) as f:
+with open(FIXTURE_PATH, encoding="utf-8") as f:
     FIXTURE = json.load(f)
 
 

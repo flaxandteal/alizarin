@@ -1165,7 +1165,7 @@ def test_a_collection_keeps_its_name_in_each_language():
     fixture = os.path.join(
         os.path.dirname(__file__), "..", "..", "..", "tests", "data", "output-parity", "skos-collection.json"
     )
-    with open(fixture) as f:
+    with open(fixture, encoding="utf-8") as f:
         skos_json = f.read()
     collection_id = json.loads(skos_json)["id"]
     cache = alizarin.RustRdmCache()
