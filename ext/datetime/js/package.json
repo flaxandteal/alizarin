@@ -1,6 +1,6 @@
 {
   "name": "@alizarin/datetime",
-  "version": "2.0.0-alpha.168",
+  "version": "2.0.0-alpha.169",
   "description": "Alizarin datetime extension: durations and times relative to an epoch, as whole ticks on a node's scale (WASM)",
   "license": "AGPL-3.0-or-later",
   "repository": {
@@ -40,9 +40,9 @@
     "preview": "vite preview"
   },
   "peerDependencies": {
-    "alizarin": "2.0.0-alpha.168",
-    "@alizarin/napi": "2.0.0-alpha.168",
-    "@alizarin/datetime-napi": "2.0.0-alpha.168"
+    "alizarin": "2.0.0-alpha.169",
+    "@alizarin/napi": "2.0.0-alpha.169",
+    "@alizarin/datetime-napi": "2.0.0-alpha.169"
   },
   "peerDependenciesMeta": {
     "@alizarin/napi": {
