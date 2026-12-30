@@ -2,7 +2,7 @@
  * forDisplayJson in a language: concepts labelled through core's global RDM
  * cache, filled from RDM (a collection added with RDM.addCollection alone),
  * as the renderers and Python label them; linked resources named from the
- * registry. Rós Madair's bilingual hand-off, item 4. Fixtures in
+ * registry. Fixtures in
  * tests/data/display-language/, shared with Python's test_display_json.py.
  *
  * Runs under both backends via:

@@ -1,6 +1,6 @@
 //! A graph built from mutations makes a Derive declaration per nodegroup it
-//! fills, naming nodegroups by node alias (Rós Madair's linked-text
-//! hand-off, ask 1.3.3): `add_function` stores them as ids, and a declaration
+//! fills, naming nodegroups by node alias, as a mutation written before the
+//! graph has ids must: `add_function` stores them as ids, and a declaration
 //! written by alias reads as one written by id.
 
 use alizarin_core::graph_mutator::{

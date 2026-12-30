@@ -1,6 +1,6 @@
 //! Model CSVs declare any datatype core knows or an extension registered,
-//! and a node's config as JSON (`config` column): Rós Madair's linked-text
-//! hand-off, ask 1.
+//! and a node's config as JSON (`config` column), so an extension's field,
+//! such as linked-text's, can be declared in one.
 
 use std::sync::Arc;
 

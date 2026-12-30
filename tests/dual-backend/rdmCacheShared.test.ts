@@ -3,7 +3,7 @@
  * cache is in the cache the package root hands out (getRdmCache, and on WASM
  * ensureWasmRdmCache), which forDisplayJson reads too. Before, WASM had two:
  * StaticCollection filled one, ensureWasmRdmCache and forDisplayJson read the
- * other (Rós Madair's bilingual hand-off, item 5).
+ * other.
  *
  * Runs under both backends via:
  *   npx vitest run tests/dual-backend/rdmCacheShared.test.ts (WASM)
