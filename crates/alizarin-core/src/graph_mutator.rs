@@ -3322,28 +3322,110 @@ fn apply_add_function(
     use crate::graph::StaticFunctionsXGraphs;
 
     let function_id = resolve_function_id(&params.function_id);
-    let fxg = graph.functions_x_graphs.get_or_insert_with(Vec::new);
+    let mut config = params
+        .config
+        .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
 
-    if fxg
-        .iter()
-        .any(|f| f.function_id == function_id && f.graph_id == graph.graphid)
-    {
-        return Err(MutationError::Other(format!(
-            "Function {} already mapped to graph {}",
-            function_id, graph.graphid
-        )));
+    // A Derive declaration (the compute-tiles function) is one of several a
+    // graph may make, one per nodegroup it fills: keyed by that, its
+    // `nodegroup` and `sources` given as node aliases stored as ids.
+    let target = if function_id == crate::COMPUTE_TILES_FUNCTION_ID {
+        Some(resolve_declared_nodegroups(graph, &mut config)?)
+    } else {
+        None
+    };
+    let key = match &target {
+        Some(target) => format!("{function_id}/{target}"),
+        None => function_id.clone(),
+    };
+    let id = generate_uuid_v5(("function", Some(&graph.graphid)), &key);
+
+    let fxg = graph.functions_x_graphs.get_or_insert_with(Vec::new);
+    let taken = fxg.iter().any(|f| {
+        f.graph_id == graph.graphid
+            && match target {
+                Some(_) => f.id == id,
+                None => f.function_id == function_id,
+            }
+    });
+    if taken {
+        return Err(MutationError::Other(match target {
+            Some(target) => format!(
+                "A Derive function already fills nodegroup {target} of graph {}",
+                graph.graphid
+            ),
+            None => format!(
+                "Function {} already mapped to graph {}",
+                function_id, graph.graphid
+            ),
+        }));
     }
 
     fxg.push(StaticFunctionsXGraphs {
-        id: generate_uuid_v5(("function", Some(&graph.graphid)), &function_id),
+        id,
         function_id,
         graph_id: graph.graphid.clone(),
-        config: params
-            .config
-            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new())),
+        config,
     });
 
     Ok(())
+}
+
+/// In a Derive declaration's `config`, its `nodegroup` and `sources` given
+/// as node aliases replaced by those nodes' nodegroup ids; its nodegroup is
+/// returned. An alias the graph lacks is an error; anything else is taken
+/// for a nodegroup id.
+fn resolve_declared_nodegroups(
+    graph: &StaticGraph,
+    config: &mut serde_json::Value,
+) -> Result<String, MutationError> {
+    let nodegroup_of = |name: &str| -> Result<String, MutationError> {
+        if graph.nodegroups.iter().any(|ng| ng.nodegroupid == name) {
+            return Ok(name.to_string());
+        }
+        graph
+            .nodes
+            .iter()
+            .find(|n| n.alias.as_deref() == Some(name))
+            .map(|n| n.nodegroup_id.clone().unwrap_or_default())
+            .filter(|ng| !ng.is_empty())
+            .ok_or_else(|| {
+                MutationError::Other(format!(
+                    "Derive function: '{name}' is neither a nodegroup nor a node alias of the graph"
+                ))
+            })
+    };
+    let Some(object) = config.as_object_mut() else {
+        return Err(MutationError::Other(
+            "Derive function: its config must be an object".to_string(),
+        ));
+    };
+    let target = match object.get("nodegroup").and_then(|v| v.as_str()) {
+        Some(name) => nodegroup_of(name)?,
+        None => {
+            return Err(MutationError::Other(
+                "Derive function: its config needs `nodegroup`, the nodegroup it fills".to_string(),
+            ))
+        }
+    };
+    object.insert(
+        "nodegroup".into(),
+        serde_json::Value::String(target.clone()),
+    );
+    if let Some(sources) = object.get("sources").and_then(|v| v.as_array()).cloned() {
+        let mut resolved: Vec<serde_json::Value> = Vec::new();
+        for source in &sources {
+            let source = match source.as_str() {
+                Some(name) => serde_json::Value::String(nodegroup_of(name)?),
+                None => source.clone(),
+            };
+            if !resolved.contains(&source) {
+                resolved.push(source);
+            }
+        }
+        object.insert("sources".into(), serde_json::Value::Array(resolved));
+    }
+    Ok(target)
 }
 
 fn apply_set_descriptor_function(

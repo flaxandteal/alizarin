@@ -56,7 +56,10 @@ ginideach, …) from a base name node.
 The `functions_x_graphs` entry (function id
 `60000000-0000-0000-0000-000000000002`) names a `provider` key, the target
 `nodegroup`, and the nodes the function reads and writes, by role, each by alias
-or node id:
+or node id. `nodegroup` and each of `sources` is a nodegroup id, or the alias of
+a node in that nodegroup, so a declaration can be written before the graph has
+ids; `AddFunction` stores the ids. A graph may make several, one per nodegroup
+they fill:
 
 ```json
 {

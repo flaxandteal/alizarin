@@ -356,7 +356,20 @@ Add a function mapping to the graph.
 }
 ```
 
-The `function_id` can be a UUID or an arbitrary string (converted to a deterministic UUID v5). Mapping the same function twice is an error.
+The `function_id` can be a UUID or an arbitrary string (converted to a deterministic UUID v5). Mapping the same function twice is an error, except for a [Derive declaration](/docs/functions) (`60000000-0000-0000-0000-000000000002`). A graph makes one of those per nodegroup it fills, and only a second one for the same nodegroup is an error. Its `nodegroup` and `sources` may name node aliases, stored as those nodes' nodegroup ids:
+
+```json
+{
+    "AddFunction": {
+        "function_id": "60000000-0000-0000-0000-000000000002",
+        "config": {
+            "provider": "linked-text", "mode": "on_render",
+            "nodegroup": "description_rendered", "sources": ["description"],
+            "nodes": {"source": "description", "rendered": "description_rendered"}
+        }
+    }
+}
+```
 
 ### SetDescriptorFunction
 

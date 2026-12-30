@@ -43,6 +43,14 @@ entries is tracked in `PARITY-RESEARCH.md`.
   `collection_name` and `graphs` give. linked-text now declares a widget,
   core's `text-widget`, so a linked-text node builds with cards and widgets
   on, as a model CSV builds.
+- A graph built from mutations can make several Derive declarations, one
+  per nodegroup they fill: `AddFunction` refused a second mapping of the
+  compute-tiles function, so it could declare one linked-text field. A
+  declaration's `nodegroup` and `sources` may name node aliases, for those
+  nodes' nodegroups, so a mutation CSV can write one before the graph has
+  ids; `AddFunction` stores the ids. A Derive declaration's mapping id is
+  now derived from the nodegroup it fills, so a graph that `AddFunction`
+  built with one gets a different `functions_x_graphs` id when rebuilt.
 
 ### Fixed
 - SKOS XML read a scheme's `dcterms:title`s as one, the last in the file,

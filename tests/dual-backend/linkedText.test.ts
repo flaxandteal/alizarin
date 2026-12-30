@@ -72,9 +72,24 @@ function graphJson(): any {
   return raw;
 }
 
+/** The same graph from mutations alone: its declarations `AddFunction`s by alias. */
+function mutatedGraphJson(): any {
+  const declarations = FIXTURE.functions.map((f: any) => ({
+    AddFunction: {
+      function_id: COMPUTE_TILES,
+      config: {
+        provider: f.provider, mode: f.mode, member_of: "base",
+        nodegroup: f.target, sources: f.sources, nodes: f.nodes,
+      },
+    },
+  }));
+  const request = { ...FIXTURE.mutations, mutations: [...FIXTURE.mutations.mutations, ...declarations] };
+  return JSON.parse(JSON.stringify(applyGraphMutationsCreate(JSON.stringify(request))));
+}
+
 /** The fixture's resource, through the ORM. */
-async function documentResource(): Promise<{ asset: any; graphId: string; resource: any }> {
-  const graph = Graph.fromJson(JSON.stringify({ graph: [graphJson()] }));
+async function documentResource(raw: any = graphJson()): Promise<{ asset: any; graphId: string; resource: any }> {
+  const graph = Graph.fromJson(JSON.stringify({ graph: [raw] }));
   nodeConfigManager.loadFromGraph(graph);
   const wkrm = createWKRM(GraphMeta.create({
     graphid: graph.graphId, name: "Document", slug: "document",
@@ -128,6 +143,18 @@ describe(`linked-text [${backend} backend]`, () => {
     const notes = display.root.notes.map((n: any) => n.note_text.note_rendered);
     expect(notes).toEqual(FIXTURE.expected.note_rendered);
     expect(display.root.notes[0].note_text.note_sources).toEqual(["Raven 1622"]);
+  });
+
+  test("a graph from mutations alone declares each render function by alias", async () => {
+    const raw = mutatedGraphJson();
+    const derive = raw.functions_x_graphs.filter((f: any) => f.function_id === COMPUTE_TILES);
+    // Stored as ids, as the hand-written graph has them.
+    expect(derive.map((f: any) => [f.config.nodegroup, f.config.sources]))
+      .toEqual(graphJson().functions_x_graphs.map((f: any) => [f.config.nodegroup, f.config.sources]));
+    const { asset } = await documentResource(raw);
+    const display = await asset.forDisplayJson(true, "en");
+    expect(display.root.description.description_rendered).toBe(FIXTURE.expected.description_rendered.en);
+    expect(display.root.notes.map((n: any) => n.note_text.note_rendered)).toEqual(FIXTURE.expected.note_rendered);
   });
 
   test("rendering is in the display's language", async () => {

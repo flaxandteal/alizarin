@@ -47,9 +47,23 @@ def _graph():
     return graph
 
 
-@pytest.fixture
-def document():
-    graph = _graph()
+def _mutated_graph():
+    """The same graph from mutations alone: its declarations `AddFunction`s by alias."""
+    declarations = [{"AddFunction": {
+        "function_id": COMPUTE_TILES,
+        "config": {
+            "provider": f["provider"], "mode": f["mode"], "member_of": "base",
+            "nodegroup": f["target"], "sources": f["sources"], "nodes": f["nodes"],
+        },
+    }} for f in FIXTURE["functions"]]
+    request = {**FIXTURE["mutations"], "mutations": FIXTURE["mutations"]["mutations"] + declarations}
+    return json.loads(alizarin.apply_mutations_create(json.dumps(request), graph=None))
+
+
+@pytest.fixture(params=["by_id", "from_mutations"])
+def document(request):
+    # The hand-written declarations, and the same made by mutations alone.
+    graph = _graph() if request.param == "by_id" else _mutated_graph()
     gm = GraphManager(default_allow_all_nodegroups=True)
     gm.register_graph(graph)
     converted = alizarin.tree_to_tiles(json.dumps(FIXTURE["tree"]), graph["graphid"])
@@ -72,6 +86,13 @@ async def _display(gm, graph, resource, language):
 
 def test_its_render_function_is_registered():
     assert alizarin.has_derive_provider("linked-text")
+
+
+def test_a_graph_from_mutations_alone_stores_its_declarations_by_id():
+    def declared(graph):
+        return [(f["config"]["nodegroup"], f["config"]["sources"])
+                for f in graph["functions_x_graphs"] if f["function_id"] == COMPUTE_TILES]
+    assert declared(_mutated_graph()) == declared(_graph())
 
 
 @pytest.mark.asyncio

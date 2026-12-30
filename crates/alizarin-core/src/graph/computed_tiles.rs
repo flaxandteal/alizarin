@@ -11,8 +11,19 @@ use super::static_graph::StaticGraph;
 /// core to read its declaration.
 pub use alizarin_extension_api::{DeriveConfig, DeriveMode, ResolvedNode};
 
+/// A declaration's nodegroup, `name`: a nodegroup id, or a node's alias for
+/// that node's nodegroup, so a declaration written before the graph has ids
+/// (a mutation, a model CSV) can name it.
+fn resolve_nodegroup(name: &str, graph: &dyn GraphLookup) -> String {
+    graph
+        .get_node_by_alias(name)
+        .and_then(|node| node.nodegroup_id.clone())
+        .unwrap_or_else(|| name.to_string())
+}
+
 /// `config` with its [`nodes`](DeriveConfig::nodes) resolved against `graph`,
 /// by alias or else by node id: an error naming the first that isn't there.
+/// Its `nodegroup` and `sources` may name a node's alias for its nodegroup.
 pub fn resolve_derive_nodes(
     config: &DeriveConfig,
     graph: &dyn GraphLookup,
@@ -39,8 +50,19 @@ pub fn resolve_derive_nodes(
             },
         );
     }
+    // Sources once each, in order: layers' declarations unioned may name one
+    // nodegroup by alias and by id.
+    let mut sources: Vec<String> = Vec::new();
+    for source in &config.sources {
+        let source = resolve_nodegroup(source, graph);
+        if !sources.contains(&source) {
+            sources.push(source);
+        }
+    }
     Ok(DeriveConfig {
         resolved,
+        nodegroup: resolve_nodegroup(&config.nodegroup, graph),
+        sources,
         ..config.clone()
     })
 }
