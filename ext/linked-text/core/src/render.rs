@@ -15,8 +15,8 @@
 //! The rendered text leaves links and embedded values for the host to show
 //! when it displays the node (rendered text's value parts,
 //! [`alizarin_extension_api::rendered`]), as only it can: a link as its
-//! label, else its target's name (`[[place/derry]]` as "Derry"), else
-//! `model/key`; a value as its datatype shows it, by its node's config (a
+//! label, else its target's name (`[[place/derry]]` as "Derry"), else its
+//! key (`derry`); a value as its datatype shows it, by its node's config (a
 //! boolean's label, a concept's, a linked resource's name, another
 //! extension's display), else the embed as written. `string` and
 //! `linked-text` values it reads itself, a linked-text's links again left
@@ -33,7 +33,7 @@ use serde_json::{json, Map, Value};
 use alizarin_extension_api::rendered::{RenderedText, ValuePart};
 use alizarin_extension_api::{DeriveConfig, DeriveLookup, ExtDeriveProvider, StaticTile};
 
-use crate::{entries, pick, pieces, resource_id, Piece, DATATYPE_NAME};
+use crate::{entries, link_fallback, pick, pieces, resource_id, Piece, DATATYPE_NAME};
 
 /// The provider key a declaration names to select this Derive function.
 pub const PROVIDER_KEY: &str = "linked-text";
@@ -223,7 +223,8 @@ struct Paths<'a> {
 impl Paths<'_> {
     /// A link in a linked-text node's text: a resource-instance part for the
     /// host to show (its label, else the target's name), if the node's
-    /// config maps its model to a graph; else its label, or `model/key`.
+    /// config maps its model to a graph; else its label, or its key. Where the
+    /// host can't show the target, it shows the same ([`link_fallback`]).
     fn link(&self, text: &mut RenderedText, node_id: &str, target: &str, label: Option<&str>) {
         let id = target.split_once('/').and_then(|(model, key)| {
             let mut models = self.models.borrow_mut();
@@ -242,9 +243,9 @@ impl Paths<'_> {
                 value: json!([{"resourceId": id}]),
                 node: None,
                 label: label.map(str::to_string),
-                fallback: target.to_string(),
+                fallback: link_fallback(target, label).to_string(),
             }),
-            None => text.push_text(label.unwrap_or(target)),
+            None => text.push_text(link_fallback(target, label)),
         }
     }
 

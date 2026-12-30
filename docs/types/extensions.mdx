@@ -97,7 +97,9 @@ holding the source text.
 - **Rendered links**: a link without a label shows its target's name (its
   name descriptor in the display's language, else its name) when the
   display's resource registry holds it, as it does for a related resource
-  once the resource's `__cache` is loaded; else `model/key`.
+  once the resource's `__cache` is loaded; else its key, without `model/`
+  (`[[place/derry]]` as `derry`). A bare name, `[[Name]]` or
+  `[[Name|label]]`, is no link: it shows as its label, else the name.
 - The rendered node is **rendered text**: a `string` whose entries keep the
   links and embedded values as value parts (`parts`, beside `value`), shown
   when the node is displayed, as only display has the node configs,

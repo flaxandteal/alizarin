@@ -204,7 +204,7 @@ fn rendering_waits_for_human_readable_output() {
         .all(|t| !t.data.contains_key(&description)));
 }
 
-/// Given no resources to name: an unlabelled link shows `model/key`, and a
+/// Given no resources to name: an unlabelled link shows its key, and a
 /// resource-instance embed is left as written, never as an id. Read as a
 /// plain string, the rendered value is the same: text as written.
 #[test]
@@ -222,7 +222,7 @@ fn without_names_links_show_their_keys() {
         .map(|v| shown(v, "en", &graph, None))
         .collect();
     assert!(
-        notes.contains(&"Mapped by Thomas Phillips near place/culmore".to_string()),
+        notes.contains(&"Mapped by Thomas Phillips near culmore".to_string()),
         "{notes:?}"
     );
 }

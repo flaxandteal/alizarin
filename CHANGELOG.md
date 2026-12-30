@@ -72,6 +72,10 @@ entries is tracked in `PARITY-RESEARCH.md`.
 - linked-text: a bare name, `[[Name]]` or `[[Name|label]]`, is kept as
   written and shown as its words, not a link. It was an error that failed
   the whole value. Alizarin doesn't resolve names to links.
+- linked-text: a link the display can't show (no label, and a target the
+  reader's registry lacks) shows its key, `derry`, not `model/key`,
+  `place/derry`. Likewise in the source node's display and its search text,
+  and in a value part's `fallback`.
 
 ### Fixed
 - SKOS XML read a scheme's `dcterms:title`s as one, the last in the file,

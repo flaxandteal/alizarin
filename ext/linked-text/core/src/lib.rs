@@ -222,15 +222,23 @@ pub fn merge_node_configs(configs: &[Value]) -> Result<Value, String> {
     Ok(Value::Object(merged))
 }
 
-/// `text` with each link replaced by its label.
+/// What a link shows when its target can't be: its label, else its key
+/// without `model/` (a bare name as written).
+pub fn link_fallback<'t>(target: &'t str, label: Option<&'t str>) -> &'t str {
+    label.unwrap_or_else(|| {
+        target
+            .split_once('/')
+            .map(|(_, key)| key.trim())
+            .filter(|key| !key.is_empty())
+            .unwrap_or(target)
+    })
+}
+
+/// `text` with each link replaced by its label, else its key.
 pub fn render_links(text: &str) -> String {
     link_pattern()
         .replace_all(text, |caps: &regex_lite::Captures| {
-            caps.get(2)
-                .map(|l| l.as_str())
-                .unwrap_or(&caps[1])
-                .trim()
-                .to_string()
+            link_fallback(caps[1].trim(), caps.get(2).map(|l| l.as_str().trim())).to_string()
         })
         .into_owned()
 }
@@ -474,7 +482,7 @@ mod tests {
         );
         assert_eq!(
             render_links("Near [[place/derry|Derry]] and [[place/strabane]]."),
-            "Near Derry and place/strabane."
+            "Near Derry and strabane."
         );
     }
 
