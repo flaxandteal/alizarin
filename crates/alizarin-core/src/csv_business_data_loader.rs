@@ -373,11 +373,58 @@ fn coerce_value(
                 // the handler was always given).
                 let empty = serde_json::Value::Object(Default::default());
                 let cfg = ctx.graph.node_config_value(&node.nodeid).unwrap_or(&empty);
-                if let Ok(Some(result)) = reg.coerce(
+                let coerced = match reg.coerce(
                     datatype,
                     &serde_json::Value::String(raw.to_string()),
                     Some(cfg),
                 ) {
+                    // A value the handler refuses is the author's mistake, as
+                    // any other bad cell: an error, naming what's wrong, and
+                    // nothing stored.
+                    Err(e) => Err(e.message),
+                    Ok(Some(result)) => match &result.error {
+                        Some(message) => Err(message.clone()),
+                        None => Ok(Some(result)),
+                    },
+                    Ok(None) => Ok(None),
+                };
+                let coerced = match coerced {
+                    Err(message) => {
+                        ctx.diagnostics.push(CsvModelDiagnostic {
+                            level: DiagnosticLevel::Error,
+                            file: "business_data.csv".to_string(),
+                            line: Some(ctx.line),
+                            message: format!(
+                                "Invalid '{}' value for node '{}': {}",
+                                datatype, node_label, message
+                            ),
+                        });
+                        return None;
+                    }
+                    Ok(coerced) => coerced,
+                };
+                if coerced.is_none() && reg.has(datatype) {
+                    ctx.diagnostics.push(CsvModelDiagnostic {
+                        level: DiagnosticLevel::Warning,
+                        file: "business_data.csv".to_string(),
+                        line: Some(ctx.line),
+                        message: format!(
+                            "The '{}' handler has no coercion, so node '{}' stores the cell \
+                             as a raw string",
+                            datatype, node_label
+                        ),
+                    });
+                    return Some(serde_json::Value::String(raw.to_string()));
+                }
+                if let Some(result) = coerced {
+                    for warning in &result.warnings {
+                        ctx.diagnostics.push(CsvModelDiagnostic {
+                            level: DiagnosticLevel::Warning,
+                            file: "business_data.csv".to_string(),
+                            line: Some(ctx.line),
+                            message: format!("{} for node '{}'", warning, node_label),
+                        });
+                    }
                     // Resolved once per distinct value in the file; an error
                     // isn't kept, so each of its cells reports it.
                     let markers = ctx.markers;
@@ -1629,6 +1676,152 @@ john-1,John Smith";
             .filter(|v| v.get("resolved").is_none())
             .collect();
         assert_eq!(bad, vec![serde_json::json!({"label": "bad"}); 2]);
+    }
+
+    /// An extension datatype that refuses "broken" and warns on "odd".
+    struct Picky;
+    impl crate::extension_type_registry::ExtensionTypeHandler for Picky {
+        fn capabilities(&self) -> crate::extension_type_registry::HandlerCapabilities {
+            crate::extension_type_registry::HandlerCapabilities::coercion_only()
+        }
+        fn coerce(
+            &self,
+            value: &Value,
+            _config: Option<&Value>,
+        ) -> Result<crate::CoercionResult, crate::extension_type_registry::ExtensionError> {
+            if value == "broken" {
+                return Err(crate::extension_type_registry::ExtensionError::new(
+                    "no link [[place/nowhere]]",
+                ));
+            }
+            let mut result = crate::CoercionResult::success(value.clone(), value.clone());
+            if value == "odd" {
+                result.warnings.push("an odd value".to_string());
+            }
+            Ok(result)
+        }
+    }
+
+    /// A handler that only displays: it can't coerce.
+    struct DisplayOnly;
+    impl crate::extension_type_registry::ExtensionTypeHandler for DisplayOnly {
+        fn capabilities(&self) -> crate::extension_type_registry::HandlerCapabilities {
+            crate::extension_type_registry::HandlerCapabilities::display_only()
+        }
+    }
+
+    /// The test graph with `birth_date` of `datatype`, handled by `handler`.
+    fn graph_handled_by(
+        datatype: &str,
+        handler: std::sync::Arc<dyn crate::extension_type_registry::ExtensionTypeHandler>,
+    ) -> (StaticGraph, Vec<SkosCollection>, ExtensionTypeRegistry) {
+        let (mut graph, collections) = build_test_graph();
+        graph
+            .nodes
+            .iter_mut()
+            .find(|n| n.alias.as_deref() == Some("birth_date"))
+            .unwrap()
+            .datatype = datatype.to_string();
+        graph.invalidate_indices();
+        let mut registry = ExtensionTypeRegistry::new();
+        registry.register(datatype, handler);
+        (graph, collections, registry)
+    }
+
+    #[test]
+    fn a_value_its_handler_refuses_fails_the_load_with_the_handlers_message() {
+        let (graph, collections, registry) = graph_handled_by("picky", std::sync::Arc::new(Picky));
+        let Err(err) = build_resources_from_business_csv_with_context(
+            "ResourceID,birth_date\na-1,fine\na-2,broken",
+            &graph,
+            &collections,
+            Some(&registry),
+            BusinessDataCsvOptions::default(),
+            None,
+        ) else {
+            panic!("a refused value was stored");
+        };
+        let messages: Vec<_> = err
+            .diagnostics
+            .iter()
+            .map(|d| (d.level.clone(), d.line, d.message.clone()))
+            .collect();
+        assert_eq!(
+            messages,
+            vec![(
+                DiagnosticLevel::Error,
+                Some(3),
+                "Invalid 'picky' value for node 'birth_date': no link [[place/nowhere]]"
+                    .to_string()
+            )]
+        );
+    }
+
+    /// Line 2's diagnostics, from a load that fails: line 3's `name_value`
+    /// is a value `picky` refuses, so the warnings before come back with the
+    /// error.
+    fn diagnostics_of_failed_load(
+        cell: &str,
+        graph: &StaticGraph,
+        collections: &[SkosCollection],
+        registry: &ExtensionTypeRegistry,
+    ) -> Vec<(DiagnosticLevel, Option<usize>, String)> {
+        let mut graph = graph.clone();
+        graph
+            .nodes
+            .iter_mut()
+            .find(|n| n.alias.as_deref() == Some("name_value"))
+            .unwrap()
+            .datatype = "picky".to_string();
+        graph.invalidate_indices();
+        let mut registry = registry.clone();
+        registry.register("picky", std::sync::Arc::new(Picky));
+        let (graph, registry) = (&graph, &registry);
+        let csv = format!("ResourceID,birth_date,name_value\na-1,{cell},fine\na-2,{cell},broken");
+        let Err(err) = build_resources_from_business_csv_with_context(
+            &csv,
+            graph,
+            collections,
+            Some(registry),
+            BusinessDataCsvOptions::default(),
+            None,
+        ) else {
+            panic!("the load should fail on line 3");
+        };
+        err.diagnostics
+            .into_iter()
+            .filter(|d| d.line == Some(2))
+            .map(|d| (d.level, d.line, d.message))
+            .collect()
+    }
+
+    #[test]
+    fn a_handlers_warnings_are_reported_on_their_line() {
+        let (graph, collections, registry) = graph_handled_by("picky", std::sync::Arc::new(Picky));
+        assert_eq!(
+            diagnostics_of_failed_load("odd", &graph, &collections, &registry),
+            vec![(
+                DiagnosticLevel::Warning,
+                Some(2),
+                "an odd value for node 'birth_date'".to_string()
+            )]
+        );
+    }
+
+    #[test]
+    fn a_handler_with_no_coercion_is_not_called_an_unknown_datatype() {
+        let (graph, collections, registry) =
+            graph_handled_by("shown", std::sync::Arc::new(DisplayOnly));
+        assert_eq!(
+            diagnostics_of_failed_load("as is", &graph, &collections, &registry),
+            vec![(
+                DiagnosticLevel::Warning,
+                Some(2),
+                "The 'shown' handler has no coercion, so node 'birth_date' stores the cell \
+                 as a raw string"
+                    .to_string()
+            )]
+        );
     }
 
     #[test]
