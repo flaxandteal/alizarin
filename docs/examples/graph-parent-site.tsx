@@ -7,7 +7,7 @@ async function run() {
   await (await graphManager.get("Site")).all(); // warm-up (parent_site links Site → Site)
   try {
 // @alizarin-code-begin
-    class Site extends AlizarinModel<Site> {};
+    class Site extends AlizarinModel.of('Site') {};
     const Sites = await graphManager.get(Site);
     const sites = await Sites.all();
 

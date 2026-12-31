@@ -7,7 +7,7 @@ async function run() {
   await (await graphManager.get("Organisation")).all(); // warm-up
   try {
 // @alizarin-code-begin
-    class Organisation extends AlizarinModel<Organisation> {};
+    class Organisation extends AlizarinModel.of('Organisation') {};
     const Organisations = await graphManager.get(Organisation);
     const organisations = await Organisations.all();
 

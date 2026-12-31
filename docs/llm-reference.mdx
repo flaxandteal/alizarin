@@ -83,6 +83,36 @@ id. A class name is the graph's slug, else its name, in studly case
 `model_class_name`). An unknown name throws with the names it knows. For files on disk, use
 `client.ArchesClientLocal`; see [Local testing](/docs/local-testing).
 
+A class passed to `get`/`loadGraph` names its model by `static modelName`, else
+by its own class name. A minifier renames classes (`HazardFootprint` becomes
+`l`), so name the model with `of`, which sets `modelName`:
+
+```typescript
+class HazardFootprint extends AlizarinModel.of('HazardFootprint') {}
+const Footprints = await graphManager.get(HazardFootprint);
+```
+
+Its instances are typed as the class (`$` and `__` are typed by `this`), so no
+type argument is needed; `extends AlizarinModel<HazardFootprint>` still
+compiles. A subclass of a named class is of the same model. Without a
+`modelName`, the unknown-model error says to add one. To keep class names
+instead: Terser `keep_classnames` (a pattern) or `mangle.reserved`, esbuild
+`keepNames`, Next `next build --no-mangling`.
+
+A model has one class, which its instances are made from: `get`, `loadGraph`,
+`all` and `getResource` all give that class. The first class passed for a
+model takes it, with two exceptions:
+
+- A model first loaded by name or graph id (`getResource` does this) gets a
+  default class. The first class passed afterwards replaces it, on the same
+  wrapper.
+- A subclass of the bound class replaces it.
+
+Any other class leaves the bound one in place, without an error, so two
+unrelated classes for one model don't both work: `get(Other)` gives `Person`
+instances. Instances already made keep their class. Define one class per model
+and import it wherever it's needed.
+
 ### Pattern 1b: Follow resource references
 
 ```typescript

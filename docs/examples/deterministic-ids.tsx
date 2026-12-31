@@ -15,7 +15,7 @@ async function run() {
 
     // 2. In practice: mutating the same base graph the same way twice produces
     //    the same new node id — so a regenerated graph diffs cleanly.
-    class Site extends AlizarinModel<Site> {};
+    class Site extends AlizarinModel.of('Site') {};
     const base = (await graphManager.get(Site)).graph;
     const idOf = () => {
       const m = new GraphMutator(base);

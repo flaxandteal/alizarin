@@ -6,7 +6,7 @@ async function run() {
   await (await graphManager.get("Site")).all(); // warm-up: ensure the graph is loaded
   try {
 // @alizarin-code-begin
-    class Site extends AlizarinModel<Site> {};
+    class Site extends AlizarinModel.of('Site') {};
     const Sites = await graphManager.get(Site);
     const sites = await Sites.all();
 

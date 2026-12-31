@@ -8,7 +8,7 @@ async function run() {
   await (await graphManager.get("ScenarioEvent")).all(); // warm-up
   try {
 // @alizarin-code-begin
-    class ScenarioEvent extends AlizarinModel<ScenarioEvent> {};
+    class ScenarioEvent extends AlizarinModel.of('ScenarioEvent') {};
     const Events = await graphManager.get(ScenarioEvent);
     const events = await Events.all();
 

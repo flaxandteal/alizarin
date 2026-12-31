@@ -5,12 +5,12 @@ type AlizarinModule = typeof import('alizarin');
 // Organisation record only when awaited.
 async function run() {
   const { AlizarinModel, graphManager }: AlizarinModule = await import('alizarin');
-  class Organisation extends AlizarinModel<Organisation> {};
+  class Organisation extends AlizarinModel.of('Organisation') {};
   await (await graphManager.get("Person")).all();       // warm-up
   await (await graphManager.get(Organisation)).all();   // load the linked graph first
   try {
 // @alizarin-code-begin
-    class Person extends AlizarinModel<Person> {};
+    class Person extends AlizarinModel.of('Person') {};
     const People = await graphManager.get(Person);
     const people = await People.all();
 

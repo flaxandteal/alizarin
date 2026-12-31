@@ -5,14 +5,14 @@ type AlizarinModule = typeof import('alizarin');
 // Both links resolve lazily — only when the properties are awaited.
 async function run() {
   const { AlizarinModel, graphManager }: AlizarinModule = await import('alizarin');
-  class HazardModel extends AlizarinModel<HazardModel> {};
-  class ScenarioEvent extends AlizarinModel<ScenarioEvent> {};
+  class HazardModel extends AlizarinModel.of('HazardModel') {};
+  class ScenarioEvent extends AlizarinModel.of('ScenarioEvent') {};
   await (await graphManager.get("HazardFootprint")).all(); // warm-up
   await (await graphManager.get(HazardModel)).all();        // load the linked graphs first
   await (await graphManager.get(ScenarioEvent)).all();
   try {
 // @alizarin-code-begin
-    class HazardFootprint extends AlizarinModel<HazardFootprint> {};
+    class HazardFootprint extends AlizarinModel.of('HazardFootprint') {};
     const Footprints = await graphManager.get(HazardFootprint);
     const footprints = await Footprints.all();
 

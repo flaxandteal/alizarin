@@ -71,7 +71,7 @@ These client classes are exposed under the `client` namespace export (`import { 
 |-------|-------------|
 | `GraphManager` | Central registry for graphs, resources and client. Use `.get()` / `.loadGraph()` to obtain a `ResourceModelWrapper`; both take the model's class name from the graph list (`'DigitalObject'`, matched ignoring case, spaces and punctuation) or its graph id. |
 | `ResourceModelWrapper` | ORM wrapper: `.all()` to query resources |
-| `ResourceInstanceViewModel` | Proxy-based property access on resource instances |
+| `ResourceInstanceViewModel` | Proxy-based property access on resource instances. Exported as `AlizarinModel`: subclass it as `class Site extends AlizarinModel.of('Site') {}` to name the model, which survives minification where a class's own name may not (it sets `static modelName`). A model has one class: the first one passed, or a subclass of it, replaces the default class of a model first loaded by name or id, and an unrelated class leaves the bound one in place |
 | `GraphMutator` | Fluent API for programmatic graph schema changes |
 
 ### Card traversal
