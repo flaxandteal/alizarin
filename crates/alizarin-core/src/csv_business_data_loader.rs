@@ -622,6 +622,9 @@ pub fn build_resources_from_business_csv(
 ///
 /// When `registry` is provided, unknown datatypes are coerced via their
 /// extension handler instead of stored as bare strings.
+///
+/// Drops the load's warnings; [`build_resources_from_business_csv_with_warnings`]
+/// returns them.
 pub fn build_resources_from_business_csv_with_context(
     csv_data: &str,
     graph: &StaticGraph,
@@ -630,6 +633,29 @@ pub fn build_resources_from_business_csv_with_context(
     options: BusinessDataCsvOptions,
     supplied: Option<&crate::RdmCache>,
 ) -> Result<Vec<StaticResource>, CsvModelError> {
+    build_resources_from_business_csv_with_warnings(
+        csv_data,
+        graph,
+        collections,
+        registry,
+        options,
+        supplied,
+    )
+    .map(|(resources, _)| resources)
+}
+
+/// [`build_resources_from_business_csv_with_context`], with the warnings of a
+/// load that succeeds (an unmatched column, an unresolved concept when not
+/// strict, a handler's warning). A load with an error returns every
+/// diagnostic, warnings too, in its `CsvModelError`.
+pub fn build_resources_from_business_csv_with_warnings(
+    csv_data: &str,
+    graph: &StaticGraph,
+    collections: &[SkosCollection],
+    registry: Option<&ExtensionTypeRegistry>,
+    options: BusinessDataCsvOptions,
+    supplied: Option<&crate::RdmCache>,
+) -> Result<(Vec<StaticResource>, Vec<CsvModelDiagnostic>), CsvModelError> {
     if let Some(ns) = options.uuid_namespace.as_deref() {
         crate::graph_mutator::check_uuid_namespace(ns).map_err(|message| CsvModelError {
             diagnostics: vec![CsvModelDiagnostic {
@@ -1110,7 +1136,8 @@ pub fn build_resources_from_business_csv_with_context(
         return Err(CsvModelError { diagnostics });
     }
 
-    Ok(resources)
+    // No errors, so these are all warnings.
+    Ok((resources, diagnostics))
 }
 
 /// Find the display name from the first non-empty string column value
@@ -1152,19 +1179,19 @@ fn merge_objects(
 /// [`build_resources_from_business_csv_with_context`] does: against the
 /// collections, else the global RDM cache, per collection (so a global cache
 /// holding another version of one of these can't override it). The resources
-/// as a business data file.
+/// as a business data file, with the load's warnings beside it.
 pub fn business_data_from_csv_json(
     csv_data: &str,
     graph_json: &str,
     collections_json: &str,
     options: BusinessDataCsvOptions,
     registry: Option<&ExtensionTypeRegistry>,
-) -> Result<crate::BusinessDataWrapper, String> {
+) -> Result<BusinessDataCsvResult, String> {
     let graph: StaticGraph =
         serde_json::from_str(graph_json).map_err(|e| format!("Invalid graph JSON: {e}"))?;
     let collections: Vec<SkosCollection> = serde_json::from_str(collections_json)
         .map_err(|e| format!("Invalid collections JSON: {e}"))?;
-    let resources = build_resources_from_business_csv_with_context(
+    let (resources, warnings) = build_resources_from_business_csv_with_warnings(
         csv_data,
         &graph,
         &collections,
@@ -1173,9 +1200,18 @@ pub fn business_data_from_csv_json(
         None,
     )
     .map_err(|e| e.to_string())?;
-    Ok(crate::BusinessDataWrapper {
+    Ok(BusinessDataCsvResult {
         business_data: crate::BusinessData { resources },
+        warnings,
     })
+}
+
+/// A business-data CSV load: the resources, as a business data file's
+/// `business_data`, and the load's warnings (empty when there are none).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct BusinessDataCsvResult {
+    pub business_data: crate::BusinessData,
+    pub warnings: Vec<CsvModelDiagnostic>,
 }
 
 pub fn wrap_business_data(resources: &[StaticResource]) -> serde_json::Value {

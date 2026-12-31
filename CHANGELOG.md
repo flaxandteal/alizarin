@@ -7,6 +7,19 @@ entries is tracked in `PARITY-RESEARCH.md`.
 
 ## Unreleased
 
+### Changed
+- `buildResourcesFromBusinessCsv` (Python `build_resources_from_business_csv`)
+  returns a successful load's warnings, which it used to drop: an unmatched
+  column, an unresolved concept with `strictConcepts` off, an extension
+  handler's warning. The result is
+  `{business_data: {resources}, warnings: [{level, file, line, message}]}`,
+  with `warnings` empty when there are none. A load with an error still
+  throws, with every diagnostic. Code that writes the whole result out as an
+  Arches business-data file now writes `warnings` too; write
+  `{business_data}` to leave it out. In Rust,
+  `build_resources_from_business_csv_with_warnings` returns the warnings,
+  and `business_data_from_csv_json` returns `BusinessDataCsvResult`.
+
 ### Fixed
 - Composing layers whose tiles use their own ids (not `canonical_tile_id`)
   now leaves one tile in a cardinality-1 group nested under another. It

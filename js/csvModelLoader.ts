@@ -86,6 +86,8 @@ export interface BusinessDataResult {
   business_data: {
     resources: any[];
   };
+  /** The load's warnings (empty when there are none); errors throw. */
+  warnings: CsvModelDiagnostic[];
 }
 
 /**
@@ -102,7 +104,9 @@ export interface BusinessDataResult {
  * @param uuidNamespace - Layer namespace (a UUID). Given, multi-valued tile IDs are
  *   derived, so the same CSV always yields the same IDs; each layer must use its
  *   own. Omitted, they are random (never colliding across layers, not reproducible).
- * @returns Business data wrapper with resources array
+ * @returns Business data wrapper with resources array, and the load's warnings
+ *   (an unmatched column, an unresolved concept when not strict, a handler's);
+ *   errors throw, with every diagnostic
  */
 export function buildResourcesFromBusinessCsv(
   csvData: string,

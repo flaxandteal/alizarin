@@ -862,7 +862,8 @@ fn validate_model_csvs(
 ///         they are random.
 ///
 /// Returns:
-///     JSON string: { "business_data": { "resources": [...] } }
+///     JSON string: { "business_data": { "resources": [...] }, "warnings": [...] }
+///     (the load's warnings; an error raises ValueError with every diagnostic)
 #[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (csv_data, graph_json, collections_json, default_language="en", strict_concepts=true, uuid_namespace=None))]

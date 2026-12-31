@@ -107,7 +107,7 @@ state = alizarin.resource_lifecycle_state(json.dumps(resource), json.dumps(graph
 | `ResourceRegistry` | Class: create and manage a resource registry (the native `RegistryHandle`, as on WASM and NAPI). `load_from_business_data_bytes(data, store_full=True, include_caches=True)` loads a business data file's bytes and returns `{resourceinstanceid, graph_id, isPublic}` for each resource, as WASM's and NAPI's `loadFromBusinessDataBytes` do |
 | `summary_to_metadata(summary)` / `static_resource_from_summary(summary)` | From a registry summary (`ResourceRegistry.get_summary`): its resource metadata, or a lightweight resource with no tiles (`tiles_loaded: False`), as core builds them |
 | `compose_resource_layers(resources_json, base_graph_json, overlay_graphs_json, strict=False)` | Compose [resource layers](/docs/resource-layers) |
-| `build_resources_from_business_csv(csv_data, graph_json, collections_json, ...)` | Build resource instances from business-data CSV |
+| `build_resources_from_business_csv(csv_data, graph_json, collections_json, ...)` | Build resource instances from business-data CSV, as JSON: `{"business_data": {"resources": [...]}, "warnings": [...]}` |
 | `resource_lifecycle_state(resource_json, lifecycle_json)` | Resolve a resource's [lifecycle](/docs/lifecycles) state |
 | `transition_resource_lifecycle(resource_json, lifecycle_json, target, strict=True)` | Move a resource to another lifecycle state |
 

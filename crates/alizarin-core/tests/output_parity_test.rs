@@ -400,6 +400,24 @@ fn outputs() -> BTreeMap<String, String> {
         None,
     );
     put("csv:business_data".into(), canonical(&business.unwrap()));
+    // A load that succeeds with warnings (a column matching no node, and a
+    // concept label that resolves to nothing, not strict) returns them.
+    let lenient = alizarin_core::csv_business_data_loader::BusinessDataCsvOptions {
+        default_language: "en".into(),
+        strict_concepts: false,
+        uuid_namespace: Some(TILE_NAMESPACE.into()),
+    };
+    let with_warnings = alizarin_core::csv_business_data_loader::business_data_from_csv_json(
+        &csv("business-warnings.csv"),
+        &serde_json::to_string(&built.graph).unwrap(),
+        &serde_json::to_string(&built.collections).unwrap(),
+        lenient,
+        None,
+    );
+    put(
+        "csv:business_data:warnings".into(),
+        canonical(&with_warnings.unwrap()),
+    );
     put(
         "csv:diagnostics".into(),
         canonical(

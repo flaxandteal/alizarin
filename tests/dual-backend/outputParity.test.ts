@@ -577,6 +577,15 @@ function routes(): [string, string, () => any][] {
       return buildResourcesFromBusinessCsv(csv("business.csv"), built, collections, "en", true, TILE_NAMESPACE);
     },
   ]);
+  // A load that succeeds with warnings returns them.
+  out.push([
+    "buildResourcesFromBusinessCsv(warnings)",
+    "csv:business_data:warnings",
+    () => {
+      const { graph: built, collections } = csvGraph();
+      return buildResourcesFromBusinessCsv(csv("business-warnings.csv"), built, collections, "en", false, TILE_NAMESPACE);
+    },
+  ]);
   out.push([
     "buildPrebuildExport",
     "export:prebuild",

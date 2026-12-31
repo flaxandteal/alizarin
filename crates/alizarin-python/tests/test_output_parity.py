@@ -796,6 +796,21 @@ def routes():
 
     out.append(("collections_for_tree", "labels:neededCollections", collections_for_tree))
     out.append(("build_resources_from_business_csv", "csv:business_data", csv_business_data))
+
+    # A load that succeeds with warnings returns them.
+    def csv_business_data_warnings():
+        built = csv_graph()
+        return json.loads(
+            alizarin.build_resources_from_business_csv(
+                csv("business-warnings.csv"),
+                json.dumps(built["graph"]),
+                json.dumps(built["collections"]),
+                strict_concepts=False,
+                uuid_namespace=tile_namespace,
+            )
+        )
+
+    out.append(("build_resources_from_business_csv(warnings)", "csv:business_data:warnings", csv_business_data_warnings))
     layer_text = json.dumps(LAYER)
     out.append(("merge_resources", "merged", lambda: alizarin.merge_resources(f"[{resource_text},{layer_text}]")))
     out.append(

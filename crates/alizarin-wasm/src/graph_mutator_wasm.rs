@@ -696,7 +696,7 @@ pub fn validate_model_csvs(
 ///   and reproducible, and each layer must use its own; omitted, they are random
 ///
 /// # Returns
-/// JSON object: `{ "business_data": { "resources": [...] } }`
+/// JSON object: `{ "business_data": { "resources": [...] }, "warnings": [...] }`
 #[wasm_bindgen(js_name = buildResourcesFromBusinessCsv)]
 pub fn build_resources_from_business_csv(
     csv_data: &str,

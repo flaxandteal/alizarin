@@ -1354,7 +1354,7 @@ pub fn export_all_graphs() -> Result<crate::js::Value> {
 /// WASM's and Python's `buildResourcesFromBusinessCsv`.
 ///
 /// Returns the resources wrapped in the `{ business_data: { resources: [...] } }`
-/// format expected by PrebuildLoader.
+/// format expected by PrebuildLoader, with the load's `warnings` beside it.
 ///
 /// `uuid_namespace` is a layer namespace (a UUID): given, multi-valued tile ids
 /// are derived and reproducible, and each layer must use its own; omitted, they

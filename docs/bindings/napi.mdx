@@ -95,7 +95,7 @@ exportAllGraphsToDir('/path/to/output');
 | Function | Description |
 |----------|-------------|
 | `buildGraphFromModelCsvs(graphCsv, nodesCsv, collectionsCsv, rdmNamespace, ...)` | Build graph definition from CSV strings |
-| `buildResourcesFromBusinessCsv(csvData, graphJson, collectionsJson, ...)` | Build resource instances from CSV data |
+| `buildResourcesFromBusinessCsv(csvData, graphJson, collectionsJson, ...)` | Build resource instances from CSV data: `{business_data: {resources}, warnings}` |
 | `composeResourceLayers(resourcesJson, baseGraphJson, overlayGraphsJson, strict?)` | Compose [resource layers](/docs/resource-layers) |
 | `resourceLifecycleState(resourceJson, lifecycleJson)` | Resolve a resource's [lifecycle](/docs/lifecycles) state |
 | `transitionResourceLifecycle(resourceJson, lifecycleJson, target, strict = true)` | Move a resource to another lifecycle state |

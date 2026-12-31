@@ -2283,7 +2283,8 @@ def build_resources_from_business_csv(csv_data: builtins.str, graph_json: builti
             they are random.
     
     Returns:
-        JSON string: { "business_data": { "resources": [...] } }
+        JSON string: { "business_data": { "resources": [...] }, "warnings": [...] }
+        (the load's warnings; an error raises ValueError with every diagnostic)
     """
 
 def build_tree_from_tiles(tiles_json: builtins.str, resource_id: builtins.str, graph_id: builtins.str) -> typing.Any:

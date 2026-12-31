@@ -146,7 +146,7 @@ Each node is `<az-node alias name>` (its own value, then its children in graph o
 |----------|-------------|
 | `buildGraphFromModelCsvs()` | Build a graph definition from CSV files |
 | `validateModelCsvs()` | Validate CSV model definitions |
-| `buildResourcesFromBusinessCsv()` | Create resource instances from CSV data |
+| `buildResourcesFromBusinessCsv()` | Create resource instances from CSV data: `{business_data: {resources}, warnings}` |
 | `composeResourceLayers()` | Compose [resource layers](/docs/resource-layers) into one resource |
 | `resourceLifecycleState(resource, lifecycle)` | Resolve a resource's [lifecycle](/docs/lifecycles) state |
 | `transitionResourceLifecycle(resource, lifecycle, target, strict = true)` | Move a resource to another lifecycle state; returns a transition record and event |
