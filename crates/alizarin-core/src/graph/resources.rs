@@ -2199,15 +2199,33 @@ pub enum TileMergeMode {
 ///
 /// # Returns
 /// * Vector of warning messages about unified tiles and data conflicts
+///
+/// Nested cardinality-1 groups are unified too: re-parenting children onto a
+/// surviving tile can put two children in one slot, so the pass repeats while
+/// it re-parents anything. Tile order is kept, so each slot's survivor still
+/// follows layer order.
 pub fn unify_cardinality_one_tiles(
     tiles: &mut Vec<StaticTile>,
     graph: &impl super::graph_lookup::GraphLookup,
     strict: bool,
     mode: TileMergeMode,
 ) -> Result<Vec<String>, String> {
-    use std::collections::BTreeMap;
-
     let mut warnings = Vec::new();
+    // Each repeat removes at least one tile, so this ends.
+    while unify_cardinality_one_pass(tiles, graph, strict, mode, &mut warnings)? {}
+    Ok(warnings)
+}
+
+/// One pass of [`unify_cardinality_one_tiles`]: returns whether it moved a
+/// child onto a surviving tile, which can make a new duplicate below it.
+fn unify_cardinality_one_pass(
+    tiles: &mut Vec<StaticTile>,
+    graph: &impl super::graph_lookup::GraphLookup,
+    strict: bool,
+    mode: TileMergeMode,
+    warnings: &mut Vec<String>,
+) -> Result<bool, String> {
+    use std::collections::BTreeMap;
 
     // Group tile indices by (nodegroup_id, parenttile_id).
     // Cardinality-1 means one tile per parent context, not one tile total,
@@ -2338,10 +2356,12 @@ pub fn unify_cardinality_one_tiles(
     }
 
     // Update parenttile_id references
+    let mut reparented = false;
     for tile in tiles.iter_mut() {
         if let Some(ref old_parent_id) = tile.parenttile_id {
             if let Some(new_parent_id) = tile_redirect.get(old_parent_id) {
                 tile.parenttile_id = Some(new_parent_id.clone());
+                reparented = true;
             }
         }
     }
@@ -2353,7 +2373,7 @@ pub fn unify_cardinality_one_tiles(
         tiles.remove(idx);
     }
 
-    Ok(warnings)
+    Ok(reparented)
 }
 
 /// Compose one resource that appears across several layers into a single resource
@@ -2664,7 +2684,9 @@ mod tests {
                 {"nodegroupid": "single", "cardinality": "1"},
                 {"nodegroupid": "multi", "cardinality": "n"},
                 {"nodegroupid": "nested", "cardinality": "1", "parentnodegroup_id": "multi"},
-                {"nodegroupid": "childmulti", "cardinality": "n", "parentnodegroup_id": "single"}
+                {"nodegroupid": "childmulti", "cardinality": "n", "parentnodegroup_id": "single"},
+                {"nodegroupid": "childsingle", "cardinality": "1", "parentnodegroup_id": "single"},
+                {"nodegroupid": "grandsingle", "cardinality": "1", "parentnodegroup_id": "childsingle"}
             ],
             "edges": []
         }))
@@ -2779,6 +2801,72 @@ mod tests {
             .find(|t| t.nodegroup_id == "childmulti")
             .unwrap();
         assert_eq!(child.parenttile_id.as_deref(), Some("base"));
+    }
+
+    /// Nested cardinality-1 groups under per-layer tile ids: once the parents
+    /// are unified, the children they bring share one slot and are unified in
+    /// turn, down every level, with the topmost layer's tile surviving each.
+    #[test]
+    fn cardinality_one_unifies_nested_single_groups_under_own_ids() {
+        let graph = layer_graph();
+        let mut tiles = vec![
+            t("s-top", "single", None, &[("a", 1)]),
+            t("c-top", "childsingle", Some("s-top"), &[("c", 1)]),
+            t("s-mid", "single", None, &[("a", 2)]),
+            t("c-mid", "childsingle", Some("s-mid"), &[("c", 2)]),
+            t("g-mid", "grandsingle", Some("c-mid"), &[("g", 2)]),
+            t("s-low", "single", None, &[("a", 3)]),
+            t("c-low", "childsingle", Some("s-low"), &[("c", 3)]),
+            t("g-low", "grandsingle", Some("c-low"), &[("g", 3)]),
+        ];
+        unify_cardinality_one_tiles(&mut tiles, &graph, true, TileMergeMode::PerNodegroup)
+            .expect("unify");
+
+        let ids: Vec<(&str, Option<&str>)> = tiles
+            .iter()
+            .map(|t| (t.tileid.as_deref().unwrap(), t.parenttile_id.as_deref()))
+            .collect();
+        assert_eq!(
+            ids,
+            vec![
+                ("s-top", None),
+                ("c-top", Some("s-top")),
+                ("g-mid", Some("c-top")),
+            ],
+            "one tile per single slot, the topmost layer's at each level"
+        );
+    }
+
+    /// Composing per-layer-id layers is the same whether they are composed at
+    /// once or two at a time, nested single groups included.
+    #[test]
+    fn compose_nested_single_groups_does_not_depend_on_grouping() {
+        let graph = layer_graph();
+        let layer = |n: i64| {
+            let s = format!("s{n}");
+            let c = format!("c{n}");
+            mk_resource(
+                "r1",
+                vec![
+                    t(&s, "single", None, &[("a", n)]),
+                    t(&c, "childsingle", Some(&s), &[("c", n)]),
+                ],
+            )
+        };
+        let (at_once, _) =
+            compose_resource_across_layers(vec![layer(1), layer(2), layer(3)], &graph, false)
+                .expect("compose");
+        let (pair, _) = compose_resource_across_layers(vec![layer(2), layer(3)], &graph, false)
+            .expect("compose");
+        let (stepwise, _) =
+            compose_resource_across_layers(vec![layer(1), pair], &graph, false).expect("compose");
+
+        let at_once = at_once.tiles.unwrap();
+        assert_eq!(at_once.len(), 2, "{at_once:?}");
+        assert_eq!(
+            serde_json::to_value(&at_once).unwrap(),
+            serde_json::to_value(stepwise.tiles.unwrap()).unwrap()
+        );
     }
 
     /// The same with derived (canonical) tile ids, where the layers' tiles

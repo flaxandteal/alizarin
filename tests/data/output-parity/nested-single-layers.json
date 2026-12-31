@@ -1,0 +1,75 @@
+[
+  {
+    "resourceinstance": {
+      "descriptors": {"name": "Top", "description": "", "map_popup": "", "slug": ""},
+      "graph_id": "0a1a1a1a-0000-4000-8000-000000000001",
+      "legacyid": null,
+      "name": "Top",
+      "resourceinstanceid": "0c1c1c1c-0000-4000-8000-000000000001"
+    },
+    "tiles": [
+      {
+        "tileid": "0b1b1b1b-0000-4000-8000-000000000121",
+        "nodegroup_id": "0a1a1a1a-0000-4000-8000-000000000021",
+        "parenttile_id": null,
+        "resourceinstance_id": "0c1c1c1c-0000-4000-8000-000000000001",
+        "sortorder": null,
+        "data": {"0a1a1a1a-0000-4000-8000-000000000022": {"en": {"value": "Top site", "direction": "ltr"}}}
+      }
+    ]
+  },
+  {
+    "resourceinstance": {
+      "descriptors": {"name": "Middle", "description": "", "map_popup": "", "slug": ""},
+      "graph_id": "0a1a1a1a-0000-4000-8000-000000000001",
+      "legacyid": null,
+      "name": "Middle",
+      "resourceinstanceid": "0c1c1c1c-0000-4000-8000-000000000001"
+    },
+    "tiles": [
+      {
+        "tileid": "0b1b1b1b-0000-4000-8000-000000000221",
+        "nodegroup_id": "0a1a1a1a-0000-4000-8000-000000000021",
+        "parenttile_id": null,
+        "resourceinstance_id": "0c1c1c1c-0000-4000-8000-000000000001",
+        "sortorder": null,
+        "data": {"0a1a1a1a-0000-4000-8000-000000000022": {"en": {"value": "Middle site", "direction": "ltr"}}}
+      },
+      {
+        "tileid": "0b1b1b1b-0000-4000-8000-000000000231",
+        "nodegroup_id": "0a1a1a1a-0000-4000-8000-000000000031",
+        "parenttile_id": "0b1b1b1b-0000-4000-8000-000000000221",
+        "resourceinstance_id": "0c1c1c1c-0000-4000-8000-000000000001",
+        "sortorder": null,
+        "data": {"0a1a1a1a-0000-4000-8000-000000000032": {"en": {"value": "Middle entrance", "direction": "ltr"}}}
+      }
+    ]
+  },
+  {
+    "resourceinstance": {
+      "descriptors": {"name": "Base", "description": "", "map_popup": "", "slug": ""},
+      "graph_id": "0a1a1a1a-0000-4000-8000-000000000001",
+      "legacyid": null,
+      "name": "Base",
+      "resourceinstanceid": "0c1c1c1c-0000-4000-8000-000000000001"
+    },
+    "tiles": [
+      {
+        "tileid": "0b1b1b1b-0000-4000-8000-000000000321",
+        "nodegroup_id": "0a1a1a1a-0000-4000-8000-000000000021",
+        "parenttile_id": null,
+        "resourceinstance_id": "0c1c1c1c-0000-4000-8000-000000000001",
+        "sortorder": null,
+        "data": {"0a1a1a1a-0000-4000-8000-000000000022": {"en": {"value": "Base site", "direction": "ltr"}}}
+      },
+      {
+        "tileid": "0b1b1b1b-0000-4000-8000-000000000331",
+        "nodegroup_id": "0a1a1a1a-0000-4000-8000-000000000031",
+        "parenttile_id": "0b1b1b1b-0000-4000-8000-000000000321",
+        "resourceinstance_id": "0c1c1c1c-0000-4000-8000-000000000001",
+        "sortorder": null,
+        "data": {"0a1a1a1a-0000-4000-8000-000000000032": {"en": {"value": "Base entrance", "direction": "ltr"}}}
+      }
+    ]
+  }
+]

@@ -1087,6 +1087,23 @@ fn outputs() -> BTreeMap<String, String> {
     .unwrap();
     put("composed".into(), canonical(&composed));
 
+    // A single-valued group under another, across three layers with their own
+    // tile ids: one `site` and one `entrance` survive, the topmost with a value.
+    let nested_single_graph: serde_json::Value =
+        serde_json::from_str(&read("nested-single-graph.json")).unwrap();
+    put(
+        "composed:nestedSingle".into(),
+        canonical(
+            &compose_resource_layers_from_json(
+                &read("nested-single-layers.json"),
+                &nested_single_graph["graph"][0].to_string(),
+                "[]",
+                false,
+            )
+            .unwrap(),
+        ),
+    );
+
     // Lifecycles: the base is Active and the layer copy Draft, so the
     // composed resource above is a Conflict.
     let lifecycle = serde_json::to_string(&graph.resource_instance_lifecycle).unwrap();

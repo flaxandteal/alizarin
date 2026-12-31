@@ -5,6 +5,15 @@ renames. Breaking changes are marked **Breaking**, with what to do instead.
 Renames get no aliases; they are listed here. The parity work behind most
 entries is tracked in `PARITY-RESEARCH.md`.
 
+## Unreleased
+
+### Fixed
+- Composing layers whose tiles use their own ids (not `canonical_tile_id`)
+  now leaves one tile in a cardinality-1 group nested under another. It
+  could leave one per layer, all under the surviving parent, and the result
+  depended on which layers were composed together. The topmost layer's tile
+  survives at each level. This also applies to the business-data merge.
+
 ## 2.0.0-alpha.169
 
 ### Added

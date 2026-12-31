@@ -848,6 +848,20 @@ def routes():
             lambda: alizarin.compose_resource_layers(json.dumps([LAYER, RESOURCE]), json.dumps(GRAPH), "[]", False),
         )
     )
+    # A single-valued group under another, across three layers with their own
+    # tile ids, as in output_parity_test.rs.
+    out.append(
+        (
+            "compose_resource_layers(nested single)",
+            "composed:nestedSingle",
+            lambda: alizarin.compose_resource_layers(
+                json.dumps(load("nested-single-layers.json")),
+                json.dumps(load("nested-single-graph.json")["graph"][0]),
+                "[]",
+                False,
+            ),
+        )
+    )
     # Lifecycles: the base is Active and the layer copy Draft, so the composed
     # resource is a Conflict.
     lifecycle = json.dumps(GRAPH["resource_instance_lifecycle"])

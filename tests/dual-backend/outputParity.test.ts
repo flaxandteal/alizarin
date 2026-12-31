@@ -875,6 +875,18 @@ function routes(): [string, string, () => any][] {
     "composed",
     () => composeResourceLayers([layerFixture, resourceFixture], graphFixture, [], false),
   ]);
+  // A single-valued group under another, across three layers with their own
+  // tile ids, as in output_parity_test.rs.
+  out.push([
+    "composeResourceLayers(nested single)",
+    "composed:nestedSingle",
+    () => composeResourceLayers(
+      JSON.parse(read("nested-single-layers.json")),
+      JSON.parse(read("nested-single-graph.json")).graph[0],
+      [],
+      false,
+    ),
+  ]);
   // Lifecycles: the base is Active and the layer copy Draft, so the composed
   // resource is a Conflict.
   const lifecycle = graphFixture.resource_instance_lifecycle;
